@@ -192,6 +192,27 @@ export function formatQty(value: number | string): string {
   return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3)))
 }
 
+/**
+ * A quantity that is allowed to be negative.
+ *
+ * The owner's rule: a dispatch larger than the chamber held is recorded, not
+ * refused, so a balance can read below zero until he corrects it himself. The
+ * warning therefore carries a word, not only a colour: at a glance a bare minus
+ * sign reads as an ordinary figure.
+ */
+export function Qty({ value }: { value: number | string }) {
+  const { t } = useTranslation()
+  const number = Number(value)
+  const text = formatQty(value)
+  if (!Number.isFinite(number) || number >= 0) return <span dir="ltr">{text}</span>
+  return (
+    <span className="qty-negative" title={t('common.negativeQtyHint')}>
+      <span dir="ltr">{text}</span>
+      <span className="qty-negative-flag">{t('common.negativeQty')}</span>
+    </span>
+  )
+}
+
 /** The role column shows the Arabic role name; only an unfamiliar value is
  * printed as it came. */
 export function roleName(t: ReturnType<typeof useTranslation>['t'], value: string): string {
