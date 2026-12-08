@@ -117,6 +117,51 @@ function useOutbox() {
   return { items, ready, enqueue, flush, drop, refresh }
 }
 
+
+// ---------------------------------------------------------------------------
+// Quantities are decimal, not whole cartons.
+//
+// The owner corrected the plan on 2026-12-08: a carton is not always whole in this
+// business, so a storekeeper has to be able to write 12.5 or 0.25. The field beside
+// the stepper takes digits and one decimal separator, in Latin or Arabic-Indic
+// digits, and nothing else: no letters, no minus sign, no second separator, and at
+// most three decimals, which is the precision the ledger stores.
+// ---------------------------------------------------------------------------
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩'
+const SEPARATORS = ['٫', ',', '.']
+
+function parseQty(text: string): number {
+  const normalised = text.replace(/[٫,]/g, '.')
+  const value = Number(normalised)
+  if (!Number.isFinite(value) || value <= 0) return 0
+  return Math.round(value * 1000) / 1000
+}
+
+function sanitiseQtyInput(raw: string): string {
+  let out = ''
+  let seenSeparator = false
+  let decimals = 0
+  for (const char of raw) {
+    const arabicIndex = ARABIC_DIGITS.indexOf(char)
+    const digit = arabicIndex >= 0 ? String(arabicIndex) : char
+    if (digit >= '0' && digit <= '9') {
+      if (seenSeparator) {
+        if (decimals >= 3) continue
+        decimals += 1
+      }
+      out += digit
+    } else if (!seenSeparator && SEPARATORS.includes(char)) {
+      seenSeparator = true
+      out += char
+    }
+  }
+  return out
+}
+
+function formatQty(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)))
+}
+
 function StatusBar({ online, queued }: { online: boolean; queued: number }) {
   const { t } = useTranslation()
   return (
@@ -141,7 +186,8 @@ function DispatchScreen({
   const { t, i18n } = useTranslation()
   const [batches, setBatches] = useState<BatchView[]>([])
   const [batch, setBatch] = useState<BatchView | null>(null)
-  const [qty, setQty] = useState(0)
+  const [qtyText, setQtyText] = useState('')
+  const qty = parseQty(qtyText)
   const [permit, setPermit] = useState('')
   // Destination and receiver default to the usual ones so the fast path stays at
   // five taps; both stay changeable for the trip that is not usual. The lists are
@@ -152,11 +198,26 @@ function DispatchScreen({
   const arabic = i18n.language === 'ar'
 
   useEffect(() => {
-    void fetchBatches().then(setBatches)
+    void fetchBatches().then((rows) => {
+      setBatches(rows)
+      // Screenshot affordance, like the fixtures in demo.ts: with ?mock=1&batch=1
+      // the first mock batch is chosen, so the dispatch screen can be looked at
+      // without a database and without a click. Nothing in the running app reads it.
+      if (new URLSearchParams(window.location.search).has('batch')) setBatch(rows[0] ?? null)
+    })
   }, [])
 
+  const available = batch?.availableQty ?? 0
+  const overBalance = qty > available
   const needsApproval = qty > CARTON_THRESHOLD
-  const canSubmit = qty > 0 && permit.trim().length >= 3 && qty <= (batch?.availableQty ?? 0)
+  const canSubmit = qty > 0 && permit.trim().length >= 3 && !overBalance
+
+  // The stepper and the chips write into the same field, so there is one quantity
+  // on the screen and no second place for it to disagree with itself.
+  function setQuantity(next: number) {
+    const clamped = Math.min(Math.max(next, 0), available)
+    setQtyText(clamped === 0 ? '' : formatQty(clamped))
+  }
 
   async function submit() {
     if (!batch || !canSubmit) return
@@ -171,7 +232,7 @@ function DispatchScreen({
       snapshotQty: batch.availableQty,
     })
     setSaved(online ? 'sent' : 'queued')
-    setQty(0)
+    setQtyText('')
     setPermit('')
     if (online) await onFlush()
   }
@@ -208,24 +269,22 @@ function DispatchScreen({
       <h1>{t('dispatch.title')}</h1>
 
       <div className="card">
+        {/* One compact block: the item, where it is, its two dates and what is
+            left. Three separate rows here pushed the quantity block under the
+            footer on a 640-tall phone, which is a real Android size. */}
         <div className="row-between">
-          <div>
-            <div className="label">{t('dispatch.item')}</div>
-            <div className="value-lg">{arabic ? batch.itemName : batch.itemNameEn}</div>
-          </div>
-          <button type="button" className="tap tap-secondary" onClick={() => setBatch(null)}>
+          <div className="value-lg">{arabic ? batch.itemName : batch.itemNameEn}</div>
+          <button type="button" className="tap tap-secondary tap-small" onClick={() => setBatch(null)}>
             {t('dispatch.changeBatch')}
           </button>
         </div>
-        <div className="row-between muted">
+        <div className="meta-line muted">
           <span>
-            {t('dispatch.chamber')}: {arabic ? batch.chamberName : batch.chamberNameEn}
+            {t('dispatch.chamber')} {arabic ? batch.chamberName : batch.chamberNameEn}
           </span>
           <span>
             {t('dispatch.produced')} {formatDate(batch.productionDate)}
           </span>
-        </div>
-        <div className="row-between muted">
           <span>
             {t('dispatch.expires')} {formatDate(batch.expiryDate)}
           </span>
@@ -237,31 +296,63 @@ function DispatchScreen({
       </div>
 
       <div className="card">
-        <div className="label">{t('dispatch.cartons')}</div>
-        <div className="stepper">
-          <button
-            type="button"
-            className="tap tap-stepper"
-            aria-label={t('dispatch.less')}
-            onClick={() => setQty((q) => Math.max(0, q - STEP))}
-          >
-            −
-          </button>
-          <output className="qty" aria-live="polite">
-            {qty}
-          </output>
-          <button
-            type="button"
-            className="tap tap-stepper"
-            aria-label={t('dispatch.more')}
-            onClick={() => setQty((q) => Math.min(batch.availableQty, q + STEP))}
-          >
-            +
-          </button>
+        <div className="row-between">
+          <span className="label">{t('dispatch.cartons')}</span>
+          <span className={needsApproval ? 'pill pill-queued' : 'pill pill-ok'}>
+            {needsApproval ? t('dispatch.approval') : t('dispatch.auto')}
+          </span>
         </div>
-        <div className={needsApproval ? 'pill pill-queued' : 'pill pill-ok'}>
-          {needsApproval ? t('dispatch.approval') : t('dispatch.auto')}
+        <div className="qty-row">
+          <div className="stepper">
+            <button
+              type="button"
+              className="tap tap-stepper"
+              aria-label={t('dispatch.less')}
+              onClick={() => setQuantity(qty - STEP)}
+            >
+              −
+            </button>
+            <output className="qty" aria-live="polite">
+              {qty === 0 ? '0' : formatQty(qty)}
+            </output>
+            <button
+              type="button"
+              className="tap tap-stepper"
+              aria-label={t('dispatch.more')}
+              onClick={() => setQuantity(qty + STEP)}
+            >
+              +
+            </button>
+          </div>
+          <div className="qty-side">
+            <label className="qty-field">
+              <span className="label">{t('dispatch.decimal')}</span>
+              <input
+                className="tap tap-input qty-decimal"
+                type="text"
+                dir="ltr"
+                inputMode="decimal"
+                autoComplete="off"
+                value={qtyText}
+                placeholder="0"
+                aria-label={t('dispatch.decimal')}
+                onChange={(event) => setQtyText(sanitiseQtyInput(event.target.value))}
+              />
+            </label>
+            <div className="chips">
+              <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 1)}>
+                +1
+              </button>
+              <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 10)}>
+                +10
+              </button>
+              <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 0.5)}>
+                {t('dispatch.half')}
+              </button>
+            </div>
+          </div>
         </div>
+        {overBalance && <div className="pill pill-off">{t('dispatch.over')}</div>}
       </div>
 
       <label className="card">
@@ -506,7 +597,12 @@ export default function App() {
       </main>
 
       <nav className="tabbar">
-        {(['dispatch', 'outbox', 'approvals', 'queue', 'reports', 'audit', 'viewer'] as Tab[]).map((name) => (
+        {/*
+          Four tabs, because four fit a phone. The queue with bulk approve and
+          reject, the audit list and the viewer are the office's screens and live in
+          the admin area; a tab that is clipped at the edge is a tab nobody can tap.
+        */}
+        {(['dispatch', 'outbox', 'approvals', 'reports'] as Tab[]).map((name) => (
           <button key={name} type="button" className={tab === name ? 'tab tab-active' : 'tab'} onClick={() => setTab(name)}>
             {t(`nav.${name}`)}
             {name === 'outbox' && queued > 0 && <span className="tab-count">{queued}</span>}
