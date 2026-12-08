@@ -1591,6 +1591,11 @@ const arPermitLines = {
     lines_many: '{{count}} سطراً',
     lines_other: '{{count}} سطر',
   },
+  items: {
+    ledger: {
+      more: 'عرض المزيد من الحركات',
+    },
+  },
   admin: {
     queue: {
       lines: 'السطور',
@@ -1615,6 +1620,11 @@ const enPermitLines = {
   approvals: {
     lines_one: '{{count}} line',
     lines_other: '{{count}} lines',
+  },
+  items: {
+    ledger: {
+      more: 'Show more movements',
+    },
   },
   admin: {
     queue: {
