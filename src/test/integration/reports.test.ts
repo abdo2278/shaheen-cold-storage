@@ -17,8 +17,14 @@ let warehouseId: string
 let storekeeperId: string
 let batchId: string
 
+/**
+ * The server stamps an approved movement with its own local date, not the date
+ * on the phone. A window built from the UTC date is therefore a day behind the
+ * data whenever the approval happens after local midnight, so this asks for the
+ * local date the server will actually write.
+ */
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return new Date().toLocaleDateString('en-CA')
 }
 
 async function dispatch(qty: number, permitNo: string) {
