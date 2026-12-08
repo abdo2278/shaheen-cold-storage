@@ -3,7 +3,13 @@
  */
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
-import { dispatchBodySchema, permitDecisionBodySchema, permitRejectBodySchema } from './schema.js'
+import {
+  bulkApprovePermitsBodySchema,
+  bulkRejectPermitsBodySchema,
+  dispatchBodySchema,
+  permitDecisionBodySchema,
+  permitRejectBodySchema,
+} from './schema.js'
 import { addPermitLineBodySchema, createPermitBodySchema, listPermitsQuerySchema } from './schema.js'
 import * as service from './service.js'
 
@@ -69,4 +75,16 @@ export async function dispatch(request: FastifyRequest, reply: FastifyReply) {
 
 export async function queue(_request: FastifyRequest, reply: FastifyReply) {
   return reply.status(200).send(await service.queue())
+}
+
+/** Several permits approved at once: each one a whole document, its own audit row. */
+export async function bulkApprove(request: FastifyRequest, reply: FastifyReply) {
+  const body = parse(bulkApprovePermitsBodySchema, request.body)
+  return reply.status(200).send(await service.bulkDecide(request.auth!, body.ids, 'approve', body.note ?? null, null))
+}
+
+/** Several permits rejected at once, same rule: one decision per permit. */
+export async function bulkReject(request: FastifyRequest, reply: FastifyReply) {
+  const body = parse(bulkRejectPermitsBodySchema, request.body)
+  return reply.status(200).send(await service.bulkDecide(request.auth!, body.ids, 'reject', null, body.reason))
 }
