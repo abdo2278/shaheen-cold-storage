@@ -327,6 +327,10 @@ export const me = () =>
           'settings.read',
           'settings.manage',
           'masterdata.manage',
+          'movement.create',
+          'adjustment.post',
+          'movement.reverse',
+          'count.post',
         ],
       })
     : call<Me>('/auth/me')
@@ -956,3 +960,180 @@ export const updateChamber = (id: string, patch: { nameAr?: string; nameEn?: str
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(patch),
       })
+
+/**
+ * الحركات اليدوية: the ledger, and the four entries an admin makes by hand.
+ *
+ * Every one of these posts one movement through the same server path the
+ * workbook import uses, so the balance, the conflict check and the audit trail
+ * are the ones already tested.
+ */
+export type MovementType = 'inflow' | 'outflow' | 'return' | 'adjustment' | 'reversal'
+
+export interface MovementRow {
+  id: string
+  batchId: string
+  type: MovementType
+  qty: number
+  qtyDelta: number
+  movementDate: string
+  permitNo: string | null
+  receiverName: string | null
+  reason: string | null
+  reversesMovementId: string | null
+  storekeeperUsername: string
+  receivedAt: string
+}
+
+export interface ItemOption {
+  id: string
+  code: string
+  nameAr: string
+  categoryNameAr: string
+}
+
+const MOCK_MOVEMENTS: MovementRow[] = [
+  {
+    id: 'mv-1',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000001',
+    type: 'outflow',
+    qty: 30,
+    qtyDelta: -30,
+    movementDate: '2026-12-07',
+    permitNo: '1043',
+    receiverName: 'مستلم تجريبي',
+    reason: null,
+    reversesMovementId: null,
+    storekeeperUsername: 'storekeeper',
+    receivedAt: '2026-12-07T09:12:00Z',
+  },
+  {
+    id: 'mv-2',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000001',
+    type: 'inflow',
+    qty: 120,
+    qtyDelta: 120,
+    movementDate: '2026-12-05',
+    permitNo: null,
+    receiverName: null,
+    reason: null,
+    reversesMovementId: null,
+    storekeeperUsername: 'admin',
+    receivedAt: '2026-12-05T08:02:00Z',
+  },
+  {
+    id: 'mv-3',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000002',
+    type: 'adjustment',
+    qty: 0,
+    qtyDelta: -4,
+    movementDate: '2026-12-03',
+    permitNo: null,
+    receiverName: null,
+    reason: 'كسر أثناء النقل',
+    reversesMovementId: null,
+    storekeeperUsername: 'admin',
+    receivedAt: '2026-12-03T11:40:00Z',
+  },
+  {
+    id: 'mv-4',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000002',
+    type: 'return',
+    qty: 6,
+    qtyDelta: 6,
+    movementDate: '2026-12-01',
+    permitNo: null,
+    receiverName: null,
+    reason: 'مرتجع من العميل',
+    reversesMovementId: null,
+    storekeeperUsername: 'storekeeper',
+    receivedAt: '2026-12-01T14:20:00Z',
+  },
+]
+
+const MOCK_ITEMS: ItemOption[] = [
+  { id: 'it-1', code: 'CHK-01', nameAr: 'دجاج مجمد', categoryNameAr: 'دواجن' },
+  { id: 'it-2', code: 'BEEF-02', nameAr: 'لحم بقري', categoryNameAr: 'لحوم' },
+]
+
+export const fetchMovements = (limit = 50) =>
+  isMock()
+    ? Promise.resolve(MOCK_MOVEMENTS.slice(0, limit))
+    : call<{ data: MovementRow[] }>(`/movements?limit=${limit}`).then((body) => body.data)
+
+export const fetchItemOptions = () =>
+  isMock()
+    ? Promise.resolve(MOCK_ITEMS)
+    : call<{ data?: Array<Record<string, unknown>> }>('/items?limit=200').then((body) =>
+        (body.data ?? []).map((row) => ({
+          id: String(row.id ?? ''),
+          code: String(row.code ?? ''),
+          nameAr: String(row.nameAr ?? ''),
+          categoryNameAr: String(row.categoryNameAr ?? ''),
+        })),
+      )
+
+export const postReturn = (body: { batchId: string; qty: number; movementDate: string; note?: string }) =>
+  isMock()
+    ? Promise.resolve({})
+    : call<unknown>('/movements/return', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+
+export const postAdjustment = (body: { batchId: string; qtyDelta: number; reason: string; movementDate: string }) =>
+  isMock()
+    ? Promise.resolve({})
+    : call<unknown>('/movements/adjustment', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+
+export const reverseMovement = (id: string, reason: string) =>
+  isMock()
+    ? Promise.resolve({})
+    : call<unknown>(`/movements/${id}/reverse`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      })
+
+export const postOpeningInventory = (body: {
+  warehouseId: string
+  countDate: string
+  countedBy: string
+  note?: string
+  lines: Array<{ itemId: string; productionDate: string; countedCartons: number }>
+}) =>
+  isMock()
+    ? Promise.resolve({})
+    : call<unknown>('/opening-inventory', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+
+/**
+ * The batches of one item inside one chamber, for the adjustment form the
+ * chamber detail opens. An item row there is a total across batches, so the
+ * form has to name the batch it is correcting.
+ */
+export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
+  isMock()
+    ? Promise.resolve(MOCK_BATCHES.filter(() => true))
+    : call<{ data?: Array<Record<string, unknown>> }>(
+        `/batches?hasStock=true&itemId=${itemId}&warehouseId=${warehouseId}`,
+      ).then((body) =>
+        (body.data ?? []).map((row) => ({
+          batchId: String(row.id ?? ''),
+          itemName: String(row.itemNameAr ?? ''),
+          itemNameEn: String(row.itemNameEn ?? row.itemNameAr ?? ''),
+          chamberName: String(row.warehouseCode ?? ''),
+          chamberNameEn: String(row.warehouseCode ?? ''),
+          productionDate: String(row.productionDate ?? ''),
+          expiryDate: String(row.expiryDate ?? ''),
+          availableQty: Number(row.qtyOnHand ?? 0),
+        })),
+      )
