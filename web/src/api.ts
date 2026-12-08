@@ -124,8 +124,8 @@ export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
   if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
   if (isMock()) {
     return [
-      { id: 'sub-1', batchCode: 'B-2411', qty: 60, requestedBy: 'أمين المخزن', permitNo: 'P-88421', createdAt: '2026-12-08T12:40:00Z' },
-      { id: 'sub-2', batchCode: 'B-2408', qty: 120, requestedBy: 'أمين المخزن', permitNo: 'P-88422', createdAt: '2026-12-08T13:05:00Z' },
+      { id: 'sub-1', batchCode: 'B-2411', qty: 60, requestedBy: 'store1', permitNo: 'P-88421', createdAt: '2026-12-08T12:40:00Z' },
+      { id: 'sub-2', batchCode: 'B-2408', qty: 120, requestedBy: 'store1', permitNo: 'P-88422', createdAt: '2026-12-08T13:05:00Z' },
     ]
   }
   const response = await fetch(`${API}/submissions?status=pending`, { credentials: 'include' })
