@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createOutbox, openIdbStore, type OutboxItem } from './outbox'
+import { createOutbox, newClientUuid, openIdbStore, type OutboxItem } from './outbox'
 import {
   decide,
   fetchBatches,
@@ -295,6 +295,18 @@ type StockItem = {
   chambers: number
 }
 
+/**
+ * One line of the dispatch being written: a batch, and how much of it leaves.
+ * A dispatch that takes the same item from two chambers is two lines on one
+ * permit, and one decision.
+ */
+type DraftLine = {
+  batchId: string
+  chamberName: string
+  chamberNameEn: string
+  qty: number
+}
+
 type StockChamber = {
   warehouseId: string
   warehouseCode: string
@@ -334,6 +346,7 @@ function DispatchScreen({
   const [chamberBatches, setChamberBatches] = useState<BatchView[]>([])
   const [qtyText, setQtyText] = useState('')
   const qty = parseQty(qtyText)
+  const [lines, setLines] = useState<DraftLine[]>([])
   const [permit, setPermit] = useState('')
   // Destination and receiver default to the usual ones so the fast path stays at
   // five taps; both stay changeable for the trip that is not usual. The lists are
@@ -462,33 +475,61 @@ function DispatchScreen({
   }, [saved, holdSent])
 
   const available = batch?.availableQty ?? 0
-  const overBatch = batch !== null && qty > available
+  // A batch already on a line has that much spoken for, so the next line against
+  // it starts from what is left.
+  const alreadyOnBatch =
+    batch === null ? 0 : lines.filter((line) => line.batchId === batch.batchId).reduce((sum, line) => sum + line.qty, 0)
+  const batchRoom = Math.max(available - alreadyOnBatch, 0)
+  const overBatch = batch !== null && qty > batchRoom
   const overChamber = chamber !== null && qty > chamber.qty
   const overBalance = overBatch || overChamber
-  const needsApproval = qty > cartonThreshold
-  const canSubmit = qty > 0 && permit.trim().length >= 3 && !overBalance
+  const lineTotal = lines.reduce((sum, line) => sum + line.qty, 0)
+  const dispatchTotal = lineTotal + (batch === null ? 0 : qty)
+  // The threshold is on what leaves the warehouse, so it reads the permit's total,
+  // not the line in front of him.
+  const needsApproval = dispatchTotal > cartonThreshold
+  const canAddLine = batch !== null && qty > 0 && !overBalance
+  const canSubmit = (lines.length > 0 || (batch !== null && qty > 0)) && permit.trim().length >= 3 && !overBalance
 
   // The stepper and the chips write into the same field, so there is one quantity
   // on the screen and no second place for it to disagree with itself.
   function setQuantity(next: number) {
-    const ceiling = chamber === null ? available : Math.min(available, chamber.qty)
+    const ceiling = chamber === null ? batchRoom : Math.min(batchRoom, chamber.qty)
     const clamped = Math.min(Math.max(next, 0), ceiling)
     setQtyText(clamped === 0 ? '' : formatQty(clamped))
   }
 
+  function addLine() {
+    if (batch === null || !canAddLine) return
+    setLines((current) => [
+      ...current,
+      { batchId: batch.batchId, chamberName: batch.chamberName, chamberNameEn: batch.chamberNameEn, qty },
+    ])
+    setQtyText('')
+  }
+
+  function removeLine(index: number) {
+    setLines((current) => current.filter((_, position) => position !== index))
+  }
+
   async function submit() {
-    if (!batch || !canSubmit) return
+    if (!canSubmit) return
+    const all = [...lines]
+    if (batch !== null && qty > 0) {
+      all.push({ batchId: batch.batchId, chamberName: batch.chamberName, chamberNameEn: batch.chamberNameEn, qty })
+    }
+    if (all.length === 0) return
     await onQueued({
-      batchId: batch.batchId,
-      qty,
       permitNo: permit.trim(),
       destination,
       receiver,
-      // The snapshot is what lets the server detect a stale dispatch instead of
-      // silently posting a movement against a balance that moved (section 4.6).
-      snapshotQty: batch.availableQty,
+      lines: all.map((line) => ({ batchId: line.batchId, qty: line.qty })),
+      // The phone makes the id: a resend after a dropped answer returns the first
+      // permit instead of writing the same movements twice.
+      clientUuid: newClientUuid(),
     })
     setSaved(online ? 'sent' : 'queued')
+    setLines([])
     setQtyText('')
     setPermit('')
     if (online) await onFlush()
@@ -499,6 +540,7 @@ function DispatchScreen({
     setChamberId(null)
     setBatch(null)
     setQtyText('')
+    setLines([])
   }
 
   function backToChambers() {
@@ -700,6 +742,31 @@ function DispatchScreen({
         )}
       </div>
 
+      {lines.length > 0 && (
+        <div className="card">
+          <div className="row-between">
+            <span className="label">{t('dispatch.lines')}</span>
+            <span className="value-lg">{formatQty(lineTotal)}</span>
+          </div>
+          <ul className="lines-list">
+            {lines.map((line, index) => (
+              <li key={`${line.batchId}-${index}`}>
+                <span>
+                  {t('dispatch.line', {
+                    chamber: arabic ? line.chamberName : line.chamberNameEn,
+                    qty: formatQty(line.qty),
+                  })}
+                </span>
+                <button type="button" className="tap tap-secondary tap-small" onClick={() => removeLine(index)}>
+                  {t('dispatch.remove')}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="muted">{t('dispatch.lineHint')}</p>
+        </div>
+      )}
+
       <div className="card">
         <div className="row-between">
           <span className="label">{t('dispatch.cartons')}</span>
@@ -762,6 +829,19 @@ function DispatchScreen({
           </div>
         </div>
       </div>
+
+      <button type="button" className="tap tap-secondary" disabled={!canAddLine} onClick={addLine}>
+        {t('dispatch.addLine')}
+      </button>
+
+      {lines.length > 0 && (
+        <div className="card">
+          <div className="row-between">
+            <span className="label">{t('dispatch.total')}</span>
+            <span className="value-lg">{formatQty(dispatchTotal)}</span>
+          </div>
+        </div>
+      )}
 
       <label className="card">
         <span className="label">{t('dispatch.destination')}</span>
@@ -923,8 +1003,8 @@ function ApprovalsScreen() {
     const timer = window.setTimeout(() => setDone(null), 2800)
     return () => window.clearTimeout(timer)
   }, [done])
-  async function act(id: string, action: 'approve' | 'reject') {
-    await decide(id, action)
+  async function act(kind: 'permit' | 'submission', id: string, action: 'approve' | 'reject') {
+    await decide(kind, id, action)
     setRows((current) => current.filter((row) => row.id !== id))
     setDone(action === 'approve' ? 'approvals.approved' : 'approvals.rejected')
   }
@@ -974,17 +1054,20 @@ function ApprovalsScreen() {
         {rows.map((row) => (
           <li key={row.id} className="card">
             <div className="row-between">
-              <span className="value-lg">{row.batchCode}</span>
+              <span className="value-lg" dir="ltr">
+                {row.kind === 'permit' ? row.permitNo : row.batchCode}
+              </span>
               <span className="value-lg">{row.qty}</span>
             </div>
             <div className="muted">
-              {row.permitNo} · {row.requestedBy} · {t('approvals.waiting', { hours: hoursSince(row.createdAt) })}
+              {row.kind === 'permit' ? `${t('approvals.lines', { count: row.lines })} · ` : ''}
+              {row.requestedBy} · {t('approvals.waiting', { hours: hoursSince(row.createdAt) })}
             </div>
             <div className="row-actions">
-              <button type="button" className="tap tap-primary" onClick={() => void act(row.id, 'approve')}>
+              <button type="button" className="tap tap-primary" onClick={() => void act(row.kind, row.id, 'approve')}>
                 {t('approvals.approve')}
               </button>
-              <button type="button" className="tap tap-danger" onClick={() => void act(row.id, 'reject')}>
+              <button type="button" className="tap tap-danger" onClick={() => void act(row.kind, row.id, 'reject')}>
                 {t('approvals.reject')}
               </button>
             </div>
@@ -1231,4 +1314,4 @@ export default function App() {
       </nav>
     </div>
   )
-}
+        }
