@@ -1130,6 +1130,8 @@ const arPermits = {
     lineAdded: 'أُضيف السطر.',
     created: 'أُنشئ الإذن {{no}} كمسودة.',
     withOthers: 'ومعه {{names}}',
+    alsoNamed: '(+ {{names}})',
+    open: 'عرض',
     locked: 'الإذن لم يبقَ مسودة، فلا تُضاف إليه سطور.',
   },
 }
@@ -1183,6 +1185,8 @@ const enPermits = {
     lineAdded: 'Line added.',
     created: 'Permit {{no}} created as a draft.',
     withOthers: 'with {{names}}',
+    alsoNamed: '(+ {{names}})',
+    open: 'Open',
     locked: 'The permit is no longer a draft, so it takes no new lines.',
   },
 }
