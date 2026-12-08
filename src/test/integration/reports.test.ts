@@ -217,3 +217,49 @@ describe('GET /reports/storekeeper/:id', () => {
     assert.equal(body.adjustments, 0)
   })
 })
+
+describe('GET /reports/expiry and /reports/reconciliation', () => {
+  test('the expiry report reads a past date and bands from settings', async () => {
+    await approveDispatch(30, '1')
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/expiry?asOf=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as { data: { qty: number; daysRemaining: number; band: string }[] }
+    assert.equal(body.data.length, 1)
+    assert.equal(body.data[0]!.qty, 70)
+    assert.ok(body.data[0]!.daysRemaining > 0)
+
+    const filtered = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/expiry?asOf=${today()}&band=red`,
+      headers: authHeader(adminToken),
+    })
+    assert.deepEqual((filtered.json() as { data: unknown[] }).data, [])
+  })
+
+  test('the daily reconciliation adds up: opening + inflow - outflow + adjustment + reversal = closing', async () => {
+    await approveDispatch(30, '1')
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/reconciliation?date=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as {
+      rows: { opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }[]
+      totals: { opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }
+    }
+    assert.equal(body.rows.length, 1)
+    const row = body.rows[0]!
+    assert.equal(row.inflow, 100)
+    assert.equal(row.outflow, 30)
+    assert.equal(row.closing, 70)
+    assert.equal(row.opening + row.inflow - row.outflow + row.adjustment + row.reversal, row.closing)
+    assert.equal(body.totals.closing, 70)
+  })
+})
