@@ -16,8 +16,10 @@ import { useTranslation } from 'react-i18next'
 import { createOutbox, openIdbStore, type OutboxItem } from './outbox'
 import { decide, fetchBatches, fetchPendingApprovals, sendSubmission, type BatchView, type PendingApproval } from './api'
 import { demoConflict, demoOutbox } from './demo'
+import { AdminAudit, AdminQueue, AdminReports } from './Admin'
+import { Viewer } from './Viewer'
 
-type Tab = 'dispatch' | 'outbox' | 'approvals'
+type Tab = 'dispatch' | 'outbox' | 'approvals' | 'queue' | 'reports' | 'audit' | 'viewer'
 
 /**
  * A date as DD-MM-YYYY, built from the ISO string rather than left to the bidi
@@ -426,7 +428,8 @@ export default function App() {
   // ?tab= lets a screenshot (or a bookmark the office keeps) open on one screen.
   const [tab, setTab] = useState<Tab>(() => {
     const asked = new URLSearchParams(window.location.search).get('tab')
-    return asked === 'outbox' || asked === 'approvals' ? asked : 'dispatch'
+    const known: Tab[] = ['dispatch', 'outbox', 'approvals', 'queue', 'reports', 'audit', 'viewer']
+    return known.includes(asked as Tab) ? (asked as Tab) : 'dispatch'
   })
 
   // The conflict screen replaces the tabs until the storekeeper has decided, so a
@@ -474,13 +477,21 @@ export default function App() {
             onFlush={outbox.flush}
             onDrop={outbox.drop}
           />
-        ) : (
+        ) : tab === 'approvals' ? (
           <ApprovalsScreen />
+        ) : tab === 'queue' ? (
+          <AdminQueue />
+        ) : tab === 'reports' ? (
+          <AdminReports />
+        ) : tab === 'audit' ? (
+          <AdminAudit />
+        ) : (
+          <Viewer />
         )}
       </main>
 
       <nav className="tabbar">
-        {(['dispatch', 'outbox', 'approvals'] as Tab[]).map((name) => (
+        {(['dispatch', 'outbox', 'approvals', 'queue', 'reports', 'audit', 'viewer'] as Tab[]).map((name) => (
           <button key={name} type="button" className={tab === name ? 'tab tab-active' : 'tab'} onClick={() => setTab(name)}>
             {t(`nav.${name}`)}
             {name === 'outbox' && queued > 0 && <span className="tab-count">{queued}</span>}
