@@ -147,3 +147,213 @@ export async function decide(id: string, action: 'approve' | 'reject', reason?: 
   })
   if (!response.ok) throw new Error(`${action} failed: ${response.status}`)
 }
+
+/**
+ * Phase 4: the admin's queue, the reports and the audit list (plan sections
+ * 7.13, 7.17 and 7.21), plus the read-only numbers the viewer role sees.
+ *
+ * Every one of these is a plain GET or POST with the session cookie. A 403
+ * comes back as `forbidden` so a screen can say "this is not for your role"
+ * instead of showing an empty table.
+ */
+export interface QueueRow {
+  id: string
+  batchId: string
+  warehouseCode: string
+  itemCode: string
+  itemNameAr: string
+  productionDate?: string
+  expiryDate?: string
+  qtyRequested: number
+  availableQty: number
+  permitNo: string
+  receiverName: string | null
+  storekeeperUsername: string
+  receivedAt: string
+  conflictDetail: { code?: string } | null
+}
+
+export interface BulkFailure {
+  id: string
+  code: string
+  message: string
+  available?: number
+  requested?: number
+}
+
+export interface BulkApproveResult {
+  bulkActionId: string
+  approved: number
+  failed: BulkFailure[]
+  totalQty: number
+  auditEntries: number
+}
+
+export interface AgingBucket {
+  warehouse: string | null
+  storekeeper: string | null
+  count: number
+  oldestHours: number
+}
+
+export interface Kpis {
+  from: string
+  to: string
+  turnover: number | null
+  avgAgeDays: number | null
+  expiredValueCartons: number
+  dispatchPerDay: number
+}
+
+export interface PermitGaps {
+  warehouseId: string
+  year: number
+  sequenceStart: number | null
+  sequenceEnd: number | null
+  used: number
+  missing: number[]
+}
+
+export interface AuditRow {
+  id: string
+  occurredAt: string
+  actorName: string | null
+  roleAtTime: string
+  action: string
+  entity: string
+  entityId: string | null
+}
+
+export class Forbidden extends Error {}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API}${path}`, { credentials: 'include', ...init })
+  if (response.status === 403) throw new Forbidden('forbidden')
+  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
+  return (await response.json()) as T
+}
+
+export const fetchQueue = () =>
+  isMock()
+    ? Promise.resolve(mockQueue())
+    : call<{ data: QueueRow[] }>('/submissions/pending').then((body) => body.data)
+
+export const fetchAging = (hours = 24) =>
+  isMock()
+    ? Promise.resolve([
+        { warehouse: 'CH-3', storekeeper: null, count: 1, oldestHours: 30 },
+        { warehouse: 'CH-5', storekeeper: null, count: 1, oldestHours: 51 },
+      ] as AgingBucket[])
+    : call<{ buckets: AgingBucket[] }>(`/submissions/aging?olderThanHours=${hours}`).then((body) => body.buckets)
+
+export const bulkApprove = (ids: string[], note?: string) =>
+  isMock()
+    ? Promise.resolve({
+        bulkActionId: 'mock-bulk',
+        approved: ids.length,
+        failed: [],
+        totalQty: ids.length * 30,
+        auditEntries: ids.length + 1,
+      } as BulkApproveResult)
+    : call<BulkApproveResult>('/submissions/bulk-approve', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ids, ...(note ? { note } : {}) }),
+  })
+
+export const bulkReject = (ids: string[], reason: string) =>
+  call<{ rejected: number; failed: BulkFailure[] }>('/submissions/bulk-reject', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ids, reason }),
+  })
+
+export const fetchKpis = (from: string, to: string) =>
+  isMock()
+    ? Promise.resolve({ from, to, turnover: 0.43, avgAgeDays: 41.2, expiredValueCartons: 0, dispatchPerDay: 3.1 } as Kpis)
+    : call<Kpis>(`/dashboards/kpis?from=${from}&to=${to}`)
+
+export const fetchPermitGaps = (warehouseId: string, year: number) =>
+  call<PermitGaps>(`/reports/permit-gaps?warehouseId=${warehouseId}&year=${year}`)
+
+export const fetchAudit = (params: { from?: string; to?: string; limit?: number }) => {
+  const search = new URLSearchParams()
+  if (params.from) search.set('from', params.from)
+  if (params.to) search.set('to', params.to)
+  search.set('limit', String(params.limit ?? 50))
+  return call<{ data: AuditRow[]; page: { total: number } }>(`/audit?${search.toString()}`)
+}
+
+export interface SummaryRow {
+  warehouseCode: string
+  itemCode: string
+  band: string
+  cartons: number
+  batches: number
+}
+
+export const fetchSummary = () =>
+  isMock()
+    ? Promise.resolve([
+        { warehouseCode: 'CH-3', itemCode: 'CHK-01', band: 'green', cartons: 210, batches: 2 },
+        { warehouseCode: 'CH-5', itemCode: 'BEEF-02', band: 'yellow', cartons: 90, batches: 1 },
+      ] as SummaryRow[])
+    : call<SummaryRow[]>('/inventory/summary')
+
+/**
+ * Mock fixtures for the Phase 4 screens, so the queue and the reports can be
+ * opened and looked at without a database (`?mock=1`). They are never used when
+ * the real API answers, and they are shaped exactly like the real responses.
+ */
+const MOCK_QUEUE: QueueRow[] = [
+  {
+    id: '9f1c1c7e-0000-4000-8000-000000000101',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000001',
+    warehouseCode: 'CH-3',
+    itemCode: 'CHK-01',
+    itemNameAr: 'دجاج مجمد',
+    productionDate: '2026-11-01',
+    expiryDate: '2027-03-14',
+    qtyRequested: 40,
+    availableQty: 240,
+    permitNo: '1042',
+    receiverName: 'Ahmed',
+    storekeeperUsername: 'store1',
+    receivedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    conflictDetail: null,
+  },
+  {
+    id: '9f1c1c7e-0000-4000-8000-000000000102',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000002',
+    warehouseCode: 'CH-3',
+    itemCode: 'CHK-01',
+    itemNameAr: 'دجاج مجمد',
+    productionDate: '2026-09-12',
+    expiryDate: '2027-01-20',
+    qtyRequested: 30,
+    availableQty: 12,
+    permitNo: '1043',
+    receiverName: 'Mostafa',
+    storekeeperUsername: 'store1',
+    receivedAt: new Date(Date.now() - 30 * 3_600_000).toISOString(),
+    conflictDetail: { code: 'INSUFFICIENT_STOCK' },
+  },
+  {
+    id: '9f1c1c7e-0000-4000-8000-000000000103',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000003',
+    warehouseCode: 'CH-5',
+    itemCode: 'BEEF-02',
+    itemNameAr: 'لحم بقري',
+    productionDate: '2026-10-04',
+    expiryDate: '2027-04-04',
+    qtyRequested: 26,
+    availableQty: 90,
+    permitNo: '2201',
+    receiverName: 'Sara',
+    storekeeperUsername: 'store2',
+    receivedAt: new Date(Date.now() - 51 * 3_600_000).toISOString(),
+    conflictDetail: null,
+  },
+]
+
+const mockQueue = () => MOCK_QUEUE
