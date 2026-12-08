@@ -1,0 +1,574 @@
+/**
+ * الحركات اليدوية: the four things an admin records by hand.
+ *
+ * The ledger already exists and is tested on the server; this screen is the way
+ * to it without a workbook. One action at a time, the form on the side and the
+ * recent movements beside it, because every one of these actions answers the
+ * question "did it land?" and the answer is the row at the top of the list.
+ *
+ * A reversal does not delete anything: it records the opposite movement and
+ * points at the one it answers, so the history stays true.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  fetchBatches,
+  fetchChamberRows,
+  fetchItemOptions,
+  fetchMovements,
+  postAdjustment,
+  postOpeningInventory,
+  postReturn,
+  reverseMovement,
+  type BatchView,
+  type ChamberRow,
+  type ItemOption,
+  type MovementRow,
+} from './api'
+import { EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+
+type Action = 'opening' | 'return' | 'adjustment' | 'reverse'
+
+export interface MovementsProps {
+  canCreate: boolean
+  canAdjust: boolean
+  canReverse: boolean
+  canCount: boolean
+  /** Pre-filled when the action starts from a chamber's own item row. */
+  preset?: { itemId?: string; itemName?: string } | null
+}
+
+/** Today in the local calendar, which is the date a paper permit carries. */
+function today(): string {
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+function num(value: string | number | undefined | null): string {
+  const parsed = Number(value ?? 0)
+  return Number.isFinite(parsed) ? String(Number(parsed.toFixed(3))) : '0'
+}
+
+const TYPE_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {
+  inflow: 'ok',
+  outflow: 'neutral',
+  return: 'ok',
+  adjustment: 'warn',
+  reversal: 'bad',
+}
+
+export function Movements({ canCreate, canAdjust, canReverse, canCount, preset }: MovementsProps) {
+  const { t } = useTranslation()
+
+  const ledger = useAsync(useCallback(() => fetchMovements(50), []))
+  const batches = useAsync(useCallback(() => fetchBatches(), []))
+  const chambers = useAsync(useCallback(() => fetchChamberRows(), []))
+  const items = useAsync(useCallback(() => fetchItemOptions(), []))
+
+  const actions = useMemo(() => {
+    const list: Action[] = []
+    if (canCount) list.push('opening')
+    if (canCreate) list.push('return')
+    if (canAdjust) list.push('adjustment')
+    if (canReverse) list.push('reverse')
+    return list
+  }, [canCount, canCreate, canAdjust, canReverse])
+
+  const [action, setAction] = useState<Action>(actions[0] ?? 'return')
+  const [problem, setProblem] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  // Opening balance
+  const [openingChamber, setOpeningChamber] = useState('')
+  const [openingItem, setOpeningItem] = useState(preset?.itemId ?? '')
+  const [openingProduction, setOpeningProduction] = useState(today())
+  const [openingCartons, setOpeningCartons] = useState('')
+  const [openingBy, setOpeningBy] = useState('')
+  const [openingNote, setOpeningNote] = useState('')
+
+  // Return
+  const [returnBatch, setReturnBatch] = useState('')
+  const [returnQty, setReturnQty] = useState('')
+  const [returnDate, setReturnDate] = useState(today())
+  const [returnNote, setReturnNote] = useState('')
+
+  // Adjustment
+  const [adjustBatch, setAdjustBatch] = useState('')
+  const [adjustDelta, setAdjustDelta] = useState('')
+  const [adjustReason, setAdjustReason] = useState('')
+  const [adjustDate, setAdjustDate] = useState(today())
+
+  // Reversal
+  const [reverseTarget, setReverseTarget] = useState<MovementRow | null>(null)
+  const [reverseReason, setReverseReason] = useState('')
+
+  useEffect(() => {
+    if (!actions.includes(action) && actions.length > 0) setAction(actions[0]!)
+  }, [actions, action])
+
+  const batchById = useMemo(() => {
+    const map = new Map<string, BatchView>()
+    for (const batch of batches.data ?? []) map.set(batch.batchId, batch)
+    return map
+  }, [batches.data])
+
+  const chamberOptions: ChamberRow[] = chambers.data ?? []
+  const itemOptions: ItemOption[] = items.data ?? []
+  const batchOptions = (batches.data ?? []).filter((batch) => Number(batch.availableQty) > 0)
+
+  function reset() {
+    setProblem(null)
+    setDone(null)
+  }
+
+  async function submitOpening() {
+    reset()
+    if (openingChamber === '' || openingItem === '' || openingCartons === '' || openingBy.trim() === '') {
+      setProblem(t('manual.missing'))
+      return
+    }
+    setBusy(true)
+    try {
+      await postOpeningInventory({
+        warehouseId: openingChamber,
+        countDate: today(),
+        countedBy: openingBy.trim(),
+        note: openingNote.trim() === '' ? undefined : openingNote.trim(),
+        lines: [
+          {
+            itemId: openingItem,
+            productionDate: openingProduction,
+            countedCartons: Number(openingCartons),
+          },
+        ],
+      })
+      setDone(t('manual.done'))
+      setOpeningCartons('')
+      setOpeningNote('')
+      ledger.reload()
+      batches.reload()
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitReturn() {
+    reset()
+    if (returnBatch === '' || returnQty === '') {
+      setProblem(t('manual.missing'))
+      return
+    }
+    setBusy(true)
+    try {
+      await postReturn({
+        batchId: returnBatch,
+        qty: Number(returnQty),
+        movementDate: returnDate,
+        note: returnNote.trim() === '' ? undefined : returnNote.trim(),
+      })
+      setDone(t('manual.done'))
+      setReturnQty('')
+      setReturnNote('')
+      ledger.reload()
+      batches.reload()
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitAdjustment() {
+    reset()
+    if (adjustBatch === '' || adjustDelta === '' || adjustReason.trim().length < 3) {
+      setProblem(t('manual.missing'))
+      return
+    }
+    setBusy(true)
+    try {
+      await postAdjustment({
+        batchId: adjustBatch,
+        qtyDelta: Number(adjustDelta),
+        reason: adjustReason.trim(),
+        movementDate: adjustDate,
+      })
+      setDone(t('manual.done'))
+      setAdjustDelta('')
+      setAdjustReason('')
+      ledger.reload()
+      batches.reload()
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitReverse() {
+    reset()
+    if (reverseTarget === null) {
+      setProblem(t('manual.reverseForm.pick'))
+      return
+    }
+    if (reverseReason.trim().length < 3) {
+      setProblem(t('manual.missing'))
+      return
+    }
+    setBusy(true)
+    try {
+      await reverseMovement(reverseTarget.id, reverseReason.trim())
+      setDone(t('manual.done'))
+      setReverseReason('')
+      setReverseTarget(null)
+      ledger.reload()
+      batches.reload()
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (ledger.forbidden) return <ForbiddenNotice />
+  if (actions.length === 0) return <ForbiddenNotice />
+
+  const rows = ledger.data ?? []
+
+  return (
+    <div className="page">
+      <PageHeader title={t('manual.title')} sub={t('manual.sub')} />
+
+      <div className="seg" role="tablist" aria-label={t('manual.title')}>
+        {actions.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={action === name}
+            className={action === name ? 'seg-btn seg-btn-active' : 'seg-btn'}
+            onClick={() => {
+              setAction(name)
+              reset()
+            }}
+          >
+            {t(`manual.action.${name}`)}
+          </button>
+        ))}
+      </div>
+
+      <div className="split split-chambers">
+        <section className="panel">
+          <div className="panel-head">
+            <h3>{t('manual.ledger')}</h3>
+          </div>
+          {ledger.loading ? (
+            <div className="panel-body">
+              <Skeleton rows={5} />
+            </div>
+          ) : ledger.error ? (
+            <div className="panel-body">
+              <ErrorState title={t('manual.error')} body={ledger.error} onRetry={ledger.reload} />
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="panel-body">
+              <EmptyState title={t('manual.ledgerEmpty')} />
+            </div>
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('manual.col.date')}</th>
+                    <th>{t('manual.col.type')}</th>
+                    <th>{t('manual.col.item')}</th>
+                    <th className="num">{t('manual.col.cartons')}</th>
+                    <th>{t('manual.col.permit')}</th>
+                    <th>{t('manual.col.reason')}</th>
+                    {canReverse && <th />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const batch = batchById.get(row.batchId)
+                    const amount = row.type === 'adjustment' ? row.qtyDelta : row.qty
+                    return (
+                      <tr key={row.id} style={{ cursor: 'default' }}>
+                        <td dir="ltr">{formatDate(row.movementDate)}</td>
+                        <td>
+                          <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>
+                            {t(`manual.type.${row.type}`)}
+                          </Pill>
+                        </td>
+                        <td>
+                          <div>{batch?.itemName ?? '—'}</div>
+                          <div className="inline-note" dir="ltr">
+                            {batch?.chamberName ?? ''}
+                          </div>
+                        </td>
+                        <td className="num">{num(amount)}</td>
+                        <td>{row.permitNo === null ? t('manual.noPermit') : t('chambers.permit', { no: row.permitNo })}</td>
+                        <td className="muted">{row.reason ?? '—'}</td>
+                        {canReverse && (
+                          <td>
+                            {row.type === 'reversal' ? (
+                              <span className="inline-note">—</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => {
+                                  setAction('reverse')
+                                  setReverseTarget(row)
+                                  setReverseReason('')
+                                  reset()
+                                }}
+                              >
+                                {t('manual.reverseAction')}
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <aside className="panel split-aside mv-form">
+          <div className="panel-head">
+            <h3>{t(`manual.action.${action}`)}</h3>
+          </div>
+          <div className="panel-body">
+            {action === 'opening' && (
+              <>
+                <p className="muted">{t('manual.opening.help')}</p>
+                <label className="field">
+                  <span>{t('manual.opening.chamber')}</span>
+                  <select value={openingChamber} onChange={(event) => setOpeningChamber(event.target.value)}>
+                    <option value="">—</option>
+                    {chamberOptions.map((chamber) => (
+                      <option key={chamber.id} value={chamber.id}>
+                        {chamber.code} · {chamber.nameAr}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{t('manual.opening.item')}</span>
+                  <select value={openingItem} onChange={(event) => setOpeningItem(event.target.value)}>
+                    <option value="">—</option>
+                    {itemOptions.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.nameAr} · {item.code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="field-row">
+                  <label className="field">
+                    <span>{t('manual.opening.production')}</span>
+                    <input
+                      type="date"
+                      dir="ltr"
+                      value={openingProduction}
+                      onChange={(event) => setOpeningProduction(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t('manual.opening.cartons')}</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.001"
+                      min="0"
+                      dir="ltr"
+                      value={openingCartons}
+                      onChange={(event) => setOpeningCartons(event.target.value)}
+                    />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>{t('manual.opening.countedBy')}</span>
+                  <input value={openingBy} onChange={(event) => setOpeningBy(event.target.value)} />
+                </label>
+                <label className="field">
+                  <span>{t('manual.opening.note')}</span>
+                  <input value={openingNote} onChange={(event) => setOpeningNote(event.target.value)} />
+                </label>
+                {problem && <p className="form-error">{problem}</p>}
+                {done && <p className="inline-note">{done}</p>}
+                <div className="row-actions">
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitOpening()}>
+                    {t('manual.opening.submit')}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {action === 'return' && (
+              <>
+                <p className="muted">{t('manual.returnForm.help')}</p>
+                {batchOptions.length === 0 ? (
+                  <div className="notice">{t('manual.needBatch')}</div>
+                ) : (
+                  <label className="field">
+                    <span>{t('manual.returnForm.batch')}</span>
+                    <select value={returnBatch} onChange={(event) => setReturnBatch(event.target.value)}>
+                      <option value="">—</option>
+                      {batchOptions.map((batch) => (
+                        <option key={batch.batchId} value={batch.batchId}>
+                          {batch.itemName} · {batch.chamberName} · {formatDate(batch.expiryDate)} · {num(batch.availableQty)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <div className="field-row">
+                  <label className="field">
+                    <span>{t('manual.returnForm.qty')}</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.001"
+                      min="0.001"
+                      dir="ltr"
+                      value={returnQty}
+                      onChange={(event) => setReturnQty(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t('manual.returnForm.date')}</span>
+                    <input
+                      type="date"
+                      dir="ltr"
+                      value={returnDate}
+                      onChange={(event) => setReturnDate(event.target.value)}
+                    />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>{t('manual.returnForm.note')}</span>
+                  <input value={returnNote} onChange={(event) => setReturnNote(event.target.value)} />
+                </label>
+                {problem && <p className="form-error">{problem}</p>}
+                {done && <p className="inline-note">{done}</p>}
+                <div className="row-actions">
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitReturn()}>
+                    {t('manual.returnForm.submit')}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {action === 'adjustment' && (
+              <>
+                <p className="muted">{t('manual.adjustmentForm.help')}</p>
+                {batchOptions.length === 0 ? (
+                  <div className="notice">{t('manual.needBatch')}</div>
+                ) : (
+                  <label className="field">
+                    <span>{t('manual.adjustmentForm.batch')}</span>
+                    <select value={adjustBatch} onChange={(event) => setAdjustBatch(event.target.value)}>
+                      <option value="">—</option>
+                      {batchOptions.map((batch) => (
+                        <option key={batch.batchId} value={batch.batchId}>
+                          {batch.itemName} · {batch.chamberName} · {formatDate(batch.expiryDate)} · {num(batch.availableQty)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <div className="field-row">
+                  <label className="field">
+                    <span>{t('manual.adjustmentForm.delta')}</span>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.001"
+                      dir="ltr"
+                      value={adjustDelta}
+                      onChange={(event) => setAdjustDelta(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t('manual.adjustmentForm.date')}</span>
+                    <input
+                      type="date"
+                      dir="ltr"
+                      value={adjustDate}
+                      onChange={(event) => setAdjustDate(event.target.value)}
+                    />
+                  </label>
+                </div>
+                <label className="field">
+                  <span>{t('manual.adjustmentForm.reason')}</span>
+                  <input value={adjustReason} onChange={(event) => setAdjustReason(event.target.value)} />
+                </label>
+                {problem && <p className="form-error">{problem}</p>}
+                {done && <p className="inline-note">{done}</p>}
+                <div className="row-actions">
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitAdjustment()}>
+                    {t('manual.adjustmentForm.submit')}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {action === 'reverse' && (
+              <>
+                <p className="muted">{t('manual.reverseForm.help')}</p>
+                {reverseTarget === null ? (
+                  <div className="notice">{t('manual.reverseForm.pick')}</div>
+                ) : (
+                  <>
+                    <dl className="kv">
+                      <div>
+                        <dt>{t('manual.col.date')}</dt>
+                        <dd dir="ltr">{formatDate(reverseTarget.movementDate)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('manual.col.type')}</dt>
+                        <dd>{t(`manual.type.${reverseTarget.type}`)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('manual.col.cartons')}</dt>
+                        <dd className="num">{num(reverseTarget.type === 'adjustment' ? reverseTarget.qtyDelta : reverseTarget.qty)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t('manual.col.item')}</dt>
+                        <dd>{batchById.get(reverseTarget.batchId)?.itemName ?? '—'}</dd>
+                      </div>
+                    </dl>
+                    <label className="field">
+                      <span>{t('manual.reverseForm.reason')}</span>
+                      <input value={reverseReason} onChange={(event) => setReverseReason(event.target.value)} />
+                    </label>
+                  </>
+                )}
+                {problem && <p className="form-error">{problem}</p>}
+                {done && <p className="inline-note">{done}</p>}
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy || reverseTarget === null}
+                    onClick={() => void submitReverse()}
+                  >
+                    {t('manual.reverseForm.submit')}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}
