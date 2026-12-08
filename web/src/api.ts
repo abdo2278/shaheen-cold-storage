@@ -1137,3 +1137,20 @@ export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
           availableQty: Number(row.qtyOnHand ?? 0),
         })),
       )
+
+/**
+ * The printable permit. The server renders it, stores it and records the job;
+ * this only carries the bytes to the tab, so a permit that fails to render says
+ * so instead of opening a blank page.
+ */
+export async function fetchPermitPdf(movementId: string): Promise<Blob> {
+  if (isMock()) throw new Error('PERMIT_NEEDS_SERVER')
+  const response = await fetch(`${API}/movements/${movementId}/permit.pdf`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: authHeaders(),
+  })
+  if (response.status === 403) throw new Forbidden('forbidden')
+  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
+  return await response.blob()
+}
