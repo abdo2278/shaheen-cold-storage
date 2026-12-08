@@ -17,6 +17,9 @@ import { createOutbox, openIdbStore, type OutboxItem } from './outbox'
 import {
   decide,
   fetchBatches,
+  fetchBatchRecords,
+  fetchBatchesFor,
+  type BatchRecord,
   fetchPendingApprovals,
   getAccessToken,
   isMock,
@@ -281,6 +284,32 @@ function asShot<T>(value: T): Promise<T> {
   return Promise.resolve(value)
 }
 
+type StockItem = {
+  itemId: string
+  itemCode: string
+  itemName: string
+  itemNameEn: string
+  qty: number
+  chambers: number
+}
+
+type StockChamber = {
+  warehouseId: string
+  warehouseCode: string
+  qty: number
+  batches: number
+  nearest: string | null
+}
+
+/**
+ * The withdrawal, in the order the storekeeper thinks: the item, then the
+ * chamber he is walking to, then the batch inside it.
+ *
+ * The chamber step exists because one item sits in several chambers and the
+ * paper permit says where it comes from. Before this, the screen opened on a
+ * flat list of batches with no chamber on them, so two rows of the same item
+ * were indistinguishable until one was tapped.
+ */
 function DispatchScreen({
   online,
   onQueued,
@@ -291,8 +320,14 @@ function DispatchScreen({
   onFlush: () => Promise<void>
 }) {
   const { t, i18n } = useTranslation()
-  const [batches, setBatches] = useState<BatchView[]>([])
+  const arabic = i18n.language === 'ar'
+  const [records, setRecords] = useState<BatchRecord[]>([])
+  const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [attempt, setAttempt] = useState(0)
+  const [itemId, setItemId] = useState<string | null>(null)
+  const [chamberId, setChamberId] = useState<string | null>(null)
   const [batch, setBatch] = useState<BatchView | null>(null)
+  const [chamberBatches, setChamberBatches] = useState<BatchView[]>([])
   const [qtyText, setQtyText] = useState('')
   const qty = parseQty(qtyText)
   const [permit, setPermit] = useState('')
@@ -302,25 +337,24 @@ function DispatchScreen({
   const [destination, setDestination] = useState('chamber-2')
   const [receiver, setReceiver] = useState('ahmed')
   const [saved, setSaved] = useState<'none' | 'queued' | 'sent'>('none')
-  // The list is empty while it loads and empty when there is nothing, and those
-  // are different things to a storekeeper. So the screen says which one it is.
-  const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [attempt, setAttempt] = useState(0)
-  const arabic = i18n.language === 'ar'
 
   useEffect(() => {
     let live = true
     setLoad('loading')
-    fetchBatches()
+    fetchBatchRecords({ hasStock: true })
       .then(asShot)
       .then((rows) => {
         if (!live) return
-        setBatches(rows)
+        setRecords(rows)
         setLoad('ready')
         // Screenshot affordance, like the fixtures in demo.ts: with ?mock=1&batch=1
-        // the first mock batch is chosen, so the dispatch screen can be looked at
-        // without a database and without a click. Nothing in the running app reads it.
-        if (new URLSearchParams(window.location.search).has('batch')) setBatch(rows[0] ?? null)
+        // the first item that has stock is chosen, so the dispatch screen can be
+        // looked at without a database and without a click. Nothing in the running
+        // app reads it.
+        if (new URLSearchParams(window.location.search).has('batch') && rows.length > 0) {
+          setItemId(rows[0]!.itemId)
+          setChamberId(rows[0]!.warehouseId)
+        }
       })
       .catch(() => {
         if (live) setLoad('error')
@@ -329,6 +363,85 @@ function DispatchScreen({
       live = false
     }
   }, [attempt])
+
+  const items = useMemo<StockItem[]>(() => {
+    const map = new Map<string, StockItem & { chamberIds: Set<string> }>()
+    for (const record of records) {
+      const held =
+        map.get(record.itemId) ??
+        {
+          itemId: record.itemId,
+          itemCode: record.itemCode,
+          itemName: record.itemNameAr,
+          itemNameEn: record.itemNameEn ?? record.itemNameAr,
+          qty: 0,
+          chambers: 0,
+          chamberIds: new Set<string>(),
+        }
+      held.qty += record.qtyOnHand
+      held.chamberIds.add(record.warehouseId)
+      map.set(record.itemId, held)
+    }
+    return [...map.values()]
+      .map((held) => ({
+        itemId: held.itemId,
+        itemCode: held.itemCode,
+        itemName: held.itemName,
+        itemNameEn: held.itemNameEn,
+        qty: held.qty,
+        chambers: held.chamberIds.size,
+      }))
+      .sort((a, b) => a.itemName.localeCompare(b.itemName, 'ar'))
+  }, [records])
+
+  const chambers = useMemo<StockChamber[]>(() => {
+    if (itemId === null) return []
+    const map = new Map<string, StockChamber>()
+    for (const record of records) {
+      if (record.itemId !== itemId) continue
+      const held =
+        map.get(record.warehouseId) ??
+        {
+          warehouseId: record.warehouseId,
+          warehouseCode: record.warehouseCode,
+          qty: 0,
+          batches: 0,
+          nearest: null,
+        }
+      held.qty += record.qtyOnHand
+      held.batches += 1
+      if (held.nearest === null || record.expiryDate < held.nearest) held.nearest = record.expiryDate
+      map.set(record.warehouseId, held)
+    }
+    return [...map.values()].sort((a, b) => b.qty - a.qty)
+  }, [records, itemId])
+
+  const item = items.find((candidate) => candidate.itemId === itemId) ?? null
+  const chamber = chambers.find((candidate) => candidate.warehouseId === chamberId) ?? null
+
+  useEffect(() => {
+    if (itemId === null || chamberId === null) {
+      setChamberBatches([])
+      return
+    }
+    let live = true
+    fetchBatchesFor(itemId, chamberId)
+      .then(asShot)
+      .then((rows) => {
+        if (!live) return
+        setChamberBatches(rows)
+        // One batch in the chamber is not a choice: pick it, so tapping a
+        // chamber lands on the form. ?batch=1 does the same for a screenshot.
+        const jump = new URLSearchParams(window.location.search).has('batch')
+        if (rows.length > 0 && (rows.length === 1 || jump)) setBatch(rows[0]!)
+      })
+      .catch(() => {
+        if (live) setChamberBatches([])
+      })
+    return () => {
+      live = false
+    }
+  }, [itemId, chamberId, attempt])
 
   // ?sent=1 holds the confirmation on the button long enough to photograph it.
   const holdSent = new URLSearchParams(window.location.search).has('sent')
@@ -345,14 +458,17 @@ function DispatchScreen({
   }, [saved, holdSent])
 
   const available = batch?.availableQty ?? 0
-  const overBalance = qty > available
+  const overBatch = batch !== null && qty > available
+  const overChamber = chamber !== null && qty > chamber.qty
+  const overBalance = overBatch || overChamber
   const needsApproval = qty > CARTON_THRESHOLD
   const canSubmit = qty > 0 && permit.trim().length >= 3 && !overBalance
 
   // The stepper and the chips write into the same field, so there is one quantity
   // on the screen and no second place for it to disagree with itself.
   function setQuantity(next: number) {
-    const clamped = Math.min(Math.max(next, 0), available)
+    const ceiling = chamber === null ? available : Math.min(available, chamber.qty)
+    const clamped = Math.min(Math.max(next, 0), ceiling)
     setQtyText(clamped === 0 ? '' : formatQty(clamped))
   }
 
@@ -374,10 +490,20 @@ function DispatchScreen({
     if (online) await onFlush()
   }
 
-  // The storekeeper picks the batch. Nothing is pre-selected and the rows are not
-  // ranked by age: each one shows its own dates and its own balance, and a
-  // dispatch takes from that batch only.
-  if (!batch) {
+  function backToItems() {
+    setItemId(null)
+    setChamberId(null)
+    setBatch(null)
+    setQtyText('')
+  }
+
+  function backToChambers() {
+    setChamberId(null)
+    setBatch(null)
+    setQtyText('')
+  }
+
+  if (load !== 'ready' || records.length === 0) {
     return (
       <div className="screen screen-dispatch">
         <h1>{t('dispatch.title')}</h1>
@@ -403,27 +529,127 @@ function DispatchScreen({
           </div>
         )}
 
-        {load === 'ready' && batches.length === 0 && (
+        {load === 'ready' && (
           <div className="empty">
             <div className="empty-title">{t('dispatch.none')}</div>
             <p>{t('dispatch.noneHint')}</p>
           </div>
         )}
+      </div>
+    )
+  }
 
-        {load === 'ready' && batches.length > 0 && <p className="muted">{t('dispatch.chooseBatch')}</p>}
-
+  if (itemId === null) {
+    return (
+      <div className="screen screen-dispatch">
+        <h1>{t('dispatch.title')}</h1>
+        <p className="muted">{t('dispatch.chooseItem')}</p>
         <ul className="list">
-          {batches.map((option) => (
-            <li key={option.batchId}>
-              <button type="button" className="tap tap-secondary batch-row" onClick={() => setBatch(option)}>
+          {items.map((option) => (
+            <li key={option.itemId}>
+              <button
+                type="button"
+                className="tap tap-secondary batch-row"
+                onClick={() => {
+                  setItemId(option.itemId)
+                  setChamberId(null)
+                  setBatch(null)
+                }}
+              >
                 <span className="batch-name">{arabic ? option.itemName : option.itemNameEn}</span>
                 <span className="batch-meta">
-                  {t('dispatch.produced')}{' '}
-                  <span className="stamp">{formatDate(option.productionDate)}</span> · {t('dispatch.expires')}{' '}
-                  <span className="stamp">{formatDate(option.expiryDate)}</span>
+                  <span dir="ltr">{option.itemCode}</span> · {t('dispatch.chambersCount', { count: option.chambers })}
                 </span>
                 <span className="batch-qty">
-                  {option.availableQty} {t('dispatch.cartons')}
+                  {formatQty(option.qty)} {t('dispatch.cartons')}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+
+  if (chamberId === null) {
+    return (
+      <div className="screen screen-dispatch">
+        <h1>{t('dispatch.title')}</h1>
+        <div className="row-between batch-head">
+          <div className="value-lg">{item === null ? '' : arabic ? item.itemName : item.itemNameEn}</div>
+          <button type="button" className="tap tap-secondary tap-small" onClick={backToItems}>
+            {t('dispatch.changeItem')}
+          </button>
+        </div>
+        {chambers.length === 0 ? (
+          <div className="empty">
+            <div className="empty-title">{t('dispatch.none')}</div>
+            <p>{t('dispatch.noneHint')}</p>
+          </div>
+        ) : (
+          <>
+            <p className="muted">{t('dispatch.chooseChamber')}</p>
+            <ul className="list">
+              {chambers.map((option) => (
+                <li key={option.warehouseId}>
+                  <button
+                    type="button"
+                    className="tap tap-secondary batch-row"
+                    onClick={() => {
+                      setChamberId(option.warehouseId)
+                      setBatch(null)
+                    }}
+                  >
+                    <span className="batch-name">
+                      {t('dispatch.chamber')} <span dir="ltr">{option.warehouseCode}</span>
+                    </span>
+                    <span className="batch-meta">
+                      {t('dispatch.batchesCount', { count: option.batches })}
+                      {option.nearest === null ? null : (
+                        <>
+                          {' · '}
+                          {t('dispatch.expires')} <span className="stamp">{formatDate(option.nearest)}</span>
+                        </>
+                      )}
+                    </span>
+                    <span className="batch-qty">
+                      {formatQty(option.qty)} {t('dispatch.cartons')}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    )
+  }
+
+  if (batch === null) {
+    return (
+      <div className="screen screen-dispatch">
+        <h1>{t('dispatch.title')}</h1>
+        <div className="row-between batch-head">
+          <div className="value-lg">
+            {t('dispatch.chamber')} <span dir="ltr">{chamber?.warehouseCode ?? ''}</span>
+          </div>
+          <button type="button" className="tap tap-secondary tap-small" onClick={backToChambers}>
+            {t('dispatch.changeChamber')}
+          </button>
+        </div>
+        <p className="muted">{t('dispatch.chooseBatch')}</p>
+        <ul className="list">
+          {chamberBatches.map((option) => (
+            <li key={option.batchId}>
+              <button type="button" className="tap tap-secondary batch-row" onClick={() => setBatch(option)}>
+                <span className="batch-name">
+                  {t('dispatch.produced')} <span className="stamp">{formatDate(option.productionDate)}</span>
+                </span>
+                <span className="batch-meta">
+                  {t('dispatch.expires')} <span className="stamp">{formatDate(option.expiryDate)}</span>
+                </span>
+                <span className="batch-qty">
+                  {formatQty(option.availableQty)} {t('dispatch.cartons')}
                 </span>
               </button>
             </li>
@@ -460,8 +686,14 @@ function DispatchScreen({
         </div>
         <div className="row-between">
           <span className="label">{t('dispatch.available')}</span>
-          <span className="value-lg">{batch.availableQty}</span>
+          <span className="value-lg">{formatQty(batch.availableQty)}</span>
         </div>
+        {chamber !== null && (
+          <div className="row-between">
+            <span className="label">{t('dispatch.chamberAvailable')}</span>
+            <span className="value-lg">{formatQty(chamber.qty)}</span>
+          </div>
+        )}
       </div>
 
       <div className="card">
@@ -471,6 +703,10 @@ function DispatchScreen({
             {needsApproval ? t('dispatch.approval') : t('dispatch.auto')}
           </span>
         </div>
+        {overChamber && chamber !== null && (
+          <div className="pill pill-off">{t('dispatch.overChamber', { qty: formatQty(chamber.qty) })}</div>
+        )}
+        {overBatch && !overChamber && <div className="pill pill-off">{t('dispatch.over')}</div>}
         <div className="qty-row">
           <div className="stepper">
             <button
@@ -521,7 +757,6 @@ function DispatchScreen({
             </div>
           </div>
         </div>
-        {overBalance && <div className="pill pill-off">{t('dispatch.over')}</div>}
       </div>
 
       <label className="card">
@@ -987,4 +1222,4 @@ export default function App() {
       </nav>
     </div>
   )
-}
+                        }
