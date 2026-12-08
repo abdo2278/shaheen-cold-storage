@@ -56,6 +56,9 @@ export function Items({
     Array<{ warehouseId: string; warehouseCode: string; qty: number; batches: number; nearestExpiry: string | null }>
   >([])
   const [ledger, setLedger] = useState<ItemMovementRow[]>([])
+  // The ledger opens on the newest twenty rows; "show more" asks for fifty more
+  // rather than leaving the older ones unreachable.
+  const [ledgerLimit, setLedgerLimit] = useState(20)
   const [confirmOff, setConfirmOff] = useState(false)
   const [offProblem, setOffProblem] = useState<string | null>(null)
 
@@ -140,7 +143,7 @@ export function Items({
       .catch(() => {
         if (live) setHoldings([])
       })
-    fetchItemMovements(selectedId)
+    fetchItemMovements(selectedId, ledgerLimit)
       .then((movements) => {
         if (live) setLedger(movements)
       })
@@ -150,7 +153,7 @@ export function Items({
     return () => {
       live = false
     }
-  }, [selectedId])
+  }, [selectedId, ledgerLimit])
 
   async function stopItem() {
     if (selected === null) return
@@ -736,6 +739,15 @@ export function Items({
                         ))}
                       </tbody>
                     </table>
+                  )}
+                  {ledger.length > 0 && ledger.length >= ledgerLimit && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => setLedgerLimit((current) => current + 50)}
+                    >
+                      {t('items.ledger.more')}
+                    </button>
                   )}
                 </div>
               </>
