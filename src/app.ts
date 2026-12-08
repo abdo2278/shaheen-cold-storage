@@ -10,6 +10,7 @@
  * opt out of the auth check by registering in its own scope.
  */
 import cookie from '@fastify/cookie'
+import multipart from '@fastify/multipart'
 import rateLimit from '@fastify/rate-limit'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { env } from './config/env.js'
@@ -30,6 +31,7 @@ import { categoryRoutes } from './modules/categories/routes.js'
 import { healthRoutes } from './modules/health/routes.js'
 import { itemRoutes } from './modules/items/routes.js'
 import { settingsRoutes } from './modules/settings/routes.js'
+import { submissionRoutes } from './modules/submissions/routes.js'
 import { userRoutes } from './modules/users/routes.js'
 import { warehouseRoutes } from './modules/warehouses/routes.js'
 
@@ -75,6 +77,10 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   })
 
   await app.register(cookie)
+
+  // Permit scans arrive as one multipart file. The limit here is the outer bound;
+  // the handler checks the mime type and the real size again.
+  await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1 } })
   // Rate limits are per route (plan section 6.8 names different limits for login,
   // sync, exports and PDFs), so the global limit is off.
   await app.register(rateLimit, { global: false })
@@ -97,6 +103,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       await api.register(batchRoutes)
       await api.register(movementRoutes)
       await api.register(inventoryRoutes)
+      await api.register(submissionRoutes)
       await api.register(settingsRoutes)
       await api.register(auditRoutes)
     },
