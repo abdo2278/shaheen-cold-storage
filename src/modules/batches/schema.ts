@@ -1,0 +1,32 @@
+/** Request shapes for batches (plan section 7.9). */
+import { z } from 'zod'
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
+
+export const createBatchBodySchema = z
+  .object({
+    warehouseId: z.string().uuid(),
+    itemId: z.string().uuid(),
+    productionDate: isoDate,
+    openingQty: z.number().int().min(0).max(1_000_000).default(0),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+
+export const listBatchesQuerySchema = z
+  .object({
+    warehouseId: z.string().uuid().optional(),
+    itemId: z.string().uuid().optional(),
+    band: z.enum(['expired', 'red', 'orange', 'yellow', 'ok']).optional(),
+    expiryBefore: isoDate.optional(),
+    hasStock: z.enum(['true', 'false']).optional(),
+    cursor: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  })
+  .strict()
+
+export const batchIdParamsSchema = z.object({ id: z.string().uuid() })
+
+export const movementsQuerySchema = z
+  .object({ limit: z.coerce.number().int().min(1).max(200).default(50) })
+  .strict()
