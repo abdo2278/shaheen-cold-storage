@@ -1319,6 +1319,42 @@ const enImport = {
   },
 }
 
+
+/** The two on-demand reports: movements by period, and one storekeeper's month. */
+const arReports2 = {
+  admin: {
+    reports: {
+      movementsTitle: 'حركات حسب المدة',
+      storekeeperTitle: 'أمين المخزن',
+      groupBy: 'التجميع',
+      read: 'اعرض',
+      totals: 'الإجمالي',
+      rangeNote: 'من {{from}} إلى {{to}}',
+      pickStorekeeper: 'اختر أمين المخزن',
+      group: { day: 'باليوم', item: 'بالصنف', warehouse: 'بالعنبر', type: 'بالنوع' },
+      movementCol: { key: 'المدة', inflow: 'وارد', outflow: 'صادر', adjustment: 'تسوية', reversal: 'عكس', net: 'الصافي' },
+      keeper: { submissions: 'صرفيات', approvals: 'موافقات', rejections: 'مرفوض', adjustments: 'تسويات' },
+    },
+  },
+}
+
+const enReports2 = {
+  admin: {
+    reports: {
+      movementsTitle: 'Movements by period',
+      storekeeperTitle: 'Storekeeper',
+      groupBy: 'Group by',
+      read: 'Show',
+      totals: 'Total',
+      rangeNote: '{{from}} to {{to}}',
+      pickStorekeeper: 'Pick a storekeeper',
+      group: { day: 'By day', item: 'By item', warehouse: 'By chamber', type: 'By type' },
+      movementCol: { key: 'Period', inflow: 'Inflow', outflow: 'Outflow', adjustment: 'Adjustment', reversal: 'Reversal', net: 'Net' },
+      keeper: { submissions: 'Submissions', approvals: 'Approvals', rejections: 'Rejections', adjustments: 'Adjustments' },
+    },
+  },
+}
+
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arItems)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enItems)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPermits)
@@ -1327,3 +1363,5 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBatc
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBatches)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImport)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enImport)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arReports2)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enReports2)
