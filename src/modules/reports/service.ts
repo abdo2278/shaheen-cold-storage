@@ -92,7 +92,8 @@ export async function permitGaps(warehouseId: string, year: number): Promise<Per
   const bounds = await query<{ lo: number | null; hi: number | null; used: number }>(
     `SELECT min(p.permit_no::int) AS lo, max(p.permit_no::int) AS hi, count(DISTINCT p.permit_no)::int AS used
        FROM permits p
-      WHERE p.warehouse_id = $1
+      WHERE EXISTS (SELECT 1 FROM movements mm JOIN batches bb ON bb.id = mm.batch_id
+                     WHERE mm.permit_id = p.id AND bb.warehouse_id = $1)
         AND p.permit_year = $2
         AND p.permit_no ~ '^[0-9]{1,9}$'
         AND EXISTS (SELECT 1 FROM movements m WHERE m.permit_id = p.id)`,
@@ -108,7 +109,8 @@ export async function permitGaps(warehouseId: string, year: number): Promise<Per
     `WITH used AS (
        SELECT DISTINCT p.permit_no::int AS n
          FROM permits p
-        WHERE p.warehouse_id = $1
+        WHERE EXISTS (SELECT 1 FROM movements mm JOIN batches bb ON bb.id = mm.batch_id
+                     WHERE mm.permit_id = p.id AND bb.warehouse_id = $1)
           AND p.permit_year = $2
           AND p.permit_no ~ '^[0-9]{1,9}$'
           AND EXISTS (SELECT 1 FROM movements m WHERE m.permit_id = p.id)
