@@ -92,6 +92,13 @@ async function decideInTx(
   // Check every line before writing any of them, so a permit posts all of its
   // lines or none. Balances are locked in batch order so two permits touching
   // the same pair of batches cannot deadlock each other.
+  //
+  // A line that asks for more than the chamber holds is not one of these
+  // checks any more: the owner's rule is that the paper posts, the balance goes
+  // negative, and the app shows that negative with a warning so he can correct
+  // it himself. What still stops a permit is a line the app cannot record at
+  // all: a batch that is missing, or one that had already expired on the day
+  // the line moved.
   const ordered = [...lines].sort((a, b) => (a.batchId < b.batchId ? -1 : a.batchId > b.batchId ? 1 : 0))
   const stock = new Map<string, number>()
   for (const line of ordered) {
@@ -99,11 +106,9 @@ async function decideInTx(
     const conflict =
       balance === undefined
         ? 'BATCH_MISSING'
-        : balance.qtyOnHand < Number(line.qty)
-          ? 'INSUFFICIENT_STOCK'
-          : line.expiryDate !== null && line.expiryDate < movementDate
-            ? 'BATCH_EXPIRED'
-            : null
+        : line.expiryDate !== null && line.expiryDate < movementDate
+          ? 'BATCH_EXPIRED'
+          : null
 
     if (conflict !== null) {
       await repo.setLineConflict(tx, line.id, conflict)
