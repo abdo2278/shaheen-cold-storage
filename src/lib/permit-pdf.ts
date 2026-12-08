@@ -64,7 +64,7 @@ export function renderPermitHtml(data: PermitData): string {
 </head>
 <body>
   <h1>إذن صرف من المخزن</h1>
-  <div class="sub">مخزن شاهر - نسخة مطبوعة من سجل الحركة</div>
+  <div class="sub">مخزن شاهين - نسخة مطبوعة من سجل الحركة</div>
   <table>
     ${row('رقم الحركة', data.movementId)}
     ${row('رقم الإذن', data.permitNo ?? '-')}
