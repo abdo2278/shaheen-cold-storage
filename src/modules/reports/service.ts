@@ -4,6 +4,7 @@
  * so a number can never disagree with the movements that produced it.
  */
 import { query } from '../../db/pool.js'
+import { loadThresholds } from '../../lib/expiry.js'
 
 export type Kpis = {
   from: string
@@ -299,4 +300,104 @@ export async function storekeeperReport(userId: string, from: string, to: string
     [userId, from, to],
   )
   return { userId, from, to, ...rows[0]! }
+}
+
+export type ExpiryReportRow = StockAsOfRow & { daysRemaining: number; band: 'red' | 'orange' | 'yellow' | 'green' }
+
+/**
+ * The expiry report (plan table 50), with the bands taken from settings so the
+ * report and the screens agree on what "red" means.
+ *
+ * `asOf` moves the whole report to a past date: the quantities come from the
+ * ledger at that date, and the days remaining are counted from it too, so a
+ * report printed on Friday still reads the same next month.
+ */
+export async function expiryReport(params: {
+  asOf: string
+  warehouseId?: string
+  band?: 'red' | 'orange' | 'yellow' | 'green'
+}): Promise<ExpiryReportRow[]> {
+  const thresholds = await loadThresholds()
+  const rows = await stockAsOf({ asOf: params.asOf, warehouseId: params.warehouseId })
+
+  const withDays = rows.map((row) => {
+    const daysRemaining = Math.round((Date.parse(row.expiryDate) - Date.parse(params.asOf)) / 86_400_000)
+    const band: ExpiryReportRow['band'] =
+      daysRemaining <= thresholds.red
+        ? 'red'
+        : daysRemaining <= thresholds.orange
+          ? 'orange'
+          : daysRemaining <= thresholds.yellow
+            ? 'yellow'
+            : 'green'
+    return { ...row, daysRemaining, band }
+  })
+
+  return params.band === undefined ? withDays : withDays.filter((row) => row.band === params.band)
+}
+
+export type ReconciliationRow = {
+  batchId: string
+  itemId: string
+  productionDate: string
+  opening: number
+  inflow: number
+  outflow: number
+  adjustment: number
+  reversal: number
+  closing: number
+}
+
+/**
+ * The daily reconciliation (plan section 12.2): one page, one day, every batch
+ * that moved or held stock, with the system's own figures.
+ *
+ * The other half of the plan's comparison is the workbook's numbers for the same
+ * day, which arrive with the Excel import in a later phase. Until then this is
+ * the system side of the page, and the admin puts it beside the workbook. It is
+ * built from the ledger only, so the four lines always add up to the closing
+ * figure: opening + inflow - outflow + adjustment + reversal = closing.
+ */
+export async function reconciliation(date: string, warehouseId?: string): Promise<{
+  date: string
+  rows: ReconciliationRow[]
+  totals: Omit<ReconciliationRow, 'batchId' | 'itemId' | 'productionDate'>
+}> {
+  const values: unknown[] = [date]
+  const filter = warehouseId === undefined ? '' : `AND b.warehouse_id = $2::uuid`
+  if (warehouseId !== undefined) values.push(warehouseId)
+
+  const rows = await query<ReconciliationRow>(
+    `SELECT b.id AS "batchId",
+            b.item_id AS "itemId",
+            b.production_date::text AS "productionDate",
+            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date < $1::date), 0)::int AS opening,
+            coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::int AS inflow,
+            coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::int AS outflow,
+            coalesce(sum(CASE WHEN m.type = 'adjustment' THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::int AS adjustment,
+            coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::int AS reversal,
+            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::int AS closing
+       FROM batches b
+       LEFT JOIN movements m ON m.batch_id = b.id AND m.movement_date <= $1::date
+      WHERE true ${filter}
+      GROUP BY b.id
+     HAVING coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0) <> 0
+         OR coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date = $1::date), 0) <> 0
+      ORDER BY b.production_date, b.id`,
+    values,
+  )
+
+  const totals = rows.reduce(
+    (acc, row) => ({
+      opening: acc.opening + row.opening,
+      inflow: acc.inflow + row.inflow,
+      outflow: acc.outflow + row.outflow,
+      adjustment: acc.adjustment + row.adjustment,
+      reversal: acc.reversal + row.reversal,
+      closing: acc.closing + row.closing,
+    }),
+    { opening: 0, inflow: 0, outflow: 0, adjustment: 0, reversal: 0, closing: 0 },
+  )
+
+  return { date, rows, totals }
 }
