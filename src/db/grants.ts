@@ -41,6 +41,7 @@ const READ_WRITE = [
   'attachments',
   'idempotency_keys',
   'pdf_jobs',
+  'documents',
 ]
 
 /** Append-only: SELECT and INSERT only. */
