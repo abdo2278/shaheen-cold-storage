@@ -2,6 +2,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
 import {
+  dispatchDailyQuerySchema,
   expiryReportQuerySchema,
   kpiQuerySchema,
   movementReportQuerySchema,
@@ -38,6 +39,11 @@ export async function storekeeper(
 ) {
   const query = parse(storekeeperReportQuerySchema, request.query)
   return reply.status(200).send(await service.storekeeperReport(request.params.id, query.from, query.to))
+}
+
+export async function dispatchDaily(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(dispatchDailyQuerySchema, request.query)
+  return reply.status(200).send(await service.dispatchDaily(query.date))
 }
 
 export async function expiry(request: FastifyRequest, reply: FastifyReply) {
