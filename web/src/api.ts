@@ -878,7 +878,7 @@ const MOCK_CHAMBER_CONTENTS: Record<string, ChamberContents> = {
   },
   'w-1': {
     warehouse: MOCK_CHAMBER_ROWS[3]!,
-    totals: { cartons: '252.000', items: 1, batches: 2, bands: { ok: '240.000', orange: '12.000' } },
+    totals: { cartons: '252.000', items: 1, batches: 2, bands: { ok: '252.000' } },
     items: [
       {
         itemId: 'it-1',
@@ -886,8 +886,8 @@ const MOCK_CHAMBER_CONTENTS: Record<string, ChamberContents> = {
         itemNameAr: 'دجاج مجمد',
         cartons: '252.000',
         batches: 2,
-        nearestExpiry: '2026-12-20',
-        bands: { ok: '240.000', orange: '12.000' },
+        nearestExpiry: '2027-01-05',
+        bands: { ok: '252.000' },
       },
     ],
   },
@@ -1709,7 +1709,7 @@ const MOCK_BATCH_RECORDS: BatchRecord[] = [
   { id: 'bt-3', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2026-12-20', shelfLifeMonths: 9, qtyOnHand: 30, band: 'ok' },
   { id: 'bt-4', warehouseId: 'w-5', warehouseCode: 'CH-5', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2027-01-20', shelfLifeMonths: 9, qtyOnHand: 90, band: 'ok' },
   { id: 'bt-5', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-11-01', shelfLifeMonths: 12, qtyOnHand: 240, band: 'ok' },
-  { id: 'bt-6', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: 12, band: 'yellow' },
+  { id: 'bt-6', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-01-05', expiryDate: '2027-01-05', shelfLifeMonths: 12, qtyOnHand: 12, band: 'ok' },
 ]
 
 const MOCK_BATCH_MOVEMENTS: BatchMovement[] = [
@@ -2004,4 +2004,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-      }
+    }
