@@ -67,10 +67,13 @@ export function Chambers({
   canManage,
   canAdjust = false,
   canReverse = false,
+  onEditItem,
 }: {
   canManage: boolean
   canAdjust?: boolean
   canReverse?: boolean
+  /** Hand one item to the items screen, where its name, category and shelf life live. */
+  onEditItem?: (itemId: string) => void
 }) {
   const { t } = useTranslation()
   const list = useAsync(useCallback(() => fetchChamberRows() as Promise<Row[]>, []))
@@ -431,12 +434,6 @@ export function Chambers({
                           {t('common.cancel')}
                         </button>
                       </div>
-                      <p className="inline-note" style={{ marginBlockStart: 12 }}>
-                        {t('chambers.itemEdit.soon')}
-                      </p>
-                      <button type="button" className="btn btn-ghost btn-sm" disabled>
-                        {t('chambers.itemEdit.action')}
-                      </button>
                     </>
                   )}
 
@@ -526,14 +523,24 @@ export function Chambers({
                                           {item.itemCode}
                                         </div>
                                         {canManage && (
-                                          <button
-                                            type="button"
-                                            className="btn btn-ghost btn-sm"
-                                            style={{ marginBlockStart: 6 }}
-                                            onClick={() => void startAdjust(item)}
-                                          >
-                                            {t('chambers.adjust.action')}
-                                          </button>
+                                          <div className="row-actions" style={{ marginBlockStart: 6 }}>
+                                            <button
+                                              type="button"
+                                              className="btn btn-ghost btn-sm"
+                                              onClick={() => void startAdjust(item)}
+                                            >
+                                              {t('chambers.adjust.action')}
+                                            </button>
+                                            {onEditItem !== undefined && (
+                                              <button
+                                                type="button"
+                                                className="btn btn-ghost btn-sm"
+                                                onClick={() => onEditItem(item.itemId)}
+                                              >
+                                                {t('chambers.itemEdit.action')}
+                                              </button>
+                                            )}
+                                          </div>
                                         )}
                                       </td>
                                       <td className="num">{cartons(item.cartons)}</td>
@@ -582,6 +589,15 @@ export function Chambers({
                                         >
                                           {t('chambers.adjust.action')}
                                         </button>
+                                        {onEditItem !== undefined && (
+                                          <button
+                                            type="button"
+                                            className="btn btn-ghost btn-sm"
+                                            onClick={() => onEditItem(item.itemId)}
+                                          >
+                                            {t('chambers.itemEdit.action')}
+                                          </button>
+                                        )}
                                       </div>
                                     )}
                                   </li>
