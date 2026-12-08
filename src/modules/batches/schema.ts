@@ -1,5 +1,6 @@
 /** Request shapes for batches (plan section 7.9). */
 import { z } from 'zod'
+import { quantitySchema } from '../../lib/quantities.js'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
 
@@ -8,7 +9,7 @@ export const createBatchBodySchema = z
     warehouseId: z.string().uuid(),
     itemId: z.string().uuid(),
     productionDate: isoDate,
-    openingQty: z.number().int().min(0).max(1_000_000).default(0),
+    openingQty: quantitySchema(0, 1_000_000).default(0),
     note: z.string().trim().max(500).optional(),
   })
   .strict()
