@@ -1,0 +1,39 @@
+/** Report controllers (plan section 7.17). */
+import type { FastifyReply, FastifyRequest } from 'fastify'
+import { parse } from '../../lib/validate.js'
+import {
+  kpiQuerySchema,
+  movementReportQuerySchema,
+  permitGapQuerySchema,
+  stockAsOfQuerySchema,
+  storekeeperReportQuerySchema,
+} from './schema.js'
+import * as service from './service.js'
+
+export async function kpis(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(kpiQuerySchema, request.query)
+  return reply.status(200).send(await service.kpis(query.from, query.to))
+}
+
+export async function permitGaps(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(permitGapQuerySchema, request.query)
+  return reply.status(200).send(await service.permitGaps(query.warehouseId, query.year))
+}
+
+export async function movements(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(movementReportQuerySchema, request.query)
+  return reply.status(200).send(await service.movements(query))
+}
+
+export async function stock(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(stockAsOfQuerySchema, request.query)
+  return reply.status(200).send({ data: await service.stockAsOf(query) })
+}
+
+export async function storekeeper(
+  request: FastifyRequest<{ Params: { id: string } }>,
+  reply: FastifyReply,
+) {
+  const query = parse(storekeeperReportQuerySchema, request.query)
+  return reply.status(200).send(await service.storekeeperReport(request.params.id, query.from, query.to))
+}
