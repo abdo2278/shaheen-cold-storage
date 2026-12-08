@@ -48,6 +48,12 @@ const envSchema = z.object({
   // provides HTTPS in production; local development over http needs this off or
   // the browser never sends the cookie back.
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+
+  // Where permit scans and generated permits are written (plan section 5.6 keeps
+  // the bytes on disk and the metadata in the database). Relative paths are
+  // resolved against the working directory, which on the workshop PC is the
+  // service's folder.
+  UPLOAD_DIR: z.string().min(1).default('var/uploads'),
 })
 
 const parsed = envSchema.safeParse(process.env)
