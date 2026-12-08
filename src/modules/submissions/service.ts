@@ -109,7 +109,7 @@ async function writeOutflow(
     `INSERT INTO movements
        (batch_id, type, qty, qty_delta, movement_date, permit_id, destination_id,
         receiver_name, storekeeper_user_id, reason, device_id, submission_id)
-     VALUES ($1, 'outflow', $2, -($2::int), $3::date, $4, $5, $6, $7, $8, $9, $10)
+     VALUES ($1, 'outflow', $2, -($2::numeric), $3::date, $4, $5, $6, $7, $8, $9, $10)
      RETURNING id`,
     [
       input.batchId,
