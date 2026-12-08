@@ -331,7 +331,8 @@ export function Chambers({ canManage }: { canManage: boolean }) {
                               {t('chambers.empty.body')}
                             </div>
                           ) : (
-                            <div className="table-scroll">
+                            <>
+                            <div className="desk-only table-scroll">
                             <table className="data-table" style={{ marginBlock: 12 }}>
                               <thead>
                                 <tr>
@@ -369,6 +370,32 @@ export function Chambers({ canManage }: { canManage: boolean }) {
                               </tbody>
                             </table>
                             </div>
+                            <ul className="list-plain chamber-items-phone" style={{ marginBlock: 12 }}>
+                              {detail.data[0]?.items.map((item: ChamberItem) => {
+                                const band = worstBand(item.bands)
+                                return (
+                                  <li key={item.itemId}>
+                                    <div className="ci-main">
+                                      <span>{item.itemNameAr}</span>
+                                      <span className="num">{cartons(item.cartons)}</span>
+                                    </div>
+                                    <div className="ci-sub">
+                                      <span dir="ltr" className="inline-note">
+                                        {item.itemCode}
+                                      </span>
+                                      <span>
+                                        {t('chambers.col.batches')} {item.batches}
+                                      </span>
+                                      <Pill tone={bandTone(band)}>
+                                        {t(`bandValue.${band}`, { defaultValue: band ?? '' })}
+                                      </Pill>
+                                      <span dir="ltr">{item.nearestExpiry ? formatDate(item.nearestExpiry) : '—'}</span>
+                                    </div>
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                            </>
                           )}
 
                           <h4 className="sub-title">{t('chambers.movements')}</h4>
