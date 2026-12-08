@@ -19,7 +19,9 @@ import {
   bulkReject,
   fetchAging,
   fetchAudit,
+  fetchExpiry,
   fetchKpis,
+  fetchReconciliation,
   fetchPermitGaps,
   fetchQueue,
   Forbidden,
@@ -27,8 +29,10 @@ import {
   type AuditRow,
   type BulkApproveResult,
   type Kpis,
+  type ExpiryRow,
   type PermitGaps,
   type QueueRow,
+  type Reconciliation,
 } from './api'
 
 /** DD-MM-YYYY, explicit, for the same reason the phone formats dates by hand. */
@@ -297,6 +301,8 @@ export function AdminReports() {
   const [warehouseId, setWarehouseId] = useState('')
   const [year, setYear] = useState(new Date().getFullYear())
   const [gaps, setGaps] = useState<PermitGaps | null>(null)
+  const expiry = useForbiddenAware(() => fetchExpiry(today))
+  const reconciliation = useForbiddenAware(() => fetchReconciliation(today))
 
   if (kpis.forbidden) return <ForbiddenNotice />
 
@@ -346,6 +352,57 @@ export function AdminReports() {
           ))}
         </tbody>
       </table>
+
+      <h2>{t('admin.reports.expiry')}</h2>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>{t('admin.reports.produced')}</th>
+            <th>{t('admin.reports.expires')}</th>
+            <th>{t('admin.reports.daysLeft')}</th>
+            <th>{t('admin.reports.band')}</th>
+            <th>{t('admin.reports.cartons')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {((expiry.data as ExpiryRow[] | null) ?? []).map((row) => (
+            <tr key={row.batchId}>
+              <td>{formatDate(row.productionDate)}</td>
+              <td>{formatDate(row.expiryDate)}</td>
+              <td>{row.daysRemaining}</td>
+              <td>{row.band}</td>
+              <td>{row.qty}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h2>{t('admin.reports.reconciliation')}</h2>
+      {(() => {
+        const sheet = reconciliation.data as Reconciliation | null
+        if (!sheet) return null
+        return (
+          <>
+            <p className="muted">{t('admin.reports.reconciliationNote')}</p>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('admin.reports.line')}</th>
+                  <th>{t('admin.reports.cartons')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>{t('admin.reports.opening')}</td><td>{sheet.totals.opening}</td></tr>
+                <tr><td>{t('admin.reports.inflow')}</td><td>{sheet.totals.inflow}</td></tr>
+                <tr><td>{t('admin.reports.outflow')}</td><td>{sheet.totals.outflow}</td></tr>
+                <tr><td>{t('admin.reports.adjustment')}</td><td>{sheet.totals.adjustment}</td></tr>
+                <tr><td>{t('admin.reports.reversal')}</td><td>{sheet.totals.reversal}</td></tr>
+                <tr><td><strong>{t('admin.reports.closing')}</strong></td><td><strong>{sheet.totals.closing}</strong></td></tr>
+              </tbody>
+            </table>
+          </>
+        )
+      })()}
 
       <h2>{t('admin.reports.permitGaps')}</h2>
       <div className="inline-form">
