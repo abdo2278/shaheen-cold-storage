@@ -1,5 +1,6 @@
 /** Request shapes for dispatch submissions (plan section 7.12). */
 import { z } from 'zod'
+import { quantitySchema } from '../../lib/quantities.js'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
 
@@ -7,7 +8,7 @@ export const createSubmissionBodySchema = z
   .object({
     clientUuid: z.string().uuid(),
     batchId: z.string().uuid(),
-    qty: z.number().int().min(1).max(1_000_000),
+    qty: quantitySchema(0.001, 1_000_000),
     movementDate: isoDate,
     permitNo: z.string().trim().min(1).max(40),
     permitPassNo: z.string().trim().max(40).optional(),
@@ -75,7 +76,7 @@ export const agingQuerySchema = z
 export const resolveConflictBodySchema = z
   .object({
     action: z.enum(['accept_current', 'reject', 'amend']),
-    qty: z.number().int().min(1).optional(),
+    qty: quantitySchema(0.001, 1_000_000).optional(),
     reason: z.string().trim().max(500).optional(),
   })
   .strict()
