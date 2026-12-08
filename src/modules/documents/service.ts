@@ -124,7 +124,7 @@ export async function dailyReport(date: string, actorUserId: string): Promise<Ge
   )
 
   const expired = await query<{ cartons: number }>(
-    `SELECT coalesce(sum(bb.qty_on_hand), 0)::int AS cartons
+    `SELECT coalesce(sum(bb.qty_on_hand), 0)::numeric(14,3) AS cartons
        FROM batch_balances bb JOIN batches b ON b.id = bb.batch_id
       WHERE b.expiry_date < $1::date AND bb.qty_on_hand > 0`,
     [date],
@@ -150,7 +150,7 @@ export async function stockReport(asOf: string, actorUserId: string): Promise<Ge
   const rows = await query<{ chamber: string; item: string; days: number; cartons: number; batches: number }>(
     `SELECT w.code AS chamber, i.code AS item,
             min(b.expiry_date - $1::date)::int AS days,
-            sum(bb.qty_on_hand)::int AS cartons,
+            sum(bb.qty_on_hand)::numeric(14,3) AS cartons,
             count(*)::int AS batches
        FROM batch_balances bb
        JOIN batches b ON b.id = bb.batch_id
