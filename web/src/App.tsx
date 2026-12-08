@@ -38,6 +38,7 @@ import { Login } from './Login'
 import { Chambers } from './Chambers'
 import { Items } from './Items'
 import { Permits } from './Permits'
+import { Batches } from './Batches'
 import { Movements } from './Movements'
 
 type Tab =
@@ -52,6 +53,7 @@ type Tab =
   | 'chambers'
   | 'items'
   | 'permits'
+  | 'batches'
   | 'movements'
   | 'users'
   | 'settings'
@@ -69,6 +71,7 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'chambers', capability: 'masterdata.read' },
   { id: 'items', capability: 'masterdata.read' },
   { id: 'permits', capability: 'masterdata.read' },
+  { id: 'batches', capability: 'masterdata.read' },
   { id: 'movements', capability: 'movement.create' },
   { id: 'audit', capability: 'audit.read' },
   { id: 'users', capability: 'users.read' },
@@ -808,6 +811,7 @@ export default function App() {
       'chambers',
       'items',
       'permits',
+      'batches',
       'movements',
       'users',
       'settings',
@@ -938,6 +942,8 @@ export default function App() {
           />
         ) : activeTab === 'permits' ? (
           <Permits canWrite={session.capabilities.includes('submission.create')} />
+        ) : activeTab === 'batches' ? (
+          <Batches />
         ) : activeTab === 'movements' ? (
           <Movements
             canCreate={session.capabilities.includes('movement.create')}
