@@ -534,6 +534,37 @@ export const fetchAudit = (params: { from?: string; to?: string; limit?: number 
   return call<{ data: AuditRow[]; page: { total: number } }>(`/audit?${search.toString()}`)
 }
 
+/** Several permits approved at once; each one is decided as a whole document. */
+export const bulkApprovePermits = (ids: string[], note?: string) =>
+  isMock()
+    ? Promise.resolve({
+        bulkActionId: 'mock-bulk-permits',
+        approved: ids.length,
+        failed: [] as BulkFailure[],
+        totalQty: ids.length * 40,
+        auditEntries: ids.length,
+      } as BulkApproveResult)
+    : call<{ decided: number; totalQty: number; failed: BulkFailure[] }>('/permits/bulk-approve', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids, ...(note ? { note } : {}) }),
+      }).then((body) => ({
+        bulkActionId: 'permits',
+        approved: body.decided,
+        failed: body.failed,
+        totalQty: body.totalQty,
+        auditEntries: body.decided,
+      }))
+
+export const bulkRejectPermits = (ids: string[], reason: string) =>
+  isMock()
+    ? Promise.resolve({ rejected: ids.length, failed: [] as BulkFailure[] })
+    : call<{ decided: number; failed: BulkFailure[] }>('/permits/bulk-reject', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids, reason }),
+      }).then((body) => ({ rejected: body.decided, failed: body.failed }))
+
 export interface SummaryRow {
   warehouseCode: string
   itemCode: string
@@ -2168,4 +2199,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+                             }
