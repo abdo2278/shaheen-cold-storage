@@ -1752,6 +1752,13 @@ h1.danger {
   border-color: var(--bad-bg);
 }
 
+/* The audit chain answer: a good one gets the same weight as a bad one. */
+.notice-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-color: var(--ok-bg);
+}
+
 /* Printing: the sheet carries the company's name, the report and its date, and
    nothing else. Navigation, buttons and the phone bar are not paper. */
 .print-head {
