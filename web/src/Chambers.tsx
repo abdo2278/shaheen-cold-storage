@@ -13,10 +13,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   createChamber,
+  fetchBatchesFor,
   fetchChamberContents,
   fetchChamberMovements,
   fetchChamberRows,
+  postAdjustment,
+  reverseMovement,
   updateChamber,
+  type BatchView,
   type ChamberItem,
   type ChamberMovement,
   type ChamberRow,
@@ -50,13 +54,35 @@ function cartons(value: string | number | undefined): string {
   return Number.isFinite(number) ? String(Number(number.toFixed(3))) : '0'
 }
 
-type Mode = 'detail' | 'add' | 'rename' | 'stop'
+/** Today in the local calendar, which is the date a paper record carries. */
+function todayIso(): string {
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
 
-export function Chambers({ canManage }: { canManage: boolean }) {
+type Mode = 'detail' | 'add' | 'rename' | 'stop' | 'adjust' | 'reverse'
+
+export function Chambers({
+  canManage,
+  canAdjust = false,
+  canReverse = false,
+}: {
+  canManage: boolean
+  canAdjust?: boolean
+  canReverse?: boolean
+}) {
   const { t } = useTranslation()
   const list = useAsync(useCallback(() => fetchChamberRows() as Promise<Row[]>, []))
   const [openId, setOpenId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('detail')
+  const [adjustItem, setAdjustItem] = useState<ChamberItem | null>(null)
+  const [adjustBatches, setAdjustBatches] = useState<BatchView[]>([])
+  const [adjustBatchId, setAdjustBatchId] = useState('')
+  const [adjustDelta, setAdjustDelta] = useState('')
+  const [adjustReason, setAdjustReason] = useState('')
+  const [reverseTarget, setReverseTarget] = useState<ChamberMovement | null>(null)
+  const [reverseReason, setReverseReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -129,6 +155,65 @@ export function Chambers({ canManage }: { canManage: boolean }) {
     try {
       await updateChamber(open.id, { isActive: !open.isActive })
       setMode('detail')
+      list.reload()
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function startAdjust(item: ChamberItem) {
+    setAdjustItem(item)
+    setAdjustBatchId('')
+    setAdjustDelta('')
+    setAdjustReason('')
+    setProblem(null)
+    setMode('adjust')
+    if (open === null) return
+    try {
+      setAdjustBatches(await fetchBatchesFor(item.itemId, open.id))
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
+
+  async function submitAdjust() {
+    if (adjustBatchId === '' || adjustDelta === '' || adjustReason.trim().length < 3) {
+      setProblem(t('chambers.adjust.missing'))
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    try {
+      await postAdjustment({
+        batchId: adjustBatchId,
+        qtyDelta: Number(adjustDelta),
+        reason: adjustReason.trim(),
+        movementDate: todayIso(),
+      })
+      setMode('detail')
+      detail.reload()
+      list.reload()
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitReverse() {
+    if (reverseTarget === null || reverseReason.trim().length < 3) {
+      setProblem(t('chambers.adjust.missing'))
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    try {
+      await reverseMovement(reverseTarget.id, reverseReason.trim())
+      setMode('detail')
+      setReverseReason('')
+      detail.reload()
       list.reload()
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : String(failure))
@@ -303,6 +388,93 @@ export function Chambers({ canManage }: { canManage: boolean }) {
                     </>
                   )}
 
+                  {mode === 'adjust' && (
+                    <>
+                      <p className="muted">{t('chambers.adjust.help')}</p>
+                      <p className="sub-title">{adjustItem?.itemNameAr}</p>
+                      {adjustBatches.length === 0 ? (
+                        <div className="notice">{t('chambers.adjust.noBatch')}</div>
+                      ) : (
+                        <label className="field">
+                          <span>{t('chambers.adjust.batch')}</span>
+                          <select value={adjustBatchId} onChange={(event) => setAdjustBatchId(event.target.value)}>
+                            <option value="">—</option>
+                            {adjustBatches.map((batch) => (
+                              <option key={batch.batchId} value={batch.batchId}>
+                                {formatDate(batch.productionDate)} · {formatDate(batch.expiryDate)} · {cartons(batch.availableQty)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      <label className="field">
+                        <span>{t('chambers.adjust.delta')}</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.001"
+                          dir="ltr"
+                          value={adjustDelta}
+                          onChange={(event) => setAdjustDelta(event.target.value)}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>{t('chambers.adjust.reason')}</span>
+                        <input value={adjustReason} onChange={(event) => setAdjustReason(event.target.value)} />
+                      </label>
+                      {problem && <p className="form-error">{problem}</p>}
+                      <div className="row-actions">
+                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitAdjust()}>
+                          {t('chambers.adjust.submit')}
+                        </button>
+                        <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                          {t('common.cancel')}
+                        </button>
+                      </div>
+                      <p className="inline-note" style={{ marginBlockStart: 12 }}>
+                        {t('chambers.itemEdit.soon')}
+                      </p>
+                      <button type="button" className="btn btn-ghost btn-sm" disabled>
+                        {t('chambers.itemEdit.action')}
+                      </button>
+                    </>
+                  )}
+
+                  {mode === 'reverse' && (
+                    <>
+                      <p className="muted">{t('chambers.reverseHelp')}</p>
+                      {reverseTarget && (
+                        <dl className="kv">
+                          <div>
+                            <dt>{t('chambers.col.nearest')}</dt>
+                            <dd dir="ltr">{formatDate(reverseTarget.movementDate)}</dd>
+                          </div>
+                          <div>
+                            <dt>{t('chambers.col.cartons')}</dt>
+                            <dd className="num">{cartons(reverseTarget.qtyDelta)}</dd>
+                          </div>
+                          <div>
+                            <dt>{t('chambers.col.item')}</dt>
+                            <dd>{reverseTarget.itemNameAr}</dd>
+                          </div>
+                        </dl>
+                      )}
+                      <label className="field">
+                        <span>{t('chambers.reverseReason')}</span>
+                        <input value={reverseReason} onChange={(event) => setReverseReason(event.target.value)} />
+                      </label>
+                      {problem && <p className="form-error">{problem}</p>}
+                      <div className="row-actions">
+                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitReverse()}>
+                          {t('chambers.reverseSubmit')}
+                        </button>
+                        <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                          {t('common.cancel')}
+                        </button>
+                      </div>
+                    </>
+                  )}
+
                   {mode === 'detail' && (
                     <>
                       {detail.loading && <Skeleton rows={3} />}
@@ -348,11 +520,21 @@ export function Chambers({ canManage }: { canManage: boolean }) {
                                   const band = worstBand(item.bands)
                                   return (
                                     <tr key={item.itemId} style={{ cursor: 'default' }}>
-                                      <td>
+                                      <td style={{ minWidth: 120 }}>
                                         <div>{item.itemNameAr}</div>
                                         <div className="inline-note" dir="ltr">
                                           {item.itemCode}
                                         </div>
+                                        {canManage && (
+                                          <button
+                                            type="button"
+                                            className="btn btn-ghost btn-sm"
+                                            style={{ marginBlockStart: 6 }}
+                                            onClick={() => void startAdjust(item)}
+                                          >
+                                            {t('chambers.adjust.action')}
+                                          </button>
+                                        )}
                                       </td>
                                       <td className="num">{cartons(item.cartons)}</td>
                                       <td className="num">{item.batches}</td>
@@ -391,6 +573,17 @@ export function Chambers({ canManage }: { canManage: boolean }) {
                                       </Pill>
                                       <span dir="ltr">{item.nearestExpiry ? formatDate(item.nearestExpiry) : '—'}</span>
                                     </div>
+                                    {canManage && (
+                                      <div className="row-actions">
+                                        <button
+                                          type="button"
+                                          className="btn btn-ghost btn-sm"
+                                          onClick={() => void startAdjust(item)}
+                                        >
+                                          {t('chambers.adjust.action')}
+                                        </button>
+                                      </div>
+                                    )}
                                   </li>
                                 )
                               })}
@@ -404,7 +597,7 @@ export function Chambers({ canManage }: { canManage: boolean }) {
                           ) : (
                             <ul className="list-plain">
                               {detail.data[1]?.map((movement: ChamberMovement) => (
-                                <li key={movement.id}>
+                                <li key={movement.id} className={canReverse ? 'list-with-action' : undefined}>
                                   <span className="num" dir="ltr">
                                     {formatDate(movement.movementDate)}
                                   </span>
@@ -417,6 +610,20 @@ export function Chambers({ canManage }: { canManage: boolean }) {
                                       ? t('chambers.permit', { no: movement.permitNo })
                                       : t('chambers.noPermit')}
                                   </span>
+                                  {canReverse && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-ghost btn-sm"
+                                      onClick={() => {
+                                        setReverseTarget(movement)
+                                        setReverseReason('')
+                                        setProblem(null)
+                                        setMode('reverse')
+                                      }}
+                                    >
+                                      {t('chambers.reverseAction')}
+                                    </button>
+                                  )}
                                 </li>
                               ))}
                             </ul>
