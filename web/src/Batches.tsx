@@ -16,7 +16,7 @@ import {
   type BatchMovement,
   type BatchRecord,
 } from './api'
-import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, formatQty, roleName, useAsync } from './ui'
+import { EmptyState, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatQty, roleName, useAsync } from './ui'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 
@@ -128,7 +128,7 @@ export function Batches() {
                         <Pill tone={bandTone(row.band)}>{t(`bandValue.${row.band}`, { defaultValue: row.band })}</Pill>
                       </td>
                       <td className="num" dir="ltr">
-                        {cartons(row.qtyOnHand)}
+                        <Qty value={row.qtyOnHand} />
                       </td>
                     </tr>
                   ))}
@@ -142,7 +142,7 @@ export function Batches() {
                   <div className="ci-main">
                     <span>{row.itemNameAr}</span>
                     <span className="num" dir="ltr">
-                      {cartons(row.qtyOnHand)}
+                      <Qty value={row.qtyOnHand} />
                     </span>
                   </div>
                   <div className="ci-sub">
@@ -196,7 +196,7 @@ export function Batches() {
                     </div>
                     <div>
                       <dt>{t('batches.col.qty')}</dt>
-                      <dd dir="ltr">{cartons(open.qtyOnHand)}</dd>
+                      <dd dir="ltr"><Qty value={open.qtyOnHand} /></dd>
                     </div>
                     <div>
                       <dt>{t('batches.shelfLife')}</dt>
