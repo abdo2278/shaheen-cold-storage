@@ -187,7 +187,7 @@ export async function insertPermit(
   const result = await tx.query<{ id: string }>(
     `INSERT INTO permits (warehouse_id, permit_year, permit_no, permit_pass_no)
      VALUES ($1, $2, $3, $4)
-     ON CONFLICT (warehouse_id, permit_year, permit_no) DO NOTHING
+     ON CONFLICT (permit_year, permit_no) DO NOTHING
      RETURNING id`,
     [input.warehouseId, input.permitYear, input.permitNo, input.permitPassNo],
   )
@@ -222,10 +222,13 @@ export async function findPermitHolder(
        LEFT JOIN batches b ON b.id = m.batch_id
        LEFT JOIN items i ON i.id = b.item_id
        LEFT JOIN users u ON u.id = m.storekeeper_user_id
-      WHERE p.warehouse_id = $1 AND p.permit_year = $2 AND p.permit_no = $3
+      WHERE p.permit_year = $1 AND p.permit_no = $2
       ORDER BY m.received_at ASC
       LIMIT 1`,
-    [input.warehouseId, input.permitYear, input.permitNo],
+    // warehouseId stays in the signature: the caller has it, and the column is
+    // still written on insert as a legacy hint. The permit itself is keyed by
+    // number and year (077/078), because one document can span chambers.
+    [input.permitYear, input.permitNo],
   )
   return result.rows[0]
 }
