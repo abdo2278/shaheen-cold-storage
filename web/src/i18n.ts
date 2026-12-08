@@ -934,7 +934,118 @@ const enPhase6 = {
   },
 }
 
+
+/** الأصناف: the item list, and the one place a shelf life changes. */
+const arItems = {
+  nav: { items: 'الأصناف' },
+  items: {
+    title: 'الأصناف',
+    sub: '{{count}} صنف',
+    subEmpty: 'لا أصناف بعد',
+    search: 'بحث',
+    searchPlaceholder: 'الاسم أو الكود',
+    category: 'التصنيف',
+    allCategories: 'كل التصنيفات',
+    col: { item: 'الصنف', category: 'التصنيف', shelfLife: 'الصلاحية', state: 'الحالة', action: 'إجراء' },
+    months_one: 'شهر واحد',
+    months_two: 'شهران',
+    months_few: '{{count}} شهور',
+    months_many: '{{count}} شهراً',
+    months_other: '{{count}} شهر',
+    monthsNone: 'بلا صلاحية',
+    state: { active: 'نشط', stopped: 'موقوف' },
+    add: 'صنف جديد',
+    edit: 'تعديل',
+    createTitle: 'صنف جديد',
+    pick: 'اختر صنفاً من القائمة لتعديله.',
+    readOnly: 'عرض فقط: التعديل يحتاج صلاحية إدارة البيانات الأساسية.',
+    empty: { title: 'لا أصناف مطابقة', body: 'جرّب اسماً آخر أو تصنيفاً آخر.' },
+    error: 'تعذّر تحميل الأصناف.',
+    form: {
+      code: 'الكود',
+      codeHelp: 'حروف إنجليزية كبيرة وأرقام وشرطة، مثل CHK-07',
+      nameAr: 'الاسم بالعربية',
+      nameEn: 'الاسم بالإنجليزية (اختياري)',
+      category: 'التصنيف',
+      save: 'حفظ',
+      create: 'إضافة الصنف',
+    },
+    shelf: {
+      title: 'الصلاحية',
+      current: 'الصلاحية السارية: {{months}} من {{from}}',
+      none: 'لا صلاحية مسجلة لهذا الصنف بعد.',
+      months: 'الصلاحية بالأشهر',
+      effectiveFrom: 'سارية من',
+      reason: 'سبب التغيير',
+      help: 'تغيير الصلاحية لا يمس الدفعات الموجودة: يُضاف إصدار جديد يسري من التاريخ الذي تحدده، وكل دفعة تحتفظ بأشهرها.',
+      history: 'الإصدارات السابقة',
+    },
+    reasonNeeded: 'اكتب سبب تغيير الصلاحية.',
+    badCode: 'الكود يقبل حروفاً إنجليزية كبيرة وأرقاماً وشرطة فقط.',
+    badName: 'اكتب اسم الصنف.',
+    badCategory: 'اختر تصنيفاً.',
+    badMonths: 'الصلاحية بين شهر و60 شهراً.',
+    saved: 'تم الحفظ.',
+    created: 'تم إضافة الصنف {{name}}.',
+    nothing: 'لا تغيير للحفظ.',
+  },
+}
+
+const enItems = {
+  nav: { items: 'Items' },
+  items: {
+    title: 'Items',
+    sub: '{{count}} items',
+    subEmpty: 'No items yet',
+    search: 'Search',
+    searchPlaceholder: 'Name or code',
+    category: 'Category',
+    allCategories: 'All categories',
+    col: { item: 'Item', category: 'Category', shelfLife: 'Shelf life', state: 'State', action: 'Action' },
+    months_one: '{{count}} month',
+    months_other: '{{count}} months',
+    monthsNone: 'No shelf life',
+    state: { active: 'Active', stopped: 'Stopped' },
+    add: 'New item',
+    edit: 'Edit',
+    createTitle: 'New item',
+    pick: 'Pick an item from the list to edit it.',
+    readOnly: 'Read only: editing needs the master data permission.',
+    empty: { title: 'No matching items', body: 'Try another name or another category.' },
+    error: 'The item list could not be loaded.',
+    form: {
+      code: 'Code',
+      codeHelp: 'Uppercase letters, digits and a dash, such as CHK-07',
+      nameAr: 'Name in Arabic',
+      nameEn: 'Name in English (optional)',
+      category: 'Category',
+      save: 'Save',
+      create: 'Add the item',
+    },
+    shelf: {
+      title: 'Shelf life',
+      current: 'In force: {{months}} from {{from}}',
+      none: 'No shelf life recorded for this item yet.',
+      months: 'Shelf life in months',
+      effectiveFrom: 'Effective from',
+      reason: 'Reason for the change',
+      help: 'A shelf-life change never touches a batch that already exists: a new version starts from the date you set, and every batch keeps the months it was made with.',
+      history: 'Earlier versions',
+    },
+    reasonNeeded: 'Give the reason for the shelf-life change.',
+    badCode: 'The code takes uppercase letters, digits and a dash only.',
+    badName: 'Enter the item name.',
+    badCategory: 'Pick a category.',
+    badMonths: 'Shelf life is between 1 and 60 months.',
+    saved: 'Saved.',
+    created: 'Item {{name}} added.',
+    nothing: 'Nothing to save.',
+  },
+}
+
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPhase6)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPhase6)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPhase5)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPhase5)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arItems)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enItems)
