@@ -1565,6 +1565,31 @@ h1.danger {
 
 /* The chamber screen's detail holds a five-column table, so it needs more room
    than the queue's 360px aside. */
+
+/* Below the desk breakpoint a split is one column: the list first, the panel
+   under it. Two columns here squeezed the list to zero width and pushed the
+   page wider than the phone. */
+@media (max-width: 899px) {
+  .split,
+  .split-wide,
+  .split-chambers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The chamber list keeps its own width and scrolls inside the card, so codes
+     and numbers never break across lines. */
+  .split-chambers .data-table {
+    min-width: 460px;
+  }
+
+  /* The code column never breaks: CH-3 stays on one line while the table
+     scrolls inside its card. */
+  .split-chambers .data-table th:first-child,
+  .split-chambers .data-table td:first-child {
+    white-space: nowrap;
+  }
+}
+
 @media (min-width: 900px) {
   .split-chambers {
     grid-template-columns: minmax(0, 1fr) minmax(420px, 480px);
@@ -1612,4 +1637,45 @@ h1.danger {
 
 .btn-danger-text {
   color: var(--danger);
+}
+
+/* A five-column table cannot hold an item row on a 390px phone: the phone gets
+   the same facts stacked instead, so the name, the code and the whole date stay
+   readable. */
+.desk-only {
+  display: none;
+}
+
+.chamber-items-phone {
+  display: block;
+}
+
+.chamber-items-phone li {
+  display: block;
+}
+
+.chamber-items-phone .ci-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.chamber-items-phone .ci-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  margin-block-start: 3px;
+  color: var(--muted);
+}
+
+@media (min-width: 900px) {
+  .desk-only {
+    display: block;
+  }
+
+  .chamber-items-phone {
+    display: none;
+  }
 }
