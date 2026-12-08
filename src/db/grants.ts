@@ -29,10 +29,15 @@ const READ_WRITE = [
   'item_shelf_life',
   'destinations',
   'settings',
+  // Phase 2: the batch rows and their balances. The balance is updated in
+  // place, which is why it is here and not in APPEND_ONLY.
+  'batches',
+  'batch_balances',
+  'permits',
 ]
 
 /** Append-only: SELECT and INSERT only. */
-const APPEND_ONLY = ['audit_log']
+const APPEND_ONLY = ['audit_log', 'movements']
 
 /** Rows the app is allowed to remove: sessions, and the assignment join table. */
 const DELETABLE = ['refresh_tokens', 'user_warehouses']
