@@ -1978,7 +1978,7 @@ export interface BatchMovement {
 
 const MOCK_BATCH_RECORDS: BatchRecord[] = [
   { id: 'bt-1', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-03-14', shelfLifeMonths: 12, qtyOnHand: 180, band: 'ok' },
-  { id: 'bt-2', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: 30, band: 'yellow' },
+  { id: 'bt-2', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: -7, band: 'yellow' },
   { id: 'bt-3', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2026-12-20', shelfLifeMonths: 9, qtyOnHand: 30, band: 'ok' },
   { id: 'bt-4', warehouseId: 'w-5', warehouseCode: 'CH-5', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2027-01-20', shelfLifeMonths: 9, qtyOnHand: 90, band: 'ok' },
   { id: 'bt-5', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-11-01', shelfLifeMonths: 12, qtyOnHand: 240, band: 'ok' },
@@ -2277,4 +2277,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-  }
+}
