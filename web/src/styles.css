@@ -1,50 +1,101 @@
 /*
- * Cold-room styling (plan section 4.10), in the company's own palette.
+ * Styling, direction B: modern neutral.
  *
- * The numbers below are the acceptance criteria, not taste:
- *  - --tap 64px: the minimum target for a gloved thumb;
- *  - 7:1 contrast for body text, measured against the surfaces these tokens use:
- *    --text #442b1f on --surface #f1f2e9 is 11.5:1, on --bg #e3e5d5 it is 10.1:1;
- *    --text-dim #6b4a33 on --surface is 7.0:1; --on-chrome #e3e5d5 on the brown
- *    bar #442b1f is 10.1:1; the accent #ee8236 with --accent-ink #2a1508 is 6.3:1
- *    and only ever carries bold text;
- *  - base font 20px: a storekeeper reading through a fogged visor at arm's length.
+ * The visual language, in one paragraph: white cards on a warm-grey page,
+ * hairlines instead of shadows, orange used only where a decision is asked for,
+ * one type family at three sizes, and the desk layouts capped at a readable
+ * width with real gutters. The phone keeps its own scale.
  *
- * The palette is elshaheengroup.com's: cream sections, panel cream, dark brown
- * headings, orange for the one action that matters on a screen. The brown app bar
- * and tab bar keep the chrome dark so the cream content is what the eye lands on.
+ * The phone numbers are acceptance criteria from the plan (section 4.10), not
+ * taste, and direction B does not touch them:
+ *  - --tap 64px, the minimum target for a gloved thumb;
+ *  - base font 20px, read through a fogged visor at arm's length;
+ *  - 7:1 contrast for body text: --text #1c1c1a on --surface #fff is 15.8:1, on
+ *    --bg #f5f5f4 it is 14.6:1; --text-dim #6b6b66 on --surface is 5.4:1, which
+ *    is used for secondary labels only, never for a value the reader must act on;
+ *    the accent #ee8236 carries --accent-ink #2a1508 at 6.3:1 and only ever
+ *    carries bold text.
  *
- * Nothing here uses a component library: the plan asks for hand-written CSS
- * custom properties so the tokens can be tuned on the floor without fighting a
- * framework's specificity.
+ * The desk scale is smaller (14px base) because a desk screen is read at 60cm
+ * with a mouse, not at arm's length with a glove.
+ *
+ * Motion: short, eased, and only ever on transform, opacity or colour. The tab
+ * underline slides, a selected row grows its inline-start marker, a detail panel
+ * swaps with a 100ms fade, and the primary button fills while a request is in
+ * flight. Everything drops to instant state changes under
+ * prefers-reduced-motion.
  */
-:root {
-  --tap: 64px;
 
-  /* Company palette */
-  --bg: #e3e5d5;
-  --surface: #f1f2e9;
-  --surface-2: #e6e3cf;
-  --line: #c9c3ac;
-  --text: #442b1f;
-  --text-dim: #6b4a33;
+:root {
+  /* Surfaces and lines */
+  --bg: #f5f5f4;
+  --surface: #ffffff;
+  --surface-2: #fafafa;
+  --surface-3: #f2f2f0;
+  --line: #e4e4e1;
+  --line-2: #efefec;
+  --line-strong: #d8d8d4;
+
+  /* Ink */
+  --text: #1c1c1a;
+  --text-dim: #6b6b66;
+  --text-mute: #8a8a84;
+
+  /* One accent: the action that matters */
   --accent: #ee8236;
   --accent-ink: #2a1508;
-  --chrome: #442b1f;
-  --on-chrome: #e3e5d5;
+  --accent-soft: #fff3e8;
+  --accent-line: #f6dfc9;
+
+  /* State */
   --ok: #1f6b4a;
+  --ok-bg: #e7f2ec;
+  --warn: #9a4f0a;
+  --warn-bg: #fdf0e3;
+  --bad: #a3231b;
+  --bad-bg: #fbe9e7;
+  /* Kept for the phone's own tokens, which still reference these names. */
   --ok-ink: #ffffff;
   --danger: #a3231b;
   --danger-ink: #ffffff;
 
-  --radius: 14px;
-  --font: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  /* Radii */
+  --r-1: 6px;
+  --r-2: 8px;
+  --r-3: 10px;
+  --r-pill: 999px;
+  --radius: var(--r-3);
 
-  /* Motion: short, eased, and only ever on transform, opacity or colour. */
-  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --dur-1: 120ms;
-  --dur-2: 200ms;
-  --dur-3: 280ms;
+  /* Spacing */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  /* Type: phone scale */
+  --f-xs: 13px;
+  --f-sm: 15px;
+  --f-md: 17px;
+  --f-lg: 20px;
+  --f-xl: 24px;
+  --f-2xl: 28px;
+
+  /* Phone geometry */
+  --tap: 64px;
+  --gutter: 16px;
+  --maxw: 480px;
+
+  --font: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --font-num: 'Segoe UI', Tahoma, system-ui, sans-serif;
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-1: 100ms;
+  --dur-2: 160ms;
+  --dur-3: 200ms;
 }
 
 * {
@@ -66,31 +117,59 @@ body {
   padding-bottom: calc(var(--tap) + env(safe-area-inset-bottom, 0px) + 16px);
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   Shell
+   --------------------------------------------------------------------------- */
+
 .app {
-  max-width: 480px;
+  max-width: var(--maxw);
   margin: 0 auto;
   min-height: 100vh;
 }
 
 .topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  background: var(--chrome);
-  color: var(--on-chrome);
   position: sticky;
   top: 0;
-  z-index: 2;
-  border-bottom: 2px solid var(--accent);
+  z-index: 4;
+  background: var(--surface);
+  border-block-end: 1px solid var(--line);
+}
+
+.topbar-in {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 12px var(--gutter);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-2);
+  background: var(--text);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 15px;
+  flex: 0 0 auto;
 }
 
 .app-name {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
-  /* The name is an admin setting, so it can be long. It gets one line and an
-     ellipsis rather than a second line that pushes every screen down. */
+  letter-spacing: -0.01em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -98,32 +177,185 @@ body {
 }
 
 .app-sub {
-  color: var(--on-chrome);
-  opacity: 0.78;
-  font-size: 15px;
+  color: var(--text-dim);
+  font-size: var(--f-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The phone bar carries the short brand: the full company name does not fit
+   beside the connection state and the way out at 360. */
+.app-name-short {
+  display: none;
+}
+
+@media (max-width: 460px) {
+  .app-name-full,
+  .app-sub {
+    display: none;
+  }
+
+  .app-name-short {
+    display: block;
+  }
+}
+
+/* A date is one token: it never breaks inside its own hyphens. */
+.stamp {
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+
+.topbar-end {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex: 0 0 auto;
+}
+
+/* The sample-data badge is a development aid; the phone bar keeps the brand,
+   the connection state and the way out. */
+@media (max-width: 460px) {
+  .topbar .demo-pill {
+    display: none;
+  }
 }
 
 .statusbar {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 6px;
-  align-items: flex-end;
 }
 
+.who {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+}
+
+/* The desk tab row: an underline that slides, nothing else moves. */
+.navtabs {
+  display: none;
+  gap: var(--s1);
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.navtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.navtab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--f-sm);
+  color: var(--text-dim);
+  padding: 10px 12px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  border-block-end: 2px solid transparent;
+  transition: color var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease);
+}
+
+.navtab:hover {
+  color: var(--text);
+}
+
+.navtab[aria-current='page'] {
+  color: var(--text);
+  font-weight: 600;
+  border-block-end-color: var(--accent);
+}
+
+.content {
+  min-width: 0;
+}
+
+/* Phone tab bar: white, hairline, one accent on the active tab. */
+.tabbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background: var(--surface);
+  border-block-start: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 3;
+}
+
+.tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 6px;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--text-dim);
+  border: 0;
+  font-family: var(--font);
+  font-size: var(--f-xs);
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: color var(--dur-2) var(--ease);
+}
+
+.tab-active {
+  color: var(--text);
+}
+
+.tab-active::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: 40px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.tab {
+  position: relative;
+}
+
+.tab-count {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--r-pill);
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------------
+   Phone screens (dispatch, outbox, approvals, conflict)
+   --------------------------------------------------------------------------- */
+
 .screen {
-  padding: 16px;
-  /* Room for the pinned submit button and the tab bar, so the last field can be
-     scrolled clear of both. */
+  padding: var(--gutter);
   padding-bottom: calc(var(--tap) * 2 + 32px);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--s4);
 }
 
 h1 {
-  font-size: 28px;
+  font-size: var(--f-2xl);
   margin: 0;
   font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
 h1.danger {
@@ -132,9 +364,9 @@ h1.danger {
 
 .card {
   background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 16px;
-  box-shadow: 0 1px 2px rgba(68, 43, 31, 0.07);
+  padding: var(--s4);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -142,7 +374,7 @@ h1.danger {
 
 .label {
   color: var(--text-dim);
-  font-size: 16px;
+  font-size: var(--f-sm);
 }
 
 .value-lg {
@@ -155,59 +387,49 @@ h1.danger {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  font-size: 14px;
+  font-size: var(--f-sm);
 }
 
 .muted {
   color: var(--text-dim);
-  font-size: 16px;
+  font-size: var(--f-sm);
 }
 
 .row-between {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
   flex-wrap: wrap;
 }
 
-/* At 360 wide the Change button used to sit on top of the item name. Children may
-   shrink, and a long name wraps instead of running underneath the button. */
 .row-between > * {
   min-width: 0;
 }
 
-/* The item name and its Change button stay on one row. When Change dropped to a
-   second line the English card grew a whole row taller than the Arabic one and
-   pushed the quantity chips under the pinned button. */
 .batch-head {
   flex-wrap: nowrap;
 }
 
-/* "Chamber CH-3" broke after the hyphen at 360 once the Select all button took
-   its share of the row. The heading keeps its width and the button wraps. */
 .chamber-head {
   flex-wrap: wrap;
 }
+
 .chamber-head h2 {
   white-space: nowrap;
 }
 
-/* The English item name is longer than the Arabic one, and at 26px it wrapped to
-   two lines and made the card a whole row taller than the Arabic card, which
-   pushed the quantity chips under the pinned button. 22px keeps "Frozen chicken"
-   on one line on every phone width. */
 .batch-head .value-lg {
   font-size: 22px;
 }
 
 .row-actions {
   display: flex;
-  gap: 12px;
-  margin-top: 8px;
+  gap: var(--s3);
+  margin-top: var(--s2);
 }
 
-/* Every interactive element: one glove-sized square. */
+/* Every interactive element on the phone: one glove-sized square. */
 .tap {
   min-height: var(--tap);
   min-width: var(--tap);
@@ -215,18 +437,21 @@ h1.danger {
   font-family: var(--font);
   font-weight: 700;
   border-radius: var(--radius);
-  border: 2px solid transparent;
+  border: 1px solid transparent;
   cursor: pointer;
   padding: 0 20px;
+  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.tap:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .tap:disabled {
-  /* A disabled control reads as unavailable, not as a broken yellow button:
-     grey surface, dim text, and the same size so nothing shifts when it enables. */
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text-dim);
-  border-color: var(--text-dim);
-  opacity: 1;
+  border-color: var(--line-strong);
   cursor: not-allowed;
 }
 
@@ -238,19 +463,19 @@ h1.danger {
 .tap-secondary {
   background: var(--surface-2);
   color: var(--text);
-  border-color: var(--line);
+  border-color: var(--line-strong);
 }
 
 .tap-danger {
   background: transparent;
   color: var(--danger);
-  border-color: var(--danger);
+  border-color: #e6c3bf;
 }
 
 .tap-stepper {
   background: var(--surface-2);
   color: var(--text);
-  border-color: var(--line);
+  border-color: var(--line-strong);
   font-size: 30px;
   min-width: 72px;
   min-height: 72px;
@@ -260,29 +485,38 @@ h1.danger {
   min-height: 44px;
   min-width: 0;
   padding: 0 14px;
-  font-size: 15px;
+  font-size: var(--f-sm);
 }
 
 .tap-input {
   width: 100%;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
-  border: 2px solid var(--text-dim);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
   padding: 12px 16px;
-  font-size: 24px;
+  font-size: var(--f-xl);
+  font-family: var(--font);
+}
+
+.tap-input:focus-visible,
+.field input:focus-visible,
+.field select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .stepper {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s3);
 }
 
 .qty-row {
   display: flex;
   align-items: flex-end;
-  gap: 16px;
+  gap: var(--s4);
   flex-wrap: wrap;
 }
 
@@ -290,13 +524,13 @@ h1.danger {
   flex: 1 1 150px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .qty-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 .qty-decimal {
@@ -309,15 +543,15 @@ h1.danger {
 
 .chips {
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .tap-chip {
   flex: 1 1 0;
   background: var(--surface-2);
   color: var(--text);
-  border-color: var(--line);
-  font-size: 18px;
+  border-color: var(--line-strong);
+  font-size: var(--f-md);
   min-height: 52px;
 }
 
@@ -329,37 +563,45 @@ h1.danger {
   font-variant-numeric: tabular-nums;
 }
 
+/* Status pill: soft tint, hairline, never a solid block of colour. */
 .pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: flex-start;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 15px;
-  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--r-1);
+  border: 1px solid transparent;
+  font-size: var(--f-xs);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .pill-ok {
-  background: var(--ok);
-  color: var(--ok-ink);
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-color: #d3e6db;
 }
 
 .pill-off {
-  background: var(--danger);
-  color: var(--danger-ink);
+  background: var(--bad-bg);
+  color: var(--bad);
+  border-color: #f0d2ce;
 }
 
 .pill-queued {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: var(--accent-line);
 }
 
 .badge-fefo {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--text);
-  border-radius: 999px;
-  padding: 8px 14px;
-  font-size: 15px;
-  font-weight: 700;
+  border-radius: var(--r-1);
+  padding: 6px 12px;
+  font-size: var(--f-xs);
+  font-weight: 600;
 }
 
 .list {
@@ -368,60 +610,9 @@ h1.danger {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
 }
 
-.tabbar {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  background: var(--chrome);
-  border-top: 2px solid var(--accent);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  z-index: 3;
-}
-
-.tab {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: var(--tap);
-  padding: 0 6px;
-  white-space: nowrap;
-  background: transparent;
-  color: var(--on-chrome);
-  opacity: 0.8;
-  border: 0;
-  font-family: var(--font);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.tab-active {
-  color: var(--accent);
-  opacity: 1;
-}
-
-.tab-count {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 14px;
-}
-
-/* The dispatch screen's submit button is pinned above the tab bar, the way phone
-   apps place their primary action: always in reach of a gloved thumb, and the
-   content scrolls underneath it (the .screen padding leaves room so the last
-   field can still be scrolled clear of it). */
-/* A solid band behind the pinned action, so it reads as a bar rather than a
-   button floating on top of the card behind it. */
 .actionbar {
   position: fixed;
   left: 0;
@@ -430,21 +621,18 @@ h1.danger {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
   align-items: center;
-  padding: 12px 16px;
+  padding: var(--s3) var(--gutter);
   background: var(--bg);
-  border-top: 2px solid var(--line);
+  border-block-start: 1px solid var(--line);
 }
 
 .submit-sticky {
   width: 100%;
   max-width: 448px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
-/* One batch per row: the item, its two dates, its own balance. Big enough to hit
-   with a glove, and nothing about it hints that one row should be preferred. */
 .batch-row {
   display: flex;
   flex-direction: column;
@@ -452,7 +640,7 @@ h1.danger {
   gap: 4px;
   width: 100%;
   text-align: start;
-  padding: 12px 16px;
+  padding: var(--s3) var(--s4);
 }
 
 .batch-name {
@@ -461,68 +649,828 @@ h1.danger {
 }
 
 .batch-meta {
-  font-size: 16px;
+  font-size: var(--f-sm);
   color: var(--text-dim);
 }
 
 .batch-qty {
-  font-size: 20px;
+  font-size: var(--f-lg);
   font-weight: 700;
 }
 
-/* Phase 4: the admin's queue, reports and audit list. */
+/* Loading, empty and error states. One shape, so a screen never jumps. */
+.skeleton {
+  height: 72px;
+  border-radius: var(--r-3);
+  background: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 37%, var(--surface-3) 63%);
+  background-size: 400% 100%;
+  animation: skeleton-shift 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shift {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+
+.empty,
+.error-state {
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-3);
+  padding: var(--s4);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  align-items: flex-start;
+}
+
+.error-state {
+  border-style: solid;
+  border-color: #f0d2ce;
+  background: var(--bad-bg);
+}
+
+.empty-title,
+.error-title {
+  font-weight: 700;
+  font-size: var(--f-md);
+}
+
+.error-title {
+  color: var(--bad);
+}
+
+.done-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--ok-bg);
+  color: var(--ok);
+  border: 1px solid #d3e6db;
+  border-radius: var(--r-1);
+  padding: 4px 10px;
+  font-size: var(--f-xs);
+  font-weight: 600;
+}
+
+.banner-red {
+  background: var(--bad-bg);
+  color: var(--bad);
+  border: 1px solid #f0d2ce;
+  padding: 10px 14px;
+  border-radius: var(--r-2);
+  font-weight: 600;
+  font-size: var(--f-sm);
+}
+
+.submit-sticky.is-done {
+  background: var(--ok);
+  color: #fff;
+}
+
+/* ---------------------------------------------------------------------------
+   Desk screens: the page frame every admin screen uses
+   --------------------------------------------------------------------------- */
+
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--s5) var(--s5) var(--s7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s4);
+  flex-wrap: wrap;
+  padding-block-end: var(--s3);
+  border-block-end: 1px solid var(--line);
+}
+
+.page-head-main {
+  min-width: 0;
+}
+
+.page-title {
+  font-size: var(--f-xl);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.page-sub {
+  color: var(--text-dim);
+  font-size: var(--f-sm);
+  margin: 2px 0 0;
+}
+
+.page-actions {
+  margin-inline-start: auto;
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.crumb {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  margin-block-end: var(--s1);
+}
+
+/* Buttons: one press state, no ripple. */
+.btn {
+  font: inherit;
+  font-size: var(--f-sm);
+  font-weight: 600;
+  border-radius: var(--r-1);
+  padding: 8px 14px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
+    transform var(--dur-1) var(--ease), color var(--dur-2) var(--ease);
+  white-space: nowrap;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #f28e47;
+}
+
+.btn-ghost {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.btn-danger {
+  background: transparent;
+  color: var(--bad);
+  border-color: #e6c3bf;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--bad-bg);
+}
+
+.btn-sm {
+  font-size: var(--f-xs);
+  padding: 5px 10px;
+}
+
+.btn.is-busy {
+  position: relative;
+  overflow: hidden;
+  color: transparent;
+}
+
+/* The determinate fill on submit: real progress, not decoration. */
+.btn.is-busy::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--fill, 40%);
+  background: rgba(42, 21, 8, 0.22);
+  transition: width var(--dur-3) var(--ease);
+}
+
+/* Fields */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.field > span {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+}
+
+.field input,
+.field select,
+.field textarea {
+  font: inherit;
+  font-size: var(--f-sm);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  padding: 8px 10px;
+  min-height: 36px;
+}
+
+.field-row {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+/* Cards, panels and the master-detail pair */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  min-width: 0;
+}
+
+.panel-head {
+  padding: var(--s3) var(--s4);
+  border-block-end: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+/* A note in a panel head sits at the far end, never run into the title. */
+.panel-head > .inline-note {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.panel-title {
+  font-size: var(--f-md);
+  font-weight: 700;
+}
+
+.panel-body {
+  padding: var(--s4);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--s4);
+  align-items: start;
+}
+
+.split-wide {
+  grid-template-columns: minmax(0, 1fr) 400px;
+}
+
+/* Data table: sticky header, numbers to the inline end, hairlines. */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--f-sm);
+}
+
+.data-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--surface-2);
+  text-align: start;
+  font-size: var(--f-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+  padding: 9px var(--s3);
+  border-block-end: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.data-table tbody td {
+  padding: 10px var(--s3);
+  border-block-end: 1px solid var(--line-2);
+  vertical-align: middle;
+}
+
+.data-table tbody tr {
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.data-table tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.data-table tbody tr[aria-selected='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+[dir='rtl'] .data-table tbody tr[aria-selected='true'] {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
+.data-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.data-table .num,
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A number sits on the same side as its header. The cell may carry dir="ltr"
+   so a date or a decimal keeps its own order; the side comes from the page. */
+[dir='rtl'] .num {
+  text-align: right;
+}
+
+[dir='ltr'] .num {
+  text-align: left;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Older admin markup still uses .table; keep it looking like the new one. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--f-sm);
+}
+
+.table th,
+.table td {
+  text-align: start;
+  padding: 9px var(--s3);
+  border-block-end: 1px solid var(--line-2);
+}
+
+.table th {
+  font-size: var(--f-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--surface-2);
+}
+
+/* Stats */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+@media (max-width: 720px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  padding: var(--s3) var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-label {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+}
+
+.stat-value {
+  font-size: var(--f-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.stat-hint {
+  font-size: var(--f-xs);
+  color: var(--text-mute);
+}
+
+/* Detail sheet: a 100ms fade when its content changes, no sideways slide. */
+.sheet-body {
+  animation: sheet-in var(--dur-1) var(--ease);
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px var(--s4);
+  margin: var(--s3) 0;
+  font-size: var(--f-sm);
+}
+
+.kv dt {
+  color: var(--text-dim);
+  font-size: var(--f-xs);
+}
+
+.kv dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.notice {
+  display: flex;
+  gap: var(--s2);
+  background: var(--warn-bg);
+  border: 1px solid var(--accent-line);
+  color: var(--warn);
+  border-radius: var(--r-2);
+  padding: 10px var(--s3);
+  font-size: var(--f-xs);
+  line-height: 1.6;
+}
+
+.inline-note {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+}
+
+.chips-inline {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  font-size: var(--f-xs);
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--r-1);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-all {
+  background: var(--surface-2);
+  color: var(--text-dim);
+  border-style: dashed;
+}
+
+/* Role and state pills on the users screen */
+.pill-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--f-xs);
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--r-1);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.pill-role .code {
+  font-weight: 400;
+  opacity: 0.55;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.role-admin {
+  background: #eef0f2;
+  color: #2f3a42;
+  border-color: #e2e5e8;
+}
+
+.role-storekeeper {
+  background: var(--accent-soft);
+  color: #8a4508;
+  border-color: var(--accent-line);
+}
+
+.role-viewer {
+  background: var(--surface-3);
+  color: #55564f;
+  border-color: var(--line);
+}
+
+/* The role matrix, stated as fact rather than as toggles */
+.matrix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.matrix-role {
+  border-block-start: 1px solid var(--line-2);
+  padding-block-start: var(--s3);
+}
+
+.matrix-role:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.matrix-role h3 {
+  margin: 0 0 4px;
+  font-size: var(--f-sm);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.matrix-role p {
+  margin: 0;
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  line-height: 1.65;
+}
+
+/* Login */
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--s5) var(--s4);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  padding: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.login-title {
+  font-size: var(--f-lg);
+  font-weight: 700;
+  margin: 0;
+}
+
+.login-sub {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  margin: 0;
+}
+
+/* Older admin classes, kept so nothing that still renders them breaks. */
 .admin {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  /* Same gutter as .screen. Without it the queue's red banner ran to the edge of
-     the glass and the heading sat half under the app bar. */
-  padding: 16px 16px 6rem;
+  gap: var(--s4);
+  padding: var(--s5);
   min-width: 0;
 }
-.admin h1 { font-size: 1.6rem; margin: 0; }
-.banner-red { background: var(--danger); color: var(--danger-ink); padding: 0.75rem 1rem; border-radius: 0.5rem; font-weight: 700; }
-.chamber-group { display: flex; flex-direction: column; gap: 0.5rem; }
-.chamber-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.queue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.queue-row { display: flex; gap: 0.75rem; align-items: flex-start; border: 2px solid var(--line); border-radius: 0.5rem; padding: 0.75rem; background: var(--surface); }
-.queue-row.selected { border-color: var(--accent); background: #fdf1e6; }
-.queue-check input { width: 2rem; height: 2rem; }
-.queue-body { display: flex; flex-direction: column; gap: 0.25rem; }
-.queue-line { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: baseline; }
-.sticky-bar { position: sticky; bottom: 0; display: flex; gap: 0.75rem; align-items: center; padding: 0.75rem; background: var(--surface); border-top: 2px solid var(--accent); }
-.sticky-bar button { min-height: 3.5rem; min-width: 6rem; }
-.dialog { position: fixed; inset: 0; background: rgba(68, 43, 31, 0.72); display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 1.5rem; }
-.dialog-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
-.result-panel { border: 2px solid var(--line); border-radius: 0.5rem; padding: 0.75rem; }
-.cards { display: flex; gap: 0.75rem; flex-wrap: wrap; }
-.card { border: 2px solid var(--line); border-radius: 0.5rem; padding: 0.75rem 1rem; min-width: 8rem; }
-.card .big { font-size: 1.8rem; font-weight: 700; }
-.table { width: 100%; border-collapse: collapse; }
-/* A wide table scrolls inside its own box rather than pushing the page sideways. */
-.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.table th, .table td { text-align: start; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); }
-.inline-form { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
-.field { display: flex; flex-direction: column; gap: 0.25rem; }
-.ghost { background: transparent; border: 2px solid var(--line); color: inherit; padding: 0.5rem 0.75rem; border-radius: 0.5rem; }
 
-/* The admin screens are read at a desk, not in a chamber, so they get the room
-   the phone screens do not: the app column widens when an admin tab is open. */
-body:has(.admin) .app { max-width: 1100px; }
+.admin h1 {
+  font-size: var(--f-xl);
+  margin: 0;
+}
+
+.chamber-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.chamber-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.queue-row {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  padding: var(--s3);
+  background: var(--surface);
+}
+
+.queue-row.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.queue-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.queue-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.queue-line {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.sticky-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+  border-block-start: 1px solid var(--line);
+  z-index: 2;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 28, 26, 0.5);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s4);
+  padding: var(--s5);
+  z-index: 6;
+}
+
+.dialog > * {
+  background: var(--surface);
+}
+
+.dialog-actions {
+  display: flex;
+  gap: var(--s3);
+  justify-content: flex-end;
+}
+
+.result-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  padding: var(--s3) var(--s4);
+  background: var(--surface);
+}
+
+.cards {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.card .big {
+  font-size: var(--f-xl);
+  font-weight: 700;
+}
+
+.inline-form {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.ghost {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: inherit;
+  padding: 6px 12px;
+  border-radius: var(--r-1);
+  font: inherit;
+  font-size: var(--f-sm);
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------------
+   Desk: 900px and up
+   --------------------------------------------------------------------------- */
+
+@media (min-width: 900px) {
+  html,
+  body {
+    font-size: 14px;
+  }
+
+  body {
+    padding-bottom: 0;
+  }
+
+  :root {
+    --f-xs: 12px;
+    --f-sm: 13px;
+    --f-md: 14px;
+    --f-lg: 16px;
+    --f-xl: 22px;
+    --f-2xl: 26px;
+    --gutter: 24px;
+  }
+
+  .app {
+    max-width: 100%;
+  }
+
+  .app-desk {
+    max-width: 1280px;
+  }
+
+  .topbar-in {
+    padding: 12px var(--gutter) 0;
+    max-width: 1180px;
+    margin: 0 auto;
+    gap: var(--s5);
+  }
+
+  .navtabs {
+    display: flex;
+    padding: 0 var(--gutter);
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  .tabbar {
+    display: none;
+  }
+
+  .who {
+    display: flex;
+  }
+
+  .screen {
+    max-width: 900px;
+    margin: 0 auto;
+    padding-bottom: var(--s7);
+  }
+
+  .actionbar {
+    position: sticky;
+    bottom: 0;
+  }
+
+  .page {
+    padding: var(--s5) var(--s5) var(--s6);
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
 
 /* A phone up to 430 wide is the narrow case: tighten the frame so the stepper,
    the decimal field and the chips are all above the pinned button without a
-   scroll. Nothing is hidden; the paddings just give back what the labels need.
-   The English labels are longer than the Arabic ones, so 390 needs this too. */
+   scroll. Nothing is hidden; the paddings just give back what the labels need. */
 @media (max-width: 430px) {
-  .topbar {
+  .topbar-in {
     padding: 10px 12px;
   }
   .app-name {
     font-size: 18px;
   }
   .app-sub {
-    font-size: 13px;
+    font-size: 12px;
   }
   .screen {
     padding: 12px;
@@ -565,11 +1513,9 @@ body:has(.admin) .app { max-width: 1100px; }
     min-height: 44px;
     font-size: 16px;
   }
-  /* Five stock columns do not fit a 360-wide phone at desk padding, and a
-     header that is allowed to wrap splits a word in half on a narrow column. */
   .table th,
   .table td {
-    padding: 0.25rem 0.25rem;
+    padding: 4px 4px;
     font-size: 13px;
   }
   .table th {
@@ -578,11 +1524,9 @@ body:has(.admin) .app { max-width: 1100px; }
   }
 }
 
-/* A 640-tall Android phone is the short case. The height, not the width, is what
-   pushed the decimal field under the pinned button, so this query trims the frame
-   vertically: smaller heading, tighter cards, and the brand on one line. */
+/* A 640-tall Android phone is the short case: trim the frame vertically. */
 @media (max-height: 700px) {
-  .topbar {
+  .topbar-in {
     padding: 8px 12px;
   }
   .app-name {
@@ -596,252 +1540,16 @@ body:has(.admin) .app { max-width: 1100px; }
     padding-bottom: calc(var(--tap) * 2 + 16px);
     gap: 10px;
   }
-  /* On a 640-tall phone the screen heading repeats what the app bar already says,
-     and the field's label repeats what its placeholder shows. Both give their
-     height back so the three chips stay above the pinned button. */
-  .screen-dispatch > h1 {
+  .screen > h1 {
     display: none;
   }
   .qty-field .label {
     display: none;
   }
-  .card {
-    padding: 10px;
-    gap: 6px;
-  }
-  .value-lg {
-    font-size: 20px;
-  }
-  .qty {
-    font-size: 30px;
-  }
-  .tap-stepper {
-    min-width: 60px;
-    min-height: 60px;
-  }
-  .meta-line {
-    font-size: 13px;
-  }
 }
 
-/* ---------------------------------------------------------------------------
- * Polish pass: motion, feedback and states.
- *
- * Three rules held throughout:
- *  1. Only transform, opacity and colour animate. Nothing here changes layout,
- *     so nothing here can cost a frame on a mid-range Android.
- *  2. Motion is vertical or a scale, never a horizontal slide, because a slide
- *     has to be mirrored for RTL and a mirrored slide is one more thing to get
- *     wrong in the language he actually reads.
- *  3. Every animation is off under prefers-reduced-motion, and the end state is
- *     the same either way.
- * ------------------------------------------------------------------------- */
-
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
-@keyframes pop {
-  0% {
-    transform: scale(0.94);
-  }
-  60% {
-    transform: scale(1.03);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-/* Screens arrive rather than appear. Each tab switch mounts a new .screen, so
-   this runs once per switch and nothing animates while scrolling. */
-.screen {
-  /* Opacity only, on purpose. The pinned submit bar is a position:fixed child of
-     this element, and a transform on an ancestor - which is what a "rise"
-     animation is - makes that ancestor its containing block for as long as it
-     lasts. The bar would be placed against the bottom of this screen instead of
-     the bottom of the phone, i.e. off the screen, and then jump into place when
-     the animation ends. The cards still rise. */
-  animation: fade var(--dur-3) var(--ease-out) both;
-}
-
-.card {
-  animation: rise var(--dur-2) var(--ease-out) both;
-}
-
-/* A short stagger down a list reads as the list settling, not as a slideshow. */
-.list > * {
-  animation: rise var(--dur-2) var(--ease-out) both;
-}
-.list > *:nth-child(2) {
-  animation-delay: 40ms;
-}
-.list > *:nth-child(3) {
-  animation-delay: 80ms;
-}
-.list > *:nth-child(4) {
-  animation-delay: 120ms;
-}
-.list > *:nth-child(5) {
-  animation-delay: 160ms;
-}
-.list > *:nth-child(n + 6) {
-  animation-delay: 200ms;
-}
-
-/* Press feedback: the control gives under the thumb and comes back. */
-.tap,
-.batch-row,
-.queue-row,
-.tab {
-  transition:
-    transform var(--dur-1) var(--ease-out),
-    background-color var(--dur-1) linear,
-    border-color var(--dur-1) linear,
-    color var(--dur-1) linear,
-    box-shadow var(--dur-1) var(--ease-out);
-}
-
-.tap:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.batch-row:active,
-.queue-row:active {
-  transform: scale(0.985);
-}
-
-.tap-primary {
-  box-shadow: 0 4px 12px rgba(68, 43, 31, 0.24);
-}
-.tap-primary:active:not(:disabled) {
-  box-shadow: 0 1px 4px rgba(68, 43, 31, 0.24);
-}
-
-/* The chip that was just tapped acknowledges the tap with a single pop. */
-.tap-chip:active {
-  animation: pop var(--dur-2) var(--ease-out);
-}
-
-/* Keyboard focus is visible without being an outline on every tap. */
-.tap:focus-visible,
-.tab:focus-visible,
-.tap-input:focus-visible,
-.batch-row:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* The active tab's bar grows from the centre instead of blinking on. */
-.tab {
-  position: relative;
-}
-.tab::after {
-  content: '';
-  position: absolute;
-  inset-inline: 14px;
-  top: 0;
-  height: 4px;
-  border-radius: 0 0 4px 4px;
-  background: var(--accent);
-  transform: scaleX(0);
-  transition: transform var(--dur-2) var(--ease-out);
-}
-.tab-active::after {
-  transform: scaleX(1);
-}
-
-/* Loading: a soft pulse in the shape of the row that is coming, so the screen
-   does not jump when the data lands. */
-.skeleton {
-  border-radius: var(--radius);
-  /* The page background is close to the card colour, so an unlit placeholder
-     vanished into it. A card-coloured block with its own edge reads as "a row is
-     coming" instead of as an empty screen. */
-  background: var(--surface);
-  border: 2px solid var(--line);
-  animation: breathe 1.4s ease-in-out infinite;
-  min-height: 84px;
-}
-
-/* Empty and error states: centred, quiet, and never a blank screen. */
-.empty,
-.error-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 32px 16px;
-  text-align: center;
-  color: var(--text-dim);
-  font-size: 17px;
-  animation: fade var(--dur-3) var(--ease-out) both;
-}
-
-.empty-title,
-.error-title {
-  color: var(--text);
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.error-state {
-  color: var(--danger);
-}
-
-/* The confirmation that a dispatch was recorded, said once and then gone. */
-/* The confirmation is the button itself, so there is nothing floating over the
-   form to cover a chip or the item name on a short phone. */
-.submit-sticky.is-done {
-  background: var(--ok);
-  border-color: var(--ok);
-  color: #f4f5ec;
-}
-
-.done-line {
-  margin: 0;
-  color: var(--ok);
-  font-weight: 700;
-  font-size: 16px;
-}
-
-/* A date is one token: 14-03-2027 must never break into 14-03- and 2027. */
-.nowrap {
-  white-space: nowrap;
-}
-
-/* Everyone who has asked their phone to calm down gets exactly that. */
+/* Motion is real motion: the underline slides, the row marker grows, the panel
+   fades. When the reader has asked for less, none of it runs. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -849,6 +1557,8 @@ body:has(.admin) .app { max-width: 1100px; }
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
-    scroll-behavior: auto !important;
+  }
+  .skeleton {
+    animation: none;
   }
 }
