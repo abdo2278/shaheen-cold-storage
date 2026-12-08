@@ -194,7 +194,13 @@ describe('POST /movements/outflow', () => {
     assert.equal(await balanceOf(batch.id), 45)
   })
 
-  test('the same number in another chamber is allowed', async () => {
+  // The rule changed with migration 078 (2026-12-08). A permit number belongs to
+  // one document per year, whatever chambers it touches: in the owner's workbook
+  // 247 of 600 numbers were used in more than one chamber and one number spans
+  // nine. So the same number in a second chamber is the same document, not a
+  // second permit. Until the dispatch screen can add a line to a permit that is
+  // still open, the API refuses it rather than quietly creating a duplicate.
+  test('the same number in another chamber is refused while the permit is closed', async () => {
     const here = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 10, actorUserId: adminId })
     const there = await seedBatch({
       warehouseId: otherWarehouseId,
@@ -218,7 +224,11 @@ describe('POST /movements/outflow', () => {
     })
 
     assert.equal(one.statusCode, 201)
-    assert.equal(two.statusCode, 201)
+    assert.equal(two.statusCode, 409)
+    const error = two.json() as { error: { code: string; details: { existingMovementId: string } } }
+    assert.equal(error.error.code, 'PERMIT_DUPLICATE')
+    // The refusal names the movement that already holds the number, in the other chamber.
+    assert.ok(error.error.details.existingMovementId)
   })
 
   test('an expired batch is refused with BATCH_EXPIRED unless an admin overrides', async () => {
