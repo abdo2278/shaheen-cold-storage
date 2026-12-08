@@ -414,3 +414,43 @@ describe('GET /movements', () => {
     assert.equal((none.json() as { data: unknown[] }).data.length, 0)
   })
 })
+
+describe('GET /movements?itemId=', () => {
+  test('returns the rows of that item only, so an item panel can show its own ledger', async () => {
+    const category = await createCategory({ nameAr: 'دواجن' })
+    const otherItem = await createItem({ code: 'CHKN-01', categoryId: category.id, effectiveFrom: '2025-01-01' })
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), actorUserId: adminId })
+    const otherBatch = await seedBatch({
+      warehouseId,
+      itemId: otherItem.id,
+      productionDate: daysAgo(10),
+      actorUserId: adminId,
+    })
+
+    for (const [id, qty] of [
+      [batch.id, 5],
+      [otherBatch.id, 7],
+    ] as Array<[string, number]>) {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/v1/movements/inflow',
+        headers: authHeader(adminToken),
+        payload: { batchId: id, qty, movementDate: today() },
+      })
+      assert.equal(created.statusCode, 201)
+    }
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/movements?itemId=${itemId}`,
+      headers: authHeader(adminToken),
+    })
+
+    assert.equal(response.statusCode, 200)
+    const rows = (response.json() as { data: Array<{ batchId: string; type: string; qty: number }> }).data
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0]!.batchId, batch.id)
+    assert.equal(rows[0]!.type, 'inflow')
+    assert.equal(rows[0]!.qty, 5)
+  })
+})
