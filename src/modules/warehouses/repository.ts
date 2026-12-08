@@ -135,3 +135,156 @@ export async function findActiveUser(userId: string): Promise<{ id: string; full
     [userId],
   )
 }
+
+export type ChamberItemRow = {
+  itemId: string
+  itemCode: string
+  itemNameAr: string
+  cartons: string
+  batches: number
+  nearestExpiry: string | null
+  bands: Record<string, string>
+}
+
+/**
+ * What one chamber holds right now, one row per item.
+ *
+ * The screen that shows this starts from the chamber, so a chamber with nothing
+ * in it answers with an empty list rather than disappearing: the chamber itself
+ * is the row the caller already has. Only positive balances are listed, because
+ * a batch that has been fully dispatched is history, not stock.
+ */
+export async function contents(warehouseId: string, bandExpression: string): Promise<ChamberItemRow[]> {
+  return query<ChamberItemRow>(
+    `WITH line AS (
+       SELECT i.id,
+              i.code,
+              i.name_ar,
+              ${bandExpression} AS band,
+              bal.qty_on_hand AS qty,
+              b.expiry_date
+         FROM batches b
+         JOIN items i ON i.id = b.item_id
+         JOIN batch_balances bal ON bal.batch_id = b.id
+        WHERE b.warehouse_id = $1
+          AND COALESCE(bal.qty_on_hand, 0) > 0
+     ), per_item AS (
+       SELECT id,
+              code,
+              name_ar,
+              SUM(qty)::numeric(14,3)::text AS cartons,
+              COUNT(*)::int AS batches,
+              MIN(expiry_date)::text AS "nearestExpiry"
+         FROM line
+        GROUP BY id, code, name_ar
+     ), per_band AS (
+       SELECT id, band, SUM(qty)::numeric(14,3)::text AS qty
+         FROM line
+        GROUP BY id, band
+     )
+     SELECT p.id AS "itemId",
+            p.code AS "itemCode",
+            p.name_ar AS "itemNameAr",
+            p.cartons,
+            p.batches,
+            p."nearestExpiry",
+            COALESCE(
+              (SELECT jsonb_object_agg(b.band, b.qty) FROM per_band b WHERE b.id = p.id),
+              '{}'::jsonb
+            ) AS bands
+       FROM per_item p
+      ORDER BY p.name_ar ASC, p.code ASC`,
+    [warehouseId],
+  )
+}
+
+export type ChamberMovementRow = {
+  id: string
+  movementNo: string | null
+  movementDate: string
+  type: string
+  qty: string
+  qtyDelta: string
+  itemCode: string
+  itemNameAr: string
+  storekeeperName: string | null
+  permitNo: string | null
+  permitYear: number | null
+}
+
+/** The last movements that touched this chamber, newest first. */
+export async function movements(warehouseId: string, limit: number): Promise<ChamberMovementRow[]> {
+  return query<ChamberMovementRow>(
+    `SELECT m.id,
+            m.movement_no AS "movementNo",
+            m.movement_date::text AS "movementDate",
+            m.type::text AS type,
+            m.qty::text AS qty,
+            m.qty_delta::text AS "qtyDelta",
+            i.code AS "itemCode",
+            i.name_ar AS "itemNameAr",
+            u.full_name AS "storekeeperName",
+            p.permit_no AS "permitNo",
+            p.permit_year AS "permitYear"
+       FROM movements m
+       JOIN batches b ON b.id = m.batch_id
+       JOIN items i ON i.id = b.item_id
+       LEFT JOIN users u ON u.id = m.storekeeper_user_id
+       LEFT JOIN permits p ON p.id = m.permit_id
+      WHERE b.warehouse_id = $1
+      ORDER BY m.movement_date DESC, m.received_at DESC
+      LIMIT $2`,
+    [warehouseId, limit],
+  )
+}
+
+export type ChamberTotalsRow = {
+  warehouseId: string
+  cartons: string
+  items: number
+  batches: number
+  bands: Record<string, string>
+}
+
+/**
+ * Cartons, item count and batch count per chamber, in one pass.
+ *
+ * Left-joined from warehouses on purpose: a chamber with nothing in it must come
+ * back as zeros rather than as a missing row, because the list on the screen is
+ * the list of chambers, not the list of chambers that happen to hold stock.
+ */
+export async function totalsByChamber(bandExpression: string): Promise<ChamberTotalsRow[]> {
+  return query<ChamberTotalsRow>(
+    `WITH line AS (
+       SELECT b.warehouse_id,
+              ${bandExpression} AS band,
+              bal.qty_on_hand AS qty,
+              b.item_id
+         FROM batches b
+         JOIN batch_balances bal ON bal.batch_id = b.id
+        WHERE COALESCE(bal.qty_on_hand, 0) > 0
+     ), per_chamber AS (
+       SELECT w.id AS "warehouseId",
+              COALESCE(SUM(l.qty), 0)::numeric(14,3)::text AS cartons,
+              COUNT(DISTINCT l.item_id)::int AS items,
+              COUNT(l.item_id)::int AS batches
+         FROM warehouses w
+         LEFT JOIN line l ON l.warehouse_id = w.id
+        GROUP BY w.id
+     ), per_band AS (
+       SELECT warehouse_id, band, SUM(qty)::numeric(14,3)::text AS qty
+         FROM line
+        GROUP BY warehouse_id, band
+     )
+     SELECT p."warehouseId",
+            p.cartons,
+            p.items,
+            p.batches,
+            COALESCE(
+              (SELECT jsonb_object_agg(b.band, b.qty) FROM per_band b WHERE b.warehouse_id = p."warehouseId"),
+              '{}'::jsonb
+            ) AS bands
+       FROM per_chamber p`,
+    [],
+  )
+}
