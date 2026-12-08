@@ -17,6 +17,18 @@ export type ItemRow = {
   shelfLifeEffectiveFrom: string | null
 }
 
+/** Every carton of this item that sits in any chamber right now. */
+export async function stockOnHand(itemId: string): Promise<string> {
+  const row = await queryOne<{ qty: string }>(
+    `SELECT COALESCE(SUM(bal.qty_on_hand), 0)::numeric(14,3)::text AS qty
+       FROM batches b
+       JOIN batch_balances bal ON bal.batch_id = b.id
+      WHERE b.item_id = $1`,
+    [itemId],
+  )
+  return row?.qty ?? '0'
+}
+
 export type ShelfLifeRow = {
   id: string
   months: number
