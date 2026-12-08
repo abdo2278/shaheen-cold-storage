@@ -183,3 +183,67 @@ export function CopyButton({ value }: { value: string }) {
     </button>
   )
 }
+
+/** A whole count prints whole: 240 cartons is "240", not "240.000". A real
+ * fraction keeps up to three decimals, because a carton is not always whole. */
+export function formatQty(value: number | string): string {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return String(value)
+  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(3)))
+}
+
+/** The role column shows the Arabic role name; only an unfamiliar value is
+ * printed as it came. */
+export function roleName(t: ReturnType<typeof useTranslation>['t'], value: string): string {
+  if (value !== 'admin' && value !== 'storekeeper' && value !== 'viewer') return value
+  return t(`shell.role.${value}`, { defaultValue: value })
+}
+
+function isoToDisplay(iso: string): string {
+  if (!iso) return ''
+  const [year, month, day] = iso.slice(0, 10).split('-')
+  return day && month && year ? `${day}-${month}-${year}` : ''
+}
+
+function displayToIso(text: string): string | null {
+  const match = text.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/)
+  if (!match) return null
+  return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`
+}
+
+/** DD-MM-YYYY in the field too. The browser's own date picker writes
+ * 12/01/2026, which reads as January next to a table of 01-12-2026. */
+export function DateField({
+  value,
+  onChange,
+  label,
+}: {
+  value: string
+  onChange: (iso: string) => void
+  label?: string
+}) {
+  const [text, setText] = useState(isoToDisplay(value))
+  useEffect(() => {
+    setText(isoToDisplay(value))
+  }, [value])
+  return (
+    <input
+      dir="ltr"
+      inputMode="numeric"
+      placeholder="DD-MM-YYYY"
+      aria-label={label}
+      value={text}
+      onChange={(event) => {
+        const next = event.target.value
+        setText(next)
+        if (next.trim() === '') {
+          onChange('')
+          return
+        }
+        const iso = displayToIso(next)
+        if (iso !== null) onChange(iso)
+      }}
+      onBlur={() => setText(isoToDisplay(value))}
+    />
+  )
+}
