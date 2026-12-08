@@ -297,3 +297,114 @@ zeros is worse than a route that is not there yet:
 Their absence is noted in the comment at the top of each module's `routes.ts`.
 
 Nothing in this repository has been pushed anywhere.
+
+## Phase 3: phone dispatch and approvals
+
+The first phase with a phone app in it. A storekeeper records a dispatch in a
+chamber, with or without a network; an admin approves the ones above the carton
+threshold; the paper permit can be scanned onto the record and printed from it.
+
+### What is in it
+
+Backend (`src/modules/`):
+
+- `submissions/` - `POST /submissions`, `GET /submissions`, `GET /submissions/:id`,
+  `POST /submissions/:id/{approve,reject,cancel}`, and
+  `POST /submissions/:id/attachments` for the permit scan.
+- `movements/permit.ts` - `POST /movements/:id/permit.pdf` renders the permit,
+  `GET` returns the last one rendered.
+
+The phone app (`web/`): React 19 + TypeScript + Vite, Arabic RTL with an English
+switch, installable as a PWA. Three screens and one that takes over:
+
+- **Dispatch** - the batch is pre-picked oldest-first, quantity is stepped with two
+  big buttons, destination and receiver default to the usual ones, the permit
+  number is the only thing typed.
+- **Outbox** - what is waiting on the phone, with a count in the tab bar.
+- **Approvals** - the admin's pending list, approve or reject one at a time.
+- **Conflict** - shown instead of the tabs when a queued dispatch comes back 409:
+  requested against current, the reason, and three actions.
+
+### Run it
+
+```bash
+npm run migrate                      # adds 050_workflow.sql if not applied
+npm run dev                          # the API on 127.0.0.1:3000
+npm run dev:web                      # the app on 127.0.0.1:5173, proxying /api
+npm run build:web                    # static files into dist-web/
+```
+
+Opening the app with `?mock=1` answers from fixtures instead of the API, which is
+how the screens were inspected without a database. `?lang=ar` and `?lang=en` force
+a language, `?tab=outbox` opens on a tab, `?screen=conflict` shows the conflict
+screen from a fixture. Without those parameters the app talks to the real API.
+
+### What the tests cover
+
+`npm test` runs 204 tests. The ones new in this phase:
+
+- `src/test/integration/submissions.test.ts` (13): auto-approve at or below the
+  threshold writes the outflow in the same transaction; above it the stock does
+  not move until approval; `client_uuid` retry returns the first submission; a
+  stale `snapshotQty` stores a conflict with `BATCH_CHANGED`; a duplicate permit
+  number is refused with the existing movement's id; a storekeeper is limited to
+  their own chambers; a second decision is `ALREADY_DECIDED`; approving with
+  insufficient stock leaves the submission pending.
+- `src/test/integration/attachments.test.ts` (4): the bytes land on disk and the
+  sha256 in the row is the sha256 of those bytes; before approval the scan hangs
+  off the submission, after approval off the movement; another storekeeper's
+  dispatch is a 404; a text file is a 400.
+- `src/test/integration/permit-pdf.test.ts` (3): a real PDF comes back from the
+  machine's Chrome, starts with `%PDF`, is stored, and leaves a finished
+  `pdf_jobs` row; `GET` returns it; `GET` before rendering is a 404.
+- `npm run test:web` (6): the outbox sends oldest first, keeps an item queued
+  after a network failure, keeps a conflict with its detail and blocks later
+  flushes until it is resolved, and marks a 422 failed instead of retrying it.
+
+### Decisions this phase
+
+1. **The outbox is the idempotency layer.** A dispatch typed offline carries a
+   uuid made on the phone; the server has `dispatch_submissions.client_uuid`
+   UNIQUE and answers a repeat with the submission that already exists. A resend
+   after a dropped response cannot post the movement twice.
+2. **A conflict is a stored result, not an error.** The submission is saved with
+   status `conflict` and the section 7.3 detail, so the storekeeper sees it on the
+   conflict screen instead of losing the record. The outbox keeps it too, and
+   refuses to flush anything behind it.
+3. **The service worker is hand-written, not Workbox.** The plan names
+   `vite-plugin-pwa` and Workbox. Three files are cached and one navigation is
+   handled; a generated worker would have hidden the single behaviour that matters
+   here, which is that the shell opens with no signal. `/api/` is never cached: a
+   stale quantity is worse than no answer.
+4. **No router.** The plan lists `react-router`. Three tabs and a screen that takes
+   over do not need one, and a router would add a history edge case to the offline
+   path. `?tab=` is read for bookmarks and screenshots.
+5. **The permit PDF is printed by Chrome**, as the plan's stack table says, rather
+   than drawn with a PDF library: Chromium is the only thing on the machine that
+   shapes Arabic correctly without extra work. The HTML is self-contained; nothing
+   is fetched. A failed render leaves a `failed` row in `pdf_jobs` with the error,
+   which is the record of a permit that was never produced.
+6. **The scan goes on disk under a generated name**, with the sha256 in
+   `attachments`. The name the phone sent is never used as a path.
+7. **Twenty cartons per tap.** The plan's budget is five taps from opening the app
+   to a recorded dispatch; at ten, a sixty-carton trip costs six. Twenty is a
+   guess that fits the budget; the real step should come from the first month of
+   recorded trips.
+8. **Arabic labels are provisional.** The plan is explicit that the words the
+   storekeepers use have to be collected on the floor. Every string is in
+   `web/src/i18n.ts` and nowhere else, so changing them is one file.
+
+### What is not proven here
+
+- A real dispatch in a real cold room, on a real phone, with gloves on. The tap
+  sizes and contrast are in the CSS and were checked on rendered screenshots at
+  phone size, but a glove is not a fingertip and -18C is not a screenshot.
+- Installing the app on the workshop's actual phones (iOS needs "Add to Home
+  Screen"; Android shows an install prompt). The manifest and service worker are
+  in place; the install itself was not done on a device.
+- The phone UI has **no camera button for the permit scan yet**. The endpoint
+  exists and is tested; the capture step on the phone is still to build, because
+  it needs a decision on the device (camera or file picker) that is worth taking
+  with the storekeepers present.
+- A real network drop mid-flush. The outbox logic is unit-tested; the browser
+  path was exercised by hand, not by a device going in and out of coverage.
