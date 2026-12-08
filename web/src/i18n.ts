@@ -181,6 +181,7 @@ export default i18next
  */
 const arPhase4 = {
   nav: { queue: 'قائمة الموافقات', reports: 'التقارير', audit: 'سجل التدقيق', viewer: 'العرض' },
+  bandValue: { green: 'أخضر', yellow: 'أصفر', orange: 'برتقالي', red: 'أحمر' },
   admin: {
     loading: 'جارٍ التحميل…',
     cancel: 'إلغاء',
@@ -260,6 +261,7 @@ const arPhase4 = {
 
 const enPhase4 = {
   nav: { queue: 'Queue', reports: 'Reports', audit: 'Audit', viewer: 'Overview' },
+  bandValue: { green: 'Green', yellow: 'Yellow', orange: 'Orange', red: 'Red' },
   admin: {
     loading: 'Loading…',
     cancel: 'Cancel',
