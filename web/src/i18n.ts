@@ -1423,6 +1423,12 @@ const arPolish = {
     reports: {
       daily: {
         title: 'الحركة اليومية',
+        mode: 'القراءة',
+        modeDay: 'يوم واحد',
+        modeRange: 'فترة',
+        from: 'من',
+        to: 'إلى',
+        printNote: 'في الطباعة تبدأ كل صفحة بيوم واحد، واليوم الذي لم تحدث فيه حركة لا يُطبع.',
         day: 'اليوم',
         read: 'اعرض',
         item: 'الصنف',
@@ -1431,7 +1437,7 @@ const arPolish = {
         returned: 'مرتجع',
         total: 'إجمالي الكراتين',
         sum: 'الإجمالي',
-        hint: 'اختر يوماً ثم اعرض حركته.',
+        hint: 'اختر يوماً أو فترة ثم اعرض الحركة.',
         empty: 'لا توجد حركات مسجّلة في هذا اليوم.',
       },
     },
@@ -1500,6 +1506,12 @@ const enPolish = {
     reports: {
       daily: {
         title: 'Daily movement',
+        mode: 'Read',
+        modeDay: 'One day',
+        modeRange: 'A range',
+        from: 'From',
+        to: 'To',
+        printNote: 'When printed, every day starts its own page, and a day with no movement is left out.',
         day: 'Day',
         read: 'Show',
         item: 'Item',
@@ -1508,7 +1520,7 @@ const enPolish = {
         returned: 'Return',
         total: 'Total cartons',
         sum: 'Total',
-        hint: 'Pick a day, then show its movement.',
+        hint: 'Pick a day or a range, then show the movement.',
         empty: 'No movements recorded on this day.',
       },
     },
