@@ -1,0 +1,120 @@
+/**
+ * The one error type the application throws, and the factories that build it.
+ *
+ * Plan section 7.2 lists every error code the client understands. Nothing in
+ * the codebase throws a bare Error for a business failure: it throws an
+ * AppError, and the error mapper in src/plugins/error-mapper.ts turns it into
+ * the single response envelope from section 7.1:
+ *
+ *   { "error": { "code", "message", "details", "requestId" } }
+ *
+ * Keeping the code list in one place is what makes that envelope predictable.
+ */
+
+export class AppError extends Error {
+  readonly code: string
+  readonly statusCode: number
+  readonly details?: Record<string, unknown>
+
+  constructor(code: string, statusCode: number, message: string, details?: Record<string, unknown>) {
+    super(message)
+    this.name = 'AppError'
+    this.code = code
+    this.statusCode = statusCode
+    this.details = details
+  }
+}
+
+export const errors = {
+  /** 400: malformed JSON or a missing header. A bug on the client side. */
+  badRequest(message = 'Malformed request'): AppError {
+    return new AppError('BAD_REQUEST', 400, message)
+  },
+
+  /** 401: no token, or an expired one. The client refreshes and retries once. */
+  unauthenticated(message = 'Authentication required'): AppError {
+    return new AppError('UNAUTHENTICATED', 401, message)
+  },
+
+  /** 401: wrong username or password. The same answer for both, on purpose. */
+  invalidCredentials(): AppError {
+    return new AppError('INVALID_CREDENTIALS', 401, 'Wrong username or password')
+  },
+
+  /** 401: the presented refresh token is unknown, expired or already rotated. */
+  refreshExpired(): AppError {
+    return new AppError('REFRESH_EXPIRED', 401, 'The session has expired, please log in again')
+  },
+
+  /** 401: an already-rotated refresh token came back, so the family is revoked. */
+  tokenReuse(): AppError {
+    return new AppError('TOKEN_REUSE', 401, 'This session was ended for security reasons, please log in again')
+  },
+
+  /**
+   * 403: the role lacks the capability (plan section 6.2). details.capability
+   * names what was missing so the client can log it as a spec-change request.
+   */
+  forbidden(capability: string, message: string): AppError {
+    return new AppError('FORBIDDEN', 403, message, { capability })
+  },
+
+  /** 403: a storekeeper asked for a chamber they are not assigned to. */
+  warehouseNotAssigned(warehouseId: string, warehouseCode?: string): AppError {
+    return new AppError(
+      'WAREHOUSE_NOT_ASSIGNED',
+      403,
+      'This chamber is not assigned to you',
+      { warehouseId, warehouseCode },
+    )
+  },
+
+  /** 403: the account still has its temporary password (plan section 6.4). */
+  passwordChangeRequired(): AppError {
+    return new AppError(
+      'PASSWORD_CHANGE_REQUIRED',
+      403,
+      'Change your password before using the system',
+    )
+  },
+
+  /** 404: unknown id. */
+  notFound(what: string): AppError {
+    return new AppError('NOT_FOUND', 404, `${what} not found`)
+  },
+
+  /** Any 409 the client has a defined behaviour for (plan section 7.2). */
+  conflict(code: string, message: string, details?: Record<string, unknown>): AppError {
+    return new AppError(code, 409, message, details)
+  },
+
+  /**
+   * 422: the new password breaks a rule (plan section 6.4). details.reasons
+   * lists every rule it broke, so the form can show them all at once.
+   */
+  weakPassword(reasons: string[]): AppError {
+    return new AppError('WEAK_PASSWORD', 422, 'That password is not allowed', { reasons })
+  },
+
+  /** 422: field-level validation, details.fields[] names each bad field. */
+  validationFailed(fields: Array<{ path: string; message: string }>): AppError {
+    return new AppError('VALIDATION_FAILED', 422, 'One or more fields are invalid', { fields })
+  },
+
+  /** 423: too many failed logins; details.lockedUntil says until when. */
+  accountLocked(lockedUntil: Date): AppError {
+    return new AppError('ACCOUNT_LOCKED', 423, 'This account is locked', {
+      lockedUntil: lockedUntil.toISOString(),
+    })
+  },
+
+  /** 503: the database is unreachable. The phone keeps the work queued. */
+  dbUnavailable(): AppError {
+    return new AppError('DB_UNAVAILABLE', 503, 'The database is not reachable')
+  },
+
+  /** 503: a serialisation failure survived the retry policy (plan section 5.7). */
+  retryLater(retryAfterMs: number): AppError {
+    return new AppError('RETRY_LATER', 503, 'Please retry', { retryAfterMs })
+  },
+}
