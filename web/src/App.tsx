@@ -11,6 +11,14 @@
  *    (batch, quantity up, quantity up, permit field, submit);
  *  - contrast is 7:1 or better, because the chamber has glare and a fogged visor.
  */
+/** Today in the phone's own calendar, as the date the permit carries. */
+function localToday(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createOutbox, newClientUuid, openIdbStore, type OutboxItem } from './outbox'
@@ -521,6 +529,9 @@ function DispatchScreen({
     if (all.length === 0) return
     await onQueued({
       permitNo: permit.trim(),
+      // The day the صرف was made, not the day the phone gets an answer: a
+      // dispatch queued at 11pm belongs to that day even if it syncs at 1am.
+      permitDate: localToday(),
       destination,
       receiver,
       lines: all.map((line) => ({ batchId: line.batchId, qty: line.qty })),
@@ -1314,4 +1325,4 @@ export default function App() {
       </nav>
     </div>
   )
-}
+      }
