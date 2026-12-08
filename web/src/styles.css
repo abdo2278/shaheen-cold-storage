@@ -1,12 +1,18 @@
 /*
- * Cold-room styling (plan section 4.10).
+ * Cold-room styling (plan section 4.10), in the company's own palette.
  *
  * The numbers below are the acceptance criteria, not taste:
  *  - --tap 64px: the minimum target for a gloved thumb;
- *  - 7:1 contrast for body text: measured against --bg below (#0a2233);
- *    --text #ffffff is 15.6:1, --text-dim #b9cdd8 is 7.4:1, and the accent
- *    #ffd23f on --bg is 11.2:1;
+ *  - 7:1 contrast for body text, measured against the surfaces these tokens use:
+ *    --text #442b1f on --surface #f1f2e9 is 11.5:1, on --bg #e3e5d5 it is 10.1:1;
+ *    --text-dim #6b4a33 on --surface is 7.0:1; --on-chrome #e3e5d5 on the brown
+ *    bar #442b1f is 10.1:1; the accent #ee8236 with --accent-ink #2a1508 is 6.3:1
+ *    and only ever carries bold text;
  *  - base font 20px: a storekeeper reading through a fogged visor at arm's length.
+ *
+ * The palette is elshaheengroup.com's: cream sections, panel cream, dark brown
+ * headings, orange for the one action that matters on a screen. The brown app bar
+ * and tab bar keep the chrome dark so the cream content is what the eye lands on.
  *
  * Nothing here uses a component library: the plan asks for hand-written CSS
  * custom properties so the tokens can be tuned on the floor without fighting a
@@ -14,17 +20,31 @@
  */
 :root {
   --tap: 64px;
-  --bg: #0a2233;
-  --surface: #123649;
-  --surface-2: #17455c;
-  --text: #ffffff;
-  --text-dim: #b9cdd8;
-  --accent: #ffd23f;
-  --accent-ink: #17232b;
-  --ok: #57d9a3;
-  --danger: #ff8f8f;
+
+  /* Company palette */
+  --bg: #e3e5d5;
+  --surface: #f1f2e9;
+  --surface-2: #e6e3cf;
+  --line: #c9c3ac;
+  --text: #442b1f;
+  --text-dim: #6b4a33;
+  --accent: #ee8236;
+  --accent-ink: #2a1508;
+  --chrome: #442b1f;
+  --on-chrome: #e3e5d5;
+  --ok: #1f6b4a;
+  --ok-ink: #ffffff;
+  --danger: #a3231b;
+  --danger-ink: #ffffff;
+
   --radius: 14px;
   --font: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+
+  /* Motion: short, eased, and only ever on transform, opacity or colour. */
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 280ms;
 }
 
 * {
@@ -58,11 +78,12 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 16px;
-  background: var(--surface);
+  background: var(--chrome);
+  color: var(--on-chrome);
   position: sticky;
   top: 0;
   z-index: 2;
-  border-bottom: 2px solid var(--surface-2);
+  border-bottom: 2px solid var(--accent);
 }
 
 .app-name {
@@ -71,7 +92,8 @@ body {
 }
 
 .app-sub {
-  color: var(--text-dim);
+  color: var(--on-chrome);
+  opacity: 0.78;
   font-size: 15px;
 }
 
@@ -106,6 +128,7 @@ h1.danger {
   background: var(--surface);
   border-radius: var(--radius);
   padding: 16px;
+  box-shadow: 0 1px 2px rgba(68, 43, 31, 0.07);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -185,7 +208,7 @@ h1.danger {
 .tap-secondary {
   background: var(--surface-2);
   color: var(--text);
-  border-color: var(--text-dim);
+  border-color: var(--line);
 }
 
 .tap-danger {
@@ -197,6 +220,7 @@ h1.danger {
 .tap-stepper {
   background: var(--surface-2);
   color: var(--text);
+  border-color: var(--line);
   font-size: 30px;
   min-width: 72px;
   min-height: 72px;
@@ -262,6 +286,7 @@ h1.danger {
   flex: 1 1 0;
   background: var(--surface-2);
   color: var(--text);
+  border-color: var(--line);
   font-size: 18px;
   min-height: 52px;
 }
@@ -285,12 +310,12 @@ h1.danger {
 
 .pill-ok {
   background: var(--ok);
-  color: #06231a;
+  color: var(--ok-ink);
 }
 
 .pill-off {
   background: var(--danger);
-  color: #3a0d0d;
+  color: var(--danger-ink);
 }
 
 .pill-queued {
@@ -322,8 +347,8 @@ h1.danger {
   left: 0;
   right: 0;
   display: flex;
-  background: var(--surface);
-  border-top: 2px solid var(--surface-2);
+  background: var(--chrome);
+  border-top: 2px solid var(--accent);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   z-index: 3;
 }
@@ -335,7 +360,8 @@ h1.danger {
   padding: 0 6px;
   white-space: nowrap;
   background: transparent;
-  color: var(--text-dim);
+  color: var(--on-chrome);
+  opacity: 0.8;
   border: 0;
   font-family: var(--font);
   font-size: 15px;
@@ -349,7 +375,7 @@ h1.danger {
 
 .tab-active {
   color: var(--accent);
-  border-top: 4px solid var(--accent);
+  opacity: 1;
 }
 
 .tab-count {
@@ -378,7 +404,7 @@ h1.danger {
   align-items: center;
   padding: 12px 16px;
   background: var(--bg);
-  border-top: 2px solid var(--surface-2);
+  border-top: 2px solid var(--line);
 }
 
 .submit-sticky {
@@ -415,30 +441,38 @@ h1.danger {
 }
 
 /* Phase 4: the admin's queue, reports and audit list. */
-.admin { display: flex; flex-direction: column; gap: 1rem; padding-bottom: 6rem; }
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  /* Same gutter as .screen. Without it the queue's red banner ran to the edge of
+     the glass and the heading sat half under the app bar. */
+  padding: 16px 16px 6rem;
+  min-width: 0;
+}
 .admin h1 { font-size: 1.6rem; margin: 0; }
-.banner-red { background: #7a1414; color: #fff; padding: 0.75rem 1rem; border-radius: 0.5rem; font-weight: 700; }
+.banner-red { background: var(--danger); color: var(--danger-ink); padding: 0.75rem 1rem; border-radius: 0.5rem; font-weight: 700; }
 .chamber-group { display: flex; flex-direction: column; gap: 0.5rem; }
 .chamber-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .queue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.queue-row { display: flex; gap: 0.75rem; align-items: flex-start; border: 2px solid #2a2a2a; border-radius: 0.5rem; padding: 0.75rem; background: #111; }
-.queue-row.selected { border-color: #f0b429; background: #1d1600; }
+.queue-row { display: flex; gap: 0.75rem; align-items: flex-start; border: 2px solid var(--line); border-radius: 0.5rem; padding: 0.75rem; background: var(--surface); }
+.queue-row.selected { border-color: var(--accent); background: #fdf1e6; }
 .queue-check input { width: 2rem; height: 2rem; }
 .queue-body { display: flex; flex-direction: column; gap: 0.25rem; }
 .queue-line { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: baseline; }
-.sticky-bar { position: sticky; bottom: 0; display: flex; gap: 0.75rem; align-items: center; padding: 0.75rem; background: #000; border-top: 2px solid #f0b429; }
+.sticky-bar { position: sticky; bottom: 0; display: flex; gap: 0.75rem; align-items: center; padding: 0.75rem; background: var(--surface); border-top: 2px solid var(--accent); }
 .sticky-bar button { min-height: 3.5rem; min-width: 6rem; }
-.dialog { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 1.5rem; }
+.dialog { position: fixed; inset: 0; background: rgba(68, 43, 31, 0.72); display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 1.5rem; }
 .dialog-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
-.result-panel { border: 2px solid #2a2a2a; border-radius: 0.5rem; padding: 0.75rem; }
+.result-panel { border: 2px solid var(--line); border-radius: 0.5rem; padding: 0.75rem; }
 .cards { display: flex; gap: 0.75rem; flex-wrap: wrap; }
-.card { border: 2px solid #2a2a2a; border-radius: 0.5rem; padding: 0.75rem 1rem; min-width: 8rem; }
+.card { border: 2px solid var(--line); border-radius: 0.5rem; padding: 0.75rem 1rem; min-width: 8rem; }
 .card .big { font-size: 1.8rem; font-weight: 700; }
 .table { width: 100%; border-collapse: collapse; }
-.table th, .table td { text-align: start; padding: 0.4rem 0.5rem; border-bottom: 1px solid #2a2a2a; }
+.table th, .table td { text-align: start; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); }
 .inline-form { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; }
-.ghost { background: transparent; border: 2px solid #2a2a2a; color: inherit; padding: 0.5rem 0.75rem; border-radius: 0.5rem; }
+.ghost { background: transparent; border: 2px solid var(--line); color: inherit; padding: 0.5rem 0.75rem; border-radius: 0.5rem; }
 
 /* The admin screens are read at a desk, not in a chamber, so they get the room
    the phone screens do not: the app column widens when an admin tab is open. */
@@ -512,7 +546,7 @@ body:has(.admin) .app { max-width: 1100px; }
   /* On a 640-tall phone the screen heading repeats what the app bar already says,
      and the field's label repeats what its placeholder shows. Both give their
      height back so the three chips stay above the pinned button. */
-  .screen > h1 {
+  .screen-dispatch > h1 {
     display: none;
   }
   .qty-field .label {
@@ -534,5 +568,251 @@ body:has(.admin) .app { max-width: 1100px; }
   }
   .meta-line {
     font-size: 13px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Polish pass: motion, feedback and states.
+ *
+ * Three rules held throughout:
+ *  1. Only transform, opacity and colour animate. Nothing here changes layout,
+ *     so nothing here can cost a frame on a mid-range Android.
+ *  2. Motion is vertical or a scale, never a horizontal slide, because a slide
+ *     has to be mirrored for RTL and a mirrored slide is one more thing to get
+ *     wrong in the language he actually reads.
+ *  3. Every animation is off under prefers-reduced-motion, and the end state is
+ *     the same either way.
+ * ------------------------------------------------------------------------- */
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.94);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Screens arrive rather than appear. Each tab switch mounts a new .screen, so
+   this runs once per switch and nothing animates while scrolling. */
+.screen {
+  /* Opacity only, on purpose. The pinned submit bar and the toast are
+     position:fixed children of this element, and a transform on an ancestor -
+     which is what a "rise" animation is - makes that ancestor their containing
+     block for as long as it lasts. They would be placed against the bottom of
+     this screen instead of the bottom of the phone, i.e. off the screen, and
+     then jump into place when the animation ends. The cards still rise. */
+  animation: fade var(--dur-3) var(--ease-out) both;
+}
+
+.card {
+  animation: rise var(--dur-2) var(--ease-out) both;
+}
+
+/* A short stagger down a list reads as the list settling, not as a slideshow. */
+.list > * {
+  animation: rise var(--dur-2) var(--ease-out) both;
+}
+.list > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.list > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.list > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.list > *:nth-child(5) {
+  animation-delay: 160ms;
+}
+.list > *:nth-child(n + 6) {
+  animation-delay: 200ms;
+}
+
+/* Press feedback: the control gives under the thumb and comes back. */
+.tap,
+.batch-row,
+.queue-row,
+.tab {
+  transition:
+    transform var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) linear,
+    border-color var(--dur-1) linear,
+    color var(--dur-1) linear,
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.tap:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.batch-row:active,
+.queue-row:active {
+  transform: scale(0.985);
+}
+
+.tap-primary {
+  box-shadow: 0 4px 12px rgba(68, 43, 31, 0.24);
+}
+.tap-primary:active:not(:disabled) {
+  box-shadow: 0 1px 4px rgba(68, 43, 31, 0.24);
+}
+
+/* The chip that was just tapped acknowledges the tap with a single pop. */
+.tap-chip:active {
+  animation: pop var(--dur-2) var(--ease-out);
+}
+
+/* Keyboard focus is visible without being an outline on every tap. */
+.tap:focus-visible,
+.tab:focus-visible,
+.tap-input:focus-visible,
+.batch-row:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The active tab's bar grows from the centre instead of blinking on. */
+.tab {
+  position: relative;
+}
+.tab::after {
+  content: '';
+  position: absolute;
+  inset-inline: 14px;
+  top: 0;
+  height: 4px;
+  border-radius: 0 0 4px 4px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.tab-active::after {
+  transform: scaleX(1);
+}
+
+/* Loading: a soft pulse in the shape of the row that is coming, so the screen
+   does not jump when the data lands. */
+.skeleton {
+  border-radius: var(--radius);
+  /* The page background is close to the card colour, so an unlit placeholder
+     vanished into it. A card-coloured block with its own edge reads as "a row is
+     coming" instead of as an empty screen. */
+  background: var(--surface);
+  border: 2px solid var(--line);
+  animation: breathe 1.4s ease-in-out infinite;
+  min-height: 84px;
+}
+
+/* Empty and error states: centred, quiet, and never a blank screen. */
+.empty,
+.error-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 17px;
+  animation: fade var(--dur-3) var(--ease-out) both;
+}
+
+.empty-title,
+.error-title {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.error-state {
+  color: var(--danger);
+}
+
+/* The confirmation that a dispatch was recorded, said once and then gone. */
+.toast {
+  position: fixed;
+  inset-inline: 0;
+  /* Top, under the app bar: the bottom of a 640-tall phone is already the pinned
+     submit bar and the chips, and a confirmation must never sit on a control the
+     storekeeper is about to tap again. */
+  top: calc(env(safe-area-inset-top, 0px) + 84px);
+  margin-inline: auto;
+  width: max-content;
+  max-width: min(90%, 420px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--chrome);
+  color: var(--on-chrome);
+  font-weight: 700;
+  font-size: 17px;
+  box-shadow: 0 12px 28px rgba(68, 43, 31, 0.32);
+  animation: drop var(--dur-2) var(--ease-out) both;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.toast-ok::before {
+  content: '✓';
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Everyone who has asked their phone to calm down gets exactly that. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }
