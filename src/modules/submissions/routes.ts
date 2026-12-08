@@ -18,6 +18,14 @@ export async function submissionRoutes(app: FastifyInstance): Promise<void> {
   app.get('/submissions', { config: { capability: 'submission.create' } }, controller.list)
   app.get('/submissions/:id', { config: { capability: 'submission.create' } }, controller.get)
 
+  // The approval queue (plan 7.13, 8.2.1). Static paths are registered before the
+  // :id routes so "pending" and "aging" are never read as an id.
+  app.get('/submissions/pending', { config: { capability: 'approval.decide' } }, controller.pending)
+  app.get('/submissions/aging', { config: { capability: 'approval.decide' } }, controller.aging)
+  app.post('/submissions/bulk-approve', { config: { capability: 'approval.decide' } }, controller.bulkApprove)
+  app.post('/submissions/bulk-reject', { config: { capability: 'approval.decide' } }, controller.bulkReject)
+  app.post('/submissions/:id/resolve-conflict', { config: { capability: 'approval.decide' } }, controller.resolveConflict)
+
   app.post('/submissions/:id/approve', { config: { capability: 'approval.decide' } }, controller.approve)
   app.post('/submissions/:id/reject', { config: { capability: 'approval.decide' } }, controller.reject)
   app.post('/submissions/:id/cancel', { config: { capability: 'submission.create' } }, controller.cancel)
