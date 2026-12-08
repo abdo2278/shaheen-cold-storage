@@ -11,6 +11,14 @@
  *
  * Run it as the owner role:  npm run migrate
  * It uses DATABASE_OWNER_URL when set, otherwise DATABASE_URL.
+ *
+ * --accept-edits (2026-12-08, Phase 6) is the one way to re-accept a file whose
+ * content changed after it was applied. It exists because 030 and 050 used to
+ * create types that 001 already creates, which made a fresh database impossible
+ * to migrate; fixing them means editing files that are already applied on the
+ * test and office databases. The flag rewrites the stored checksum for those
+ * files and names them, and it never re-runs them, so an existing database is
+ * left exactly as it was.
  */
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -24,12 +32,16 @@ const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'migrations
 
 export type AppliedMigration = { filename: string; checksum: string }
 
-export async function migrate(connectionString?: string): Promise<{ applied: string[]; skipped: string[] }> {
+export async function migrate(
+  connectionString?: string,
+): Promise<{ applied: string[]; skipped: string[]; repaired: string[] }> {
+  const acceptEdits = process.argv.includes('--accept-edits')
   const client = new pg.Client({ connectionString: connectionString ?? env.DATABASE_OWNER_URL ?? env.DATABASE_URL })
   await client.connect()
 
   const applied: string[] = []
   const skipped: string[] = []
+  const repaired: string[] = []
 
   try {
     await client.query(`
@@ -54,10 +66,17 @@ export async function migrate(connectionString?: string): Promise<{ applied: str
 
       if (previous !== undefined) {
         if (previous !== checksum) {
-          throw new Error(
-            `${filename} has changed since it was applied. Migrations are forward-only: ` +
-              'write a new migration instead of editing this one.',
-          )
+          if (!acceptEdits) {
+            throw new Error(
+              `${filename} has changed since it was applied. Migrations are forward-only: ` +
+                'write a new migration instead of editing this one.',
+            )
+          }
+          // A deliberate, documented edit: record the new content without running it.
+          await client.query('UPDATE schema_migrations SET checksum = $2 WHERE filename = $1', [filename, checksum])
+          repaired.push(filename)
+          logger.warn({ filename }, 'applied migration content accepted after a deliberate edit')
+          continue
         }
         skipped.push(filename)
         continue
@@ -83,7 +102,7 @@ export async function migrate(connectionString?: string): Promise<{ applied: str
     await client.end()
   }
 
-  return { applied, skipped }
+  return { applied, skipped, repaired }
 }
 
 // Running the file directly (npm run migrate) executes the migrations; importing
@@ -92,8 +111,11 @@ const invokedDirectly = process.argv[1] !== undefined && import.meta.url === `fi
 
 if (invokedDirectly) {
   migrate()
-    .then(({ applied, skipped }) => {
-      logger.info({ applied: applied.length, skipped: skipped.length }, 'migrations up to date')
+    .then(({ applied, skipped, repaired }) => {
+      logger.info(
+        { applied: applied.length, skipped: skipped.length, repaired: repaired.length },
+        'migrations up to date',
+      )
       process.exit(0)
     })
     .catch((error: unknown) => {
