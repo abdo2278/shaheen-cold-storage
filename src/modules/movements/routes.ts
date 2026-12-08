@@ -8,6 +8,7 @@
  */
 import type { FastifyInstance } from 'fastify'
 import * as controller from './controller.js'
+import * as permit from './permit.js'
 
 export async function movementRoutes(app: FastifyInstance): Promise<void> {
   app.get('/movements', { config: { capability: 'masterdata.read' } }, controller.list)
@@ -19,4 +20,9 @@ export async function movementRoutes(app: FastifyInstance): Promise<void> {
   app.post('/movements/adjustment', { config: { capability: 'adjustment.post' } }, controller.adjustment)
 
   app.post('/movements/:id/reverse', { config: { capability: 'movement.reverse' } }, controller.reverse)
+
+  // The printable permit: rendering it is part of posting a movement, reading the
+  // last rendered one is an ordinary ledger read.
+  app.post('/movements/:id/permit.pdf', { config: { capability: 'movement.create' } }, permit.generate)
+  app.get('/movements/:id/permit.pdf', { config: { capability: 'masterdata.read' } }, permit.download)
 }
