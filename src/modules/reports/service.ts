@@ -1,0 +1,302 @@
+/**
+ * The reports the plan asks for (plan section 7.17, table 50) and the KPI block
+ * (table 49). Everything here is a read over the ledger; nothing is stored twice,
+ * so a number can never disagree with the movements that produced it.
+ */
+import { query } from '../../db/pool.js'
+
+export type Kpis = {
+  from: string
+  to: string
+  turnover: number | null
+  avgAgeDays: number | null
+  expiredValueCartons: number
+  dispatchPerDay: number
+}
+
+/**
+ * Four numbers, each defined here rather than left to the reader:
+ *
+ *   turnover           outbound cartons in the period divided by the cartons on
+ *                      hand now. No money is involved, so it is a carton ratio,
+ *                      not a value ratio.
+ *   avgAgeDays         cartons on hand weighted by days since production, divided
+ *                      by cartons on hand. How old the stock actually is.
+ *   expiredValueCartons cartons on hand in batches whose expiry date has passed.
+ *   dispatchPerDay     outbound movements in the period divided by the days in it.
+ */
+export async function kpis(from: string, to: string): Promise<Kpis> {
+  const rows = await query<{
+    outflowCartons: number
+    outflowMoves: number
+    onHandCartons: number
+    ageWeighted: number
+    expiredCartons: number
+  }>(
+    `WITH outflow AS (
+       SELECT coalesce(sum(m.qty), 0)::int AS "outflowCartons",
+              count(*)::int AS "outflowMoves"
+         FROM movements m
+        WHERE m.type = 'outflow'
+          AND m.movement_date BETWEEN $1::date AND $2::date
+     ),
+     held AS (
+       SELECT coalesce(sum(bb.qty_on_hand), 0)::int AS "onHandCartons",
+              coalesce(sum(bb.qty_on_hand * GREATEST(0, CURRENT_DATE - b.production_date)), 0)::float8 AS "ageWeighted",
+              coalesce(sum(CASE WHEN b.expiry_date < CURRENT_DATE THEN bb.qty_on_hand ELSE 0 END), 0)::int AS "expiredCartons"
+         FROM batch_balances bb
+         JOIN batches b ON b.id = bb.batch_id
+        WHERE bb.qty_on_hand > 0
+     )
+     SELECT outflow."outflowCartons", outflow."outflowMoves", held."onHandCartons",
+            held."ageWeighted", held."expiredCartons"
+       FROM outflow, held`,
+    [from, to],
+  )
+
+  const row = rows[0]!
+  const days = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1)
+
+  return {
+    from,
+    to,
+    turnover: row.onHandCartons > 0 ? Number((row.outflowCartons / row.onHandCartons).toFixed(2)) : null,
+    avgAgeDays: row.onHandCartons > 0 ? Number((row.ageWeighted / row.onHandCartons).toFixed(1)) : null,
+    expiredValueCartons: row.expiredCartons,
+    dispatchPerDay: Number((row.outflowMoves / days).toFixed(1)),
+  }
+}
+
+export type PermitGaps = {
+  warehouseId: string
+  year: number
+  sequenceStart: number | null
+  sequenceEnd: number | null
+  used: number
+  missing: number[]
+  truncated: boolean
+}
+
+/**
+ * The permit gap report (plan 5.11): the numbers that should exist in a chamber's
+ * permit sequence for a year and do not.
+ *
+ * Only purely numeric permit numbers can be sequenced. A permit recorded as
+ * "P-1042" is outside the sequence by definition and is not counted as a gap,
+ * which is the honest answer rather than guessing what its number was meant to be.
+ */
+export async function permitGaps(warehouseId: string, year: number): Promise<PermitGaps> {
+  // The number lives on the permit, not on the movement; a permit counts once it
+  // has carried a movement.
+  const bounds = await query<{ lo: number | null; hi: number | null; used: number }>(
+    `SELECT min(p.permit_no::int) AS lo, max(p.permit_no::int) AS hi, count(DISTINCT p.permit_no)::int AS used
+       FROM permits p
+      WHERE p.warehouse_id = $1
+        AND p.permit_year = $2
+        AND p.permit_no ~ '^[0-9]{1,9}$'
+        AND EXISTS (SELECT 1 FROM movements m WHERE m.permit_id = p.id)`,
+    [warehouseId, year],
+  )
+
+  const row = bounds[0]!
+  if (row.lo === null || row.hi === null) {
+    return { warehouseId, year, sequenceStart: null, sequenceEnd: null, used: 0, missing: [], truncated: false }
+  }
+
+  const gaps = await query<{ n: number }>(
+    `WITH used AS (
+       SELECT DISTINCT p.permit_no::int AS n
+         FROM permits p
+        WHERE p.warehouse_id = $1
+          AND p.permit_year = $2
+          AND p.permit_no ~ '^[0-9]{1,9}$'
+          AND EXISTS (SELECT 1 FROM movements m WHERE m.permit_id = p.id)
+     )
+     SELECT g::int AS n
+       FROM generate_series($3::int, $4::int) g
+      WHERE NOT EXISTS (SELECT 1 FROM used WHERE used.n = g)
+      ORDER BY g
+      LIMIT 501`,
+    [warehouseId, year, row.lo, row.hi],
+  )
+
+  return {
+    warehouseId,
+    year,
+    sequenceStart: row.lo,
+    sequenceEnd: row.hi,
+    used: row.used,
+    missing: gaps.slice(0, 500).map((g) => g.n),
+    truncated: gaps.length > 500,
+  }
+}
+
+export type MovementReportRow = {
+  key: string
+  inflow: number
+  outflow: number
+  adjustment: number
+  reversal: number
+  net: number
+}
+
+export type MovementReport = {
+  from: string
+  to: string
+  groupBy: 'day' | 'item' | 'warehouse' | 'type'
+  rows: MovementReportRow[]
+  totals: Omit<MovementReportRow, 'key'>
+}
+
+/**
+ * Movements in a date range, grouped one way at a time (plan table 50).
+ *
+ * The grouping is chosen from a fixed list rather than built from the query
+ * string, so nothing a caller sends can reach the SQL. A year is the longest
+ * range accepted, which keeps one request from scanning the whole ledger.
+ */
+export async function movements(params: {
+  from: string
+  to: string
+  groupBy: 'day' | 'item' | 'warehouse' | 'type'
+  warehouseId?: string
+  itemId?: string
+  storekeeperId?: string
+  destinationId?: string
+}): Promise<MovementReport> {
+  const groupExpression = {
+    day: `to_char(m.movement_date, 'YYYY-MM-DD')`,
+    item: 'b.item_id::text',
+    warehouse: 'b.warehouse_id::text',
+    type: 'm.type',
+  }[params.groupBy]
+
+  const filters: string[] = []
+  const values: unknown[] = [params.from, params.to]
+  if (params.warehouseId !== undefined) {
+    values.push(params.warehouseId)
+    filters.push(`AND b.warehouse_id = $${values.length}::uuid`)
+  }
+  if (params.itemId !== undefined) {
+    values.push(params.itemId)
+    filters.push(`AND b.item_id = $${values.length}::uuid`)
+  }
+  if (params.storekeeperId !== undefined) {
+    values.push(params.storekeeperId)
+    filters.push(`AND m.storekeeper_user_id = $${values.length}::uuid`)
+  }
+  if (params.destinationId !== undefined) {
+    values.push(params.destinationId)
+    filters.push(`AND m.destination_id = $${values.length}::uuid`)
+  }
+
+  const rows = await query<MovementReportRow>(
+    `SELECT ${groupExpression} AS key,
+            coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END), 0)::int AS inflow,
+            coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END), 0)::int AS outflow,
+            coalesce(sum(CASE WHEN m.type = 'adjustment' THEN abs(m.qty_delta) ELSE 0 END), 0)::int AS adjustment,
+            coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty ELSE 0 END), 0)::int AS reversal,
+            coalesce(sum(m.qty_delta), 0)::int AS net
+       FROM movements m
+       JOIN batches b ON b.id = m.batch_id
+      WHERE m.movement_date BETWEEN $1::date AND $2::date
+      ${filters.join('\n      ')}
+      GROUP BY 1
+      ORDER BY 1`,
+    values,
+  )
+
+  const totals = rows.reduce(
+    (acc, row) => ({
+      inflow: acc.inflow + row.inflow,
+      outflow: acc.outflow + row.outflow,
+      adjustment: acc.adjustment + row.adjustment,
+      reversal: acc.reversal + row.reversal,
+      net: acc.net + row.net,
+    }),
+    { inflow: 0, outflow: 0, adjustment: 0, reversal: 0, net: 0 },
+  )
+
+  return { from: params.from, to: params.to, groupBy: params.groupBy, rows, totals }
+}
+
+export type StockAsOfRow = {
+  batchId: string
+  warehouseId: string
+  itemId: string
+  productionDate: string
+  expiryDate: string
+  qty: number
+}
+
+/**
+ * Stock as of a date, rebuilt from the ledger (plan table 50): a batch's balance
+ * on that date is the sum of every movement up to and including it. Nothing is
+ * read from batch_balances, which only knows today.
+ */
+export async function stockAsOf(params: {
+  asOf: string
+  warehouseId?: string
+  itemId?: string
+}): Promise<StockAsOfRow[]> {
+  const filters: string[] = []
+  const values: unknown[] = [params.asOf]
+  if (params.warehouseId !== undefined) {
+    values.push(params.warehouseId)
+    filters.push(`AND b.warehouse_id = $${values.length}::uuid`)
+  }
+  if (params.itemId !== undefined) {
+    values.push(params.itemId)
+    filters.push(`AND b.item_id = $${values.length}::uuid`)
+  }
+
+  return query<StockAsOfRow>(
+    `SELECT b.id AS "batchId",
+            b.warehouse_id AS "warehouseId",
+            b.item_id AS "itemId",
+            b.production_date::text AS "productionDate",
+            b.expiry_date::text AS "expiryDate",
+            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::int AS qty
+       FROM batches b
+       LEFT JOIN movements m ON m.batch_id = b.id
+      WHERE true
+      ${filters.join('\n      ')}
+      GROUP BY b.id
+     HAVING coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0) > 0
+      ORDER BY b.production_date, b.id`,
+    values,
+  )
+}
+
+export type StorekeeperReport = {
+  userId: string
+  from: string
+  to: string
+  submissions: number
+  approvals: number
+  rejections: number
+  adjustments: number
+}
+
+/**
+ * One storekeeper's activity in a period (plan table 50). Written as counts by
+ * user id, so it still answers for a person who has since been deactivated.
+ */
+export async function storekeeperReport(userId: string, from: string, to: string): Promise<StorekeeperReport> {
+  const rows = await query<Omit<StorekeeperReport, 'userId' | 'from' | 'to'>>(
+    `SELECT
+       (SELECT count(*)::int FROM dispatch_submissions s
+         WHERE s.storekeeper_user_id = $1 AND s.received_at::date BETWEEN $2::date AND $3::date) AS submissions,
+       (SELECT count(*)::int FROM dispatch_submissions s
+         WHERE s.storekeeper_user_id = $1 AND s.status = 'approved'
+           AND s.decided_at::date BETWEEN $2::date AND $3::date) AS approvals,
+       (SELECT count(*)::int FROM dispatch_submissions s
+         WHERE s.storekeeper_user_id = $1 AND s.status = 'rejected'
+           AND s.decided_at::date BETWEEN $2::date AND $3::date) AS rejections,
+       (SELECT count(*)::int FROM movements m
+         WHERE m.storekeeper_user_id = $1 AND m.type = 'adjustment'
+           AND m.movement_date BETWEEN $2::date AND $3::date) AS adjustments`,
+    [userId, from, to],
+  )
+  return { userId, from, to, ...rows[0]! }
+}
