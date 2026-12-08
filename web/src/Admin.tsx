@@ -23,6 +23,7 @@ import {
   type Chamber,
   fetchExpiry,
   fetchKpis,
+  fetchDispatchDaily,
   fetchMovementReport,
   fetchStorekeeperReport,
   fetchUsers,
@@ -38,6 +39,7 @@ import {
   type BulkApproveResult,
   type ExpiryRow,
   type Kpis,
+  type DispatchDailyReport,
   type PermitGaps,
   type QueueRow,
   type Reconciliation,
@@ -391,6 +393,21 @@ export function AdminReports() {
   const [reportProblem, setReportProblem] = useState<string | null>(null)
   const [keeperId, setKeeperId] = useState('')
   const [keeperReport, setKeeperReport] = useState<StorekeeperReport | null>(null)
+
+  // The owner's daily sheet: one row per item and production date, read for a
+  // single day he picks, so a storekeeper can reconcile the paper of that day.
+  const [dayDate, setDayDate] = useState(today)
+  const [daily, setDaily] = useState<DispatchDailyReport | null>(null)
+
+  async function readDaily() {
+    setReportProblem(null)
+    try {
+      setDaily(await fetchDispatchDaily(dayDate))
+    } catch (failure) {
+      setDaily(null)
+      setReportProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
   const people = useAsync(useCallback(() => fetchUsers({}), []))
 
   async function readMovementReport() {
@@ -453,6 +470,83 @@ export function AdminReports() {
           </div>
         </div>
       )}
+
+      <section className={daily === null || daily.rows.length === 0 ? 'panel no-print' : 'panel'}>
+        <div className="panel-head">
+          <span className="panel-title">{t('admin.reports.daily.title')}</span>
+        </div>
+        <div className="panel-body">
+          <div className="field-row no-print">
+            <label className="field">
+              <span className="label">{t('admin.reports.daily.day')}</span>
+              <DateField value={dayDate} onChange={setDayDate} />
+            </label>
+            <button type="button" className="btn btn-primary" onClick={() => void readDaily()}>
+              {t('admin.reports.daily.read')}
+            </button>
+          </div>
+          {daily === null ? (
+            <p className="muted">{t('admin.reports.daily.hint')}</p>
+          ) : daily.rows.length === 0 ? (
+            <p className="muted">{t('admin.reports.daily.empty')}</p>
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('admin.reports.daily.item')}</th>
+                    <th>{t('admin.reports.produced')}</th>
+                    <th className="num">{t('admin.reports.daily.inflow')}</th>
+                    <th className="num">{t('admin.reports.daily.outflow')}</th>
+                    <th className="num">{t('admin.reports.daily.returned')}</th>
+                    <th className="num">{t('admin.reports.daily.total')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {daily.rows.map((row) => (
+                    <tr key={`${row.itemCode}-${row.productionDate}`}>
+                      <td>
+                        <div>{row.itemNameAr}</div>
+                        <div className="inline-note" dir="ltr">
+                          {row.itemCode}
+                        </div>
+                      </td>
+                      <td dir="ltr">{formatDate(row.productionDate)}</td>
+                      <td className="num" dir="ltr">
+                        {formatQty(row.inflow)}
+                      </td>
+                      <td className="num" dir="ltr">
+                        {formatQty(row.outflow)}
+                      </td>
+                      <td className="num" dir="ltr">
+                        {formatQty(row.returned)}
+                      </td>
+                      <td className="num" dir="ltr">
+                        {formatQty(row.total)}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td colSpan={2}>{t('admin.reports.daily.sum')}</td>
+                    <td className="num" dir="ltr">
+                      {formatQty(daily.totals.inflow)}
+                    </td>
+                    <td className="num" dir="ltr">
+                      {formatQty(daily.totals.outflow)}
+                    </td>
+                    <td className="num" dir="ltr">
+                      {formatQty(daily.totals.returned)}
+                    </td>
+                    <td className="num" dir="ltr">
+                      {formatQty(daily.totals.total)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
 
       <div className="split">
         <section className={expiryRows.length === 0 ? 'panel no-print' : 'panel'}>
@@ -854,4 +948,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-}
+                                }
