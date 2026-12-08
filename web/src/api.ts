@@ -1075,6 +1075,45 @@ export const fetchMovements = (limit = 50) =>
     ? Promise.resolve(MOCK_MOVEMENTS.slice(0, limit))
     : call<{ data: MovementRow[] }>(`/movements?limit=${limit}`).then((body) => body.data)
 
+export type DispatchDailyRow = {
+  itemCode: string
+  itemNameAr: string
+  productionDate: string
+  inflow: string
+  outflow: string
+  returned: string
+  total: string
+}
+
+export type DispatchDailyReport = {
+  date: string
+  rows: DispatchDailyRow[]
+  totals: { inflow: string; outflow: string; returned: string; total: string }
+}
+
+const MOCK_DISPATCH_DAILY_ROWS: DispatchDailyRow[] = [
+  { itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-01', inflow: '240.000', outflow: '30.000', returned: '0.000', total: '270.000' },
+  { itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', productionDate: '2026-10-20', inflow: '0.000', outflow: '12.000', returned: '4.000', total: '16.000' },
+]
+
+/** One day of movement, per item and production date, with the day's totals. */
+export const fetchDispatchDaily = (date: string) =>
+  isMock()
+    ? Promise.resolve({
+        date,
+        rows: MOCK_DISPATCH_DAILY_ROWS,
+        totals: MOCK_DISPATCH_DAILY_ROWS.reduce(
+          (running, row) => ({
+            inflow: (Number(running.inflow) + Number(row.inflow)).toFixed(3),
+            outflow: (Number(running.outflow) + Number(row.outflow)).toFixed(3),
+            returned: (Number(running.returned) + Number(row.returned)).toFixed(3),
+            total: (Number(running.total) + Number(row.total)).toFixed(3),
+          }),
+          { inflow: '0', outflow: '0', returned: '0', total: '0' },
+        ),
+      })
+    : call<DispatchDailyReport>(`/reports/dispatch-daily?date=${date}`)
+
 export type ItemMovementRow = {
   id: string
   type: string
@@ -2017,4 +2056,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+                                                                               }
