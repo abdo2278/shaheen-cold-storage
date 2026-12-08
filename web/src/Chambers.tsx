@@ -400,7 +400,7 @@ export function Chambers({ canManage }: { canManage: boolean }) {
 
                           <h4 className="sub-title">{t('chambers.movements')}</h4>
                           {(detail.data[1]?.length ?? 0) === 0 ? (
-                            <p className="muted">{t('chambers.movements.empty')}</p>
+                            <p className="muted">{t('chambers.movementsEmpty')}</p>
                           ) : (
                             <ul className="list-plain">
                               {detail.data[1]?.map((movement: ChamberMovement) => (
