@@ -15,6 +15,13 @@ import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
 import { errors } from '../lib/errors.js'
 
+// Quantities are numeric(12,3) since migration 071. node-postgres returns numeric
+// as a string by default, which would turn every quantity into a string in the
+// middle of the code. A quantity is a number here, so numeric is parsed as one:
+// 12 digits with 3 decimals is far inside what a float64 holds exactly, so no
+// value is lost.
+pg.types.setTypeParser(1700, (value: string) => Number(value))
+
 const { Pool } = pg
 
 export type Tx = pg.PoolClient
