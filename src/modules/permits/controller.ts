@@ -3,6 +3,7 @@
  */
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
+import { dispatchBodySchema, permitDecisionBodySchema, permitRejectBodySchema } from './schema.js'
 import { addPermitLineBodySchema, createPermitBodySchema, listPermitsQuerySchema } from './schema.js'
 import * as service from './service.js'
 
@@ -13,6 +14,20 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
 
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   return reply.status(200).send(await service.get(request.params.id))
+}
+
+export async function submit(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  return reply.status(200).send(await service.submit(request.auth!, request.params.id))
+}
+
+export async function approve(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  const body = parse(permitDecisionBodySchema, request.body ?? {})
+  return reply.status(200).send(await service.approve(request.auth!, request.params.id, body.note))
+}
+
+export async function reject(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  const body = parse(permitRejectBodySchema, request.body ?? {})
+  return reply.status(200).send(await service.reject(request.auth!, request.params.id, body.reason))
 }
 
 export async function create(request: FastifyRequest, reply: FastifyReply) {
@@ -27,4 +42,31 @@ export async function addLine(
 ) {
   const body = parse(addPermitLineBodySchema, request.body)
   return reply.status(201).send(await service.addLine(request.auth!, request.params.id, body))
+}
+
+/**
+ * The floor's dispatch: one permit with its lines, decided in the same request.
+ *
+ * A permit that stopped on a line is stored as conflicted and answered 409, so
+ * the phone keeps the dispatch in its outbox as a conflict the storekeeper can
+ * see, instead of losing it behind a 200.
+ */
+export async function dispatch(request: FastifyRequest, reply: FastifyReply) {
+  const body = parse(dispatchBodySchema, request.body)
+  const result = await service.dispatch(request.auth!, body)
+  if (result.status === 'conflict' && result.conflict !== undefined) {
+    return reply.status(409).send({
+      code: 'CONFLICT',
+      reason: result.conflict.code,
+      requestedQty: result.conflict.requestedQty,
+      currentQty: result.conflict.currentQty,
+      permitId: result.permit.id,
+      permitNo: result.permit.permitNo,
+    })
+  }
+  return reply.status(result.replayed ? 200 : 201).send(result)
+}
+
+export async function queue(_request: FastifyRequest, reply: FastifyReply) {
+  return reply.status(200).send(await service.queue())
 }
