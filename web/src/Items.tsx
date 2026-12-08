@@ -25,7 +25,7 @@ import {
   type ItemRecord,
   type ShelfLifeVersion,
 } from './api'
-import { DateField, EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, formatQty, useAsync } from './ui'
+import { DateField, EmptyState, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatQty, useAsync } from './ui'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
 
@@ -697,7 +697,7 @@ export function Items({
                               {row.warehouseCode}
                             </td>
                             <td className="num" dir="ltr">
-                              {formatQty(row.qty)}
+                              <Qty value={row.qty} />
                             </td>
                             <td className="num">{row.batches}</td>
                             <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
@@ -781,4 +781,4 @@ export function Items({
       )}
     </div>
   )
-}
+                        }
