@@ -680,7 +680,7 @@ async function importChamber(
     const permit = await tx.query<{ id: string }>(
       `INSERT INTO permits (warehouse_id, permit_year, permit_no, import_run_id)
        VALUES ($1, $2, $3, $4)
-       ON CONFLICT (warehouse_id, permit_year, permit_no) DO UPDATE SET permit_no = EXCLUDED.permit_no
+       ON CONFLICT (permit_year, permit_no) DO UPDATE SET permit_no = EXCLUDED.permit_no
        RETURNING id`,
       [args.warehouseId, year, movement.permitNo, args.runId],
     )
