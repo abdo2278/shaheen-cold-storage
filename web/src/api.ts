@@ -271,6 +271,8 @@ export interface Me {
   role: Role
   warehouses: Array<{ id: string; code: string; nameAr: string }>
   capabilities: string[]
+  /** Above this many cartons a dispatch waits for approval. Comes from settings. */
+  cartonThreshold?: number
 }
 
 export type Role = 'admin' | 'storekeeper' | 'viewer'
@@ -2056,4 +2058,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+           }
