@@ -26,7 +26,7 @@ import {
   type ItemOption,
   type MovementRow,
 } from './api'
-import { EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
 
 type Action = 'opening' | 'return' | 'adjustment' | 'reverse'
 
@@ -428,12 +428,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 <div className="field-row">
                   <label className="field">
                     <span>{t('manual.opening.production')}</span>
-                    <input
-                      type="date"
-                      dir="ltr"
-                      value={openingProduction}
-                      onChange={(event) => setOpeningProduction(event.target.value)}
-                    />
+                    <DateField value={openingProduction} onChange={setOpeningProduction} />
                   </label>
                   <label className="field">
                     <span>{t('manual.opening.cartons')}</span>
@@ -499,12 +494,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   </label>
                   <label className="field">
                     <span>{t('manual.returnForm.date')}</span>
-                    <input
-                      type="date"
-                      dir="ltr"
-                      value={returnDate}
-                      onChange={(event) => setReturnDate(event.target.value)}
-                    />
+                    <DateField value={returnDate} onChange={setReturnDate} />
                   </label>
                 </div>
                 <label className="field">
@@ -553,12 +543,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   </label>
                   <label className="field">
                     <span>{t('manual.adjustmentForm.date')}</span>
-                    <input
-                      type="date"
-                      dir="ltr"
-                      value={adjustDate}
-                      onChange={(event) => setAdjustDate(event.target.value)}
-                    />
+                    <DateField value={adjustDate} onChange={setAdjustDate} />
                   </label>
                 </div>
                 <label className="field">
