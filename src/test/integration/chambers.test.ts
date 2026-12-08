@@ -56,6 +56,61 @@ after(async () => {
 })
 
 describe('one chamber and what is inside it', () => {
+  test('an item that is finished here keeps its row at zero, and one that never came here is absent', async () => {
+    const category = await createCategory()
+    const spent = (
+      await createItem({ code: 'SPENT-01', categoryId: category.id, effectiveFrom: '2025-01-01' })
+    ).id
+    await seedBatch({
+      warehouseId,
+      itemId: spent,
+      productionDate: daysAgo(10),
+      months: 12,
+      qty: 0,
+      actorUserId: adminId,
+    })
+
+    const body = (await contents(warehouseId, adminToken)).json() as {
+      items: Array<{ itemId: string; cartons: string }>
+    }
+    const row = body.items.find((item) => item.itemId === spent)
+    assert.ok(row, 'an item that was held here keeps a row')
+    assert.equal(Number(row?.cartons), 0)
+    assert.ok(
+      !body.items.some((item) => item.itemId === itemId),
+      'an item with no batch in this chamber is not listed',
+    )
+  })
+
+  test('a deactivated item drops out of the chamber contents', async () => {
+    const category = await createCategory()
+    const spent = (
+      await createItem({ code: 'SPENT-02', categoryId: category.id, effectiveFrom: '2025-01-01' })
+    ).id
+    await seedBatch({
+      warehouseId,
+      itemId: spent,
+      productionDate: daysAgo(10),
+      months: 12,
+      qty: 0,
+      actorUserId: adminId,
+    })
+
+    const before = (await contents(warehouseId, adminToken)).json() as { items: Array<{ itemId: string }> }
+    assert.ok(before.items.some((row) => row.itemId === spent))
+
+    const off = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/items/${spent}`,
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { isActive: false },
+    })
+    assert.equal(off.statusCode, 200)
+
+    const after = (await contents(warehouseId, adminToken)).json() as { items: Array<{ itemId: string }> }
+    assert.ok(!after.items.some((row) => row.itemId === spent))
+  })
+
   test('an empty chamber is still a chamber, with nothing in it', async () => {
     const response = await contents(warehouseId, adminToken)
     assert.equal(response.statusCode, 200)
