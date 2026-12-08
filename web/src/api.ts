@@ -60,6 +60,9 @@ const MOCK_BATCHES: BatchView[] = [
  * are shown so the choice is his, not the system's.
  */
 export async function fetchBatches(): Promise<BatchView[]> {
+  // ?empty=1 is the same sort of screenshot affordance as ?mock=1: the screen the
+  // storekeeper sees on a day when nothing has a balance.
+  if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
   if (isMock()) return MOCK_BATCHES
   const response = await fetch(`${API}/batches?hasStock=true`, { credentials: 'include' })
   if (!response.ok) throw new Error(`batch lookup failed: ${response.status}`)
@@ -118,6 +121,7 @@ export interface PendingApproval {
 }
 
 export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
+  if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
   if (isMock()) {
     return [
       { id: 'sub-1', batchCode: 'B-2411', qty: 60, requestedBy: 'أمين المخزن', permitNo: 'P-88421', createdAt: '2026-12-08T12:40:00Z' },
