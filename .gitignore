@@ -6,3 +6,12 @@ logs/
 coverage/
 dist-web/
 var/
+
+# Real company workbooks never enter the repository (Phase 6). The live workbook
+# is real company data: it stays outside the repo and only its SHA-256 is
+# recorded. Test workbooks are built inside the test with exceljs, never copied
+# from a real file.
+*.xlsx
+*.xls
+imports/
+.storekeeper-credentials.txt
