@@ -365,6 +365,10 @@ export function AdminReports() {
 
   const numbers = kpis.data as Kpis | null
   const sheet = reconciliation.data as Reconciliation | null
+  // A panel with nothing in it is left off the sheet: an empty box under a title
+  // reads as a field waiting to be filled, not as "there is nothing here".
+  const expiryRows = (expiry.data as ExpiryRow[] | null) ?? []
+  const agingRows = (aging.data as AgingBucket[] | null) ?? []
 
   return (
     <div className="page">
@@ -404,7 +408,7 @@ export function AdminReports() {
       )}
 
       <div className="split">
-        <section className="panel">
+        <section className={expiryRows.length === 0 ? 'panel no-print' : 'panel'}>
           <div className="panel-head">
             <span className="panel-title">{t('admin.reports.expiry')}</span>
           </div>
@@ -420,7 +424,7 @@ export function AdminReports() {
                 </tr>
               </thead>
               <tbody>
-                {((expiry.data as ExpiryRow[] | null) ?? []).map((row) => (
+                {expiryRows.map((row) => (
                   <tr key={row.batchId} style={{ cursor: 'default' }}>
                     <td dir="ltr">{formatDate(row.productionDate)}</td>
                     <td dir="ltr">{formatDate(row.expiryDate)}</td>
@@ -439,7 +443,7 @@ export function AdminReports() {
         </section>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <section className="panel">
+          <section className={agingRows.length === 0 ? 'panel no-print' : 'panel'}>
             <div className="panel-head">
               <span className="panel-title">{t('admin.reports.aging')}</span>
             </div>
@@ -452,7 +456,7 @@ export function AdminReports() {
                 </tr>
               </thead>
               <tbody>
-                {((aging.data as AgingBucket[] | null) ?? []).map((bucket) => (
+                {agingRows.map((bucket) => (
                   <tr key={bucket.warehouse ?? bucket.storekeeper ?? 'all'} style={{ cursor: 'default' }}>
                     <td>{bucket.warehouse ?? bucket.storekeeper}</td>
                     <td className="num">{bucket.count}</td>
@@ -463,7 +467,7 @@ export function AdminReports() {
             </table>
           </section>
 
-          <section className="panel">
+          <section className={sheet === null ? 'panel no-print' : 'panel'}>
             <div className="panel-head">
               <span className="panel-title">{t('admin.reports.reconciliation')}</span>
             </div>
@@ -510,7 +514,7 @@ export function AdminReports() {
         </div>
       </div>
 
-      <section className="panel">
+      <section className={gaps === null ? 'panel no-print' : 'panel'}>
         <div className="panel-head">
           <span className="panel-title">{t('admin.reports.permitGaps')}</span>
         </div>
