@@ -40,7 +40,7 @@ export async function summary(
             i.id AS "itemId",
             i.code AS "itemCode",
             ${bandExpression} AS "band",
-            SUM(bal.qty_on_hand)::int AS "cartons",
+            SUM(bal.qty_on_hand)::numeric(14,3) AS "cartons",
             COUNT(*)::int AS "batches"
        FROM batches b
        JOIN warehouses w ON w.id = b.warehouse_id
