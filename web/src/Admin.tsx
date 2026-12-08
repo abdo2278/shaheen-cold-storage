@@ -17,6 +17,8 @@ import {
   bulkReject,
   fetchAging,
   fetchAudit,
+  fetchAuditVerify,
+  type AuditVerify,
   fetchExpiry,
   fetchKpis,
   fetchPermitGaps,
@@ -585,6 +587,22 @@ export function AdminAudit() {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
   const [from, setFrom] = useState(weekAgo)
   const [to, setTo] = useState(today)
+  const [chain, setChain] = useState<AuditVerify | null>(null)
+  const [chainProblem, setChainProblem] = useState<string | null>(null)
+  const [verifying, setVerifying] = useState(false)
+
+  async function checkChain() {
+    setVerifying(true)
+    setChainProblem(null)
+    try {
+      setChain(await fetchAuditVerify({ from, to }))
+    } catch (failure) {
+      setChain(null)
+      setChainProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setVerifying(false)
+    }
+  }
   const load = useCallback(() => fetchAudit({ from, to, limit: 100 }), [from, to])
   const audit = useAsync(load)
   const rows = (audit.data?.data as AuditRow[] | undefined) ?? []
@@ -605,7 +623,22 @@ export function AdminAudit() {
         <button type="button" className="btn btn-ghost" onClick={audit.reload}>
           {t('admin.audit.refresh')}
         </button>
+        <button type="button" className="btn btn-ghost" disabled={verifying} onClick={() => void checkChain()}>
+          {verifying ? t('admin.audit.verifying') : t('admin.audit.verify')}
+        </button>
       </PageHeader>
+
+      {chain !== null && chain.firstBrokenId === null && (
+        <div className="notice notice-ok">
+          {chain.checked === 0 ? t('admin.audit.verifyEmpty') : t('admin.audit.verifyOk', { count: chain.checked })}
+        </div>
+      )}
+      {chain !== null && chain.firstBrokenId !== null && (
+        <div className="notice notice-error">
+          {t('admin.audit.verifyBroken', { id: chain.firstBrokenId, count: chain.checked })}
+        </div>
+      )}
+      {chainProblem !== null && <div className="notice notice-error">{t('admin.audit.verifyFailed')}</div>}
 
       {audit.loading && <Skeleton rows={4} />}
       {audit.error && <ErrorState title={t('admin.audit.title')} body={audit.error} onRetry={audit.reload} />}
