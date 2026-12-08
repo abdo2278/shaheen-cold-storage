@@ -1619,3 +1619,99 @@ export const addPermitLine = (
     },
   ).then((result) => ({ permit: toPermit(result.permit), lines: [] }))
 }
+
+/**
+ * الدفعات: every batch with its own balance, its own dates and its own band.
+ *
+ * A batch is the unit stock actually sits in: the chamber and the item are
+ * labels on it, the production date decides its expiry, and its balance is the
+ * only stock a dispatch against it can use. The list is read-only here; what
+ * changes a balance is a movement.
+ */
+export type BatchBand = 'ok' | 'green' | 'yellow' | 'orange' | 'red' | 'expired'
+
+export interface BatchRecord {
+  id: string
+  warehouseId: string
+  warehouseCode: string
+  itemId: string
+  itemCode: string
+  itemNameAr: string
+  itemNameEn: string | null
+  productionDate: string
+  expiryDate: string
+  shelfLifeMonths: number
+  qtyOnHand: number
+  band: BatchBand
+}
+
+export interface BatchMovement {
+  id: string
+  type: string
+  movementDate: string
+  qty: string
+  permitNo: string | null
+  storekeeperName: string | null
+  receiverName: string | null
+  reason: string | null
+}
+
+const MOCK_BATCH_RECORDS: BatchRecord[] = [
+  { id: 'bt-1', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-11-01', shelfLifeMonths: 12, qtyOnHand: 240, band: 'ok' },
+  { id: 'bt-2', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: 12, band: 'yellow' },
+  { id: 'bt-3', warehouseId: 'w-2', warehouseCode: 'CH-2', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2027-07-20', shelfLifeMonths: 9, qtyOnHand: 90, band: 'ok' },
+  { id: 'bt-4', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-3', itemCode: 'FSH-03', itemNameAr: 'سمك فيليه', itemNameEn: 'Fish fillet', productionDate: '2026-03-15', expiryDate: '2026-09-15', shelfLifeMonths: 6, qtyOnHand: 0, band: 'expired' },
+]
+
+const MOCK_BATCH_MOVEMENTS: BatchMovement[] = [
+  { id: 'bm-1', type: 'inflow', movementDate: '2026-11-01', qty: '240.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
+  { id: 'bm-2', type: 'outflow', movementDate: '2026-12-07', qty: '30.000', permitNo: '1043', storekeeperName: 'storekeeper', receiverName: 'مستلم تجريبي', reason: null },
+]
+
+export const fetchBatchRecords = (filters: { band?: string; hasStock?: boolean; limit?: number } = {}) => {
+  if (isMock()) {
+    return Promise.resolve(
+      MOCK_BATCH_RECORDS.filter(
+        (row) =>
+          (filters.band === undefined || row.band === filters.band) &&
+          (filters.hasStock !== true || row.qtyOnHand > 0),
+      ),
+    )
+  }
+  const params = new URLSearchParams({ limit: String(filters.limit ?? 200) })
+  if (filters.band !== undefined) params.set('band', filters.band)
+  if (filters.hasStock === true) params.set('hasStock', 'true')
+  return call<{ data?: Array<Record<string, unknown>> }>(`/batches?${params.toString()}`).then((body) =>
+    (body.data ?? []).map((row) => ({
+      id: String(row.id ?? ''),
+      warehouseId: String(row.warehouseId ?? ''),
+      warehouseCode: String(row.warehouseCode ?? ''),
+      itemId: String(row.itemId ?? ''),
+      itemCode: String(row.itemCode ?? ''),
+      itemNameAr: String(row.itemNameAr ?? ''),
+      itemNameEn: (row.itemNameEn as string | null) ?? null,
+      productionDate: String(row.productionDate ?? ''),
+      expiryDate: String(row.expiryDate ?? ''),
+      shelfLifeMonths: Number(row.shelfLifeMonths ?? 0),
+      qtyOnHand: Number(row.qtyOnHand ?? 0),
+      band: (row.band as BatchBand) ?? 'ok',
+    })),
+  )
+}
+
+export const fetchBatchMovements = (batchId: string, limit = 20) => {
+  if (isMock()) return Promise.resolve(MOCK_BATCH_MOVEMENTS)
+  return call<{ data?: Array<Record<string, unknown>> }>(`/batches/${batchId}/movements?limit=${limit}`).then(
+    (body) =>
+      (body.data ?? []).map((row) => ({
+        id: String(row.id ?? ''),
+        type: String(row.type ?? ''),
+        movementDate: String(row.movementDate ?? ''),
+        qty: String(row.qty ?? '0'),
+        permitNo: (row.permitNo as string | null) ?? null,
+        storekeeperName: (row.storekeeperUsername as string | null) ?? (row.storekeeperName as string | null) ?? null,
+        receiverName: (row.receiverName as string | null) ?? null,
+        reason: (row.reason as string | null) ?? null,
+      })),
+  )
+}
