@@ -26,6 +26,7 @@ import {
   fetchExpiry,
   fetchKpis,
   fetchDispatchDaily,
+  fetchDispatchDailyRange,
   fetchMovementReport,
   fetchStorekeeperReport,
   fetchUsers,
@@ -44,6 +45,7 @@ import {
   type BulkFailure,
   type ExpiryRow,
   type Kpis,
+  type DispatchDailyRange,
   type DispatchDailyReport,
   type PermitGaps,
   type PermitLine,
@@ -593,6 +595,112 @@ export function AdminQueue() {
   )
 }
 
+/** One day's sheet: the same numbers as a phone list and as a desk table. */
+function DailySheetBody({ report }: { report: DispatchDailyReport }) {
+  const { t } = useTranslation()
+  return (
+    <>
+            <ul className="list-plain daily-phone no-print">
+              {report.rows.map((row) => (
+                <li key={`${row.itemCode}-${row.productionDate}`}>
+                  <div className="ci-main">
+                    <span>{row.itemNameAr}</span>
+                    <span className="inline-note" dir="ltr">
+                      {row.itemCode}
+                    </span>
+                  </div>
+                  <div className="ci-sub">
+                    {t('admin.reports.produced')}{' '}
+                    <span className="stamp" dir="ltr">
+                      {formatDate(row.productionDate)}
+                    </span>
+                  </div>
+                  <dl>
+                    <dt>{t('admin.reports.daily.inflow')}</dt>
+                    <dd dir="ltr">{formatQty(row.inflow)}</dd>
+                    <dt>{t('admin.reports.daily.outflow')}</dt>
+                    <dd dir="ltr">{formatQty(row.outflow)}</dd>
+                    <dt>{t('admin.reports.daily.returned')}</dt>
+                    <dd dir="ltr">{formatQty(row.returned)}</dd>
+                    <dt>{t('admin.reports.daily.total')}</dt>
+                    <dd dir="ltr">{formatQty(row.total)}</dd>
+                  </dl>
+                </li>
+              ))}
+              <li>
+                <div className="ci-main">
+                  <span>{t('admin.reports.daily.sum')}</span>
+                </div>
+                <dl>
+                  <dt>{t('admin.reports.daily.inflow')}</dt>
+                  <dd dir="ltr">{formatQty(report.totals.inflow)}</dd>
+                  <dt>{t('admin.reports.daily.outflow')}</dt>
+                  <dd dir="ltr">{formatQty(report.totals.outflow)}</dd>
+                  <dt>{t('admin.reports.daily.returned')}</dt>
+                  <dd dir="ltr">{formatQty(report.totals.returned)}</dd>
+                  <dt>{t('admin.reports.daily.total')}</dt>
+                  <dd dir="ltr">{formatQty(report.totals.total)}</dd>
+                </dl>
+              </li>
+            </ul>
+            <div className="table-scroll daily-desk">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('admin.reports.daily.item')}</th>
+                    <th>{t('admin.reports.produced')}</th>
+                    <th className="num">{t('admin.reports.daily.inflow')}</th>
+                    <th className="num">{t('admin.reports.daily.outflow')}</th>
+                    <th className="num">{t('admin.reports.daily.returned')}</th>
+                    <th className="num">{t('admin.reports.daily.total')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.rows.map((row) => (
+                    <tr key={`${row.itemCode}-${row.productionDate}`}>
+                      <td>
+                        <div>{row.itemNameAr}</div>
+                        <div className="inline-note" dir="ltr">
+                          {row.itemCode}
+                        </div>
+                      </td>
+                      <td dir="ltr">{formatDate(row.productionDate)}</td>
+                      <td className="num" dir="ltr">
+                        {formatQty(row.inflow)}
+                      </td>
+                      <td className="num" dir="ltr">
+                        {formatQty(row.outflow)}
+                      </td>
+                      <td className="num" dir="ltr">
+                        {formatQty(row.returned)}
+                      </td>
+                      <td className="num" dir="ltr">
+                        {formatQty(row.total)}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td colSpan={2}>{t('admin.reports.daily.sum')}</td>
+                    <td className="num" dir="ltr">
+                      {formatQty(report.totals.inflow)}
+                    </td>
+                    <td className="num" dir="ltr">
+                      {formatQty(report.totals.outflow)}
+                    </td>
+                    <td className="num" dir="ltr">
+                      {formatQty(report.totals.returned)}
+                    </td>
+                    <td className="num" dir="ltr">
+                      {formatQty(report.totals.total)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+    </>
+  )
+}
+
 export function AdminReports() {
   const { t } = useTranslation()
   const today = new Date().toISOString().slice(0, 10)
@@ -641,13 +749,25 @@ export function AdminReports() {
   // single day he picks, so a storekeeper can reconcile the paper of that day.
   const [dayDate, setDayDate] = useState(today)
   const [daily, setDaily] = useState<DispatchDailyReport | null>(null)
+  // A range prints the same sheet for each day that had movements, one page each.
+  const [dailyMode, setDailyMode] = useState<'day' | 'range'>('day')
+  const [fromDate, setFromDate] = useState(today)
+  const [toDate, setToDate] = useState(today)
+  const [dailyRange, setDailyRange] = useState<DispatchDailyRange | null>(null)
 
   async function readDaily() {
     setReportProblem(null)
     try {
+      if (dailyMode === 'range') {
+        setDailyRange(await fetchDispatchDailyRange(fromDate, toDate))
+        setDaily(null)
+        return
+      }
       setDaily(await fetchDispatchDaily(dayDate))
+      setDailyRange(null)
     } catch (failure) {
       setDaily(null)
+      setDailyRange(null)
       setReportProblem(failure instanceof Error ? failure.message : String(failure))
     }
   }
@@ -714,124 +834,75 @@ export function AdminReports() {
         </div>
       )}
 
-      <section className={daily === null || daily.rows.length === 0 ? 'panel no-print' : 'panel'}>
+      <section
+        className={
+          (daily === null || daily.rows.length === 0) && (dailyRange === null || dailyRange.days.length === 0)
+            ? 'panel no-print'
+            : 'panel'
+        }
+      >
         <div className="panel-head">
           <span className="panel-title">{t('admin.reports.daily.title')}</span>
         </div>
         <div className="panel-body">
           <div className="field-row no-print">
             <label className="field">
-              <span className="label">{t('admin.reports.daily.day')}</span>
-              <DateField value={dayDate} onChange={setDayDate} />
+              <span className="label">{t('admin.reports.daily.mode')}</span>
+              <select
+                className="input"
+                value={dailyMode}
+                onChange={(event) => setDailyMode(event.target.value === 'range' ? 'range' : 'day')}
+              >
+                <option value="day">{t('admin.reports.daily.modeDay')}</option>
+                <option value="range">{t('admin.reports.daily.modeRange')}</option>
+              </select>
             </label>
+            {dailyMode === 'day' ? (
+              <label className="field">
+                <span className="label">{t('admin.reports.daily.day')}</span>
+                <DateField value={dayDate} onChange={setDayDate} />
+              </label>
+            ) : (
+              <>
+                <label className="field">
+                  <span className="label">{t('admin.reports.daily.from')}</span>
+                  <DateField value={fromDate} onChange={setFromDate} />
+                </label>
+                <label className="field">
+                  <span className="label">{t('admin.reports.daily.to')}</span>
+                  <DateField value={toDate} onChange={setToDate} />
+                </label>
+              </>
+            )}
             <button type="button" className="btn btn-primary" onClick={() => void readDaily()}>
               {t('admin.reports.daily.read')}
             </button>
           </div>
-          {daily === null ? (
+          {daily === null && dailyRange === null ? (
             <p className="muted">{t('admin.reports.daily.hint')}</p>
-          ) : daily.rows.length === 0 ? (
+          ) : daily !== null && daily.rows.length === 0 ? (
             <p className="muted">{t('admin.reports.daily.empty')}</p>
-          ) : (
-            <>
-            <ul className="list-plain daily-phone no-print">
-              {daily.rows.map((row) => (
-                <li key={`${row.itemCode}-${row.productionDate}`}>
-                  <div className="ci-main">
-                    <span>{row.itemNameAr}</span>
-                    <span className="inline-note" dir="ltr">
-                      {row.itemCode}
-                    </span>
+          ) : daily !== null ? (
+            <DailySheetBody report={daily} />
+          ) : null}
+          {dailyRange !== null && (
+            <div className="daily-range">
+              {dailyRange.days.length === 0 ? (
+                <p className="muted">{t('admin.reports.daily.empty')}</p>
+              ) : (
+                dailyRange.days.map((sheet) => (
+                  <div key={sheet.date} className="daily-sheet">
+                    <h4 className="sub-title">
+                      <span className="stamp" dir="ltr">
+                        {formatDate(sheet.date)}
+                      </span>
+                    </h4>
+                    <DailySheetBody report={sheet} />
                   </div>
-                  <div className="ci-sub">
-                    {t('admin.reports.produced')}{' '}
-                    <span className="stamp" dir="ltr">
-                      {formatDate(row.productionDate)}
-                    </span>
-                  </div>
-                  <dl>
-                    <dt>{t('admin.reports.daily.inflow')}</dt>
-                    <dd dir="ltr">{formatQty(row.inflow)}</dd>
-                    <dt>{t('admin.reports.daily.outflow')}</dt>
-                    <dd dir="ltr">{formatQty(row.outflow)}</dd>
-                    <dt>{t('admin.reports.daily.returned')}</dt>
-                    <dd dir="ltr">{formatQty(row.returned)}</dd>
-                    <dt>{t('admin.reports.daily.total')}</dt>
-                    <dd dir="ltr">{formatQty(row.total)}</dd>
-                  </dl>
-                </li>
-              ))}
-              <li>
-                <div className="ci-main">
-                  <span>{t('admin.reports.daily.sum')}</span>
-                </div>
-                <dl>
-                  <dt>{t('admin.reports.daily.inflow')}</dt>
-                  <dd dir="ltr">{formatQty(daily.totals.inflow)}</dd>
-                  <dt>{t('admin.reports.daily.outflow')}</dt>
-                  <dd dir="ltr">{formatQty(daily.totals.outflow)}</dd>
-                  <dt>{t('admin.reports.daily.returned')}</dt>
-                  <dd dir="ltr">{formatQty(daily.totals.returned)}</dd>
-                  <dt>{t('admin.reports.daily.total')}</dt>
-                  <dd dir="ltr">{formatQty(daily.totals.total)}</dd>
-                </dl>
-              </li>
-            </ul>
-            <div className="table-scroll daily-desk">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('admin.reports.daily.item')}</th>
-                    <th>{t('admin.reports.produced')}</th>
-                    <th className="num">{t('admin.reports.daily.inflow')}</th>
-                    <th className="num">{t('admin.reports.daily.outflow')}</th>
-                    <th className="num">{t('admin.reports.daily.returned')}</th>
-                    <th className="num">{t('admin.reports.daily.total')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {daily.rows.map((row) => (
-                    <tr key={`${row.itemCode}-${row.productionDate}`}>
-                      <td>
-                        <div>{row.itemNameAr}</div>
-                        <div className="inline-note" dir="ltr">
-                          {row.itemCode}
-                        </div>
-                      </td>
-                      <td dir="ltr">{formatDate(row.productionDate)}</td>
-                      <td className="num" dir="ltr">
-                        {formatQty(row.inflow)}
-                      </td>
-                      <td className="num" dir="ltr">
-                        {formatQty(row.outflow)}
-                      </td>
-                      <td className="num" dir="ltr">
-                        {formatQty(row.returned)}
-                      </td>
-                      <td className="num" dir="ltr">
-                        {formatQty(row.total)}
-                      </td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td colSpan={2}>{t('admin.reports.daily.sum')}</td>
-                    <td className="num" dir="ltr">
-                      {formatQty(daily.totals.inflow)}
-                    </td>
-                    <td className="num" dir="ltr">
-                      {formatQty(daily.totals.outflow)}
-                    </td>
-                    <td className="num" dir="ltr">
-                      {formatQty(daily.totals.returned)}
-                    </td>
-                    <td className="num" dir="ltr">
-                      {formatQty(daily.totals.total)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                ))
+              )}
+              <p className="muted no-print">{t('admin.reports.daily.printNote')}</p>
             </div>
-            </>
           )}
         </div>
       </section>
@@ -1236,4 +1307,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-}
+                      }
