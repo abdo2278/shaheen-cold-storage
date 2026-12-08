@@ -1261,12 +1261,15 @@ export const fetchCategories = () =>
         })),
       )
 
-export const fetchItems = (query: { search?: string; categoryId?: string; limit?: number } = {}) => {
+export const fetchItems = (
+  query: { search?: string; categoryId?: string; active?: boolean; limit?: number } = {},
+) => {
   if (isMock()) {
     const needle = (query.search ?? '').trim().toLowerCase()
     return Promise.resolve(
       MOCK_ITEM_ROWS.filter(
         (row) =>
+          (query.active === undefined || row.isActive === query.active) &&
           (query.categoryId === undefined || row.categoryId === query.categoryId) &&
           (needle === '' ||
             row.nameAr.toLowerCase().includes(needle) ||
@@ -1669,6 +1672,23 @@ const MOCK_BATCH_MOVEMENTS: BatchMovement[] = [
   { id: 'bm-1', type: 'inflow', movementDate: '2026-11-01', qty: '240.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
   { id: 'bm-2', type: 'outflow', movementDate: '2026-12-07', qty: '30.000', permitNo: '1043', storekeeperName: 'storekeeper', receiverName: 'مستلم تجريبي', reason: null },
 ]
+
+export const createBatch = (body: {
+  warehouseId: string
+  itemId: string
+  productionDate: string
+  openingQty: number
+  note?: string
+}) => {
+  if (isMock()) {
+    return Promise.resolve({ id: `bt-${Date.now()}`, warehouseId: body.warehouseId, itemId: body.itemId })
+  }
+  return call<Record<string, unknown>>('/batches', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
 
 export const fetchBatchRecords = (filters: { band?: string; hasStock?: boolean; limit?: number } = {}) => {
   if (isMock()) {
