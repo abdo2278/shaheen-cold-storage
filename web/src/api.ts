@@ -2138,4 +2138,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-  }
+}
