@@ -35,16 +35,16 @@ export async function kpis(from: string, to: string): Promise<Kpis> {
     expiredCartons: number
   }>(
     `WITH outflow AS (
-       SELECT coalesce(sum(m.qty), 0)::int AS "outflowCartons",
+       SELECT coalesce(sum(m.qty), 0)::numeric(14,3) AS "outflowCartons",
               count(*)::int AS "outflowMoves"
          FROM movements m
         WHERE m.type = 'outflow'
           AND m.movement_date BETWEEN $1::date AND $2::date
      ),
      held AS (
-       SELECT coalesce(sum(bb.qty_on_hand), 0)::int AS "onHandCartons",
+       SELECT coalesce(sum(bb.qty_on_hand), 0)::numeric(14,3) AS "onHandCartons",
               coalesce(sum(bb.qty_on_hand * GREATEST(0, CURRENT_DATE - b.production_date)), 0)::float8 AS "ageWeighted",
-              coalesce(sum(CASE WHEN b.expiry_date < CURRENT_DATE THEN bb.qty_on_hand ELSE 0 END), 0)::int AS "expiredCartons"
+              coalesce(sum(CASE WHEN b.expiry_date < CURRENT_DATE THEN bb.qty_on_hand ELSE 0 END), 0)::numeric(14,3) AS "expiredCartons"
          FROM batch_balances bb
          JOIN batches b ON b.id = bb.batch_id
         WHERE bb.qty_on_hand > 0
@@ -193,11 +193,11 @@ export async function movements(params: {
 
   const rows = await query<MovementReportRow>(
     `SELECT ${groupExpression} AS key,
-            coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END), 0)::int AS inflow,
-            coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END), 0)::int AS outflow,
-            coalesce(sum(CASE WHEN m.type = 'adjustment' THEN abs(m.qty_delta) ELSE 0 END), 0)::int AS adjustment,
-            coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty ELSE 0 END), 0)::int AS reversal,
-            coalesce(sum(m.qty_delta), 0)::int AS net
+            coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS inflow,
+            coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS outflow,
+            coalesce(sum(CASE WHEN m.type = 'adjustment' THEN abs(m.qty_delta) ELSE 0 END), 0)::numeric(14,3) AS adjustment,
+            coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS reversal,
+            coalesce(sum(m.qty_delta), 0)::numeric(14,3) AS net
        FROM movements m
        JOIN batches b ON b.id = m.batch_id
       WHERE m.movement_date BETWEEN $1::date AND $2::date
@@ -257,7 +257,7 @@ export async function stockAsOf(params: {
             b.item_id AS "itemId",
             b.production_date::text AS "productionDate",
             b.expiry_date::text AS "expiryDate",
-            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::int AS qty
+            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::numeric(14,3) AS qty
        FROM batches b
        LEFT JOIN movements m ON m.batch_id = b.id
       WHERE true
@@ -371,12 +371,12 @@ export async function reconciliation(date: string, warehouseId?: string): Promis
     `SELECT b.id AS "batchId",
             b.item_id AS "itemId",
             b.production_date::text AS "productionDate",
-            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date < $1::date), 0)::int AS opening,
-            coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::int AS inflow,
-            coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::int AS outflow,
-            coalesce(sum(CASE WHEN m.type = 'adjustment' THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::int AS adjustment,
-            coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::int AS reversal,
-            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::int AS closing
+            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date < $1::date), 0)::numeric(14,3) AS opening,
+            coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS inflow,
+            coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS outflow,
+            coalesce(sum(CASE WHEN m.type = 'adjustment' THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS adjustment,
+            coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS reversal,
+            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::numeric(14,3) AS closing
        FROM batches b
        LEFT JOIN movements m ON m.batch_id = b.id AND m.movement_date <= $1::date
       WHERE true ${filter}
