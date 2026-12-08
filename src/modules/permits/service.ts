@@ -505,3 +505,45 @@ export async function queue(): Promise<{ data: Array<repo.PermitRow & { conflict
   // The queue asks one question of a stopped permit: which line stopped it.
   return { data: [...pending, ...stopped].map((row) => ({ ...row, conflictCode: row.conflictCodes[0] ?? null })) }
 }
+
+export type BulkDecideResult = {
+  decided: number
+  totalQty: number
+  failed: Array<{ id: string; code: string; message: string }>
+}
+
+/**
+ * Decides several permits in one action, each one still a whole document.
+ *
+ * Every permit keeps its own transaction and its own audit entry, so a permit
+ * that cannot be approved (a line short of stock, a permit already decided)
+ * fails alone and the rest go through. The caller gets the failures by id.
+ */
+export async function bulkDecide(
+  actor: AuthContext,
+  ids: string[],
+  action: 'approve' | 'reject',
+  note: string | null,
+  reason: string | null,
+): Promise<BulkDecideResult> {
+  let decided = 0
+  let totalQty = 0
+  const failed: Array<{ id: string; code: string; message: string }> = []
+
+  for (const id of ids) {
+    try {
+      const outcome =
+        action === 'approve'
+          ? await approve(actor, id, note ?? undefined)
+          : await reject(actor, id, reason ?? '')
+      decided += 1
+      totalQty += Number(outcome.permit.qtyTotal)
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? 'PERMIT_FAILED'
+      const message = error instanceof Error ? error.message : String(error)
+      failed.push({ id, code, message })
+    }
+  }
+
+  return { decided, totalQty, failed }
+}
