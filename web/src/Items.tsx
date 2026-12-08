@@ -48,6 +48,9 @@ export function Items({
   const [search, setSearch] = useState('')
   const [applied, setApplied] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
+  const [showInactive, setShowInactive] = useState(false)
+  const [confirmOff, setConfirmOff] = useState(false)
+  const [offProblem, setOffProblem] = useState<string | null>(null)
 
   const [selected, setSelected] = useState<ItemRecord | null>(null)
   const [versions, setVersions] = useState<ShelfLifeVersion[]>([])
@@ -80,12 +83,46 @@ export function Items({
       fetchItems({
         search: applied === '' ? undefined : applied,
         categoryId: categoryFilter === '' ? undefined : categoryFilter,
+        active: showInactive ? undefined : true,
       }),
-    [applied, categoryFilter],
+    [applied, categoryFilter, showInactive],
   )
   const list = useAsync(loadItems)
   const categories = useAsync(useCallback(() => fetchCategories(), []))
   const rows = list.data ?? []
+
+  async function stopItem() {
+    if (selected === null) return
+    setBusy(true)
+    setOffProblem(null)
+    try {
+      await updateItem(selected.id, { isActive: false })
+      setConfirmOff(false)
+      setSelected({ ...selected, isActive: false })
+      setNotice(t('items.off.stopped'))
+      list.reload()
+    } catch (error) {
+      setOffProblem(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function restoreItem() {
+    if (selected === null) return
+    setBusy(true)
+    setOffProblem(null)
+    try {
+      await updateItem(selected.id, { isActive: true })
+      setSelected({ ...selected, isActive: true })
+      setNotice(t('items.off.restored'))
+      list.reload()
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const openEdit = useCallback(async (item: ItemRecord) => {
     setCreating(false)
@@ -278,6 +315,10 @@ export function Items({
               </option>
             ))}
           </select>
+        </label>
+        <label className="field" style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />
+          <span>{t('items.showInactive')}</span>
         </label>
       </div>
 
@@ -535,6 +576,23 @@ export function Items({
                         <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>
                           {t('common.cancel')}
                         </button>
+                        {canManage && selected.isActive && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-danger-text"
+                            onClick={() => {
+                              setOffProblem(null)
+                              setConfirmOff(true)
+                            }}
+                          >
+                            {t('items.off.action')}
+                          </button>
+                        )}
+                        {canManage && !selected.isActive && (
+                          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void restoreItem()}>
+                            {t('items.off.restore')}
+                          </button>
+                        )}
                       </div>
                     </>
                   ) : (
@@ -556,6 +614,30 @@ export function Items({
               </>
             )}
           </aside>
+        </div>
+      )}
+
+      {confirmOff && selected && (
+        <div className="dialog" role="dialog" aria-modal="true">
+          <div className="panel" style={{ maxWidth: 420, margin: '0 auto', width: '100%' }}>
+            <div className="panel-head">
+              <span className="panel-title">{t('items.off.title')}</span>
+            </div>
+            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="muted" style={{ margin: 0 }}>
+                {t('items.off.body')}
+              </p>
+              {offProblem !== null && <p className="form-error">{offProblem}</p>}
+              <div className="row-actions">
+                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void stopItem()}>
+                  {t('items.off.confirm')}
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setConfirmOff(false)}>
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
