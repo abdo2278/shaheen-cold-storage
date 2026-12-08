@@ -14,12 +14,68 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createOutbox, openIdbStore, type OutboxItem } from './outbox'
-import { decide, fetchBatches, fetchPendingApprovals, sendSubmission, type BatchView, type PendingApproval } from './api'
+import {
+  decide,
+  fetchBatches,
+  fetchPendingApprovals,
+  getAccessToken,
+  isMock,
+  logout,
+  me,
+  refreshSession,
+  sendSubmission,
+  type BatchView,
+  type Me,
+  type PendingApproval,
+} from './api'
 import { demoConflict, demoOutbox } from './demo'
 import { AdminAudit, AdminQueue, AdminReports } from './Admin'
 import { Viewer } from './Viewer'
+import { Overview } from './Overview'
+import { Settings } from './Settings'
+import { Users } from './Users'
+import { Login } from './Login'
 
-type Tab = 'dispatch' | 'outbox' | 'approvals' | 'queue' | 'reports' | 'audit' | 'viewer'
+type Tab =
+  | 'dispatch'
+  | 'outbox'
+  | 'approvals'
+  | 'overview'
+  | 'queue'
+  | 'reports'
+  | 'audit'
+  | 'viewer'
+  | 'users'
+  | 'settings'
+
+/**
+ * Which screens the desk nav offers, and the capability each one needs. The
+ * matrix in src/lib/capabilities.ts is the authority; this list only decides
+ * what to draw, and a screen the server would refuse is never drawn.
+ */
+const DESK_TABS: Array<{ id: Tab; capability: string }> = [
+  { id: 'overview', capability: 'masterdata.read' },
+  { id: 'queue', capability: 'approval.decide' },
+  { id: 'reports', capability: 'masterdata.read' },
+  { id: 'viewer', capability: 'masterdata.read' },
+  { id: 'audit', capability: 'audit.read' },
+  { id: 'users', capability: 'users.read' },
+  { id: 'settings', capability: 'settings.read' },
+]
+
+const PHONE_TABS: Tab[] = ['dispatch', 'outbox', 'approvals', 'reports']
+
+/** The desk layout is the wide one; the phone layout is everything narrower. */
+function useIsDesk(): boolean {
+  const [desk, setDesk] = useState(() => window.matchMedia('(min-width: 900px)').matches)
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 900px)')
+    const update = () => setDesk(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return desk
+}
 
 /**
  * A date as DD-MM-YYYY, built from the ISO string rather than left to the bidi
@@ -344,7 +400,9 @@ function DispatchScreen({
               <button type="button" className="tap tap-secondary batch-row" onClick={() => setBatch(option)}>
                 <span className="batch-name">{arabic ? option.itemName : option.itemNameEn}</span>
                 <span className="batch-meta">
-                  {t('dispatch.produced')} {formatDate(option.productionDate)} · {t('dispatch.expires')} {formatDate(option.expiryDate)}
+                  {t('dispatch.produced')}{' '}
+                  <span className="stamp">{formatDate(option.productionDate)}</span> · {t('dispatch.expires')}{' '}
+                  <span className="stamp">{formatDate(option.expiryDate)}</span>
                 </span>
                 <span className="batch-qty">
                   {option.availableQty} {t('dispatch.cartons')}
@@ -376,10 +434,10 @@ function DispatchScreen({
             {t('dispatch.chamber')} {arabic ? batch.chamberName : batch.chamberNameEn}
           </span>
           <span>
-            {t('dispatch.produced')} {formatDate(batch.productionDate)}
+            {t('dispatch.produced')} <span className="stamp">{formatDate(batch.productionDate)}</span>
           </span>
           <span>
-            {t('dispatch.expires')} {formatDate(batch.expiryDate)}
+            {t('dispatch.expires')} <span className="stamp">{formatDate(batch.expiryDate)}</span>
           </span>
         </div>
         <div className="row-between">
@@ -685,10 +743,56 @@ export default function App() {
   const { t } = useTranslation()
   const online = useOnline()
   const outbox = useOutbox()
+  const desk = useIsDesk()
+
+  // The session is restored once, before anything else is drawn: the refresh
+  // cookie if there is one, and the access token this tab is already holding.
+  const [session, setSession] = useState<Me | null>(null)
+  const [booting, setBooting] = useState(true)
+
+  useEffect(() => {
+    let live = true
+    async function restore() {
+      try {
+        if (isMock()) {
+          const demo = await me()
+          if (live) setSession(demo)
+          return
+        }
+        const refreshed = await refreshSession().catch(() => null)
+        if (refreshed) {
+          if (live) setSession(refreshed)
+          return
+        }
+        if (getAccessToken()) {
+          const current = await me().catch(() => null)
+          if (live) setSession(current)
+        }
+      } finally {
+        if (live) setBooting(false)
+      }
+    }
+    void restore()
+    return () => {
+      live = false
+    }
+  }, [])
+
   // ?tab= lets a screenshot (or a bookmark the office keeps) open on one screen.
   const [tab, setTab] = useState<Tab>(() => {
     const asked = new URLSearchParams(window.location.search).get('tab')
-    const known: Tab[] = ['dispatch', 'outbox', 'approvals', 'queue', 'reports', 'audit', 'viewer']
+    const known: Tab[] = [
+      'dispatch',
+      'outbox',
+      'approvals',
+      'overview',
+      'queue',
+      'reports',
+      'audit',
+      'viewer',
+      'users',
+      'settings',
+    ]
     return known.includes(asked as Tab) ? (asked as Tab) : 'dispatch'
   })
 
@@ -715,36 +819,92 @@ export default function App() {
     await outbox.flush()
   }
 
-  return (
-    <div className="app">
-      <header className="topbar">
-        <div>
-          <div className="app-name">{t('app.name')}</div>
-          <div className="app-sub">{t('app.subtitle')}</div>
+  if (booting) {
+    return (
+      <div className="login">
+        <div className="login-card">
+          <p className="muted" style={{ margin: 0 }}>
+            {t('common.loading')}
+          </p>
         </div>
-        <StatusBar online={online} queued={queued} />
+      </div>
+    )
+  }
+
+  if (!session) return <Login onSignedIn={setSession} />
+
+  const allowed = DESK_TABS.filter((entry) => session.capabilities.includes(entry.capability))
+  const reachable = new Set<Tab>([...PHONE_TABS, ...allowed.map((entry) => entry.id)])
+  const activeTab: Tab = reachable.has(tab) ? tab : (allowed[0]?.id ?? 'dispatch')
+
+  return (
+    <div className={desk ? 'app app-desk' : 'app'}>
+      <header className="topbar">
+        <div className="topbar-in">
+          <div className="brand">
+            <span className="brand-mark">ش</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="app-name app-name-full">{t('app.name')}</div>
+              <div className="app-name app-name-short">{t('app.short')}</div>
+              <div className="app-sub">{t('app.subtitle')}</div>
+            </div>
+          </div>
+          <div className="topbar-end">
+            {isMock() && <span className="pill demo-pill">{t('shell.demo')}</span>}
+            <StatusBar online={online} queued={queued} />
+            <span className="who">{t('shell.signedInAs', { name: session.user.fullName })}</span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                void logout().then(() => setSession(null))
+              }}
+            >
+              {t('shell.logout')}
+            </button>
+          </div>
+        </div>
+        <nav className="navtabs" aria-label={t('app.name')}>
+          {allowed.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              className="navtab"
+              aria-current={entry.id === activeTab ? 'page' : undefined}
+              onClick={() => setTab(entry.id)}
+            >
+              {t(`nav.${entry.id}`)}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      <main>
+      <main className="content">
         {conflict ? (
           <ConflictScreen item={conflict} onReduce={(qty) => void reduceTo(qty)} onCancel={() => void outbox.drop(conflict.clientUuid)} />
-        ) : tab === 'dispatch' ? (
+        ) : activeTab === 'dispatch' ? (
           <DispatchScreen online={online} onQueued={outbox.enqueue} onFlush={outbox.flush} />
-        ) : tab === 'outbox' ? (
+        ) : activeTab === 'outbox' ? (
           <OutboxScreen
             items={outbox.items.length > 0 || !query.has('demo') ? outbox.items : demoOutbox}
             online={online}
             onFlush={outbox.flush}
             onDrop={outbox.drop}
           />
-        ) : tab === 'approvals' ? (
+        ) : activeTab === 'approvals' ? (
           <ApprovalsScreen />
-        ) : tab === 'queue' ? (
+        ) : activeTab === 'overview' ? (
+          <Overview />
+        ) : activeTab === 'queue' ? (
           <AdminQueue />
-        ) : tab === 'reports' ? (
+        ) : activeTab === 'reports' ? (
           <AdminReports />
-        ) : tab === 'audit' ? (
+        ) : activeTab === 'audit' ? (
           <AdminAudit />
+        ) : activeTab === 'users' ? (
+          <Users />
+        ) : activeTab === 'settings' ? (
+          <Settings />
         ) : (
           <Viewer />
         )}
@@ -752,12 +912,17 @@ export default function App() {
 
       <nav className="tabbar">
         {/*
-          Four tabs, because four fit a phone. The queue with bulk approve and
-          reject, the audit list and the viewer are the office's screens and live in
-          the admin area; a tab that is clipped at the edge is a tab nobody can tap.
+          Four tabs, because four fit a phone. The desk screens are in the top
+          row on a wide screen; on the phone they stay reachable by ?tab= and by
+          the nav a wider screen shows.
         */}
-        {(['dispatch', 'outbox', 'approvals', 'reports'] as Tab[]).map((name) => (
-          <button key={name} type="button" className={tab === name ? 'tab tab-active' : 'tab'} onClick={() => setTab(name)}>
+        {PHONE_TABS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            className={activeTab === name ? 'tab tab-active' : 'tab'}
+            onClick={() => setTab(name)}
+          >
             {t(`nav.${name}`)}
             {name === 'outbox' && queued > 0 && <span className="tab-count">{queued}</span>}
           </button>
