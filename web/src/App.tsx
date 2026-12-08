@@ -123,6 +123,8 @@ function hoursSince(iso: string): number {
 }
 
 /** The plan's approval threshold; the server enforces the real one from settings. */
+// Only a fallback: the real number is approval.cartonThreshold from settings,
+// carried to the form on the session, so the pill and the server cannot disagree.
 const CARTON_THRESHOLD = 25
 
 /**
@@ -314,10 +316,12 @@ function DispatchScreen({
   online,
   onQueued,
   onFlush,
+  cartonThreshold,
 }: {
   online: boolean
   onQueued: (payload: Record<string, unknown>) => Promise<unknown>
   onFlush: () => Promise<void>
+  cartonThreshold: number
 }) {
   const { t, i18n } = useTranslation()
   const arabic = i18n.language === 'ar'
@@ -461,7 +465,7 @@ function DispatchScreen({
   const overBatch = batch !== null && qty > available
   const overChamber = chamber !== null && qty > chamber.qty
   const overBalance = overBatch || overChamber
-  const needsApproval = qty > CARTON_THRESHOLD
+  const needsApproval = qty > cartonThreshold
   const canSubmit = qty > 0 && permit.trim().length >= 3 && !overBalance
 
   // The stepper and the chips write into the same field, so there is one quantity
@@ -1145,7 +1149,12 @@ export default function App() {
         {conflict ? (
           <ConflictScreen item={conflict} onReduce={(qty) => void reduceTo(qty)} onCancel={() => void outbox.drop(conflict.clientUuid)} />
         ) : activeTab === 'dispatch' ? (
-          <DispatchScreen online={online} onQueued={outbox.enqueue} onFlush={outbox.flush} />
+          <DispatchScreen
+            online={online}
+            onQueued={outbox.enqueue}
+            onFlush={outbox.flush}
+            cartonThreshold={session.cartonThreshold ?? CARTON_THRESHOLD}
+          />
         ) : activeTab === 'outbox' ? (
           <OutboxScreen
             items={outbox.items.length > 0 || !query.has('demo') ? outbox.items : demoOutbox}
