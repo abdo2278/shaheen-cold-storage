@@ -48,6 +48,12 @@ export const storekeeperReportQuerySchema = z
   })
   .strict()
 
+export const dispatchDailyQuerySchema = z
+  .object({
+    date: isoDate,
+  })
+  .strict()
+
 export const expiryReportQuerySchema = z
   .object({
     asOf: isoDate,
