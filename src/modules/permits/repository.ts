@@ -24,6 +24,9 @@ export type PermitRow = {
   version: number
   lineCount: number
   qtyTotal: string
+  createdAt: string | null
+  /** The first line that stopped the permit, when one did. */
+  conflictCodes: string[]
   firstLineDate: string | null
   lastLineDate: string | null
   directions: string[]
@@ -60,6 +63,8 @@ const PERMIT_SELECT = `
          p.version,
          COALESCE(l.line_count, 0) AS "lineCount",
          COALESCE(l.qty_total, '0') AS "qtyTotal",
+         p.created_at::text AS "createdAt",
+         COALESCE(l.conflict_codes, ARRAY[]::text[]) AS "conflictCodes",
          l.first_date::text AS "firstLineDate",
          l.last_date::text AS "lastLineDate",
          COALESCE(l.directions, ARRAY[]::text[]) AS directions,
@@ -73,7 +78,8 @@ const PERMIT_SELECT = `
              min(COALESCE(pl.line_date, p.permit_date)) AS first_date,
              max(COALESCE(pl.line_date, p.permit_date)) AS last_date,
              array_agg(DISTINCT (COALESCE(pl.direction, p.direction))::text)
-               FILTER (WHERE COALESCE(pl.direction, p.direction) IS NOT NULL) AS directions
+               FILTER (WHERE COALESCE(pl.direction, p.direction) IS NOT NULL) AS directions,
+             array_agg(pl.conflict_code) FILTER (WHERE pl.conflict_code IS NOT NULL) AS conflict_codes
         FROM permit_lines pl
        WHERE pl.permit_id = p.id
     ) l ON true
@@ -119,6 +125,107 @@ export async function list(input: {
 
 export async function findById(id: string): Promise<PermitRow | undefined> {
   return queryOne<PermitRow>(`${PERMIT_SELECT} WHERE p.id = $1`, [id])
+}
+
+const LINES_SELECT = `
+  SELECT pl.id,
+         pl.position,
+         pl.batch_id AS "batchId",
+         pl.qty::text AS qty,
+         COALESCE(pl.line_date, p.permit_date)::text AS "lineDate",
+         COALESCE(pl.direction, p.direction) AS direction,
+         pl.chamber_code AS "chamberCode",
+         pl.item_code AS "itemCode",
+         pl.item_name_ar AS "itemNameAr",
+         pl.production_date::text AS "productionDate",
+         pl.expiry_date::text AS "expiryDate",
+         pl.conflict_code AS "conflictCode",
+         pl.movement_id AS "movementId"
+    FROM permit_lines pl
+    JOIN permits p ON p.id = pl.permit_id
+   WHERE pl.permit_id = $1
+   ORDER BY pl.position
+`
+
+/** The permit, locked for the decision that is about to be taken on it. */
+export async function lockById(tx: Tx, id: string): Promise<PermitRow | undefined> {
+  const rows = await tx.query<PermitRow>(`${PERMIT_SELECT} WHERE p.id = $1 FOR UPDATE OF p`, [id])
+  return rows.rows[0]
+}
+
+export async function listLinesIn(tx: Tx, permitId: string): Promise<PermitLineRow[]> {
+  const rows = await tx.query<PermitLineRow>(LINES_SELECT, [permitId])
+  return rows.rows
+}
+
+export async function setStatus(
+  tx: Tx,
+  permitId: string,
+  status: PermitStatus,
+  decision: { decidedBy: string; reason: string } | null,
+): Promise<void> {
+  await tx.query(
+    `UPDATE permits
+        SET status = $2::permit_status,
+            decided_by = $3,
+            decided_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE now() END,
+            decision_reason = $4
+      WHERE id = $1`,
+    [permitId, status, decision?.decidedBy ?? null, decision?.reason ?? null],
+  )
+}
+
+export async function setLineConflict(tx: Tx, lineId: string, code: string): Promise<void> {
+  await tx.query(`UPDATE permit_lines SET conflict_code = $2 WHERE id = $1`, [lineId, code])
+}
+
+export async function markLineMovement(tx: Tx, lineId: string, movementId: string): Promise<void> {
+  await tx.query(`UPDATE permit_lines SET movement_id = $2, conflict_code = NULL WHERE id = $1`, [
+    lineId,
+    movementId,
+  ])
+}
+
+/**
+ * One approved line, one movement. The destination, receiver and storekeeper are
+ * read from the permit header inside the statement, so a line can never carry a
+ * different header from the document it belongs to.
+ */
+export async function insertMovementFromLine(
+  tx: Tx,
+  input: {
+    permitId: string
+    permitLineId: string
+    batchId: string
+    type: Direction
+    qty: number
+    movementDate: string
+    fallbackStorekeeperId: string
+    deviceId: string
+  },
+): Promise<string> {
+  const inserted = await tx.query<{ id: string }>(
+    `INSERT INTO movements
+       (batch_id, type, qty, qty_delta, movement_date, permit_id, permit_line_id,
+        destination_id, receiver_name, storekeeper_user_id, device_id)
+     SELECT $2, $3::movement_type, $4::numeric, CASE WHEN $3 = 'inflow' THEN $4::numeric ELSE -($4::numeric) END,
+            $5::date, p.id, $6, p.destination_id, p.receiver_name,
+            COALESCE(p.storekeeper_user_id, $7), $8
+       FROM permits p
+      WHERE p.id = $1
+     RETURNING id`,
+    [
+      input.permitId,
+      input.batchId,
+      input.type,
+      input.qty,
+      input.movementDate,
+      input.permitLineId,
+      input.fallbackStorekeeperId,
+      input.deviceId,
+    ],
+  )
+  return inserted.rows[0]!.id
 }
 
 export async function listLines(permitId: string): Promise<PermitLineRow[]> {
@@ -185,13 +292,15 @@ export async function insert(
     storekeeperUserId: string
     notes: string | null
     warehouseId: string | null
+    /** The phone's idempotency key, when the permit was sent from the floor. */
+    clientUuid?: string | null
   },
 ): Promise<{ id: string } | undefined> {
   const result = await tx.query<{ id: string }>(
     `INSERT INTO permits
        (permit_year, permit_no, permit_date, direction, destination_id, receiver_name,
-        storekeeper_user_id, notes, status, warehouse_id)
-     VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, 'draft', $9)
+        storekeeper_user_id, notes, status, warehouse_id, client_uuid)
+     VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8, 'draft', $9, $10)
      ON CONFLICT (permit_year, permit_no) DO NOTHING
      RETURNING id`,
     [
@@ -204,9 +313,31 @@ export async function insert(
       input.storekeeperUserId,
       input.notes,
       input.warehouseId,
+      input.clientUuid ?? null,
     ],
   )
   return result.rows[0]
+}
+
+/** The permit a phone already sent, found by the uuid it sent it under. */
+export async function findByClientUuid(
+  tx: Tx,
+  clientUuid: string,
+): Promise<{ id: string; status: PermitStatus } | undefined> {
+  const result = await tx.query<{ id: string; status: PermitStatus }>(
+    `SELECT id, status FROM permits WHERE client_uuid = $1`,
+    [clientUuid],
+  )
+  return result.rows[0]
+}
+
+/** What each line of a permit wrote, for a replay that must not write again. */
+export async function lineMovementIds(tx: Tx, permitId: string): Promise<string[]> {
+  const result = await tx.query<{ movement_id: string }>(
+    `SELECT movement_id FROM permit_lines WHERE permit_id = $1 AND movement_id IS NOT NULL ORDER BY position`,
+    [permitId],
+  )
+  return result.rows.map((row) => row.movement_id)
 }
 
 export async function findHolder(
