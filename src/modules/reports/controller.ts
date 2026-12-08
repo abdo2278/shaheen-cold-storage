@@ -43,7 +43,12 @@ export async function storekeeper(
 
 export async function dispatchDaily(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(dispatchDailyQuerySchema, request.query)
-  return reply.status(200).send(await service.dispatchDaily(query.date))
+  // One day keeps the sheet it always returned; a range answers with one sheet
+  // per day, so a caller that asks for a day is not made to unwrap a list.
+  if (query.date !== undefined) {
+    return reply.status(200).send(await service.dispatchDaily(query.date))
+  }
+  return reply.status(200).send(await service.dispatchDailyRange(query.from!, query.to!))
 }
 
 export async function expiry(request: FastifyRequest, reply: FastifyReply) {
