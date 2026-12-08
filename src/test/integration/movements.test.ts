@@ -454,3 +454,65 @@ describe('GET /movements?itemId=', () => {
     assert.equal(rows[0]!.qty, 5)
   })
 })
+
+describe('one item sitting in two chambers', () => {
+  test('the batch rows keep each chamber apart, so a per-chamber sum and nearest expiry are right', async () => {
+    const first = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(60), months: 12, actorUserId: adminId })
+    const second = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(300), months: 12, actorUserId: adminId })
+    const elsewhere = await seedBatch({
+      warehouseId: otherWarehouseId,
+      itemId,
+      productionDate: daysAgo(30),
+      months: 12,
+      actorUserId: adminId,
+    })
+
+    for (const [id, qty] of [
+      [first.id, 40],
+      [second.id, 5],
+      [elsewhere.id, 70],
+    ] as Array<[string, number]>) {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/v1/movements/inflow',
+        headers: authHeader(adminToken),
+        payload: { batchId: id, qty, movementDate: daysAgo(1) },
+      })
+      assert.equal(created.statusCode, 201)
+    }
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/batches?itemId=${itemId}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200)
+    const rows = (
+      response.json() as { data: Array<{ warehouseId: string; qtyOnHand: number; expiryDate: string }> }
+    ).data
+
+    // The same fold the item panel does: per chamber, sum the quantities and
+    // take the earliest expiry inside that chamber, not across the item.
+    const perChamber = new Map<string, { qty: number; batches: number; nearest: string | null }>()
+    for (const row of rows) {
+      const held = perChamber.get(row.warehouseId) ?? { qty: 0, batches: 0, nearest: null }
+      held.qty += row.qtyOnHand
+      held.batches += 1
+      if (held.nearest === null || row.expiryDate < held.nearest) held.nearest = row.expiryDate
+      perChamber.set(row.warehouseId, held)
+    }
+
+    assert.equal(perChamber.size, 2)
+    const here = perChamber.get(warehouseId)!
+    const there = perChamber.get(otherWarehouseId)!
+    assert.equal(here.qty, 45)
+    assert.equal(here.batches, 2)
+    assert.equal(there.qty, 70)
+    assert.equal(there.batches, 1)
+    // The older batch is the chamber's nearest expiry, and it is not the item's
+    // overall nearest: the other chamber's single batch expires later.
+    assert.equal(here.nearest, second.expiryDate)
+    assert.equal(there.nearest, elsewhere.expiryDate)
+    assert.ok(here.nearest! < there.nearest!)
+  })
+})
