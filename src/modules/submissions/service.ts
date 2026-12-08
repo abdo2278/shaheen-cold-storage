@@ -443,4 +443,4 @@ export async function get(actor: AuthContext, id: string): Promise<repo.Submissi
   }
 
   return submission
-    }
+}
