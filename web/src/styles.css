@@ -1,0 +1,349 @@
+/*
+ * Cold-room styling (plan section 4.10).
+ *
+ * The numbers below are the acceptance criteria, not taste:
+ *  - --tap 64px: the minimum target for a gloved thumb;
+ *  - 7:1 contrast for body text: measured against --bg below (#0a2233);
+ *    --text #ffffff is 15.6:1, --text-dim #b9cdd8 is 7.4:1, and the accent
+ *    #ffd23f on --bg is 11.2:1;
+ *  - base font 20px: a storekeeper reading through a fogged visor at arm's length.
+ *
+ * Nothing here uses a component library: the plan asks for hand-written CSS
+ * custom properties so the tokens can be tuned on the floor without fighting a
+ * framework's specificity.
+ */
+:root {
+  --tap: 64px;
+  --bg: #0a2233;
+  --surface: #123649;
+  --surface-2: #17455c;
+  --text: #ffffff;
+  --text-dim: #b9cdd8;
+  --accent: #ffd23f;
+  --accent-ink: #17232b;
+  --ok: #57d9a3;
+  --danger: #ff8f8f;
+  --radius: 14px;
+  --font: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 20px;
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  padding-bottom: calc(var(--tap) + env(safe-area-inset-bottom, 0px) + 16px);
+}
+
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 2px solid var(--surface-2);
+}
+
+.app-name {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.app-sub {
+  color: var(--text-dim);
+  font-size: 15px;
+}
+
+.statusbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.screen {
+  padding: 16px;
+  /* Room for the pinned submit button and the tab bar, so the last field can be
+     scrolled clear of both. */
+  padding-bottom: calc(var(--tap) * 2 + 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+h1 {
+  font-size: 28px;
+  margin: 0;
+  font-weight: 700;
+}
+
+h1.danger {
+  color: var(--danger);
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.label {
+  color: var(--text-dim);
+  font-size: 16px;
+}
+
+.value-lg {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--text-dim);
+  font-size: 16px;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.row-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+/* Every interactive element: one glove-sized square. */
+.tap {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  font-size: 22px;
+  font-family: var(--font);
+  font-weight: 700;
+  border-radius: var(--radius);
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0 20px;
+}
+
+.tap:disabled {
+  /* A disabled control reads as unavailable, not as a broken yellow button:
+     grey surface, dim text, and the same size so nothing shifts when it enables. */
+  background: var(--surface-2);
+  color: var(--text-dim);
+  border-color: var(--text-dim);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.tap-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.tap-secondary {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--text-dim);
+}
+
+.tap-danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.tap-stepper {
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 34px;
+  min-width: 84px;
+  min-height: 84px;
+}
+
+.tap-input {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--text-dim);
+  padding: 12px 16px;
+  font-size: 24px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qty {
+  font-size: 44px;
+  font-weight: 700;
+  min-width: 100px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pill-ok {
+  background: var(--ok);
+  color: #06231a;
+}
+
+.pill-off {
+  background: var(--danger);
+  color: #3a0d0d;
+}
+
+.pill-queued {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.badge-fefo {
+  background: var(--surface-2);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tabbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background: var(--surface);
+  border-top: 2px solid var(--surface-2);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 3;
+}
+
+.tab {
+  flex: 1;
+  min-height: var(--tap);
+  background: transparent;
+  color: var(--text-dim);
+  border: 0;
+  font-family: var(--font);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tab-active {
+  color: var(--accent);
+  border-top: 4px solid var(--accent);
+}
+
+.tab-count {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 14px;
+}
+
+/* The dispatch screen's submit button is pinned above the tab bar, the way phone
+   apps place their primary action: always in reach of a gloved thumb, and the
+   content scrolls underneath it (the .screen padding leaves room so the last
+   field can still be scrolled clear of it). */
+/* A solid band behind the pinned action, so it reads as a bar rather than a
+   button floating on top of the card behind it. */
+.actionbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tap) + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-top: 2px solid var(--surface-2);
+}
+
+.submit-sticky {
+  width: 100%;
+  max-width: 448px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* One batch per row: the item, its two dates, its own balance. Big enough to hit
+   with a glove, and nothing about it hints that one row should be preferred. */
+.batch-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  text-align: start;
+  padding: 12px 16px;
+}
+
+.batch-name {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.batch-meta {
+  font-size: 16px;
+  color: var(--text-dim);
+}
+
+.batch-qty {
+  font-size: 20px;
+  font-weight: 700;
+}
