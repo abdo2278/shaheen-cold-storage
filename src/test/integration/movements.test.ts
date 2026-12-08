@@ -1,0 +1,406 @@
+/**
+ * The ledger (plan sections 5.7, 5.8, 6.4 and 7.11).
+ *
+ * These tests are the phase's exit criteria in code: a balance cannot go
+ * negative, a duplicate permit is refused and names the movement that holds it,
+ * an adjustment and a reversal keep the ledger and the balance in step, and the
+ * app role cannot edit history.
+ */
+import assert from 'node:assert/strict'
+import { after, before, beforeEach, describe, test } from 'node:test'
+import type { FastifyInstance } from 'fastify'
+import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
+import { appSql, closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
+import { createCategory, createItem, createUser, createWarehouse, seedBatch } from '../helpers/factories.js'
+import { closePool } from '../../db/pool.js'
+import { integrity } from '../../modules/movements/service.js'
+
+let app: FastifyInstance
+let adminToken: string
+let adminId: string
+let warehouseId: string
+let otherWarehouseId: string
+let itemId: string
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+}
+
+async function balanceOf(batchId: string): Promise<number> {
+  const response = await app.inject({
+    method: 'GET',
+    url: `/api/v1/batches/${batchId}`,
+    headers: authHeader(adminToken),
+  })
+  return (response.json() as { qtyOnHand: number }).qtyOnHand
+}
+
+before(async () => {
+  await ensureSchema()
+  ;({ app } = await buildTestApp())
+})
+
+beforeEach(async () => {
+  await resetDatabase()
+  const admin = await createUser({ username: 'admin1', role: 'admin' })
+  adminId = admin.id
+  adminToken = (await loginAs(app, 'admin1')).accessToken
+
+  warehouseId = (await createWarehouse({ code: 'CH01' })).id
+  otherWarehouseId = (await createWarehouse({ code: 'CH02' })).id
+
+  const category = await createCategory()
+  itemId = (await createItem({ code: 'BEEF-01', categoryId: category.id, effectiveFrom: '2025-01-01' })).id
+})
+
+after(async () => {
+  await app.close()
+  await closeTestPools()
+  await closePool()
+})
+
+describe('POST /movements/inflow', () => {
+  test('raises the balance and writes one ledger row', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), actorUserId: adminId })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/inflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 30, movementDate: today() },
+    })
+
+    assert.equal(response.statusCode, 201)
+    assert.equal(await balanceOf(batch.id), 30)
+    assert.equal((await integrity()).mismatchedBatches, 0)
+  })
+
+  test('a future movement date is a 422', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), actorUserId: adminId })
+    const future = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/inflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 1, movementDate: future },
+    })
+
+    assert.equal(response.statusCode, 422)
+  })
+})
+
+describe('POST /movements/outflow', () => {
+  test('lowers the balance and records the permit', async () => {
+    const batch = await seedBatch({
+      warehouseId,
+      itemId,
+      productionDate: daysAgo(10),
+      qty: 100,
+      actorUserId: adminId,
+    })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 40, movementDate: today(), permitNo: '1001' },
+    })
+
+    assert.equal(response.statusCode, 201)
+    const movement = response.json() as { qty: number; qtyDelta: number; permitNo: string; type: string }
+    assert.equal(movement.qty, 40)
+    assert.equal(movement.qtyDelta, -40)
+    assert.equal(movement.permitNo, '1001')
+    assert.equal(movement.type, 'outflow')
+
+    assert.equal(await balanceOf(batch.id), 60)
+    assert.equal((await integrity()).mismatchedBatches, 0)
+  })
+
+  test('more than is available is a 409 with the conflict body', async () => {
+    const batch = await seedBatch({
+      warehouseId,
+      itemId,
+      productionDate: daysAgo(10),
+      qty: 12,
+      actorUserId: adminId,
+    })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 40, movementDate: today(), permitNo: '1002' },
+    })
+
+    assert.equal(response.statusCode, 409)
+    const error = response.json() as {
+      error: { code: string; details: { available: number; requested: number; actions: string[]; batch: { id: string } } }
+    }
+    assert.equal(error.error.code, 'INSUFFICIENT_STOCK')
+    assert.equal(error.error.details.available, 12)
+    assert.equal(error.error.details.requested, 40)
+    assert.deepEqual(error.error.details.actions, ['adjust_quantity', 'cancel', 'send_to_admin'])
+    assert.equal(error.error.details.batch.id, batch.id)
+
+    // The losing request leaves no trace.
+    assert.equal(await balanceOf(batch.id), 12)
+    const rows = await appSql<{ count: number }>(
+      'SELECT count(*)::int AS count FROM movements WHERE batch_id = $1 AND type = $2',
+      [batch.id, 'outflow'],
+    )
+    assert.equal(rows[0]!.count, 0)
+  })
+
+  test('a duplicate permit is a 409 PERMIT_DUPLICATE naming the existing movement', async () => {
+    const batch = await seedBatch({
+      warehouseId,
+      itemId,
+      productionDate: daysAgo(10),
+      qty: 50,
+      actorUserId: adminId,
+    })
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 5, movementDate: today(), permitNo: '2001' },
+    })
+    assert.equal(first.statusCode, 201)
+    const firstId = (first.json() as { id: string }).id
+
+    const second = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 5, movementDate: today(), permitNo: '2001' },
+    })
+
+    assert.equal(second.statusCode, 409)
+    const error = second.json() as {
+      error: { code: string; details: { existingMovementId: string; existingItemCode: string } }
+    }
+    assert.equal(error.error.code, 'PERMIT_DUPLICATE')
+    assert.equal(error.error.details.existingMovementId, firstId)
+    assert.equal(error.error.details.existingItemCode, 'BEEF-01')
+
+    // Nothing moved the second time.
+    assert.equal(await balanceOf(batch.id), 45)
+  })
+
+  test('the same number in another chamber is allowed', async () => {
+    const here = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 10, actorUserId: adminId })
+    const there = await seedBatch({
+      warehouseId: otherWarehouseId,
+      itemId,
+      productionDate: daysAgo(10),
+      qty: 10,
+      actorUserId: adminId,
+    })
+
+    const one = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: here.id, qty: 1, movementDate: today(), permitNo: '3001' },
+    })
+    const two = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: there.id, qty: 1, movementDate: today(), permitNo: '3001' },
+    })
+
+    assert.equal(one.statusCode, 201)
+    assert.equal(two.statusCode, 201)
+  })
+
+  test('an expired batch is refused with BATCH_EXPIRED unless an admin overrides', async () => {
+    // 1 month of shelf life, produced 60 days ago: expired 30 days ago.
+    const batch = await seedBatch({
+      warehouseId,
+      itemId,
+      productionDate: daysAgo(60),
+      months: 1,
+      qty: 20,
+      actorUserId: adminId,
+    })
+
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 1, movementDate: today(), permitNo: '4001' },
+    })
+
+    assert.equal(refused.statusCode, 409)
+    assert.equal((refused.json() as { error: { code: string } }).error.code, 'BATCH_EXPIRED')
+
+    const overridden = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: {
+        batchId: batch.id,
+        qty: 1,
+        movementDate: today(),
+        permitNo: '4002',
+        overrideReason: 'customer accepted short-dated stock',
+      },
+    })
+
+    assert.equal(overridden.statusCode, 201)
+  })
+})
+
+describe('POST /movements/adjustment', () => {
+  test('a negative adjustment below zero is refused, a positive one is recorded', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 5, actorUserId: adminId })
+
+    const tooMuch = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/adjustment',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qtyDelta: -6, reason: 'broken cartons', movementDate: today() },
+    })
+    assert.equal(tooMuch.statusCode, 409)
+    assert.equal((tooMuch.json() as { error: { code: string } }).error.code, 'INSUFFICIENT_STOCK')
+
+    const plus = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/adjustment',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qtyDelta: 3, reason: 'found in the back', movementDate: today() },
+    })
+    assert.equal(plus.statusCode, 201)
+    assert.equal(await balanceOf(batch.id), 8)
+
+    const minus = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/adjustment',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qtyDelta: -2, reason: 'damaged', movementDate: today() },
+    })
+    assert.equal(minus.statusCode, 201)
+    assert.equal(await balanceOf(batch.id), 6)
+    assert.equal((await integrity()).mismatchedBatches, 0)
+  })
+
+  test('a reason is required (422)', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 5, actorUserId: adminId })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/adjustment',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qtyDelta: 1, movementDate: today() },
+    })
+
+    assert.equal(response.statusCode, 422)
+  })
+})
+
+describe('POST /movements/:id/reverse', () => {
+  test('puts the stock back, once', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 20, actorUserId: adminId })
+
+    const outflow = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 8, movementDate: today(), permitNo: '5001' },
+    })
+    const outflowId = (outflow.json() as { id: string }).id
+    assert.equal(await balanceOf(batch.id), 12)
+
+    const reversal = await app.inject({
+      method: 'POST',
+      url: `/api/v1/movements/${outflowId}/reverse`,
+      headers: authHeader(adminToken),
+      payload: { reason: 'wrong batch' },
+    })
+
+    assert.equal(reversal.statusCode, 201)
+    const row = reversal.json() as { type: string; qtyDelta: number; reversesMovementId: string }
+    assert.equal(row.type, 'reversal')
+    assert.equal(row.qtyDelta, 8)
+    assert.equal(row.reversesMovementId, outflowId)
+    assert.equal(await balanceOf(batch.id), 20)
+
+    const again = await app.inject({
+      method: 'POST',
+      url: `/api/v1/movements/${outflowId}/reverse`,
+      headers: authHeader(adminToken),
+      payload: { reason: 'again' },
+    })
+
+    assert.equal(again.statusCode, 409)
+    assert.equal((again.json() as { error: { code: string } }).error.code, 'ALREADY_REVERSED')
+    assert.equal((await integrity()).mismatchedBatches, 0)
+  })
+})
+
+describe('the ledger is append-only and cannot go negative', () => {
+  test('the app role cannot update or delete a movement', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 5, actorUserId: adminId })
+
+    await assert.rejects(
+      () => appSql('UPDATE movements SET qty = 99 WHERE batch_id = $1', [batch.id]),
+      /permission denied|forbid/i,
+    )
+    await assert.rejects(
+      () => appSql('DELETE FROM movements WHERE batch_id = $1', [batch.id]),
+      /permission denied|forbid/i,
+    )
+  })
+
+  test('the database itself refuses a negative balance', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 5, actorUserId: adminId })
+
+    await assert.rejects(
+      () => appSql('UPDATE batch_balances SET qty_on_hand = -1 WHERE batch_id = $1', [batch.id]),
+      /check constraint/i,
+    )
+  })
+})
+
+describe('GET /movements', () => {
+  test('filters by type and by permit number', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 30, actorUserId: adminId })
+
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 4, movementDate: today(), permitNo: '6001' },
+    })
+
+    const byType = await app.inject({
+      method: 'GET',
+      url: '/api/v1/movements?type=outflow',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(byType.statusCode, 200)
+    assert.equal((byType.json() as { data: unknown[] }).data.length, 1)
+
+    const byPermit = await app.inject({
+      method: 'GET',
+      url: '/api/v1/movements?permitNo=6001',
+      headers: authHeader(adminToken),
+    })
+    assert.equal((byPermit.json() as { data: unknown[] }).data.length, 1)
+
+    const none = await app.inject({
+      method: 'GET',
+      url: '/api/v1/movements?permitNo=9999',
+      headers: authHeader(adminToken),
+    })
+    assert.equal((none.json() as { data: unknown[] }).data.length, 0)
+  })
+})
