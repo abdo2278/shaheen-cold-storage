@@ -197,4 +197,4 @@ export async function shelfLifeVersionExists(itemId: string, effectiveFrom: stri
     [itemId, effectiveFrom],
   )
   return row !== undefined
-                }
+}
