@@ -1251,9 +1251,79 @@ const enBatches = {
   },
 }
 
+
+/** الاستيراد: preview first, then commit, and an undo for what one run wrote. */
+const arImport = {
+  nav: { import: 'الاستيراد' },
+  import: {
+    title: 'الاستيراد',
+    sub: 'ملف الإكسل يُقرأ أولاً بلا كتابة، ثم يُنفَّذ مرة واحدة.',
+    preview: 'قراءة الملف',
+    help: 'اختر ملف .xlsx. القراءة لا تكتب شيئاً في النظام: تنظّف كل سطر وتقول ما وجدته، فتصحح الملف وتعيد القراءة كما تشاء.',
+    file: 'الملف',
+    read: 'اقرأ الملف',
+    reading: 'جارٍ القراءة…',
+    pickFile: 'اختر ملف .xlsx أولاً.',
+    summary: 'ما وجدناه',
+    count: { movements: 'حركات صالحة', rejected: 'سطور مرفوضة', batches: 'دفعات', permits: 'أذون' },
+    checks: 'المطابقة',
+    checksResult: '{{passed}} فحصاً ناجحاً، و{{failed}} يحتاج نظرة.',
+    pass: 'سليم',
+    fail: 'يحتاج نظرة',
+    check: { totals: 'مجموع كل عنبر يطابق حركاته', balances: 'لا دفعة برصيد سالب', permits: 'أرقام الأذون لا تتكرر', dates: 'التواريخ منطقية' },
+    storekeepers: 'أمناء المخزن في الملف',
+    storekeepersHelp: 'الأسماء كما وردت في الملف. من ليس له حساب يُربط بحسابه قبل التنفيذ.',
+    commit: 'نفّذ الاستيراد',
+    committed: 'تم الاستيراد.',
+    undone: 'تم التراجع عن الاستيراد.',
+    undo: 'تراجع',
+    undoConfirm: 'التراجع يحذف كل ما أنشأه هذا الاستيراد ({{file}}) ولا يمس غيره. أنتقل؟',
+    runs: 'عمليات الاستيراد',
+    runsError: 'تعذّر تحميل عمليات الاستيراد.',
+    runsEmpty: 'لا عمليات استيراد بعد.',
+    col: { file: 'الملف', when: 'الوقت', size: 'الحجم', status: 'الحالة', action: 'إجراء' },
+    status: { preview: 'قراءة', committed: 'منفّذ', undone: 'متراجع عنه', failed: 'فشل' },
+  },
+}
+
+const enImport = {
+  nav: { import: 'Import' },
+  import: {
+    title: 'Import',
+    sub: 'The workbook is read first without writing, then committed once.',
+    preview: 'Read the file',
+    help: 'Pick an .xlsx file. Reading writes nothing to the system: it cleans every row and reports what it found, so the file can be corrected and read again as often as needed.',
+    file: 'File',
+    read: 'Read the file',
+    reading: 'Reading…',
+    pickFile: 'Pick an .xlsx file first.',
+    summary: 'What we found',
+    count: { movements: 'Valid movements', rejected: 'Rejected rows', batches: 'Batches', permits: 'Permits' },
+    checks: 'Reconciliation',
+    checksResult: '{{passed}} checks passed, {{failed}} need a look.',
+    pass: 'Holds',
+    fail: 'Needs a look',
+    check: { totals: 'Every chamber total matches its movements', balances: 'No batch with a negative balance', permits: 'No permit number repeats', dates: 'The dates make sense' },
+    storekeepers: 'Storekeepers in the file',
+    storekeepersHelp: 'The names as the file writes them. One without an account is mapped to it before the commit.',
+    commit: 'Run the import',
+    committed: 'Imported.',
+    undone: 'The import was undone.',
+    undo: 'Undo',
+    undoConfirm: 'Undo deletes everything this import created ({{file}}) and nothing else. Continue?',
+    runs: 'Import runs',
+    runsError: 'The import runs could not be loaded.',
+    runsEmpty: 'No import runs yet.',
+    col: { file: 'File', when: 'When', size: 'Size', status: 'Status', action: 'Action' },
+    status: { preview: 'Preview', committed: 'Committed', undone: 'Undone', failed: 'Failed' },
+  },
+}
+
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arItems)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enItems)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPermits)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPermits)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBatches)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBatches)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImport)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enImport)
