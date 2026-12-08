@@ -42,6 +42,18 @@ const READ_WRITE = [
   'idempotency_keys',
   'pdf_jobs',
   'documents',
+  // Phase 6: the import run, its staging rows and issues, the opening count and
+  // its lines, and one resolution row per negative batch. The staging tables are
+  // written and cleared per run, so they are read-write; nothing here is
+  // append-only, because a preview is deleted and repeated by design.
+  'import_runs',
+  'stg_item',
+  'stg_batch',
+  'stg_movement',
+  'stg_issue',
+  'opening_counts',
+  'opening_count_lines',
+  'batch_resolutions',
 ]
 
 /** Append-only: SELECT and INSERT only. */
