@@ -12,7 +12,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  createBatch,
   createChamber,
+  createItem,
+  fetchCategories,
   fetchBatchesFor,
   fetchChamberContents,
   fetchChamberMovements,
@@ -25,7 +28,7 @@ import {
   type ChamberMovement,
   type ChamberRow,
 } from './api'
-import { EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
 
 type Row = ChamberRow & {
   totals?: { cartons: string; items: number; batches: number; bands: Record<string, string> }
@@ -61,7 +64,7 @@ function todayIso(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-type Mode = 'detail' | 'add' | 'rename' | 'stop' | 'adjust' | 'reverse'
+type Mode = 'detail' | 'add' | 'addItem' | 'rename' | 'stop' | 'adjust' | 'reverse'
 
 export function Chambers({
   canManage,
@@ -79,6 +82,14 @@ export function Chambers({
   const list = useAsync(useCallback(() => fetchChamberRows() as Promise<Row[]>, []))
   const [openId, setOpenId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('detail')
+  const [addCode, setAddCode] = useState('')
+  const [addName, setAddName] = useState('')
+  const [addCategory, setAddCategory] = useState('')
+  const [addMonths, setAddMonths] = useState('12')
+  const [addProduction, setAddProduction] = useState(todayIso())
+  const [addCartons, setAddCartons] = useState('')
+  const [addProblem, setAddProblem] = useState<string | null>(null)
+  const categories = useAsync(useCallback(() => fetchCategories(), []))
   const [adjustItem, setAdjustItem] = useState<ChamberItem | null>(null)
   const [adjustBatches, setAdjustBatches] = useState<BatchView[]>([])
   const [adjustBatchId, setAdjustBatchId] = useState('')
@@ -161,6 +172,60 @@ export function Chambers({
       list.reload()
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function openAddItem() {
+    setAddCode('')
+    setAddName('')
+    setAddCategory('')
+    setAddMonths('12')
+    setAddProduction(todayIso())
+    setAddCartons('')
+    setAddProblem(null)
+    setMode('addItem')
+  }
+
+  /**
+   * A new item and its first cartons in one go: the item through POST /items,
+   * then a batch here with an opening quantity, which is the one path that
+   * writes a real inbound movement. Nothing is ever written straight into a
+   * balance, so the ledger stays the only place stock comes from.
+   */
+  async function submitAddItem() {
+    if (open === null) return
+    if (addCode.trim() === '' || addName.trim() === '' || addCategory === '' || addCartons.trim() === '') {
+      setAddProblem(t('chambers.add.missing'))
+      return
+    }
+    setBusy(true)
+    setAddProblem(null)
+    let createdCode = ''
+    try {
+      const created = await createItem({
+        code: addCode.trim().toUpperCase(),
+        nameAr: addName.trim(),
+        categoryId: addCategory,
+        shelfLifeMonths: Number(addMonths),
+        effectiveFrom: addProduction,
+      })
+      createdCode = created.item.code
+      await createBatch({
+        warehouseId: open.id,
+        itemId: created.item.id,
+        productionDate: addProduction,
+        openingQty: Number(addCartons),
+      })
+      setMode('detail')
+      detail.reload()
+      list.reload()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      setAddProblem(
+        createdCode === '' ? message : t('chambers.add.itemOnly', { code: createdCode, error: message }),
+      )
     } finally {
       setBusy(false)
     }
@@ -383,6 +448,66 @@ export function Chambers({
                           onClick={() => void submitToggle()}
                         >
                           {open.isActive ? t('chambers.stop.action') : t('chambers.start.action')}
+                        </button>
+                        <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                          {t('common.cancel')}
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {mode === 'addItem' && (
+                    <>
+                      <p className="muted">{t('chambers.add.note')}</p>
+                      <label className="field">
+                        <span>{t('items.form.code')}</span>
+                        <input dir="ltr" value={addCode} onChange={(event) => setAddCode(event.target.value)} />
+                      </label>
+                      <label className="field">
+                        <span>{t('items.form.nameAr')}</span>
+                        <input value={addName} onChange={(event) => setAddName(event.target.value)} />
+                      </label>
+                      <label className="field">
+                        <span>{t('items.form.category')}</span>
+                        <select value={addCategory} onChange={(event) => setAddCategory(event.target.value)}>
+                          <option value="">—</option>
+                          {(categories.data ?? []).map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.nameAr}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="field-row">
+                        <label className="field">
+                          <span>{t('items.shelf.months')}</span>
+                          <input
+                            dir="ltr"
+                            type="number"
+                            min={1}
+                            max={60}
+                            value={addMonths}
+                            onChange={(event) => setAddMonths(event.target.value)}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>{t('chambers.add.production')}</span>
+                          <DateField value={addProduction} onChange={setAddProduction} />
+                        </label>
+                      </div>
+                      <label className="field">
+                        <span>{t('chambers.add.cartons')}</span>
+                        <input
+                          dir="ltr"
+                          inputMode="decimal"
+                          value={addCartons}
+                          onChange={(event) => setAddCartons(event.target.value)}
+                        />
+                      </label>
+                      {addProblem !== null && <p className="form-error">{addProblem}</p>}
+                      <div className="row-actions">
+                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitAddItem()}>
+                          {t('chambers.add.submit')}
                         </button>
                         <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
                           {t('common.cancel')}
@@ -647,6 +772,9 @@ export function Chambers({
 
                           {canManage && (
                             <div className="row-actions">
+                              <button type="button" className="btn btn-primary" onClick={openAddItem}>
+                                {t('chambers.add.open')}
+                              </button>
                               <button type="button" className="btn btn-ghost" onClick={() => startRename(open)}>
                                 {t('chambers.rename')}
                               </button>
