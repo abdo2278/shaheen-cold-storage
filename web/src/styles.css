@@ -1896,7 +1896,14 @@ h1.danger {
 }
 
 .daily-phone .ci-main {
+  flex-wrap: wrap;
+  gap: 4px var(--s2);
   font-weight: 600;
+}
+
+.daily-phone .inline-note,
+.daily-phone .stamp {
+  white-space: nowrap;
 }
 
 .daily-phone .ci-sub {
