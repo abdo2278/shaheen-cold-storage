@@ -30,7 +30,12 @@ type Tab = 'dispatch' | 'outbox' | 'approvals' | 'queue' | 'reports' | 'audit' |
 function formatDate(iso: string): string {
   const [year, month, day] = iso.slice(0, 10).split('-')
   if (!year || !month || !day) return iso
-  return `${day}-${month}-${year}`
+  // The two hyphens are neutral characters, so inside an Arabic line the bidi
+  // algorithm is free to lay the three number groups out right to left and
+  // "01-11-2026" comes back as "2026-11-01" - a different date to read. The
+  // isolate marks pin the whole date to left-to-right, so it reads DD-MM-YYYY on
+  // both languages. U+2066 starts an isolate, U+2069 ends it.
+  return `\u2066${day}-${month}-${year}\u2069`
 }
 
 /** Whole hours since a timestamp, for the storekeeper's "waiting N hours" line. */
@@ -174,6 +179,55 @@ function StatusBar({ online, queued }: { online: boolean; queued: number }) {
   )
 }
 
+/**
+ * A confirmation that says itself once and leaves. Fixed above the tab bar so it
+ * is never under the thumb that just tapped, and it never blocks a control.
+ * The parent remounts it with a fresh key, which restarts the timer.
+ */
+function Toast({ text, tone, hold = false }: { text: string; tone: 'ok' | 'plain'; hold?: boolean }) {
+  const [shown, setShown] = useState(true)
+  useEffect(() => {
+    // hold keeps it on screen, for the ?toast=1 screenshot only.
+    if (hold) return
+    const timer = window.setTimeout(() => setShown(false), 2800)
+    return () => window.clearTimeout(timer)
+  }, [hold])
+  if (!shown) return null
+  return (
+    <div className={tone === 'ok' ? 'toast toast-ok' : 'toast'} role="status">
+      {text}
+    </div>
+  )
+}
+
+/**
+ * Day, month and time of day for a queued dispatch. Built by hand for the same
+ * reason as formatDate: toLocaleString('ar-EG') switches to Arabic-Indic digits
+ * and its own field order, so one timestamp read differently from the dates on
+ * the dispatch card. One numeral system and one order across the app.
+ */
+function formatStamp(iso: string): string {
+  const when = new Date(iso)
+  if (Number.isNaN(when.getTime())) return iso
+  const day = String(when.getDate()).padStart(2, '0')
+  const month = String(when.getMonth() + 1).padStart(2, '0')
+  const hh = String(when.getHours()).padStart(2, '0')
+  const mm = String(when.getMinutes()).padStart(2, '0')
+  return `\u2066${day}-${month} ${hh}:${mm}\u2069`
+}
+
+/**
+ * Screenshot affordances, in the same spirit as demo.ts and the ?tab= switch: the
+ * running app never sets these. They exist so the loading and error states can be
+ * photographed without a slow network or a stopped server.
+ */
+function asShot<T>(value: T): Promise<T> {
+  const query = new URLSearchParams(window.location.search)
+  if (query.has('fail')) return Promise.reject(new Error('screenshot: forced failure'))
+  if (query.has('slow')) return new Promise<T>(() => undefined)
+  return Promise.resolve(value)
+}
+
 function DispatchScreen({
   online,
   onQueued,
@@ -195,17 +249,39 @@ function DispatchScreen({
   const [destination, setDestination] = useState('chamber-2')
   const [receiver, setReceiver] = useState('ahmed')
   const [saved, setSaved] = useState<'none' | 'queued' | 'sent'>('none')
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
+  // The list is empty while it loads and empty when there is nothing, and those
+  // are different things to a storekeeper. So the screen says which one it is.
+  const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [attempt, setAttempt] = useState(0)
   const arabic = i18n.language === 'ar'
 
   useEffect(() => {
-    void fetchBatches().then((rows) => {
-      setBatches(rows)
-      // Screenshot affordance, like the fixtures in demo.ts: with ?mock=1&batch=1
-      // the first mock batch is chosen, so the dispatch screen can be looked at
-      // without a database and without a click. Nothing in the running app reads it.
-      if (new URLSearchParams(window.location.search).has('batch')) setBatch(rows[0] ?? null)
-    })
-  }, [])
+    let live = true
+    setLoad('loading')
+    fetchBatches()
+      .then(asShot)
+      .then((rows) => {
+        if (!live) return
+        setBatches(rows)
+        setLoad('ready')
+        // Screenshot affordance, like the fixtures in demo.ts: with ?mock=1&batch=1
+        // the first mock batch is chosen, so the dispatch screen can be looked at
+        // without a database and without a click. Nothing in the running app reads it.
+        if (new URLSearchParams(window.location.search).has('batch')) setBatch(rows[0] ?? null)
+      })
+      .catch(() => {
+        if (live) setLoad('error')
+      })
+    return () => {
+      live = false
+    }
+  }, [attempt])
+
+  useEffect(() => {
+    // ?toast=1 holds the confirmation on screen long enough to photograph it.
+    if (new URLSearchParams(window.location.search).has('toast')) setToast({ id: 1, text: t('dispatch.recorded') })
+  }, [t])
 
   const available = batch?.availableQty ?? 0
   const overBalance = qty > available
@@ -232,6 +308,7 @@ function DispatchScreen({
       snapshotQty: batch.availableQty,
     })
     setSaved(online ? 'sent' : 'queued')
+    if (online) setToast({ id: Date.now(), text: t('dispatch.recorded') })
     setQtyText('')
     setPermit('')
     if (online) await onFlush()
@@ -242,9 +319,39 @@ function DispatchScreen({
   // dispatch takes from that batch only.
   if (!batch) {
     return (
-      <div className="screen">
+      <div className="screen screen-dispatch">
         <h1>{t('dispatch.title')}</h1>
-        <p className="muted">{t('dispatch.chooseBatch')}</p>
+
+        {load === 'loading' && (
+          <>
+            <p className="muted">{t('dispatch.loading')}</p>
+            <div className="list" aria-hidden="true">
+              <div className="skeleton" />
+              <div className="skeleton" />
+              <div className="skeleton" />
+            </div>
+          </>
+        )}
+
+        {load === 'error' && (
+          <div className="error-state">
+            <div className="error-title">{t('dispatch.errorTitle')}</div>
+            <p>{t('dispatch.errorBody')}</p>
+            <button type="button" className="tap tap-secondary" onClick={() => setAttempt((n) => n + 1)}>
+              {t('dispatch.retry')}
+            </button>
+          </div>
+        )}
+
+        {load === 'ready' && batches.length === 0 && (
+          <div className="empty">
+            <div className="empty-title">{t('dispatch.none')}</div>
+            <p>{t('dispatch.noneHint')}</p>
+          </div>
+        )}
+
+        {load === 'ready' && batches.length > 0 && <p className="muted">{t('dispatch.chooseBatch')}</p>}
+
         <ul className="list">
           {batches.map((option) => (
             <li key={option.batchId}>
@@ -265,7 +372,7 @@ function DispatchScreen({
   }
 
   return (
-    <div className="screen">
+    <div className="screen screen-dispatch">
       <h1>{t('dispatch.title')}</h1>
 
       <div className="card">
@@ -358,8 +465,8 @@ function DispatchScreen({
       <label className="card">
         <span className="label">{t('dispatch.destination')}</span>
         <select className="tap tap-input" value={destination} onChange={(event) => setDestination(event.target.value)}>
-          <option value="chamber-2">{arabic ? 'غرفة 2' : 'Chamber 2'}</option>
-          <option value="chamber-4">{arabic ? 'غرفة 4' : 'Chamber 4'}</option>
+          <option value="chamber-2">{arabic ? 'عنبر 2' : 'Chamber 2'}</option>
+          <option value="chamber-4">{arabic ? 'عنبر 4' : 'Chamber 4'}</option>
           <option value="dock">{arabic ? 'منصة التحميل' : 'Loading dock'}</option>
         </select>
       </label>
@@ -388,15 +495,15 @@ function DispatchScreen({
           bar pinned above the tab bar: always in reach of a gloved thumb, and the
           cards scroll underneath it. */}
       <div className="actionbar">
-        {saved !== 'none' && (
-          <p className={saved === 'sent' ? 'pill pill-ok' : 'pill pill-queued'}>
-            {saved === 'sent' ? t('dispatch.saved') : t('dispatch.queuedOffline')}
-          </p>
-        )}
+        {saved === 'queued' && <p className="pill pill-queued">{t('dispatch.queuedOffline')}</p>}
         <button type="button" className="tap tap-primary submit-sticky" disabled={!canSubmit} onClick={() => void submit()}>
           {t('dispatch.submit')}
         </button>
       </div>
+
+      {toast && (
+        <Toast key={toast.id} text={toast.text} tone="ok" hold={new URLSearchParams(window.location.search).has('toast')} />
+      )}
     </div>
   )
 }
@@ -446,9 +553,20 @@ function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[];
   return (
     <div className="screen">
       <h1>{t('nav.outbox')}</h1>
-      <button type="button" className="tap tap-primary" disabled={!online || items.length === 0} onClick={() => void onFlush()}>
-        {t('outbox.sendAll')} ({items.length})
-      </button>
+
+      {items.length === 0 && (
+        <div className="empty">
+          <div className="empty-title">{t('outbox.empty')}</div>
+          <p>{t('outbox.emptyHint')}</p>
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <button type="button" className="tap tap-primary" disabled={!online} onClick={() => void onFlush()}>
+          {t('outbox.sendAll')} ({items.length})
+        </button>
+      )}
+
       <ul className="list">
         {items.map((item) => (
           <li key={item.clientUuid} className="card">
@@ -460,16 +578,7 @@ function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[];
                 {t(`outbox.status.${item.status}`)}
               </span>
             </div>
-            {/* Fixed locale, so the timestamp reads the same way on every phone
-                instead of following whatever locale that phone happens to use. */}
-            <div className="muted">
-              {new Date(item.createdAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', {
-                day: '2-digit',
-                month: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </div>
+            <div className="muted">{formatStamp(item.createdAt)}</div>
             <button type="button" className="tap tap-secondary" onClick={() => void onDrop(item.clientUuid)}>
               {t('conflict.cancel')}
             </button>
@@ -483,17 +592,56 @@ function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[];
 function ApprovalsScreen() {
   const { t } = useTranslation()
   const [rows, setRows] = useState<PendingApproval[]>([])
+  const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [attempt, setAttempt] = useState(0)
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   useEffect(() => {
-    void fetchPendingApprovals().then(setRows)
-  }, [])
+    let live = true
+    setLoad('loading')
+    fetchPendingApprovals()
+      .then(asShot)
+      .then((next) => {
+        if (!live) return
+        setRows(next)
+        setLoad('ready')
+      })
+      .catch(() => {
+        if (live) setLoad('error')
+      })
+    return () => {
+      live = false
+    }
+  }, [attempt])
   async function act(id: string, action: 'approve' | 'reject') {
     await decide(id, action)
     setRows((current) => current.filter((row) => row.id !== id))
+    setToast({ id: Date.now(), text: action === 'approve' ? t('approvals.approved') : t('approvals.rejected') })
   }
   return (
     <div className="screen">
       <h1>{t('approvals.title')}</h1>
-      {rows.length > 0 && (
+
+      {load === 'loading' && (
+        <>
+          <p className="muted">{t('approvals.loading')}</p>
+          <div className="list" aria-hidden="true">
+            <div className="skeleton" />
+            <div className="skeleton" />
+          </div>
+        </>
+      )}
+
+      {load === 'error' && (
+        <div className="error-state">
+          <div className="error-title">{t('approvals.errorTitle')}</div>
+          <p>{t('approvals.errorBody')}</p>
+          <button type="button" className="tap tap-secondary" onClick={() => setAttempt((n) => n + 1)}>
+            {t('approvals.retry')}
+          </button>
+        </div>
+      )}
+
+      {load === 'ready' && rows.length > 0 && (
         <p className="muted">
           {t('approvals.summary', {
             count: rows.length,
@@ -501,7 +649,13 @@ function ApprovalsScreen() {
           })}
         </p>
       )}
-      {rows.length === 0 && <p className="muted">{t('approvals.empty')}</p>}
+
+      {load === 'ready' && rows.length === 0 && (
+        <div className="empty">
+          <div className="empty-title">{t('approvals.empty')}</div>
+          <p>{t('approvals.emptyHint')}</p>
+        </div>
+      )}
       <ul className="list">
         {rows.map((row) => (
           <li key={row.id} className="card">
@@ -523,6 +677,8 @@ function ApprovalsScreen() {
           </li>
         ))}
       </ul>
+
+      {toast && <Toast key={toast.id} text={toast.text} tone="ok" />}
     </div>
   )
 }
