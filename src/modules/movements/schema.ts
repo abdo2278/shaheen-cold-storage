@@ -1,0 +1,68 @@
+/** Request shapes for the ledger (plan section 7.11). */
+import { z } from 'zod'
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
+
+export const inflowBodySchema = z
+  .object({
+    batchId: z.string().uuid(),
+    qty: z.number().int().min(1).max(1_000_000),
+    movementDate: isoDate,
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+
+export const outflowBodySchema = z
+  .object({
+    batchId: z.string().uuid(),
+    qty: z.number().int().min(1).max(1_000_000),
+    movementDate: isoDate,
+    permitNo: z.string().trim().min(1).max(40),
+    permitPassNo: z.string().trim().max(40).optional(),
+    destinationId: z.string().uuid().optional(),
+    receiverName: z.string().trim().max(200).optional(),
+    note: z.string().trim().max(500).optional(),
+    overrideReason: z.string().trim().max(500).optional(),
+  })
+  .strict()
+
+export const returnBodySchema = z
+  .object({
+    batchId: z.string().uuid(),
+    qty: z.number().int().min(1).max(1_000_000),
+    movementDate: isoDate,
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+
+export const adjustmentBodySchema = z
+  .object({
+    batchId: z.string().uuid(),
+    qtyDelta: z.number().int().min(-1_000_000).max(1_000_000).refine((value) => value !== 0, {
+      message: 'An adjustment of zero changes nothing',
+    }),
+    reason: z.string().trim().min(3).max(500),
+    movementDate: isoDate,
+  })
+  .strict()
+
+export const reverseBodySchema = z
+  .object({
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict()
+
+export const listQuerySchema = z
+  .object({
+    warehouseId: z.string().uuid().optional(),
+    itemId: z.string().uuid().optional(),
+    batchId: z.string().uuid().optional(),
+    type: z.enum(['inflow', 'outflow', 'return', 'adjustment', 'reversal']).optional(),
+    storekeeperId: z.string().uuid().optional(),
+    destinationId: z.string().uuid().optional(),
+    from: isoDate.optional(),
+    to: isoDate.optional(),
+    permitNo: z.string().trim().max(40).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  })
+  .strict()
