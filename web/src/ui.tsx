@@ -1,0 +1,185 @@
+/**
+ * The pieces every desk screen is made of.
+ *
+ * Direction B keeps them in one place so a screen is layout, not restyling: a
+ * page header that carries the title, the subtitle and the primary action; a
+ * status pill; the loading, empty and error states, all the same shape so a
+ * screen never jumps when one replaces another; and one hook that owns the
+ * fetch, the retry and the "not for your role" answer.
+ */
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Forbidden } from './api'
+
+/** DD-MM-YYYY, built by hand: in an Arabic line the hyphens are neutral and an
+ * ISO date comes back reversed. U+2066/U+2069 pin it left-to-right. */
+export function formatDate(iso?: string | null): string {
+  if (!iso) return ''
+  const [year, month, day] = iso.slice(0, 10).split('-')
+  if (!year || !month || !day) return iso
+  return `\u2066${day}-${month}-${year}\u2069`
+}
+
+export function formatDateTime(iso?: string | null): string {
+  if (!iso) return ''
+  const when = new Date(iso)
+  if (Number.isNaN(when.getTime())) return iso
+  const day = String(when.getDate()).padStart(2, '0')
+  const month = String(when.getMonth() + 1).padStart(2, '0')
+  const year = when.getFullYear()
+  const hh = String(when.getHours()).padStart(2, '0')
+  const mm = String(when.getMinutes()).padStart(2, '0')
+  return `\u2066${day}-${month}-${year} ${hh}:${mm}\u2069`
+}
+
+export function hoursSince(iso: string): number {
+  const then = Date.parse(iso)
+  if (Number.isNaN(then)) return 0
+  return Math.max(0, Math.round((Date.now() - then) / 3_600_000))
+}
+
+export function PageHeader({
+  title,
+  sub,
+  children,
+}: {
+  title: string
+  sub?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <div className="page-head">
+      <div className="page-head-main">
+        <h1 className="page-title">{title}</h1>
+        {sub !== undefined && <p className="page-sub">{sub}</p>}
+      </div>
+      {children !== undefined && <div className="page-actions">{children}</div>}
+    </div>
+  )
+}
+
+export type Tone = 'ok' | 'warn' | 'bad' | 'neutral'
+
+export function Pill({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
+  const cls = tone === 'ok' ? 'pill pill-ok' : tone === 'warn' ? 'pill pill-queued' : tone === 'bad' ? 'pill pill-off' : 'pill'
+  return <span className={cls}>{children}</span>
+}
+
+export function Skeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="list" aria-hidden="true">
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="skeleton" />
+      ))}
+    </div>
+  )
+}
+
+export function EmptyState({ title, body }: { title: string; body?: string }) {
+  return (
+    <div className="empty">
+      <div className="empty-title">{title}</div>
+      {body !== undefined && <p className="muted">{body}</p>}
+    </div>
+  )
+}
+
+/**
+ * What the operator sees when a call fails.
+ *
+ * A proxy or a wrong base URL answers with a whole HTML document; showing that
+ * verbatim is noise, so a payload that looks like markup keeps only the status
+ * line and a plain sentence.
+ */
+function readableError(body: string, fallback: string): string {
+  const looksLikeMarkup = /<\w|<!doctype/i.test(body)
+  if (looksLikeMarkup) {
+    const status = body.split('<')[0].trim()
+    return status ? `${status} · ${fallback}` : fallback
+  }
+  return body.length > 240 ? `${body.slice(0, 240)}…` : body
+}
+
+export function ErrorState({ title, body, onRetry }: { title: string; body?: string; onRetry?: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="error-state">
+      <div className="error-title">{title}</div>
+      {body !== undefined && <p className="muted">{readableError(body, t('common.errorServer'))}</p>}
+      {onRetry && (
+        <button type="button" className="btn btn-ghost" onClick={onRetry}>
+          {t('common.retry')}
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function ForbiddenNotice() {
+  const { t } = useTranslation()
+  return <EmptyState title={t('admin.forbidden')} />
+}
+
+export interface AsyncState<T> {
+  data: T | null
+  loading: boolean
+  error: string | null
+  forbidden: boolean
+  reload: () => void
+}
+
+/** One fetch, one retry, one forbidden answer. `load` must be stable. */
+export function useAsync<T>(load: () => Promise<T>): AsyncState<T> {
+  const [data, setData] = useState<T | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [forbidden, setForbidden] = useState(false)
+  const [tick, setTick] = useState(0)
+
+  const reload = useCallback(() => setTick((value) => value + 1), [])
+
+  useEffect(() => {
+    let live = true
+    setLoading(true)
+    setError(null)
+    load()
+      .then((value) => {
+        if (!live) return
+        setData(value)
+        setForbidden(false)
+      })
+      .catch((problem: unknown) => {
+        if (!live) return
+        if (problem instanceof Forbidden) setForbidden(true)
+        else setError(problem instanceof Error ? problem.message : String(problem))
+      })
+      .finally(() => {
+        if (live) setLoading(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [load, tick])
+
+  return { data, loading, error, forbidden, reload }
+}
+
+/** A copy button that confirms in place, 100ms check then back. */
+export function CopyButton({ value }: { value: string }) {
+  const { t } = useTranslation()
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm"
+      onClick={() => {
+        void navigator.clipboard?.writeText(value).then(() => {
+          setDone(true)
+          window.setTimeout(() => setDone(false), 1400)
+        })
+      }}
+    >
+      {done ? `\u2713 ${t('common.copied')}` : t('common.copy')}
+    </button>
+  )
+}
