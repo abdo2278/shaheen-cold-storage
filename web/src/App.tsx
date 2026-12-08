@@ -180,27 +180,6 @@ function StatusBar({ online, queued }: { online: boolean; queued: number }) {
 }
 
 /**
- * A confirmation that says itself once and leaves. Fixed above the tab bar so it
- * is never under the thumb that just tapped, and it never blocks a control.
- * The parent remounts it with a fresh key, which restarts the timer.
- */
-function Toast({ text, tone, hold = false }: { text: string; tone: 'ok' | 'plain'; hold?: boolean }) {
-  const [shown, setShown] = useState(true)
-  useEffect(() => {
-    // hold keeps it on screen, for the ?toast=1 screenshot only.
-    if (hold) return
-    const timer = window.setTimeout(() => setShown(false), 2800)
-    return () => window.clearTimeout(timer)
-  }, [hold])
-  if (!shown) return null
-  return (
-    <div className={tone === 'ok' ? 'toast toast-ok' : 'toast'} role="status">
-      {text}
-    </div>
-  )
-}
-
-/**
  * Day, month and time of day for a queued dispatch. Built by hand for the same
  * reason as formatDate: toLocaleString('ar-EG') switches to Arabic-Indic digits
  * and its own field order, so one timestamp read differently from the dates on
@@ -249,7 +228,6 @@ function DispatchScreen({
   const [destination, setDestination] = useState('chamber-2')
   const [receiver, setReceiver] = useState('ahmed')
   const [saved, setSaved] = useState<'none' | 'queued' | 'sent'>('none')
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   // The list is empty while it loads and empty when there is nothing, and those
   // are different things to a storekeeper. So the screen says which one it is.
   const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -278,10 +256,19 @@ function DispatchScreen({
     }
   }, [attempt])
 
+  // ?sent=1 holds the confirmation on the button long enough to photograph it.
+  const holdSent = new URLSearchParams(window.location.search).has('sent')
   useEffect(() => {
-    // ?toast=1 holds the confirmation on screen long enough to photograph it.
-    if (new URLSearchParams(window.location.search).has('toast')) setToast({ id: 1, text: t('dispatch.recorded') })
-  }, [t])
+    if (holdSent) setSaved('sent')
+  }, [holdSent])
+  useEffect(() => {
+    // The confirmation lives on the button itself for a moment, then the button
+    // goes back to being the button. Nothing floats over the form, so nothing the
+    // storekeeper is reading or about to tap is ever covered.
+    if (saved !== 'sent' || holdSent) return
+    const timer = window.setTimeout(() => setSaved((current) => (current === 'sent' ? 'none' : current)), 2800)
+    return () => window.clearTimeout(timer)
+  }, [saved, holdSent])
 
   const available = batch?.availableQty ?? 0
   const overBalance = qty > available
@@ -308,7 +295,6 @@ function DispatchScreen({
       snapshotQty: batch.availableQty,
     })
     setSaved(online ? 'sent' : 'queued')
-    if (online) setToast({ id: Date.now(), text: t('dispatch.recorded') })
     setQtyText('')
     setPermit('')
     if (online) await onFlush()
@@ -379,7 +365,7 @@ function DispatchScreen({
         {/* One compact block: the item, where it is, its two dates and what is
             left. Three separate rows here pushed the quantity block under the
             footer on a 640-tall phone, which is a real Android size. */}
-        <div className="row-between">
+        <div className="row-between batch-head">
           <div className="value-lg">{arabic ? batch.itemName : batch.itemNameEn}</div>
           <button type="button" className="tap tap-secondary tap-small" onClick={() => setBatch(null)}>
             {t('dispatch.changeBatch')}
@@ -496,14 +482,15 @@ function DispatchScreen({
           cards scroll underneath it. */}
       <div className="actionbar">
         {saved === 'queued' && <p className="pill pill-queued">{t('dispatch.queuedOffline')}</p>}
-        <button type="button" className="tap tap-primary submit-sticky" disabled={!canSubmit} onClick={() => void submit()}>
-          {t('dispatch.submit')}
+        <button
+          type="button"
+          className={saved === 'sent' ? 'tap tap-primary submit-sticky is-done' : 'tap tap-primary submit-sticky'}
+          disabled={!canSubmit}
+          onClick={() => void submit()}
+        >
+          {saved === 'sent' ? `\u2713 ${t('dispatch.recorded')}` : t('dispatch.submit')}
         </button>
       </div>
-
-      {toast && (
-        <Toast key={toast.id} text={toast.text} tone="ok" hold={new URLSearchParams(window.location.search).has('toast')} />
-      )}
     </div>
   )
 }
@@ -594,7 +581,11 @@ function ApprovalsScreen() {
   const [rows, setRows] = useState<PendingApproval[]>([])
   const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
+  // ?done=approve / ?done=reject hold the confirmation for a screenshot.
+  const [done, setDone] = useState<string | null>(() => {
+    const asked = new URLSearchParams(window.location.search).get('done')
+    return asked === 'approve' || asked === 'reject' ? (asked === 'approve' ? 'approvals.approved' : 'approvals.rejected') : null
+  })
   useEffect(() => {
     let live = true
     setLoad('loading')
@@ -612,10 +603,15 @@ function ApprovalsScreen() {
       live = false
     }
   }, [attempt])
+  useEffect(() => {
+    if (!done || new URLSearchParams(window.location.search).has('done')) return
+    const timer = window.setTimeout(() => setDone(null), 2800)
+    return () => window.clearTimeout(timer)
+  }, [done])
   async function act(id: string, action: 'approve' | 'reject') {
     await decide(id, action)
     setRows((current) => current.filter((row) => row.id !== id))
-    setToast({ id: Date.now(), text: action === 'approve' ? t('approvals.approved') : t('approvals.rejected') })
+    setDone(action === 'approve' ? 'approvals.approved' : 'approvals.rejected')
   }
   return (
     <div className="screen">
@@ -641,7 +637,10 @@ function ApprovalsScreen() {
         </div>
       )}
 
-      {load === 'ready' && rows.length > 0 && (
+      {/* One line, in the same slot the summary uses, so the confirmation never
+          covers a card and nothing on the screen jumps when it appears. */}
+      {load === 'ready' && done && <p className="done-line">{`\u2713 ${t(done)}`}</p>}
+      {load === 'ready' && !done && rows.length > 0 && (
         <p className="muted">
           {t('approvals.summary', {
             count: rows.length,
@@ -678,7 +677,6 @@ function ApprovalsScreen() {
         ))}
       </ul>
 
-      {toast && <Toast key={toast.id} text={toast.text} tone="ok" />}
     </div>
   )
 }
