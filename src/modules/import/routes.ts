@@ -1,0 +1,21 @@
+/** Import routes (plan section 7.20). */
+import type { FastifyInstance } from 'fastify'
+import * as controller from './controller.js'
+
+export async function importRoutes(app: FastifyInstance): Promise<void> {
+  app.post('/import/excel/preview', { config: { capability: 'import.run' } }, controller.preview)
+  app.post('/import/excel/commit', { config: { capability: 'import.run' } }, controller.commit)
+  app.get('/import/runs', { config: { capability: 'import.run' } }, controller.runs)
+  app.get('/import/runs/:id', { config: { capability: 'import.run' } }, controller.run)
+  app.get('/import/runs/:id/negative-batches', { config: { capability: 'import.run' } }, controller.negativeBatches)
+  app.post(
+    '/import/runs/:id/negative-batches/:batchId/resolve',
+    { config: { capability: 'import.run' } },
+    controller.resolveNegative,
+  )
+  // Undo is admin work like the rest of the import: it removes a run's own rows.
+  app.post('/import/runs/:id/undo', { config: { capability: 'import.run' } }, controller.undo)
+  // The opening count is its own flow: it posts stock, so it needs the count
+  // capability rather than the import one (plan 11.6.1).
+  app.post('/opening-inventory', { config: { capability: 'count.post' } }, controller.openingInventory)
+}
