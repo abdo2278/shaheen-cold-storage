@@ -89,6 +89,12 @@ body {
 .app-name {
   font-size: 22px;
   font-weight: 700;
+  /* The name is an admin setting, so it can be long. It gets one line and an
+     ellipsis rather than a second line that pushes every screen down. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .app-sub {
@@ -169,6 +175,30 @@ h1.danger {
    shrink, and a long name wraps instead of running underneath the button. */
 .row-between > * {
   min-width: 0;
+}
+
+/* The item name and its Change button stay on one row. When Change dropped to a
+   second line the English card grew a whole row taller than the Arabic one and
+   pushed the quantity chips under the pinned button. */
+.batch-head {
+  flex-wrap: nowrap;
+}
+
+/* "Chamber CH-3" broke after the hyphen at 360 once the Select all button took
+   its share of the row. The heading keeps its width and the button wraps. */
+.chamber-head {
+  flex-wrap: wrap;
+}
+.chamber-head h2 {
+  white-space: nowrap;
+}
+
+/* The English item name is longer than the Arabic one, and at 26px it wrapped to
+   two lines and made the card a whole row taller than the Arabic card, which
+   pushed the quantity chips under the pinned button. 22px keeps "Frozen chicken"
+   on one line on every phone width. */
+.batch-head .value-lg {
+  font-size: 22px;
 }
 
 .row-actions {
@@ -469,6 +499,8 @@ h1.danger {
 .card { border: 2px solid var(--line); border-radius: 0.5rem; padding: 0.75rem 1rem; min-width: 8rem; }
 .card .big { font-size: 1.8rem; font-weight: 700; }
 .table { width: 100%; border-collapse: collapse; }
+/* A wide table scrolls inside its own box rather than pushing the page sideways. */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .table th, .table td { text-align: start; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line); }
 .inline-form { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; }
@@ -478,10 +510,20 @@ h1.danger {
    the phone screens do not: the app column widens when an admin tab is open. */
 body:has(.admin) .app { max-width: 1100px; }
 
-/* A 360-wide Android phone is the narrow case: tighten the frame so the stepper,
+/* A phone up to 430 wide is the narrow case: tighten the frame so the stepper,
    the decimal field and the chips are all above the pinned button without a
-   scroll. Nothing is hidden; the paddings just give back what the labels need. */
-@media (max-width: 380px) {
+   scroll. Nothing is hidden; the paddings just give back what the labels need.
+   The English labels are longer than the Arabic ones, so 390 needs this too. */
+@media (max-width: 430px) {
+  .topbar {
+    padding: 10px 12px;
+  }
+  .app-name {
+    font-size: 18px;
+  }
+  .app-sub {
+    font-size: 13px;
+  }
   .screen {
     padding: 12px;
     padding-bottom: calc(var(--tap) * 2 + 24px);
@@ -523,13 +565,19 @@ body:has(.admin) .app { max-width: 1100px; }
     min-height: 44px;
     font-size: 16px;
   }
+  /* Five stock columns do not fit a 360-wide phone at desk padding. */
+  .table th,
+  .table td {
+    padding: 0.25rem 0.25rem;
+    font-size: 13px;
+  }
 }
 
 /* A 640-tall Android phone is the short case. The height, not the width, is what
    pushed the decimal field under the pinned button, so this query trims the frame
    vertically: smaller heading, tighter cards, and the brand on one line. */
 @media (max-height: 700px) {
-  .appbar {
+  .topbar {
     padding: 8px 12px;
   }
   .app-name {
@@ -584,12 +632,6 @@ body:has(.admin) .app { max-width: 1100px; }
  *     the same either way.
  * ------------------------------------------------------------------------- */
 
-@keyframes drop {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
     opacity: 1;
     transform: none;
   }
@@ -640,12 +682,12 @@ body:has(.admin) .app { max-width: 1100px; }
 /* Screens arrive rather than appear. Each tab switch mounts a new .screen, so
    this runs once per switch and nothing animates while scrolling. */
 .screen {
-  /* Opacity only, on purpose. The pinned submit bar and the toast are
-     position:fixed children of this element, and a transform on an ancestor -
-     which is what a "rise" animation is - makes that ancestor their containing
-     block for as long as it lasts. They would be placed against the bottom of
-     this screen instead of the bottom of the phone, i.e. off the screen, and
-     then jump into place when the animation ends. The cards still rise. */
+  /* Opacity only, on purpose. The pinned submit bar is a position:fixed child of
+     this element, and a transform on an ancestor - which is what a "rise"
+     animation is - makes that ancestor its containing block for as long as it
+     lasts. The bar would be placed against the bottom of this screen instead of
+     the bottom of the phone, i.e. off the screen, and then jump into place when
+     the animation ends. The cards still rise. */
   animation: fade var(--dur-3) var(--ease-out) both;
 }
 
@@ -774,35 +816,24 @@ body:has(.admin) .app { max-width: 1100px; }
 }
 
 /* The confirmation that a dispatch was recorded, said once and then gone. */
-.toast {
-  position: fixed;
-  inset-inline: 0;
-  /* Top, under the app bar: the bottom of a 640-tall phone is already the pinned
-     submit bar and the chips, and a confirmation must never sit on a control the
-     storekeeper is about to tap again. */
-  top: calc(env(safe-area-inset-top, 0px) + 84px);
-  margin-inline: auto;
-  width: max-content;
-  max-width: min(90%, 420px);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
-  border-radius: 999px;
-  background: var(--chrome);
-  color: var(--on-chrome);
-  font-weight: 700;
-  font-size: 17px;
-  box-shadow: 0 12px 28px rgba(68, 43, 31, 0.32);
-  animation: drop var(--dur-2) var(--ease-out) both;
-  z-index: 6;
-  pointer-events: none;
+/* The confirmation is the button itself, so there is nothing floating over the
+   form to cover a chip or the item name on a short phone. */
+.submit-sticky.is-done {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #f4f5ec;
 }
 
-.toast-ok::before {
-  content: '✓';
-  color: var(--accent);
+.done-line {
+  margin: 0;
+  color: var(--ok);
   font-weight: 700;
+  font-size: 16px;
+}
+
+/* A date is one token: 14-03-2027 must never break into 14-03- and 2027. */
+.nowrap {
+  white-space: nowrap;
 }
 
 /* Everyone who has asked their phone to calm down gets exactly that. */
