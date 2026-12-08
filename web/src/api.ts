@@ -357,3 +357,37 @@ const MOCK_QUEUE: QueueRow[] = [
 ]
 
 const mockQueue = () => MOCK_QUEUE
+
+export interface ExpiryRow {
+  batchId: string
+  warehouseId: string
+  itemId: string
+  productionDate: string
+  expiryDate: string
+  qty: number
+  daysRemaining: number
+  band: string
+}
+
+export interface Reconciliation {
+  date: string
+  rows: { batchId: string; opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }[]
+  totals: { opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }
+}
+
+export const fetchExpiry = (asOf: string) =>
+  isMock()
+    ? Promise.resolve([
+        { batchId: 'b1', warehouseId: 'w1', itemId: 'i1', productionDate: '2026-11-01', expiryDate: '2027-03-14', qty: 240, daysRemaining: 96, band: 'green' },
+        { batchId: 'b2', warehouseId: 'w1', itemId: 'i1', productionDate: '2026-09-12', expiryDate: '2026-12-20', qty: 12, daysRemaining: 12, band: 'orange' },
+      ] as ExpiryRow[])
+    : call<{ data: ExpiryRow[] }>(`/reports/expiry?asOf=${asOf}`).then((body) => body.data)
+
+export const fetchReconciliation = (date: string) =>
+  isMock()
+    ? Promise.resolve({
+        date,
+        rows: [{ batchId: 'b1', opening: 100, inflow: 0, outflow: 30, adjustment: 0, reversal: 0, closing: 70 }],
+        totals: { opening: 100, inflow: 0, outflow: 30, adjustment: 0, reversal: 0, closing: 70 },
+      } as Reconciliation)
+    : call<Reconciliation>(`/reports/reconciliation?date=${date}`)
