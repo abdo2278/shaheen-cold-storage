@@ -35,6 +35,7 @@ import { Overview } from './Overview'
 import { Settings } from './Settings'
 import { Users } from './Users'
 import { Login } from './Login'
+import { Chambers } from './Chambers'
 
 type Tab =
   | 'dispatch'
@@ -45,6 +46,7 @@ type Tab =
   | 'reports'
   | 'audit'
   | 'viewer'
+  | 'chambers'
   | 'users'
   | 'settings'
 
@@ -58,6 +60,7 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'queue', capability: 'approval.decide' },
   { id: 'reports', capability: 'masterdata.read' },
   { id: 'viewer', capability: 'masterdata.read' },
+  { id: 'chambers', capability: 'masterdata.read' },
   { id: 'audit', capability: 'audit.read' },
   { id: 'users', capability: 'users.read' },
   { id: 'settings', capability: 'settings.read' },
@@ -790,6 +793,7 @@ export default function App() {
       'reports',
       'audit',
       'viewer',
+      'chambers',
       'users',
       'settings',
     ]
@@ -901,6 +905,8 @@ export default function App() {
           <AdminReports />
         ) : activeTab === 'audit' ? (
           <AdminAudit />
+        ) : activeTab === 'chambers' ? (
+          <Chambers canManage={session.capabilities.includes('masterdata.manage')} />
         ) : activeTab === 'users' ? (
           <Users />
         ) : activeTab === 'settings' ? (
