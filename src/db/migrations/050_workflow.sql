@@ -11,7 +11,9 @@
 -- client_uuid is generated on the phone and is UNIQUE: a retry of the same
 -- queued submission cannot create a second one, whatever the network did.
 
-CREATE TYPE submission_status AS ENUM ('pending', 'approved', 'rejected', 'conflict', 'cancelled');
+-- Same fix as 030: submission_status comes from 001, and 'cancelled' is the one
+-- value it does not carry.
+ALTER TYPE submission_status ADD VALUE IF NOT EXISTS 'cancelled';
 
 CREATE TABLE dispatch_submissions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
