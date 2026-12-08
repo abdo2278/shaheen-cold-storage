@@ -1191,7 +1191,69 @@ const enPermits = {
   },
 }
 
+
+/** الدفعات: the stock as it sits, one row per batch. */
+const arBatches = {
+  nav: { batches: 'الدفعات' },
+  batches: {
+    title: 'الدفعات',
+    sub: '{{count}} دفعة',
+    search: 'بحث',
+    searchPlaceholder: 'الصنف أو العنبر',
+    allBands: 'كل الصلاحيات',
+    error: 'تعذّر تحميل الدفعات.',
+    empty: { title: 'لا دفعات مطابقة', body: 'جرّب صنفاً آخر أو صلاحية أخرى.' },
+    pick: 'اختر دفعة من القائمة لعرض حركاتها.',
+    open: 'عرض',
+    shelfLife: 'الصلاحية عند الإنشاء',
+    movements: 'حركات هذه الدفعة',
+    movementsEmpty: 'لا حركات على هذه الدفعة.',
+    movType: 'الحركة',
+    movDate: 'التاريخ',
+    movPermit: 'الإذن',
+    col: {
+      item: 'الصنف',
+      chamber: 'العنبر',
+      produced: 'الإنتاج',
+      expires: 'الانتهاء',
+      band: 'الصلاحية',
+      qty: 'الكراتين',
+    },
+  },
+}
+
+const enBatches = {
+  nav: { batches: 'Batches' },
+  batches: {
+    title: 'Batches',
+    sub: '{{count}} batches',
+    search: 'Search',
+    searchPlaceholder: 'Item or chamber',
+    allBands: 'All freshness states',
+    error: 'The batches could not be loaded.',
+    empty: { title: 'No matching batches', body: 'Try another item or another freshness state.' },
+    pick: 'Pick a batch from the list to see its movements.',
+    open: 'Open',
+    shelfLife: 'Shelf life at creation',
+    movements: 'Movements on this batch',
+    movementsEmpty: 'No movements on this batch.',
+    movType: 'Movement',
+    movDate: 'Date',
+    movPermit: 'Permit',
+    col: {
+      item: 'Item',
+      chamber: 'Chamber',
+      produced: 'Produced',
+      expires: 'Expires',
+      band: 'Freshness',
+      qty: 'Cartons',
+    },
+  },
+}
+
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arItems)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enItems)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPermits)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPermits)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBatches)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBatches)
