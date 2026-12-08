@@ -22,7 +22,7 @@ import {
   type ItemRecord,
   type ShelfLifeVersion,
 } from './api'
-import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+import { DateField, EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
 
@@ -423,7 +423,7 @@ export function Items({
                   </label>
                   <label className="field">
                     <span>{t('items.shelf.effectiveFrom')}</span>
-                    <input dir="ltr" type="date" value={newFrom} onChange={(event) => setNewFrom(event.target.value)} />
+                    <DateField value={newFrom} onChange={setNewFrom} />
                   </label>
                 </div>
                 {problem !== null && <p className="form-error">{problem}</p>}
@@ -497,7 +497,7 @@ export function Items({
                         </label>
                         <label className="field">
                           <span>{t('items.shelf.effectiveFrom')}</span>
-                          <input dir="ltr" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+                          <DateField value={from} onChange={setFrom} />
                         </label>
                       </div>
                       <label className="field">
