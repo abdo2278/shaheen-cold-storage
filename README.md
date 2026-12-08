@@ -317,9 +317,10 @@ Backend (`src/modules/`):
 The phone app (`web/`): React 19 + TypeScript + Vite, Arabic RTL with an English
 switch, installable as a PWA. Three screens and one that takes over:
 
-- **Dispatch** - the batch is pre-picked oldest-first, quantity is stepped with two
-  big buttons, destination and receiver default to the usual ones, the permit
-  number is the only thing typed.
+- **Dispatch** - the storekeeper picks the batch he is drawing from, out of that
+  product's batches, each row showing its own production and expiry dates and its
+  own balance. Quantity is stepped with two big buttons, destination and receiver
+  default to the usual ones, the permit number is the only thing typed.
 - **Outbox** - what is waiting on the phone, with a count in the tab bar.
 - **Approvals** - the admin's pending list, approve or reject one at a time.
 - **Conflict** - shown instead of the tabs when a queued dispatch comes back 409:
@@ -386,11 +387,20 @@ screen from a fixture. Without those parameters the app talks to the real API.
    which is the record of a permit that was never produced.
 6. **The scan goes on disk under a generated name**, with the sha256 in
    `attachments`. The name the phone sent is never used as a path.
-7. **Twenty cartons per tap.** The plan's budget is five taps from opening the app
-   to a recorded dispatch; at ten, a sixty-carton trip costs six. Twenty is a
-   guess that fits the budget; the real step should come from the first month of
-   recorded trips.
-8. **Arabic labels are provisional.** The plan is explicit that the words the
+7. **A batch is its own unit, and the storekeeper names it.** The user's rule: a
+   dispatch names one batch explicitly, availability is that batch's own balance,
+   nothing allocates across batches, and nothing orders by age or seniority
+   anywhere. So `GET /inventory/fefo` (which split a quantity across the soonest
+   expiring batches) is gone, `GET /batches` returns creation order by default
+   instead of expiry order, and expiry order survives only where the report is
+   about expiry dates, behind an explicit `orderBy=expiry`. A shortfall stays that
+   batch's conflict: nothing fills it from another batch. The batch row identity
+   stays what the schema already made it, warehouse + item + production date.
+8. **Twenty cartons per tap.** The plan's budget is five taps from opening the app
+   to a recorded dispatch. Picking the batch costs one, so at ten cartons per tap a
+   sixty-carton trip costs seven; at twenty it costs five. Twenty is a guess that
+   fits the budget; the real step should come from the first month of trips.
+9. **Arabic labels are provisional.** The plan is explicit that the words the
    storekeepers use have to be collected on the floor. Every string is in
    `web/src/i18n.ts` and nowhere else, so changing them is one file.
 
