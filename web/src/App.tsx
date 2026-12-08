@@ -918,6 +918,7 @@ export default function App() {
         ) : activeTab === 'movements' ? (
           <Movements
             canCreate={session.capabilities.includes('movement.create')}
+            canPrint={session.capabilities.includes('movement.create')}
             canAdjust={session.capabilities.includes('adjustment.post')}
             canReverse={session.capabilities.includes('movement.reverse')}
             canCount={session.capabilities.includes('count.post')}
