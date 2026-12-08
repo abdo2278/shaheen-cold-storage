@@ -1919,6 +1919,25 @@ h1.danger {
   }
 }
 
+/* A list row that pairs a label with a number, or a line of small facts under
+   it. Every screen's list uses this shape, so it lives here once. */
+.ci-main {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  align-items: baseline;
+}
+
+.ci-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  margin-block-start: 4px;
+}
+
 /* The item panel's history rows: the same pair as the phone rows. */
 .split-aside .ci-main {
   display: flex;
