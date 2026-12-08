@@ -151,8 +151,10 @@ export type ChamberItemRow = {
  *
  * The screen that shows this starts from the chamber, so a chamber with nothing
  * in it answers with an empty list rather than disappearing: the chamber itself
- * is the row the caller already has. Only positive balances are listed, because
- * a batch that has been fully dispatched is history, not stock.
+ * is the row the caller already has. An item keeps its row at zero once its
+ * stock here has gone, because "this item was held here and is finished" is
+ * what the chamber is asked about; an item that never had a batch here is not
+ * listed at all, and a switched-off item drops out.
  */
 export async function contents(warehouseId: string, bandExpression: string): Promise<ChamberItemRow[]> {
   return query<ChamberItemRow>(
@@ -161,13 +163,13 @@ export async function contents(warehouseId: string, bandExpression: string): Pro
               i.code,
               i.name_ar,
               ${bandExpression} AS band,
-              bal.qty_on_hand AS qty,
+              COALESCE(bal.qty_on_hand, 0) AS qty,
               b.expiry_date
          FROM batches b
          JOIN items i ON i.id = b.item_id
-         JOIN batch_balances bal ON bal.batch_id = b.id
+         LEFT JOIN batch_balances bal ON bal.batch_id = b.id
         WHERE b.warehouse_id = $1
-          AND COALESCE(bal.qty_on_hand, 0) > 0
+          AND i.is_active
      ), per_item AS (
        SELECT id,
               code,
