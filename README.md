@@ -223,6 +223,66 @@ These are also commented at the place in the code where each one was made.
    `global: false` because plan section 6.8 gives login a stricter limit than
    the rest.
 
+
+## Phase 2: the ledger core
+
+Added on top of Phase 1, in the same shape (routes, controller, service,
+repository, schema per module):
+
+- Migrations `030_batches.sql` (batches, batch_balances, the two movement enums)
+  and `040_permits_and_ledger.sql` (permits, movements, indexes, the append-only
+  trigger).
+- `src/modules/batches` (create with an opening movement, list, read, movements),
+  `src/modules/movements` (inflow, outflow, return, adjustment, reversal, list,
+  read) and `src/modules/inventory` (stock, FEFO, expiry, summary, snapshot).
+- `src/lib/expiry.ts`: the expiry bands, computed once in TypeScript and once in
+  SQL from the same thresholds, which are read from settings on every request.
+- `/health` now also reports `ledgerMismatchBatches`, the balance-versus-ledger
+  check from plan section 5.8. Zero is healthy; the page turns red otherwise.
+
+### The lock, in one paragraph
+
+Every stock change runs inside `withTransaction()` (which sets `lock_timeout` to
+2 s, `statement_timeout` to 5 s, and retries a serialisation failure twice),
+locks the balance row with `SELECT ... FOR UPDATE`, re-reads the quantity from
+that locked row, refuses a negative result, then writes the movement and the new
+balance in the same transaction. Two phones dispatching the last carton are
+serialised by that lock: the second reads the new number and gets
+`409 INSUFFICIENT_STOCK` with the conflict body from plan section 7.3. Nothing is
+reserved and nothing is retried behind the storekeeper's back.
+
+### Decisions Phase 2 had to make
+
+1. **The signed number lives in `qty_delta`.** The plan's schema says
+   `qty > 0` and its integrity query says an adjustment is "signed at insert".
+   Both cannot be true of one column, so `qty` stays the positive magnitude and
+   `qty_delta` is what the balance moves by, with a CHECK that pins each type to
+   its sign (`inflow` and `return` positive, `outflow` negative, `adjustment`
+   either, `reversal` whatever undoes the original).
+2. **A movement can be reversed once.** `UNIQUE (reverses_movement_id)` makes a
+   second reversal a database error as well as `409 ALREADY_REVERSED`, and the
+   reversal always undoes exactly the original delta rather than taking a number
+   from the caller.
+3. **Permits are scoped per chamber per year** (`UNIQUE (warehouse_id,
+   permit_year, permit_no)`), as plan section 5.11 decides. A duplicate answers
+   `409 PERMIT_DUPLICATE` and names the movement that already holds the number.
+4. **The opening quantity is dated the day it is entered**, not the production
+   date: it is the day the stock was counted into the system. It is written as an
+   ordinary `inflow` movement, never as a bare balance.
+5. **An expired batch is refused, and an admin can override with a reason.**
+   `409 BATCH_EXPIRED` unless `overrideReason` is given; the reason is stored on
+   the movement and audited.
+6. **Bands come from settings, not constants.** `expiry.thresholds.red/orange/
+   yellow` are read per request, so a change shows on the next screen refresh.
+   The same numbers go into the SQL, checked to be whole days first.
+7. **An adjustment is approved by the admin posting it** (the CHECK requires an
+   approver). Phase 4 adds the second-person approval path; until then this is
+   the honest single-person version and it is audited.
+8. **Not built yet, on purpose:** `GET /batches/:id/drift` (needs the recompute
+   rules from Phase 5), `POST /batches/recompute-expiry` and its bulk form
+   (Phase 5), attachments and the permit PDF (Phase 3). The comment at the top of
+   each `routes.ts` says so.
+
 ## What Phase 1 does not include
 
 The Phase 1 endpoint list in the plan also names four routes that read tables
