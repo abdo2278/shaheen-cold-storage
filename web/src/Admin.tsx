@@ -265,9 +265,7 @@ export function AdminQueue() {
                     </td>
                     <td dir="ltr">
                       {row.kind === 'permit' ? (
-                        <span className="muted">
-                          {row.lineCount} · {t('admin.queue.lines')}
-                        </span>
+                        <span className="muted">{t('approvals.lines', { count: row.lineCount })}</span>
                       ) : (
                         row.warehouseCode
                       )}
@@ -279,7 +277,8 @@ export function AdminQueue() {
                       {t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) })}
                     </td>
                     <td>
-                      {row.conflictDetail?.code || row.qtyRequested > row.availableQty ? (
+                      {row.conflictDetail?.code ||
+                      (row.kind === 'submission' && row.qtyRequested > row.availableQty) ? (
                         <Pill tone="bad">
                           {t(`conflict.reasons.${row.conflictDetail?.code ?? 'INSUFFICIENT_STOCK'}`, {
                             defaultValue: 'INSUFFICIENT_STOCK',
@@ -338,7 +337,7 @@ export function AdminQueue() {
                             <span>
                               {t('dispatch.line', {
                                 chamber: line.chamberCode,
-                                qty: line.qty,
+                                qty: formatQty(line.qty),
                               })}
                             </span>
                             <span className="muted" dir="ltr">
