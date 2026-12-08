@@ -1,12 +1,13 @@
 /** Request shapes for the ledger (plan section 7.11). */
 import { z } from 'zod'
+import { quantitySchema } from '../../lib/quantities.js'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
 
 export const inflowBodySchema = z
   .object({
     batchId: z.string().uuid(),
-    qty: z.number().int().min(1).max(1_000_000),
+    qty: quantitySchema(0.001, 1_000_000),
     movementDate: isoDate,
     note: z.string().trim().max(500).optional(),
   })
@@ -15,7 +16,7 @@ export const inflowBodySchema = z
 export const outflowBodySchema = z
   .object({
     batchId: z.string().uuid(),
-    qty: z.number().int().min(1).max(1_000_000),
+    qty: quantitySchema(0.001, 1_000_000),
     movementDate: isoDate,
     permitNo: z.string().trim().min(1).max(40),
     permitPassNo: z.string().trim().max(40).optional(),
@@ -29,7 +30,7 @@ export const outflowBodySchema = z
 export const returnBodySchema = z
   .object({
     batchId: z.string().uuid(),
-    qty: z.number().int().min(1).max(1_000_000),
+    qty: quantitySchema(0.001, 1_000_000),
     movementDate: isoDate,
     note: z.string().trim().max(500).optional(),
   })
@@ -38,7 +39,7 @@ export const returnBodySchema = z
 export const adjustmentBodySchema = z
   .object({
     batchId: z.string().uuid(),
-    qtyDelta: z.number().int().min(-1_000_000).max(1_000_000).refine((value) => value !== 0, {
+    qtyDelta: quantitySchema(-1_000_000, 1_000_000).refine((value) => value !== 0, {
       message: 'An adjustment of zero changes nothing',
     }),
     reason: z.string().trim().min(3).max(500),
