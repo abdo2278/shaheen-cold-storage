@@ -224,6 +224,32 @@ export async function dispatchDaily(date: string): Promise<DispatchDailyReport> 
   }
 }
 
+/**
+ * The same sheet for a stretch of days: one sheet per day that has movements.
+ *
+ * A day with nothing in it is left out rather than printed blank, because a
+ * blank sheet reads as "the paper is missing" instead of "nothing moved". The
+ * range is capped: this is a reconciliation sheet a person reads, not an export.
+ */
+export async function dispatchDailyRange(
+  from: string,
+  to: string,
+): Promise<{ from: string; to: string; days: DispatchDailyReport[] }> {
+  const rows = await query<{ day: string }>(
+    `SELECT DISTINCT m.movement_date::text AS day
+       FROM movements m
+      WHERE m.movement_date BETWEEN $1::date AND $2::date
+      ORDER BY day ASC`,
+    [from, to],
+  )
+
+  const days: DispatchDailyReport[] = []
+  for (const row of rows) {
+    days.push(await dispatchDaily(row.day))
+  }
+  return { from, to, days }
+}
+
 export async function movements(params: {
   from: string
   to: string
