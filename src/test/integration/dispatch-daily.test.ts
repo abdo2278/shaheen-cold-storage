@@ -170,6 +170,7 @@ describe('GET /reports/dispatch-daily?from=&to=', () => {
     assert.equal(Number(first.totals.total), 55)
 
     const second = body.days[1]!
+    assert.notDeepEqual(first.rows, second.rows, 'each day carries its own rows, not the first day repeated')
     assert.equal(second.rows.length, 1)
     assert.equal(Number(second.totals.inflow), 7)
     assert.equal(Number(second.totals.outflow), 0, 'the earlier day does not leak forward')
