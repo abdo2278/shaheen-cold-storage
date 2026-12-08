@@ -1065,6 +1065,38 @@ export const fetchMovements = (limit = 50) =>
     ? Promise.resolve(MOCK_MOVEMENTS.slice(0, limit))
     : call<{ data: MovementRow[] }>(`/movements?limit=${limit}`).then((body) => body.data)
 
+export type ItemMovementRow = {
+  id: string
+  type: string
+  movementDate: string
+  qty: string
+  permitNo: string | null
+  reason: string | null
+}
+
+const MOCK_ITEM_MOVEMENTS: Record<string, ItemMovementRow[]> = {
+  'it-1': [
+    { id: 'im-1', type: 'inflow', movementDate: '2026-11-01', qty: '240', permitNo: null, reason: 'رصيد افتتاحي' },
+    { id: 'im-2', type: 'outflow', movementDate: '2026-12-07', qty: '30', permitNo: '1043', reason: null },
+  ],
+}
+
+/** This item's own ledger rows, in and out, newest first. */
+export const fetchItemMovements = (itemId: string, limit = 20) =>
+  isMock()
+    ? Promise.resolve(MOCK_ITEM_MOVEMENTS[itemId] ?? [])
+    : call<{ data?: Array<Record<string, unknown>> }>(`/movements?itemId=${itemId}&limit=${limit}`).then(
+        (body) =>
+          (body.data ?? []).map((row) => ({
+            id: String(row.id ?? ''),
+            type: String(row.type ?? ''),
+            movementDate: String(row.movementDate ?? ''),
+            qty: String(row.qty ?? '0'),
+            permitNo: (row.permitNo as string | null) ?? null,
+            reason: (row.reason as string | null) ?? null,
+          })),
+      )
+
 export const fetchItemOptions = () =>
   isMock()
     ? Promise.resolve(MOCK_ITEMS)
@@ -1690,11 +1722,14 @@ export const createBatch = (body: {
   })
 }
 
-export const fetchBatchRecords = (filters: { band?: string; hasStock?: boolean; limit?: number } = {}) => {
+export const fetchBatchRecords = (
+  filters: { band?: string; hasStock?: boolean; itemId?: string; limit?: number } = {},
+) => {
   if (isMock()) {
     return Promise.resolve(
       MOCK_BATCH_RECORDS.filter(
         (row) =>
+          (filters.itemId === undefined || row.itemId === filters.itemId) &&
           (filters.band === undefined || row.band === filters.band) &&
           (filters.hasStock !== true || row.qtyOnHand > 0),
       ),
@@ -1703,6 +1738,7 @@ export const fetchBatchRecords = (filters: { band?: string; hasStock?: boolean; 
   const params = new URLSearchParams({ limit: String(filters.limit ?? 200) })
   if (filters.band !== undefined) params.set('band', filters.band)
   if (filters.hasStock === true) params.set('hasStock', 'true')
+  if (filters.itemId !== undefined) params.set('itemId', filters.itemId)
   return call<{ data?: Array<Record<string, unknown>> }>(`/batches?${params.toString()}`).then((body) =>
     (body.data ?? []).map((row) => ({
       id: String(row.id ?? ''),
