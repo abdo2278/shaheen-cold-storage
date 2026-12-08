@@ -347,3 +347,33 @@ h1.danger {
   font-size: 20px;
   font-weight: 700;
 }
+
+/* Phase 4: the admin's queue, reports and audit list. */
+.admin { display: flex; flex-direction: column; gap: 1rem; padding-bottom: 6rem; }
+.admin h1 { font-size: 1.6rem; margin: 0; }
+.banner-red { background: #7a1414; color: #fff; padding: 0.75rem 1rem; border-radius: 0.5rem; font-weight: 700; }
+.chamber-group { display: flex; flex-direction: column; gap: 0.5rem; }
+.chamber-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.queue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.queue-row { display: flex; gap: 0.75rem; align-items: flex-start; border: 2px solid #2a2a2a; border-radius: 0.5rem; padding: 0.75rem; background: #111; }
+.queue-row.selected { border-color: #f0b429; background: #1d1600; }
+.queue-check input { width: 2rem; height: 2rem; }
+.queue-body { display: flex; flex-direction: column; gap: 0.25rem; }
+.queue-line { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: baseline; }
+.sticky-bar { position: sticky; bottom: 0; display: flex; gap: 0.75rem; align-items: center; padding: 0.75rem; background: #000; border-top: 2px solid #f0b429; }
+.sticky-bar button { min-height: 3.5rem; min-width: 6rem; }
+.dialog { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 1.5rem; }
+.dialog-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+.result-panel { border: 2px solid #2a2a2a; border-radius: 0.5rem; padding: 0.75rem; }
+.cards { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.card { border: 2px solid #2a2a2a; border-radius: 0.5rem; padding: 0.75rem 1rem; min-width: 8rem; }
+.card .big { font-size: 1.8rem; font-weight: 700; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { text-align: start; padding: 0.4rem 0.5rem; border-bottom: 1px solid #2a2a2a; }
+.inline-form { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
+.field { display: flex; flex-direction: column; gap: 0.25rem; }
+.ghost { background: transparent; border: 2px solid #2a2a2a; color: inherit; padding: 0.5rem 0.75rem; border-radius: 0.5rem; }
+
+/* The admin screens are read at a desk, not in a chamber, so they get the room
+   the phone screens do not: the app column widens when an admin tab is open. */
+body:has(.admin) .app { max-width: 1100px; }
