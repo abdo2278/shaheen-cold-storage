@@ -22,6 +22,9 @@ import { genReqId, registerRequestId } from './plugins/request-id.js'
 import type { RouteRecord } from './types/fastify.js'
 
 import { auditRoutes } from './modules/audit/routes.js'
+import { batchRoutes } from './modules/batches/routes.js'
+import { inventoryRoutes } from './modules/inventory/routes.js'
+import { movementRoutes } from './modules/movements/routes.js'
 import { authRoutes } from './modules/auth/routes.js'
 import { categoryRoutes } from './modules/categories/routes.js'
 import { healthRoutes } from './modules/health/routes.js'
@@ -91,6 +94,9 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       await api.register(categoryRoutes)
       await api.register(itemRoutes)
       await api.register(warehouseRoutes)
+      await api.register(batchRoutes)
+      await api.register(movementRoutes)
+      await api.register(inventoryRoutes)
       await api.register(settingsRoutes)
       await api.register(auditRoutes)
     },
