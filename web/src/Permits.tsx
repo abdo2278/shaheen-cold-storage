@@ -225,7 +225,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       {!list.loading && !list.error && rows.length > 0 && (
         <div className="split split-items">
           <section className="panel">
-            <div className="table-scroll">
+            <div className="desk-only table-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -257,6 +257,30 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                 </tbody>
               </table>
             </div>
+
+            <ul className="list-plain items-phone">
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <div className="ci-main">
+                    <span dir="ltr">{row.permitNo}</span>
+                    <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
+                  </div>
+                  <div className="ci-sub">
+                    <span dir="ltr">{rangeLabel(row)}</span>
+                    <span>{directionLabel(row)}</span>
+                    <span>
+                      {t('permits.col.lines')} {row.lineCount}
+                    </span>
+                    <span dir="ltr">{row.qtyTotal}</span>
+                  </div>
+                  <div className="row-actions">
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => void open(row.id)}>
+                      {t('permits.open')}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <aside className="panel split-aside">
@@ -339,7 +363,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                         {detail.permit.storekeepers.length > 1 && (
                           <span className="inline-note">
                             {' '}
-                            {t('permits.withOthers', {
+                            {t('permits.alsoNamed', {
                               names: detail.permit.storekeepers.slice(1).join('، '),
                             })}
                           </span>
