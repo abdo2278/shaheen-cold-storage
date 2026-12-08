@@ -218,7 +218,7 @@ describe('a dispatch across two chambers', () => {
     assert.equal(await auditCount(permitId, 'permit.rejected'), 1)
   })
 
-  test('a line that cannot be covered stops the whole permit, so nothing posts half', async () => {
+  test('a line larger than its chamber posts and leaves that chamber negative', async () => {
     const first = await stocked(warehouseId, 30)
     const second = await stocked(otherWarehouseId, 3)
     const permitId = await openPermit('P-400', [
@@ -231,11 +231,24 @@ describe('a dispatch across two chambers', () => {
       url: `/api/v1/permits/${permitId}/submit`,
       headers: authHeader(keeperToken),
     })
-    assert.equal(submitted.statusCode, 200)
-    assert.equal((submitted.json() as { status: string }).status, 'conflict')
-    assert.equal((await movementsFor(permitId)).length, 0)
-    assert.equal(await balance(first), 30, 'the line that could be covered was not written either')
-    assert.equal(await balance(second), 3)
+    assert.equal(submitted.statusCode, 200, submitted.body)
+    assert.equal((submitted.json() as { status: string }).status, 'approved')
+
+    // Both lines posted: the chamber that could cover its line is ten lighter,
+    // and the one that could not is seven short instead of the paper stopping.
+    assert.equal((await movementsFor(permitId)).length, 2)
+    assert.equal(await balance(first), 20)
+    assert.equal(await balance(second), -7)
+
+    // Nothing is left marked as a conflict, and the approval is on the record.
+    const lines = await appSql<{ conflict_code: string | null }>(
+      `SELECT conflict_code FROM permit_lines WHERE permit_id = $1`,
+      [permitId],
+    )
+    assert.equal(lines.length, 2)
+    assert.deepEqual(lines.map((line) => line.conflict_code), [null, null])
+    assert.equal(await auditCount(permitId, 'permit.approved'), 1)
+    assert.equal(await auditCount(permitId, 'permit.conflict'), 0)
   })
 })
 
@@ -313,7 +326,31 @@ describe('the dispatch endpoint the phone calls', () => {
     assert.equal(Number(row!.qtyTotal), 40)
   })
 
-  test('a dispatch one line cannot cover answers 409 and writes nothing', async () => {
+  test('a dispatch is dated the day the صرف was made, not the day it reaches the server', async () => {
+    const first = await stocked(warehouseId, 30)
+    const day = '2026-12-01'
+    const sent = await app.inject({
+      method: 'POST',
+      url: '/api/v1/dispatch',
+      headers: authHeader(keeperToken),
+      payload: {
+        clientUuid: randomUUID(),
+        permitNo: 'P-720',
+        permitDate: day,
+        lines: [{ batchId: first, qty: 5 }],
+      },
+    })
+    assert.equal(sent.statusCode, 201, sent.body)
+    const body = sent.json() as { permit: { id: string; permitDate: string } }
+    assert.equal(body.permit.permitDate, day)
+    const rows = await appSql<{ d: string }>(
+      `SELECT movement_date::text AS d FROM movements WHERE permit_id = $1`,
+      [body.permit.id],
+    )
+    assert.deepEqual(rows.map((row) => row.d), [day], 'the movement sits on the day of the issue')
+  })
+
+  test('a dispatch larger than the chamber is recorded, not refused', async () => {
     const first = await stocked(warehouseId, 30)
     const second = await stocked(otherWarehouseId, 3)
     const sent = await sendDispatch(
@@ -324,14 +361,20 @@ describe('the dispatch endpoint the phone calls', () => {
       ],
       randomUUID(),
     )
-    assert.equal(sent.statusCode, 409)
-    const body = sent.json() as { code: string; reason: string; requestedQty: number; currentQty: number; permitId: string }
-    assert.equal(body.code, 'CONFLICT')
-    assert.equal(body.reason, 'INSUFFICIENT_STOCK')
-    assert.equal(body.requestedQty, 10)
-    assert.equal(body.currentQty, 3)
-    assert.equal((await movementsFor(body.permitId)).length, 0)
-    assert.equal(await balance(first), 30)
+    assert.equal(sent.statusCode, 201, sent.body)
+    const body = sent.json() as { permit: { id: string }; status: string; movementIds: string[] }
+    assert.equal(body.status, 'approved')
+    assert.equal(body.movementIds.length, 2)
+    assert.equal((await movementsFor(body.permit.id)).length, 2)
+    assert.equal(await balance(first), 20)
+    assert.equal(await balance(second), -7)
+
+    const lines = await appSql<{ conflict_code: string | null }>(
+      `SELECT conflict_code FROM permit_lines WHERE permit_id = $1`,
+      [body.permit.id],
+    )
+    assert.deepEqual(lines.map((line) => line.conflict_code), [null, null])
+    assert.equal(await auditCount(body.permit.id, 'permit.approved'), 1)
   })
 })
 
