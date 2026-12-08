@@ -23,7 +23,7 @@ import {
   type PermitLine,
   type PermitRecord,
 } from './api'
-import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+import { DateField, EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, formatQty, roleName, useAsync } from './ui'
 
 const DIRECTIONS: PermitDirection[] = ['outflow', 'inflow', 'return']
 
@@ -247,7 +247,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                       <td>{directionLabel(row)}</td>
                       <td className="num">{row.lineCount}</td>
                       <td className="num" dir="ltr">
-                        {row.qtyTotal}
+                        {formatQty(row.qtyTotal)}
                       </td>
                       <td>
                         <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
@@ -268,10 +268,8 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                   <div className="ci-sub">
                     <span dir="ltr">{rangeLabel(row)}</span>
                     <span>{directionLabel(row)}</span>
-                    <span>
-                      {t('permits.col.lines')} {row.lineCount}
-                    </span>
-                    <span dir="ltr">{row.qtyTotal}</span>
+                    <span>{t('permits.col.lineCount', { count: row.lineCount })}</span>
+                    <span dir="ltr">{formatQty(row.qtyTotal)}</span>
                   </div>
                   <div className="row-actions">
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => void open(row.id)}>
@@ -295,7 +293,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                 </label>
                 <label className="field">
                   <span>{t('permits.form.date')}</span>
-                  <input dir="ltr" type="date" value={newDate} onChange={(event) => setNewDate(event.target.value)} />
+                  <DateField value={newDate} onChange={setNewDate} />
                 </label>
                 <label className="field">
                   <span>{t('permits.col.direction')}</span>
@@ -359,7 +357,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                     <div>
                       <dt>{t('permits.col.storekeeper')}</dt>
                       <dd>
-                        {detail.permit.storekeepers[0] ?? detail.permit.storekeeperName ?? '—'}
+                        {roleName(t, detail.permit.storekeepers[0] ?? detail.permit.storekeeperName ?? '—')}
                         {detail.permit.storekeepers.length > 1 && (
                           <span className="inline-note">
                             {' '}
@@ -377,7 +375,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                     <div>
                       <dt>{t('permits.col.lines')}</dt>
                       <dd>
-                        {detail.permit.lineCount} · <span dir="ltr">{detail.permit.qtyTotal}</span>
+                        {t('permits.col.lineCount', { count: detail.permit.lineCount })} · <span dir="ltr">{formatQty(detail.permit.qtyTotal)}</span>
                       </dd>
                     </div>
                   </dl>
@@ -404,7 +402,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                                 </div>
                               </td>
                               <td className="num" dir="ltr">
-                                {line.qty}
+                                {formatQty(line.qty)}
                               </td>
                               <td dir="ltr">{line.lineDate === null ? '—' : formatDate(line.lineDate)}</td>
                             </tr>
@@ -435,7 +433,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                         </label>
                         <label className="field">
                           <span>{t('permits.col.date')}</span>
-                          <input dir="ltr" type="date" value={lineDate} onChange={(event) => setLineDate(event.target.value)} />
+                          <DateField value={lineDate} onChange={setLineDate} />
                         </label>
                         <label className="field">
                           <span>{t('permits.col.direction')}</span>
