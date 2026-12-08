@@ -132,6 +132,15 @@ export async function update(
     throw errors.validationFailed([{ path: 'categoryId', message: 'no category has that id' }])
   }
 
+  if (patch.isActive === false) {
+    const stock = await repo.stockOnHand(itemId)
+    if (Number(stock) > 0) {
+      throw errors.conflict('ITEM_HAS_STOCK', 'This item still has stock in a chamber', {
+        qtyOnHand: stock,
+      })
+    }
+  }
+
   await withTransaction(async (tx) => {
     await repo.updateItem(tx, itemId, patch)
 
