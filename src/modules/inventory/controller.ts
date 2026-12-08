@@ -1,7 +1,7 @@
 /** Inventory controllers (plan section 7.10). */
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
-import { expiryQuerySchema, fefoQuerySchema, snapshotQuerySchema, stockQuerySchema, summaryQuerySchema } from './schema.js'
+import { expiryQuerySchema, snapshotQuerySchema, stockQuerySchema, summaryQuerySchema } from './schema.js'
 import * as service from './service.js'
 
 export async function stock(request: FastifyRequest, reply: FastifyReply) {
@@ -15,11 +15,6 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
   })
 
   return reply.status(200).send({ data: rows })
-}
-
-export async function fefo(request: FastifyRequest, reply: FastifyReply) {
-  const query = parse(fefoQuerySchema, request.query)
-  return reply.status(200).send({ data: await service.fefo(query) })
 }
 
 export async function expiry(request: FastifyRequest, reply: FastifyReply) {
