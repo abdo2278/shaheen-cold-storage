@@ -230,10 +230,119 @@ export interface AuditRow {
 
 export class Forbidden extends Error {}
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API}${path}`, { credentials: 'include', ...init })
+/**
+ * The session.
+ *
+ * The refresh token lives in an httpOnly cookie the browser sends on its own;
+ * the access token lives in memory and in sessionStorage, because it has to go
+ * out as a bearer header on every call and a reload should not log the office
+ * out. When a call comes back 401 the client refreshes once and replays it, so
+ * an expired access token is invisible to the screen.
+ */
+let accessToken: string | null = null
+try {
+  accessToken = window.sessionStorage.getItem('shaheen.accessToken')
+} catch {
+  accessToken = null
+}
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token
+  try {
+    if (token) window.sessionStorage.setItem('shaheen.accessToken', token)
+    else window.sessionStorage.removeItem('shaheen.accessToken')
+  } catch {
+    // A browser with storage turned off still works for this page's lifetime.
+  }
+}
+
+export function getAccessToken(): string | null {
+  return accessToken
+}
+
+function authHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra)
+  if (accessToken) headers.set('authorization', `Bearer ${accessToken}`)
+  return headers
+}
+
+export interface Me {
+  user: { id: string; username: string; fullName: string; role: Role; mustChangePassword?: boolean }
+  role: Role
+  warehouses: Array<{ id: string; code: string; nameAr: string }>
+  capabilities: string[]
+}
+
+export type Role = 'admin' | 'storekeeper' | 'viewer'
+
+export async function login(username: string, password: string): Promise<Me> {
+  const response = await fetch(`${API}/auth/login`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  })
+  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  if (!response.ok) {
+    const code = String((body as { code?: string }).code ?? '')
+    throw new Error(code || `login failed: ${response.status}`)
+  }
+  setAccessToken(String(body.accessToken ?? ''))
+  return me()
+}
+
+export async function refreshSession(): Promise<Me | null> {
+  const response = await fetch(`${API}/auth/refresh`, { method: 'POST', credentials: 'include' })
+  if (!response.ok) {
+    setAccessToken(null)
+    return null
+  }
+  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  if (typeof body.accessToken === 'string') setAccessToken(body.accessToken)
+  return me()
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await fetch(`${API}/auth/logout`, { method: 'POST', credentials: 'include', headers: authHeaders() })
+  } finally {
+    setAccessToken(null)
+  }
+}
+
+export const me = () =>
+  isMock()
+    ? Promise.resolve({
+        user: { id: 'demo', username: 'demo', fullName: 'مستخدم تجريبي', role: 'admin' as Role },
+        role: 'admin' as Role,
+        warehouses: [],
+        capabilities: [
+          'masterdata.read',
+          'approval.decide',
+          'export.all',
+          'audit.read',
+          'users.read',
+          'users.manage',
+          'users.deactivate',
+          'settings.read',
+          'settings.manage',
+        ],
+      })
+    : call<Me>('/auth/me')
+
+async function call<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+  const response = await fetch(`${API}${path}`, {
+    credentials: 'include',
+    ...init,
+    headers: authHeaders(init.headers),
+  })
+  if (response.status === 401 && !retried && !isMock()) {
+    const refreshed = await refreshSession().catch(() => null)
+    if (refreshed) return call<T>(path, init, true)
+  }
   if (response.status === 403) throw new Forbidden('forbidden')
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
 
@@ -266,7 +375,9 @@ export const bulkApprove = (ids: string[], note?: string) =>
   })
 
 export const bulkReject = (ids: string[], reason: string) =>
-  call<{ rejected: number; failed: BulkFailure[] }>('/submissions/bulk-reject', {
+  isMock()
+    ? Promise.resolve({ rejected: ids.length, failed: [] as BulkFailure[] })
+    : call<{ rejected: number; failed: BulkFailure[] }>('/submissions/bulk-reject', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ids, reason }),
@@ -280,7 +391,51 @@ export const fetchKpis = (from: string, to: string) =>
 export const fetchPermitGaps = (warehouseId: string, year: number) =>
   call<PermitGaps>(`/reports/permit-gaps?warehouseId=${warehouseId}&year=${year}`)
 
+const MOCK_AUDIT: AuditRow[] = [
+  {
+    id: 'mock-audit-1',
+    occurredAt: '2026-12-08T07:12:00Z',
+    actorName: 'مدير النظام (تجريبي)',
+    roleAtTime: 'admin',
+    action: 'submission.approve',
+    entity: 'movement',
+    entityId: '9f2c1b40-7a11-4d3e-9a55-1c0d84b7f210',
+  },
+  {
+    id: 'mock-audit-2',
+    occurredAt: '2026-12-08T06:40:00Z',
+    actorName: 'أمين المخزن (تجريبي)',
+    roleAtTime: 'storekeeper',
+    action: 'submission.create',
+    entity: 'movement',
+    entityId: '3b71e0c9-5d42-4a86-b3f7-0e6d2c9a4f18',
+  },
+  {
+    id: 'mock-audit-3',
+    occurredAt: '2026-12-07T13:05:00Z',
+    actorName: 'مدير النظام (تجريبي)',
+    roleAtTime: 'admin',
+    action: 'user.reset_password',
+    entity: 'user',
+    entityId: 'c4a8d2f6-1e93-4b07-8f52-6a1d9e3c5b74',
+  },
+  {
+    id: 'mock-audit-4',
+    occurredAt: '2026-12-07T09:31:00Z',
+    actorName: 'مدير النظام (تجريبي)',
+    roleAtTime: 'admin',
+    action: 'setting.update',
+    entity: 'setting',
+    entityId: '7d0e5a13-8c64-42f9-a1b8-5f3c2e9d60ab',
+  },
+]
+
 export const fetchAudit = (params: { from?: string; to?: string; limit?: number }) => {
+  if (isMock()) {
+    const limit = params.limit ?? 50
+    const rows = MOCK_AUDIT.slice(0, limit)
+    return Promise.resolve({ data: rows, page: { total: MOCK_AUDIT.length } })
+  }
   const search = new URLSearchParams()
   if (params.from) search.set('from', params.from)
   if (params.to) search.set('to', params.to)
@@ -321,7 +476,7 @@ const MOCK_QUEUE: QueueRow[] = [
     qtyRequested: 40,
     availableQty: 240,
     permitNo: '1042',
-    receiverName: 'Ahmed',
+    receiverName: 'مستلم ١ (تجريبي)',
     storekeeperUsername: 'store1',
     receivedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
     conflictDetail: null,
@@ -337,7 +492,7 @@ const MOCK_QUEUE: QueueRow[] = [
     qtyRequested: 30,
     availableQty: 12,
     permitNo: '1043',
-    receiverName: 'Mostafa',
+    receiverName: 'مستلم ٢ (تجريبي)',
     storekeeperUsername: 'store1',
     receivedAt: new Date(Date.now() - 30 * 3_600_000).toISOString(),
     conflictDetail: { code: 'INSUFFICIENT_STOCK' },
@@ -353,7 +508,7 @@ const MOCK_QUEUE: QueueRow[] = [
     qtyRequested: 26,
     availableQty: 90,
     permitNo: '2201',
-    receiverName: 'Sara',
+    receiverName: 'مستلمة ٣ (تجريبي)',
     storekeeperUsername: 'store2',
     receivedAt: new Date(Date.now() - 51 * 3_600_000).toISOString(),
     conflictDetail: null,
@@ -395,3 +550,216 @@ export const fetchReconciliation = (date: string) =>
         totals: { opening: 100, inflow: 0, outflow: 30, adjustment: 0, reversal: 0, closing: 70 },
       } as Reconciliation)
     : call<Reconciliation>(`/reports/reconciliation?date=${date}`)
+
+// ---------------------------------------------------------------------------
+// Accounts (plan section 7.5). The API has had these endpoints since phase 1;
+// until now the only way to create an account was the script.
+// ---------------------------------------------------------------------------
+
+export interface UserRow {
+  id: string
+  username: string
+  fullName: string
+  role: Role
+  isActive: boolean
+  mustChangePassword: boolean
+  lockedUntil: string | null
+  warehouses: Array<{ id: string; code: string; nameAr: string }>
+}
+
+export interface UserActivity {
+  movements: number
+  approvals: number
+  lastLoginAt: string | null
+}
+
+export interface Chamber {
+  id: string
+  code: string
+  nameAr: string
+}
+
+const MOCK_USERS: UserRow[] = [
+  {
+    id: 'u-1',
+    username: 'sara.demo',
+    fullName: 'سارة ع. (تجريبي)',
+    role: 'admin',
+    isActive: true,
+    mustChangePassword: false,
+    lockedUntil: null,
+    warehouses: [],
+  },
+  {
+    id: 'u-2',
+    username: 'store1',
+    fullName: 'محمد س. (تجريبي)',
+    role: 'storekeeper',
+    isActive: true,
+    mustChangePassword: false,
+    lockedUntil: null,
+    warehouses: [
+      { id: 'w-3', code: 'CH-3', nameAr: 'عنبر 3' },
+      { id: 'w-5', code: 'CH-5', nameAr: 'عنبر 5' },
+    ],
+  },
+  {
+    id: 'u-3',
+    username: 'store2',
+    fullName: 'هدى ف. (تجريبي)',
+    role: 'storekeeper',
+    isActive: false,
+    mustChangePassword: true,
+    lockedUntil: null,
+    warehouses: [{ id: 'w-7', code: 'CH-7', nameAr: 'عنبر 7' }],
+  },
+  {
+    id: 'u-4',
+    username: 'viewer.demo',
+    fullName: 'كريم ن. (تجريبي)',
+    role: 'viewer',
+    isActive: true,
+    mustChangePassword: false,
+    lockedUntil: null,
+    warehouses: [],
+  },
+]
+
+export const fetchUsers = (params: { role?: Role; active?: boolean; search?: string } = {}) => {
+  if (isMock()) {
+    const rows = MOCK_USERS.filter(
+      (row) =>
+        (params.role === undefined || row.role === params.role) &&
+        (params.active === undefined || row.isActive === params.active) &&
+        (params.search === undefined ||
+          row.fullName.includes(params.search) ||
+          row.username.includes(params.search.toLowerCase())),
+    )
+    return Promise.resolve({ data: rows, page: { nextCursor: null, hasMore: false } })
+  }
+  const search = new URLSearchParams()
+  if (params.role) search.set('role', params.role)
+  if (params.active !== undefined) search.set('active', String(params.active))
+  if (params.search) search.set('search', params.search)
+  search.set('limit', '100')
+  return call<{ data: UserRow[]; page: { nextCursor: string | null; hasMore: boolean } }>(
+    `/users?${search.toString()}`,
+  )
+}
+
+export const createUser = (input: {
+  username: string
+  fullName: string
+  role: Role
+  warehouseIds: string[]
+}) =>
+  call<{ user: UserRow; temporaryPassword?: string }>('/users', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+
+export const updateUser = (
+  id: string,
+  input: { fullName?: string; role?: Role; isActive?: boolean; warehouseIds?: string[] },
+) =>
+  call<UserRow>(`/users/${id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+
+export const resetUserPassword = (id: string) =>
+  call<{ temporaryPassword: string }>(`/users/${id}/reset-password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+
+export const deactivateUser = (id: string, reason: string) =>
+  call<UserRow>(`/users/${id}/deactivate`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  })
+
+export const reactivateUser = (id: string) =>
+  call<UserRow>(`/users/${id}/reactivate`, { method: 'POST' })
+
+export const fetchUserActivity = (id: string) =>
+  isMock()
+    ? Promise.resolve({ movements: 41, approvals: 3, lastLoginAt: new Date(Date.now() - 3_600_000).toISOString() })
+    : call<UserActivity>(`/users/${id}/activity`)
+
+export const fetchChambers = () =>
+  isMock()
+    ? Promise.resolve([
+        { id: 'w-3', code: 'CH-3', nameAr: 'عنبر 3' },
+        { id: 'w-5', code: 'CH-5', nameAr: 'عنبر 5' },
+        { id: 'w-7', code: 'CH-7', nameAr: 'عنبر 7' },
+      ])
+    : call<Array<Record<string, unknown>>>('/warehouses').then((rows) =>
+        (Array.isArray(rows) ? rows : ((rows as { data?: Array<Record<string, unknown>> }).data ?? [])).map(
+          (row) => ({
+            id: String(row.id ?? ''),
+            code: String(row.code ?? ''),
+            nameAr: String(row.nameAr ?? row.name_ar ?? row.code ?? ''),
+          }),
+        ),
+      )
+
+// ---------------------------------------------------------------------------
+// Settings (plan section 7.21): the catalogue, with its type and its bounds.
+// ---------------------------------------------------------------------------
+
+export interface SettingRow {
+  key: string
+  value: string | number | boolean
+  type: 'string' | 'number' | 'boolean' | 'enum'
+  min: number | null
+  max: number | null
+  values: string[] | null
+  locked: boolean
+  description: string
+  updatedAt: string | null
+  updatedByName: string | null
+}
+
+const MOCK_SETTINGS: SettingRow[] = [
+  {
+    key: 'company.name',
+    value: 'مخزن شاهين',
+    type: 'string',
+    min: null,
+    max: null,
+    values: null,
+    locked: false,
+    description: 'الاسم كما يظهر في الترويسة والإذن المطبوع',
+    updatedAt: null,
+    updatedByName: null,
+  },
+  {
+    key: 'approval.carton_threshold',
+    value: 25,
+    type: 'number',
+    min: 1,
+    max: 500,
+    values: null,
+    locked: false,
+    description: 'الكمية بالكراتين التي فوقها يحتاج الصرف موافقة',
+    updatedAt: null,
+    updatedByName: null,
+  },
+]
+
+export const fetchSettings = () =>
+  isMock()
+    ? Promise.resolve(MOCK_SETTINGS)
+    : call<{ data: SettingRow[] }>('/settings').then((body) => body.data)
+
+export const updateSetting = (key: string, value: unknown) =>
+  call<SettingRow>('/settings', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ key, value }),
+  })
