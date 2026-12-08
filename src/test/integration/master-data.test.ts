@@ -244,6 +244,34 @@ describe('items', () => {
     assert.equal(body.data[0]!.code, 'PEA-1')
   })
 
+  test('an item with stock in a chamber cannot be switched off', async () => {
+    const category = await createCategory()
+    const item = await createItem({ code: 'MILK-02', categoryId: category.id, effectiveFrom: '2025-01-01' })
+    const warehouse = await createWarehouse({ code: 'CH01' })
+
+    const batch = await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(adminToken),
+      payload: {
+        warehouseId: warehouse.id,
+        itemId: item.id,
+        productionDate: '2025-06-01',
+        openingQty: 12.5,
+      },
+    })
+    assert.equal(batch.statusCode, 201)
+
+    const refused = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/items/${item.id}`,
+      headers: authHeader(adminToken),
+      payload: { isActive: false },
+    })
+    assert.equal(refused.statusCode, 409)
+    assert.match(JSON.stringify(refused.json()), /ITEM_HAS_STOCK/)
+  })
+
   test('an unknown item id is a 404', async () => {
     const response = await app.inject({
       method: 'GET',
