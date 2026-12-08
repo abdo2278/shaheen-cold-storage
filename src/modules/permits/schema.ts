@@ -19,6 +19,14 @@ const permitNoSchema = z
   .min(1, 'permit number is required')
   .max(40, 'permit number must be at most 40 characters')
 
+export const permitDecisionBodySchema = z
+  .object({ note: z.string().trim().max(500).optional() })
+  .strict()
+
+export const permitRejectBodySchema = z
+  .object({ reason: z.string().trim().min(3).max(500) })
+  .strict()
+
 export const listPermitsQuerySchema = z
   .object({
     status: z.enum(['draft', 'pending', 'approved', 'rejected', 'conflict']).optional(),
@@ -47,5 +55,20 @@ export const addPermitLineBodySchema = z
     qty: z.number().positive().max(1_000_000),
     lineDate: isoDateSchema,
     direction: directionSchema,
+  })
+  .strict()
+
+export const dispatchBodySchema = z
+  .object({
+    /** The phone's idempotency key: the same uuid never posts the same dispatch twice. */
+    clientUuid: z.string().uuid(),
+    permitNo: permitNoSchema,
+    permitDate: isoDateSchema.optional(),
+    destinationId: z.string().uuid().optional(),
+    receiverName: z.string().trim().max(200).optional(),
+    lines: z
+      .array(z.object({ batchId: z.string().uuid(), qty: z.number().positive().max(1_000_000) }).strict())
+      .min(1, 'a dispatch needs at least one line')
+      .max(50, 'a dispatch is at most 50 lines'),
   })
   .strict()
