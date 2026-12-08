@@ -119,6 +119,14 @@ h1.danger {
 .value-lg {
   font-size: 26px;
   font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 14px;
 }
 
 .muted {
@@ -131,6 +139,13 @@ h1.danger {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* At 360 wide the Change button used to sit on top of the item name. Children may
+   shrink, and a long name wraps instead of running underneath the button. */
+.row-between > * {
+  min-width: 0;
 }
 
 .row-actions {
@@ -182,9 +197,16 @@ h1.danger {
 .tap-stepper {
   background: var(--surface-2);
   color: var(--text);
-  font-size: 34px;
-  min-width: 84px;
-  min-height: 84px;
+  font-size: 30px;
+  min-width: 72px;
+  min-height: 72px;
+}
+
+.tap-small {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 14px;
+  font-size: 15px;
 }
 
 .tap-input {
@@ -203,8 +225,49 @@ h1.danger {
   gap: 12px;
 }
 
+.qty-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.qty-side {
+  flex: 1 1 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qty-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qty-decimal {
+  font-size: 22px;
+  font-weight: 700;
+  text-align: center;
+  padding: 8px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chips {
+  display: flex;
+  gap: 8px;
+}
+
+.tap-chip {
+  flex: 1 1 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 18px;
+  min-height: 52px;
+}
+
 .qty {
-  font-size: 44px;
+  font-size: 36px;
   font-weight: 700;
   min-width: 100px;
   text-align: center;
@@ -266,13 +329,16 @@ h1.danger {
 }
 
 .tab {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   min-height: var(--tap);
+  padding: 0 6px;
+  white-space: nowrap;
   background: transparent;
   color: var(--text-dim);
   border: 0;
   font-family: var(--font);
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   display: flex;
@@ -377,3 +443,96 @@ h1.danger {
 /* The admin screens are read at a desk, not in a chamber, so they get the room
    the phone screens do not: the app column widens when an admin tab is open. */
 body:has(.admin) .app { max-width: 1100px; }
+
+/* A 360-wide Android phone is the narrow case: tighten the frame so the stepper,
+   the decimal field and the chips are all above the pinned button without a
+   scroll. Nothing is hidden; the paddings just give back what the labels need. */
+@media (max-width: 380px) {
+  .screen {
+    padding: 12px;
+    padding-bottom: calc(var(--tap) * 2 + 24px);
+    gap: 12px;
+  }
+  .card {
+    padding: 12px;
+    gap: 8px;
+  }
+  .value-lg {
+    font-size: 22px;
+  }
+  .qty {
+    font-size: 32px;
+  }
+  .tap-stepper {
+    min-width: 64px;
+    min-height: 64px;
+  }
+  .muted {
+    font-size: 13px;
+  }
+  .screen > h1 {
+    font-size: 22px;
+  }
+  .card .row-between {
+    gap: 6px;
+  }
+  .qty-row {
+    gap: 8px;
+  }
+  .qty-field {
+    gap: 2px;
+  }
+  .label {
+    font-size: 13px;
+  }
+  .tap-chip {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+/* A 640-tall Android phone is the short case. The height, not the width, is what
+   pushed the decimal field under the pinned button, so this query trims the frame
+   vertically: smaller heading, tighter cards, and the brand on one line. */
+@media (max-height: 700px) {
+  .appbar {
+    padding: 8px 12px;
+  }
+  .app-name {
+    font-size: 17px;
+  }
+  .app-sub {
+    font-size: 12px;
+  }
+  .screen {
+    padding: 10px;
+    padding-bottom: calc(var(--tap) * 2 + 16px);
+    gap: 10px;
+  }
+  /* On a 640-tall phone the screen heading repeats what the app bar already says,
+     and the field's label repeats what its placeholder shows. Both give their
+     height back so the three chips stay above the pinned button. */
+  .screen > h1 {
+    display: none;
+  }
+  .qty-field .label {
+    display: none;
+  }
+  .card {
+    padding: 10px;
+    gap: 6px;
+  }
+  .value-lg {
+    font-size: 20px;
+  }
+  .qty {
+    font-size: 30px;
+  }
+  .tap-stepper {
+    min-width: 60px;
+    min-height: 60px;
+  }
+  .meta-line {
+    font-size: 13px;
+  }
+}
