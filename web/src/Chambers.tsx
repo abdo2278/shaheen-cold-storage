@@ -28,7 +28,7 @@ import {
   type ChamberMovement,
   type ChamberRow,
 } from './api'
-import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync } from './ui'
 
 type Row = ChamberRow & {
   totals?: { cartons: string; items: number; batches: number; bands: Record<string, string> }
@@ -341,7 +341,7 @@ export function Chambers({
                       </td>
                       <td>{row.nameAr}</td>
                       <td className="num">{empty ? '—' : row.totals?.items}</td>
-                      <td className="num">{empty ? '—' : cartons(row.totals?.cartons)}</td>
+                      <td className="num">{empty ? '—' : <Qty value={row.totals?.cartons ?? 0} />}</td>
                       <td className="num">{empty ? '—' : row.totals?.batches}</td>
                       <td>
                         {empty ? (
@@ -529,7 +529,8 @@ export function Chambers({
                             <option value="">—</option>
                             {adjustBatches.map((batch) => (
                               <option key={batch.batchId} value={batch.batchId}>
-                                {formatDate(batch.productionDate)} · {formatDate(batch.expiryDate)} · {cartons(batch.availableQty)}
+                                {formatDate(batch.productionDate)} · {formatDate(batch.expiryDate)} ·{' '}
+                                <Qty value={batch.availableQty} />
                               </option>
                             ))}
                           </select>
