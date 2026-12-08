@@ -21,6 +21,9 @@ export const listBatchesQuerySchema = z
     expiryBefore: isoDate.optional(),
     hasStock: z.enum(['true', 'false']).optional(),
     cursor: z.string().max(200).optional(),
+    // Nothing orders by age unless the caller asks: the default is creation order,
+    // because a batch is its own unit and the app must not steer a choice by age.
+    orderBy: z.enum(['created', 'expiry']).default('created'),
     limit: z.coerce.number().int().min(1).max(200).default(50),
   })
   .strict()
