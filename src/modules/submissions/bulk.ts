@@ -19,6 +19,7 @@ import { appendAudit } from '../../plugins/audit.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as repo from './repository.js'
 import { approve, reject } from './service.js'
+import { isQuantity } from '../../lib/quantities.js'
 
 export type BulkFailure = {
   id: string
@@ -237,7 +238,7 @@ export async function resolveConflict(
   const qty =
     input.action === 'accept_current' ? Math.min(submission.qtyRequested, available) : Number(input.qty ?? 0)
 
-  if (!Number.isInteger(qty) || qty <= 0) {
+  if (!isQuantity(qty) || qty <= 0) {
     throw errors.validationFailed([
       { path: 'qty', message: `Nothing is available in this batch (${available} cartons)` },
     ])
