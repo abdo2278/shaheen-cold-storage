@@ -837,16 +837,16 @@ const MOCK_CHAMBER_CONTENTS: Record<string, ChamberContents> = {
     totals: { cartons: '240.000', items: 2, batches: 3, bands: { ok: '210.000', orange: '30.000' } },
     items: [
       {
-        itemId: 'i-1',
+        itemId: 'it-1',
         itemCode: 'CHK-01',
         itemNameAr: 'دجاج مجمد',
         cartons: '210.000',
         batches: 2,
-        nearestExpiry: '2027-03-14',
+        nearestExpiry: '2026-12-20',
         bands: { ok: '180.000', orange: '30.000' },
       },
       {
-        itemId: 'i-2',
+        itemId: 'it-2',
         itemCode: 'BEEF-02',
         itemNameAr: 'لحم بقري',
         cartons: '30.000',
@@ -861,7 +861,7 @@ const MOCK_CHAMBER_CONTENTS: Record<string, ChamberContents> = {
     totals: { cartons: '90.000', items: 1, batches: 1, bands: { ok: '90.000' } },
     items: [
       {
-        itemId: 'i-3',
+        itemId: 'it-2',
         itemCode: 'BEEF-02',
         itemNameAr: 'لحم بقري',
         cartons: '90.000',
@@ -878,8 +878,18 @@ const MOCK_CHAMBER_CONTENTS: Record<string, ChamberContents> = {
   },
   'w-1': {
     warehouse: MOCK_CHAMBER_ROWS[3]!,
-    totals: { cartons: '0.000', items: 0, batches: 0, bands: {} },
-    items: [],
+    totals: { cartons: '252.000', items: 1, batches: 2, bands: { ok: '240.000', orange: '12.000' } },
+    items: [
+      {
+        itemId: 'it-1',
+        itemCode: 'CHK-01',
+        itemNameAr: 'دجاج مجمد',
+        cartons: '252.000',
+        batches: 2,
+        nearestExpiry: '2026-12-20',
+        bands: { ok: '240.000', orange: '12.000' },
+      },
+    ],
   },
 }
 
@@ -1694,10 +1704,12 @@ export interface BatchMovement {
 }
 
 const MOCK_BATCH_RECORDS: BatchRecord[] = [
-  { id: 'bt-1', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-11-01', shelfLifeMonths: 12, qtyOnHand: 240, band: 'ok' },
-  { id: 'bt-2', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: 12, band: 'yellow' },
-  { id: 'bt-3', warehouseId: 'w-2', warehouseCode: 'CH-2', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2027-07-20', shelfLifeMonths: 9, qtyOnHand: 90, band: 'ok' },
-  { id: 'bt-4', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-3', itemCode: 'FSH-03', itemNameAr: 'سمك فيليه', itemNameEn: 'Fish fillet', productionDate: '2026-03-15', expiryDate: '2026-09-15', shelfLifeMonths: 6, qtyOnHand: 0, band: 'expired' },
+  { id: 'bt-1', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-03-14', shelfLifeMonths: 12, qtyOnHand: 180, band: 'ok' },
+  { id: 'bt-2', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: 30, band: 'yellow' },
+  { id: 'bt-3', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2026-12-20', shelfLifeMonths: 9, qtyOnHand: 30, band: 'ok' },
+  { id: 'bt-4', warehouseId: 'w-5', warehouseCode: 'CH-5', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2027-01-20', shelfLifeMonths: 9, qtyOnHand: 90, band: 'ok' },
+  { id: 'bt-5', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-11-01', shelfLifeMonths: 12, qtyOnHand: 240, band: 'ok' },
+  { id: 'bt-6', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: 12, band: 'yellow' },
 ]
 
 const MOCK_BATCH_MOVEMENTS: BatchMovement[] = [
@@ -1992,4 +2004,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+      }
