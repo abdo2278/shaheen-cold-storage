@@ -135,3 +135,41 @@ export async function loginAs(
 export function authHeader(token: string): Record<string, string> {
   return { authorization: `Bearer ${token}` }
 }
+
+/**
+ * A batch with an opening balance, written the way the service writes it: the
+ * movement first, then the balance. Used by the tests that are about something
+ * else (inventory reads, races) and do not want to create it over HTTP.
+ */
+export async function seedBatch(input: {
+  warehouseId: string
+  itemId: string
+  productionDate: string
+  months?: number
+  qty?: number
+  actorUserId: string
+}): Promise<{ id: string; expiryDate: string }> {
+  const rows = await appSql<{ id: string; expiryDate: string }>(
+    `INSERT INTO batches
+       (warehouse_id, item_id, production_date, expiry_date,
+        shelf_life_months_at_creation, created_by)
+     VALUES ($1, $2, $3::date,
+             ($3::date + make_interval(months => $4::int))::date, $4, $5)
+     RETURNING id, expiry_date::text AS "expiryDate"`,
+    [input.warehouseId, input.itemId, input.productionDate, input.months ?? 12, input.actorUserId],
+  )
+
+  const batch = rows[0]!
+  await appSql('INSERT INTO batch_balances (batch_id, qty_on_hand) VALUES ($1, 0)', [batch.id])
+
+  if ((input.qty ?? 0) > 0) {
+    await appSql(
+      `INSERT INTO movements (batch_id, type, qty, qty_delta, movement_date, storekeeper_user_id, reason)
+       VALUES ($1, 'inflow', $2, $2, CURRENT_DATE, $3, 'seed')`,
+      [batch.id, input.qty, input.actorUserId],
+    )
+    await appSql('UPDATE batch_balances SET qty_on_hand = $2 WHERE batch_id = $1', [batch.id, input.qty])
+  }
+
+  return { id: batch.id, expiryDate: batch.expiryDate }
+}
