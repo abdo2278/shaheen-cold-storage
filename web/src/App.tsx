@@ -36,6 +36,7 @@ import { Settings } from './Settings'
 import { Users } from './Users'
 import { Login } from './Login'
 import { Chambers } from './Chambers'
+import { Items } from './Items'
 import { Movements } from './Movements'
 
 type Tab =
@@ -48,6 +49,7 @@ type Tab =
   | 'audit'
   | 'viewer'
   | 'chambers'
+  | 'items'
   | 'movements'
   | 'users'
   | 'settings'
@@ -63,6 +65,7 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'reports', capability: 'masterdata.read' },
   { id: 'viewer', capability: 'masterdata.read' },
   { id: 'chambers', capability: 'masterdata.read' },
+  { id: 'items', capability: 'masterdata.read' },
   { id: 'movements', capability: 'movement.create' },
   { id: 'audit', capability: 'audit.read' },
   { id: 'users', capability: 'users.read' },
@@ -785,6 +788,9 @@ export default function App() {
   }, [])
 
   // ?tab= lets a screenshot (or a bookmark the office keeps) open on one screen.
+  // Set when the chamber detail asks for one item to open on the items screen.
+  const [editItemId, setEditItemId] = useState<string | null>(null)
+
   const [tab, setTab] = useState<Tab>(() => {
     const asked = new URLSearchParams(window.location.search).get('tab')
     const known: Tab[] = [
@@ -797,6 +803,7 @@ export default function App() {
       'audit',
       'viewer',
       'chambers',
+      'items',
       'movements',
       'users',
       'settings',
@@ -914,6 +921,16 @@ export default function App() {
             canManage={session.capabilities.includes('masterdata.manage')}
             canAdjust={session.capabilities.includes('adjustment.post')}
             canReverse={session.capabilities.includes('movement.reverse')}
+            onEditItem={(itemId) => {
+              setEditItemId(itemId)
+              setTab('items')
+            }}
+          />
+        ) : activeTab === 'items' ? (
+          <Items
+            canManage={session.capabilities.includes('masterdata.manage')}
+            focusItemId={editItemId}
+            onFocusConsumed={() => setEditItemId(null)}
           />
         ) : activeTab === 'movements' ? (
           <Movements
