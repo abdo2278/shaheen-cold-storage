@@ -36,3 +36,10 @@ export const listWarehousesQuerySchema = z
     active: z.enum(['true', 'false']).optional(),
   })
   .strict()
+
+/** How much of a chamber's history the detail view asks for. */
+export const chamberMovementsQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(200).default(30),
+  })
+  .strict()
