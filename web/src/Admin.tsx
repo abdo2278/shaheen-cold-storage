@@ -18,7 +18,9 @@ import {
   fetchAging,
   fetchAudit,
   fetchAuditVerify,
+  fetchChambers,
   type AuditVerify,
+  type Chamber,
   fetchExpiry,
   fetchKpis,
   fetchMovementReport,
@@ -48,9 +50,12 @@ import {
   PageHeader,
   Pill,
   Skeleton,
+  DateField,
   formatDate,
   formatDateTime,
+  formatQty,
   hoursSince,
+  roleName,
   useAsync,
 } from './ui'
 
@@ -356,6 +361,7 @@ export function AdminReports() {
   const expiry = useAsync(loadExpiry)
   const reconciliation = useAsync(loadReconciliation)
   const [warehouseId, setWarehouseId] = useState('')
+  const chambers = useAsync(useCallback(() => fetchChambers(), []))
   const [year, setYear] = useState(new Date().getFullYear())
   const [gaps, setGaps] = useState<PermitGaps | null>(null)
 
@@ -563,7 +569,14 @@ export function AdminReports() {
           <div className="field-row no-print">
             <label className="field">
               <span>{t('admin.reports.chamberId')}</span>
-              <input value={warehouseId} onChange={(event) => setWarehouseId(event.target.value)} placeholder="uuid" dir="ltr" />
+              <select value={warehouseId} onChange={(event) => setWarehouseId(event.target.value)}>
+                <option value="">—</option>
+                {((chambers.data ?? []) as Chamber[]).map((chamber) => (
+                  <option key={chamber.id} value={chamber.id}>
+                    {chamber.code} · {chamber.nameAr}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="field">
               <span>{t('admin.reports.year')}</span>
@@ -578,7 +591,7 @@ export function AdminReports() {
             <button
               type="button"
               className="btn btn-ghost"
-              disabled={warehouseId.length < 10}
+              disabled={warehouseId === ''}
               onClick={() => void fetchPermitGaps(warehouseId, year).then(setGaps).catch(() => setGaps(null))}
             >
               {t('admin.reports.check')}
@@ -592,7 +605,7 @@ export function AdminReports() {
                 used: gaps.used,
                 missing: gaps.missing.length,
               })}
-              {gaps.missing.length > 0 && `: ${gaps.missing.join(', ')}`}
+              {gaps.missing.length > 0 && `: \u2066${gaps.missing.join(', ')}\u2069`}
             </p>
           )}
         </div>
@@ -639,12 +652,12 @@ export function AdminReports() {
                   <tbody>
                     {movementReport.rows.map((row) => (
                       <tr key={row.key} style={{ cursor: 'default' }}>
-                        <td dir="ltr">{row.key}</td>
-                        <td className="num" dir="ltr">{row.inflow}</td>
-                        <td className="num" dir="ltr">{row.outflow}</td>
-                        <td className="num" dir="ltr">{row.adjustment}</td>
-                        <td className="num" dir="ltr">{row.reversal}</td>
-                        <td className="num" dir="ltr">{row.net}</td>
+                        <td dir="ltr">{groupBy === 'day' ? formatDate(row.key) : row.key}</td>
+                        <td className="num" dir="ltr">{formatQty(row.inflow)}</td>
+                        <td className="num" dir="ltr">{formatQty(row.outflow)}</td>
+                        <td className="num" dir="ltr">{formatQty(row.adjustment)}</td>
+                        <td className="num" dir="ltr">{formatQty(row.reversal)}</td>
+                        <td className="num" dir="ltr">{formatQty(row.net)}</td>
                       </tr>
                     ))}
                     <tr style={{ cursor: 'default' }}>
@@ -652,19 +665,19 @@ export function AdminReports() {
                         <strong>{t('admin.reports.totals')}</strong>
                       </td>
                       <td className="num" dir="ltr">
-                        <strong>{movementReport.totals.inflow}</strong>
+                        <strong>{formatQty(movementReport.totals.inflow)}</strong>
                       </td>
                       <td className="num" dir="ltr">
-                        <strong>{movementReport.totals.outflow}</strong>
+                        <strong>{formatQty(movementReport.totals.outflow)}</strong>
                       </td>
                       <td className="num" dir="ltr">
-                        <strong>{movementReport.totals.adjustment}</strong>
+                        <strong>{formatQty(movementReport.totals.adjustment)}</strong>
                       </td>
                       <td className="num" dir="ltr">
-                        <strong>{movementReport.totals.reversal}</strong>
+                        <strong>{formatQty(movementReport.totals.reversal)}</strong>
                       </td>
                       <td className="num" dir="ltr">
-                        <strong>{movementReport.totals.net}</strong>
+                        <strong>{formatQty(movementReport.totals.net)}</strong>
                       </td>
                     </tr>
                   </tbody>
@@ -777,11 +790,11 @@ export function AdminAudit() {
       <PageHeader title={t('admin.audit.title')} sub={t('admin.audit.count', { count: audit.data?.page.total ?? rows.length })}>
         <label className="field">
           <span>{t('admin.audit.from')}</span>
-          <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} dir="ltr" />
+          <DateField value={from} onChange={setFrom} label={t('admin.audit.from')} />
         </label>
         <label className="field">
           <span>{t('admin.audit.to')}</span>
-          <input type="date" value={to} onChange={(event) => setTo(event.target.value)} dir="ltr" />
+          <DateField value={to} onChange={setTo} label={t('admin.audit.to')} />
         </label>
         <button type="button" className="btn btn-ghost" onClick={audit.reload}>
           {t('admin.audit.refresh')}
@@ -824,14 +837,9 @@ export function AdminAudit() {
                     {formatDateTime(row.occurredAt)}
                   </td>
                   <td>
-                    {row.actorName ?? '—'} <span className="inline-note">({row.roleAtTime})</span>
+                    {row.actorName ?? '—'} <span className="inline-note">({roleName(t, row.roleAtTime)})</span>
                   </td>
-                  <td>
-                    {auditActionLabel(t, row.action)}{' '}
-                    <span className="inline-note" dir="ltr">
-                      {row.action}
-                    </span>
-                  </td>
+                  <td>{auditActionLabel(t, row.action)}</td>
                   <td>
                     {t(`audit.entity.${row.entity}`, { defaultValue: row.entity })}{' '}
                     <span className="inline-note" dir="ltr">
@@ -846,4 +854,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-}
+                    }
