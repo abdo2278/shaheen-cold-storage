@@ -1679,3 +1679,61 @@ h1.danger {
     display: none;
   }
 }
+
+/* The action picker on the manual-movements screen: four choices, one of them
+   current. A hairline row, not tabs, because the panel below changes with it. */
+.seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-block: var(--s4);
+}
+
+.seg-btn {
+  font: inherit;
+  font-size: var(--f-sm);
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: var(--r-2);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.seg-btn:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.seg-btn-active {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--text);
+}
+
+.seg-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg-btn {
+    transition: none;
+  }
+}
+
+/* On a phone the form comes before the ledger: the action is what he came to
+   do, and the ledger is what he checks afterwards. */
+@media (max-width: 899px) {
+  .mv-form {
+    order: -1;
+  }
+}
+
+/* A movement row that carries a reverse action keeps its four facts and gives
+   the button its own column. */
+.list-plain li.list-with-action {
+  grid-template-columns: auto 1fr auto auto auto;
+}
