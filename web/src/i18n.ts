@@ -248,6 +248,7 @@ const arPhase4 = {
   viewer: {
     title: 'نظرة عامة',
     cartons: 'كراتين في المخزن',
+    cartonsCol: 'كراتين',
     batches: 'دفعات',
     expired: 'منتهية',
     perDay: 'صرف في اليوم',
@@ -328,6 +329,7 @@ const enPhase4 = {
   viewer: {
     title: 'Overview',
     cartons: 'Cartons in stock',
+    cartonsCol: 'Cartons',
     batches: 'Batches',
     expired: 'Expired',
     perDay: 'Dispatches per day',
