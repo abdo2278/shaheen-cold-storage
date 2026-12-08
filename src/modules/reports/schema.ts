@@ -48,11 +48,30 @@ export const storekeeperReportQuerySchema = z
   })
   .strict()
 
+/**
+ * The owner's daily sheet is read either for one day or for a range of days.
+ * A range is capped at three months: past that it is an export, not a sheet.
+ */
 export const dispatchDailyQuerySchema = z
   .object({
-    date: isoDate,
+    date: isoDate.optional(),
+    from: isoDate.optional(),
+    to: isoDate.optional(),
   })
   .strict()
+  .refine((value) => value.date !== undefined || (value.from !== undefined && value.to !== undefined), {
+    message: 'give a date, or a from and a to',
+  })
+  .refine((value) => value.from === undefined || value.to === undefined || value.from <= value.to, {
+    message: 'the range ends before it starts',
+  })
+  .refine(
+    (value) =>
+      value.from === undefined ||
+      value.to === undefined ||
+      (Date.parse(value.to) - Date.parse(value.from)) / 86_400_000 <= 92,
+    { message: 'a range is at most 92 days' },
+  )
 
 export const expiryReportQuerySchema = z
   .object({
