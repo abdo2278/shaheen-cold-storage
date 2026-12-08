@@ -1,6 +1,7 @@
 /**
- * Inventory reads (plan section 7.10): stock, FEFO, expiry bands, summary and
- * the offline snapshot.
+ * Inventory reads (plan section 7.10): stock, expiry bands, summary and the
+ * offline snapshot, plus the rule that nothing allocates a dispatch across
+ * batches or orders batches by age.
  *
  * The band test changes the red threshold in settings and expects the screen to
  * follow, which is the plan's "bands come from settings, not hard-coded".
@@ -45,11 +46,24 @@ after(async () => {
   await closePool()
 })
 
-describe('GET /inventory/fefo', () => {
-  test('offers the soonest expiry first and splits the quantity across batches', async () => {
-    // 1 month of shelf life: produced 30 days ago expires in about a day,
-    // produced 5 days ago expires in about 25 days.
-    const soon = await seedBatch({
+describe('nothing allocates a dispatch across batches', () => {
+  test('the FEFO suggestion endpoint is gone', async () => {
+    // The user's rule: a dispatch names one batch and nothing allocates across
+    // batches or orders them by age. The endpoint that did that was removed, and
+    // this test keeps it removed.
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/inventory/fefo?warehouseId=${warehouseId}&itemId=${itemId}&qty=1`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 404)
+  })
+
+  test('GET /batches lists the newest created batch first, not the soonest to expire', async () => {
+    // Produced 30 days ago: created first, expires first. Produced 5 days ago:
+    // created second, expires last. Expiry order and creation order disagree, so
+    // the row order tells which one the API used.
+    const firstCreated = await seedBatch({
       warehouseId,
       itemId,
       productionDate: daysAgo(30),
@@ -57,7 +71,8 @@ describe('GET /inventory/fefo', () => {
       qty: 4,
       actorUserId: adminId,
     })
-    const later = await seedBatch({
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    const secondCreated = await seedBatch({
       warehouseId,
       itemId,
       productionDate: daysAgo(5),
@@ -68,28 +83,29 @@ describe('GET /inventory/fefo', () => {
 
     const response = await app.inject({
       method: 'GET',
-      url: `/api/v1/inventory/fefo?warehouseId=${warehouseId}&itemId=${itemId}&qty=6`,
+      url: `/api/v1/batches?itemId=${itemId}`,
       headers: authHeader(adminToken),
     })
 
     assert.equal(response.statusCode, 200)
-    const body = response.json() as { data: Array<{ id: string; suggestedQty: number }> }
-
-    assert.equal(body.data[0]!.id, soon.id)
-    assert.equal(body.data[0]!.suggestedQty, 4)
-    assert.equal(body.data[1]!.id, later.id)
-    assert.equal(body.data[1]!.suggestedQty, 2)
+    const body = response.json() as { data: Array<{ id: string }> }
+    assert.equal(body.data[0]!.id, secondCreated.id)
+    assert.equal(body.data[1]!.id, firstCreated.id)
   })
 
-  test('an item with no stock in that chamber gives an empty list', async () => {
+  test('orderBy=expiry still exists for the expiry report, and only when asked', async () => {
+    const soon = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(30), months: 1, qty: 4, actorUserId: adminId })
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    await seedBatch({ warehouseId, itemId, productionDate: daysAgo(5), months: 1, qty: 10, actorUserId: adminId })
+
     const response = await app.inject({
       method: 'GET',
-      url: `/api/v1/inventory/fefo?warehouseId=${warehouseId}&itemId=${itemId}&qty=1`,
+      url: `/api/v1/batches?itemId=${itemId}&orderBy=expiry`,
       headers: authHeader(adminToken),
     })
 
     assert.equal(response.statusCode, 200)
-    assert.deepEqual((response.json() as { data: unknown[] }).data, [])
+    assert.equal((response.json() as { data: Array<{ id: string }> }).data[0]!.id, soon.id)
   })
 })
 
