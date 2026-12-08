@@ -1079,5 +1079,115 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPhas
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPhase6)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPhase5)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPhase5)
+
+/** الأذون: the permit document, a header and its lines. */
+const arPermits = {
+  nav: { permits: 'الأذون' },
+  permits: {
+    title: 'الأذون',
+    sub: '{{count}} إذن',
+    add: 'إذن جديد',
+    search: 'بحث',
+    searchPlaceholder: 'رقم الإذن',
+    error: 'تعذّر تحميل الأذون.',
+    empty: { title: 'لا أذون مطابقة', body: 'جرّب رقماً آخر.' },
+    pick: 'اختر إذناً من القائمة لعرض سطوره.',
+    col: {
+      number: 'رقم الإذن',
+      date: 'التاريخ',
+      direction: 'الاتجاه',
+      lines: 'السطور',
+      qty: 'الكمية',
+      status: 'الحالة',
+      storekeeper: 'أمين المخزن',
+      receiver: 'المستلم',
+      chamber: 'العنبر',
+      item: 'الصنف',
+      batch: 'الدفعة',
+    },
+    status: {
+      draft: 'مسودة',
+      pending: 'في الانتظار',
+      approved: 'معتمد',
+      rejected: 'مرفوض',
+      conflict: 'يحتاج قراراً',
+    },
+    direction: {
+      inflow: 'وارد',
+      outflow: 'صادر',
+      return: 'مرتجع',
+      adjustment: 'تسوية',
+      reversal: 'عكس',
+    },
+    createTitle: 'إذن جديد',
+    form: { date: 'تاريخ الإذن', receiver: 'المستلم', create: 'إنشاء الإذن', addLine: 'إضافة السطر' },
+    addLine: 'إضافة سطر',
+    pickBatch: 'اختر الدفعة',
+    badNumber: 'اكتب رقم الإذن.',
+    badQty: 'الكمية يجب أن تكون أكبر من صفر.',
+    lineDirectionMismatch: 'هذا الإذن {{header}}، ولا يصح عليه سطر {{line}}.',
+    lineBeforeHeader: 'لا يمكن تأريخ سطر قبل تاريخ الإذن ({{date}}).',
+    lineAdded: 'أُضيف السطر.',
+    created: 'أُنشئ الإذن {{no}} كمسودة.',
+    withOthers: 'ومعه {{names}}',
+    locked: 'الإذن لم يبقَ مسودة، فلا تُضاف إليه سطور.',
+  },
+}
+
+const enPermits = {
+  nav: { permits: 'Permits' },
+  permits: {
+    title: 'Permits',
+    sub: '{{count}} permits',
+    add: 'New permit',
+    search: 'Search',
+    searchPlaceholder: 'Permit number',
+    error: 'The permits could not be loaded.',
+    empty: { title: 'No matching permits', body: 'Try another number.' },
+    pick: 'Pick a permit from the list to see its lines.',
+    col: {
+      number: 'Permit no',
+      date: 'Date',
+      direction: 'Direction',
+      lines: 'Lines',
+      qty: 'Quantity',
+      status: 'Status',
+      storekeeper: 'Storekeeper',
+      receiver: 'Receiver',
+      chamber: 'Chamber',
+      item: 'Item',
+      batch: 'Batch',
+    },
+    status: {
+      draft: 'Draft',
+      pending: 'Pending',
+      approved: 'Approved',
+      rejected: 'Rejected',
+      conflict: 'Needs a decision',
+    },
+    direction: {
+      inflow: 'Inflow',
+      outflow: 'Outflow',
+      return: 'Return',
+      adjustment: 'Adjustment',
+      reversal: 'Reversal',
+    },
+    createTitle: 'New permit',
+    form: { date: 'Permit date', receiver: 'Receiver', create: 'Create the permit', addLine: 'Add the line' },
+    addLine: 'Add a line',
+    pickBatch: 'Pick the batch',
+    badNumber: 'Enter the permit number.',
+    badQty: 'The quantity must be more than zero.',
+    lineDirectionMismatch: 'This permit is {{header}}; a {{line}} line does not belong on it.',
+    lineBeforeHeader: 'A line cannot be dated before the permit ({{date}}).',
+    lineAdded: 'Line added.',
+    created: 'Permit {{no}} created as a draft.',
+    withOthers: 'with {{names}}',
+    locked: 'The permit is no longer a draft, so it takes no new lines.',
+  },
+}
+
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arItems)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enItems)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPermits)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPermits)
