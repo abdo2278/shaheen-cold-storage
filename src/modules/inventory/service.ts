@@ -23,11 +23,6 @@ export async function stock(filters: {
   })
 }
 
-export async function fefo(input: { warehouseId: string; itemId: string; qty: number }) {
-  const thresholds = await loadThresholds()
-  return repo.fefo(bandSql('b.expiry_date', thresholds), input)
-}
-
 export async function expiry(filters: {
   warehouseId?: string
   band?: ExpiryBand
@@ -40,6 +35,8 @@ export async function expiry(filters: {
     hasStock: true,
     limit: filters.limit,
     cursor: null,
+    // The one place expiry order belongs: this report is about expiry dates.
+    orderBy: 'expiry',
   })
 }
 
