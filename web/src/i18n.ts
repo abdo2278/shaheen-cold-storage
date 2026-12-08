@@ -132,3 +132,147 @@ export function startI18n(lang: Lang) {
 }
 
 export default i18next
+
+/**
+ * Phase 4 screens. Kept in one object so every label still lives in this file
+ * (plan section 4.10): nothing in a component hard-codes text.
+ */
+const arPhase4 = {
+  nav: { queue: 'قائمة الموافقات', reports: 'التقارير', audit: 'سجل التدقيق', viewer: 'العرض' },
+  admin: {
+    loading: 'جارٍ التحميل…',
+    cancel: 'إلغاء',
+    confirm: 'تأكيد',
+    forbidden: 'هذه الشاشة ليست لدورك.',
+    queue: {
+      title: 'قائمة الموافقات',
+      waiting: '{{count}} في الانتظار، أقدمها {{hours}} ساعة',
+      late: 'أقدم طلب ينتظر {{hours}} ساعة',
+      empty: 'لا شيء في الانتظار.',
+      chamber: 'الغرفة',
+      selectChamber: 'تحديد الكل',
+      clearChamber: 'إلغاء التحديد',
+      produced: 'الإنتاج',
+      expires: 'الانتهاء',
+      asked: 'المطلوب',
+      available: 'المتاح الآن',
+      permit: 'الإذن',
+      selected: '{{count}} محدد · {{cartons}} كرتونة',
+      approve: 'موافقة',
+      reject: 'رفض',
+      confirmApprove: 'تأكيد الموافقة',
+      confirmReject: 'تأكيد الرفض',
+      note: 'ملاحظة (اختياري)',
+      reason: 'السبب',
+      result: 'النتيجة',
+      approved: 'تمت الموافقة على {{count}} · {{cartons}} كرتونة',
+      rejected: 'تم رفض {{count}}',
+    },
+    reports: {
+      title: 'التقارير',
+      turnover: 'معدل الدوران',
+      age: 'متوسط العمر (يوم)',
+      expired: 'كراتين منتهية',
+      perDay: 'صرف في اليوم',
+      aging: 'الطلبات المنتظرة',
+      chamber: 'الغرفة',
+      count: 'العدد',
+      oldest: 'الأقدم (ساعة)',
+      permitGaps: 'أرقام الإذن الناقصة',
+      chamberId: 'معرّف الغرفة',
+      year: 'السنة',
+      check: 'فحص',
+      gapResult: 'من {{start}} إلى {{end}} · مستخدم {{used}} · ناقص {{missing}}',
+    },
+    audit: { title: 'سجل التدقيق', from: 'من', to: 'إلى', refresh: 'تحديث', count: '{{count}} سطر', when: 'الوقت', who: 'من', action: 'الإجراء', entity: 'السجل' },
+  },
+  viewer: {
+    title: 'نظرة عامة',
+    cartons: 'كراتين في المخزن',
+    batches: 'دفعات',
+    expired: 'منتهية',
+    perDay: 'صرف في اليوم',
+    stock: 'المخزون',
+    chamber: 'الغرفة',
+    item: 'الصنف',
+    band: 'النطاق',
+    batches2: 'الدفعات',
+  },
+}
+
+const enPhase4 = {
+  nav: { queue: 'Queue', reports: 'Reports', audit: 'Audit', viewer: 'Overview' },
+  admin: {
+    loading: 'Loading…',
+    cancel: 'Cancel',
+    confirm: 'Confirm',
+    forbidden: 'This screen is not for your role.',
+    queue: {
+      title: 'Approval queue',
+      waiting: '{{count}} waiting, oldest {{hours}}h',
+      late: 'The oldest request has waited {{hours}}h',
+      empty: 'Nothing is waiting.',
+      chamber: 'Chamber',
+      selectChamber: 'Select all',
+      clearChamber: 'Clear',
+      produced: 'Produced',
+      expires: 'Expires',
+      asked: 'Asked',
+      available: 'Available now',
+      permit: 'Permit',
+      selected: '{{count}} selected · {{cartons}} cartons',
+      approve: 'Approve',
+      reject: 'Reject',
+      confirmApprove: 'Confirm approval',
+      confirmReject: 'Confirm rejection',
+      note: 'Note (optional)',
+      reason: 'Reason',
+      result: 'Result',
+      approved: '{{count}} approved · {{cartons}} cartons',
+      rejected: '{{count}} rejected',
+    },
+    reports: {
+      title: 'Reports',
+      turnover: 'Turnover',
+      age: 'Average age (days)',
+      expired: 'Expired cartons',
+      perDay: 'Dispatches per day',
+      aging: 'Waiting requests',
+      chamber: 'Chamber',
+      count: 'Count',
+      oldest: 'Oldest (hours)',
+      permitGaps: 'Missing permit numbers',
+      chamberId: 'Chamber id',
+      year: 'Year',
+      check: 'Check',
+      gapResult: '{{start}} to {{end}} · {{used}} used · {{missing}} missing',
+    },
+    audit: { title: 'Audit log', from: 'From', to: 'To', refresh: 'Refresh', count: '{{count}} rows', when: 'When', who: 'Who', action: 'Action', entity: 'Entity' },
+  },
+  viewer: {
+    title: 'Overview',
+    cartons: 'Cartons in stock',
+    batches: 'Batches',
+    expired: 'Expired',
+    perDay: 'Dispatches per day',
+    stock: 'Stock',
+    chamber: 'Chamber',
+    item: 'Item',
+    band: 'Band',
+    batches2: 'Batches',
+  },
+}
+
+function mergeDeep(target: Record<string, unknown>, source: Record<string, unknown>): void {
+  for (const [key, value] of Object.entries(source)) {
+    const current = target[key]
+    if (value && typeof value === 'object' && current && typeof current === 'object') {
+      mergeDeep(current as Record<string, unknown>, value as Record<string, unknown>)
+    } else {
+      target[key] = value
+    }
+  }
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPhase4)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPhase4)
