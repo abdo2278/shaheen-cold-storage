@@ -63,7 +63,7 @@ export function Viewer() {
             <th>{t('viewer.chamber')}</th>
             <th>{t('viewer.item')}</th>
             <th>{t('viewer.band')}</th>
-            <th>{t('viewer.cartons')}</th>
+            <th>{t('viewer.cartonsCol')}</th>
             <th>{t('viewer.batches')}</th>
           </tr>
         </thead>
