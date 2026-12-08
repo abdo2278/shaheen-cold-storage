@@ -13,14 +13,6 @@ export const stockQuerySchema = z
   })
   .strict()
 
-export const fefoQuerySchema = z
-  .object({
-    warehouseId: z.string().uuid(),
-    itemId: z.string().uuid(),
-    qty: z.coerce.number().int().min(1).max(1_000_000),
-  })
-  .strict()
-
 export const expiryQuerySchema = z
   .object({
     warehouseId: z.string().uuid().optional(),
