@@ -19,6 +19,7 @@ export type BatchRow = {
   itemNameAr: string
   itemNameEn: string | null
   productionDate: string
+  createdAt: string
   expiryDate: string
   shelfLifeMonths: number
   shelfLifeVersionId: string | null
@@ -35,6 +36,8 @@ export type ListFilters = {
   band?: ExpiryBand
   limit: number
   cursor?: string | null
+  /** Creation order by default; the expiry report asks for expiry explicitly. */
+  orderBy?: BatchOrder
 }
 
 const BATCH_SELECT = (bandExpression: string) => `
@@ -47,6 +50,7 @@ const BATCH_SELECT = (bandExpression: string) => `
          i.name_ar AS "itemNameAr",
          i.name_en AS "itemNameEn",
          b.production_date::text AS "productionDate",
+         b.created_at::text AS "createdAt",
          b.expiry_date::text AS "expiryDate",
          b.shelf_life_months_at_creation AS "shelfLifeMonths",
          b.shelf_life_version_id AS "shelfLifeVersionId",
@@ -60,17 +64,30 @@ const BATCH_SELECT = (bandExpression: string) => `
 `
 
 /**
- * Keyset pagination on (expiry_date, id). The default sort is expiry ascending,
- * which is FEFO order, so page two continues where page one stopped even if a
- * batch was created in between.
+ * Keyset pagination, tagged with the order it belongs to.
+ *
+ * The default order is creation order (newest first). The user's rule for this
+ * system is that a batch is its own unit and nothing orders or allocates by age,
+ * so expiry order is never the default; the expiry report asks for it explicitly
+ * with orderBy=expiry, because there the whole point is to look at dates.
+ *
+ * The tag means a cursor from one order cannot be replayed against the other: the
+ * caller gets the first page of the order it asked for instead of a wrong page.
  */
-export function encodeBatchCursor(row: { expiryDate: string; id: string }): string {
-  return Buffer.from(`${row.expiryDate}|${row.id}`, 'utf8').toString('base64url')
+export type BatchOrder = 'created' | 'expiry'
+
+export function encodeBatchCursor(row: { expiryDate: string; createdAt: string; id: string }, order: BatchOrder): string {
+  const key = order === 'created' ? row.createdAt : row.expiryDate
+  return Buffer.from(`${order}|${key}|${row.id}`, 'utf8').toString('base64url')
 }
 
-export function decodeBatchCursor(raw: string): { expiryDate: string; id: string } {
-  const [expiryDate, id] = Buffer.from(raw, 'base64url').toString('utf8').split('|')
-  return { expiryDate: expiryDate ?? '', id: id ?? '' }
+export function decodeBatchCursor(raw: string): { order: BatchOrder; key: string; id: string } {
+  const [order, key, id] = Buffer.from(raw, 'base64url').toString('utf8').split('|')
+  return {
+    order: order === 'expiry' ? 'expiry' : 'created',
+    key: key ?? '',
+    id: id ?? '',
+  }
 }
 
 export async function list(bandExpression: string, filters: ListFilters): Promise<BatchRow[]> {
@@ -92,18 +109,28 @@ export async function list(bandExpression: string, filters: ListFilters): Promis
     params.push(filters.expiryBefore)
     where.push(`b.expiry_date < $${params.length}::date`)
   }
+  const order: BatchOrder = filters.orderBy ?? 'created'
   if (filters.cursor !== undefined && filters.cursor !== null) {
     const cursor = decodeBatchCursor(filters.cursor)
-    params.push(cursor.expiryDate, cursor.id)
-    where.push(`(b.expiry_date, b.id) > ($${params.length - 1}::date, $${params.length}::uuid)`)
+    if (cursor.order === order) {
+      params.push(cursor.key, cursor.id)
+      where.push(
+        order === 'created'
+          ? `(b.created_at, b.id) < ($${params.length - 1}::timestamptz, $${params.length}::uuid)`
+          : `(b.expiry_date, b.id) > ($${params.length - 1}::date, $${params.length}::uuid)`,
+      )
+    }
   }
 
   params.push(filters.limit)
 
+  const orderBy =
+    order === 'created' ? 'ORDER BY b.created_at DESC, b.id DESC' : 'ORDER BY b.expiry_date ASC, b.id ASC'
+
   const rows = await query<BatchRow>(
     `${BATCH_SELECT(bandExpression)}
      ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
-     ORDER BY b.expiry_date ASC, b.id ASC
+     ${orderBy}
      LIMIT $${params.length}`,
     params,
   )
