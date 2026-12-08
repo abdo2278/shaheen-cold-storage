@@ -1,0 +1,146 @@
+/**
+ * Batch rules (plan section 7.9).
+ *
+ * Creating a batch with an opening quantity writes a movement, never a bare
+ * balance, so the ledger is the only place stock comes from. That is the whole
+ * "balances tie to the ledger" exit criterion, enforced at the point of entry.
+ */
+import { withTransaction } from '../../db/pool.js'
+import { appendAudit } from '../../plugins/audit.js'
+import { errors } from '../../lib/errors.js'
+import { bandSql, loadThresholds, type ExpiryBand, type ExpiryThresholds } from '../../lib/expiry.js'
+import type { AuthContext } from '../../types/fastify.js'
+import * as movementsRepo from '../movements/repository.js'
+import * as repo from './repository.js'
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+export async function list(filters: repo.ListFilters): Promise<repo.BatchRow[]> {
+  const thresholds = await loadThresholds()
+  return repo.list(bandSql('b.expiry_date', thresholds), filters)
+}
+
+export async function get(id: string): Promise<repo.BatchRow> {
+  const thresholds = await loadThresholds()
+  const batch = await repo.findById(id, bandSql('b.expiry_date', thresholds))
+  if (batch === undefined) throw errors.notFound('Batch')
+  return batch
+}
+
+export type CreateBatchInput = {
+  warehouseId: string
+  itemId: string
+  productionDate: string
+  openingQty: number
+  note?: string
+}
+
+export async function create(actor: AuthContext, input: CreateBatchInput): Promise<repo.BatchRow> {
+  if (input.productionDate > today()) {
+    throw errors.validationFailed([
+      { path: 'productionDate', message: 'A production date cannot be in the future' },
+    ])
+  }
+
+  const existing = await repo.findByTriple(input.warehouseId, input.itemId, input.productionDate)
+  if (existing !== undefined) {
+    throw errors.conflict('BATCH_EXISTS', 'This item already has a batch for that production date', {
+      batchId: existing.id,
+    })
+  }
+
+  // The expiry is computed once, from the shelf-life version in force on the
+  // production date, and never recomputed automatically (plan section 5.10).
+  const shelfLife = await repo.findShelfLifeForDate(input.itemId, input.productionDate)
+  if (shelfLife === undefined) {
+    throw errors.validationFailed([
+      {
+        path: 'itemId',
+        message: 'This item has no shelf-life version in force on that production date',
+      },
+    ])
+  }
+
+  const batchId = await withTransaction(async (tx) => {
+    const batch = await repo.insert(tx, {
+      warehouseId: input.warehouseId,
+      itemId: input.itemId,
+      productionDate: input.productionDate,
+      shelfLifeMonths: shelfLife.months,
+      shelfLifeVersionId: shelfLife.versionId,
+      createdBy: actor.userId,
+    })
+
+    await repo.insertBalance(tx, batch.id)
+
+    if (input.openingQty > 0) {
+      const opening = await movementsRepo.insertMovement(tx, {
+        batchId: batch.id,
+        type: 'inflow',
+        qty: input.openingQty,
+        qtyDelta: input.openingQty,
+        // The opening quantity is recorded on the day it was entered, not on
+        // the production date: it is when the stock was counted into the system.
+        movementDate: today(),
+        permitId: null,
+        destinationId: null,
+        receiverName: null,
+        storekeeperUserId: actor.userId,
+        approvedBy: null,
+        reversesMovementId: null,
+        reason: input.note ?? 'opening quantity',
+        deviceId: actor.deviceId,
+      })
+
+      await movementsRepo.updateBalance(tx, batch.id, input.openingQty)
+
+      await appendAudit(tx, {
+        actorUserId: actor.userId,
+        roleAtTime: actor.role,
+        action: 'movement.inflow',
+        entity: 'movement',
+        entityId: opening.id,
+        after: { batchId: batch.id, qty: input.openingQty, reason: 'opening quantity' },
+        requestId: actor.requestId,
+        deviceId: actor.deviceId,
+      })
+    }
+
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'batch.created',
+      entity: 'batch',
+      entityId: batch.id,
+      after: {
+        warehouseId: input.warehouseId,
+        itemId: input.itemId,
+        productionDate: input.productionDate,
+        expiryDate: batch.expiryDate,
+        openingQty: input.openingQty,
+      },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+
+    return batch.id
+  }).catch((error: unknown) => {
+    // Two admins creating the same triple at once: the UNIQUE index is the
+    // arbiter, and the loser gets the same 409 as the sequential case.
+    if ((error as { code?: string }).code === '23505') {
+      throw errors.conflict('BATCH_EXISTS', 'This item already has a batch for that production date')
+    }
+    throw error
+  })
+
+  return get(batchId)
+}
+
+export async function movements(batchId: string, limit: number) {
+  await get(batchId)
+  return movementsRepo.forBatch(batchId, limit)
+}
+
+export type { ExpiryBand, ExpiryThresholds }
