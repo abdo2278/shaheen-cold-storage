@@ -34,6 +34,13 @@ const READ_WRITE = [
   'batches',
   'batch_balances',
   'permits',
+  // Phase 3: the phone's queue, its attachments, the idempotency table and the
+  // PDF queue. A submission is updated in place as it is decided, so it is not
+  // append-only; attachments are written once and never changed.
+  'dispatch_submissions',
+  'attachments',
+  'idempotency_keys',
+  'pdf_jobs',
 ]
 
 /** Append-only: SELECT and INSERT only. */
