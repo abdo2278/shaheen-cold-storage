@@ -1,0 +1,219 @@
+/**
+ * The KPI block and the permit gap report (plan tables 49 and 50, section 5.11).
+ */
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { after, before, beforeEach, describe, test } from 'node:test'
+import type { FastifyInstance } from 'fastify'
+import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
+import { closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
+import { createCategory, createItem, createUser, createWarehouse, seedBatch } from '../helpers/factories.js'
+import { closePool } from '../../db/pool.js'
+
+let app: FastifyInstance
+let adminToken: string
+let storeToken: string
+let warehouseId: string
+let storekeeperId: string
+let batchId: string
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+async function dispatch(qty: number, permitNo: string) {
+  return app.inject({
+    method: 'POST',
+    url: '/api/v1/submissions',
+    headers: { ...authHeader(storeToken), 'x-device-id': 'phone-1' },
+    payload: {
+      clientUuid: randomUUID(),
+      batchId,
+      qty,
+      movementDate: today(),
+      permitNo,
+      recordedAtDevice: new Date().toISOString(),
+      deviceId: 'phone-1',
+    },
+  })
+}
+
+before(async () => {
+  await ensureSchema()
+  ;({ app } = await buildTestApp())
+})
+
+beforeEach(async () => {
+  await resetDatabase()
+  const admin = await createUser({ username: 'admin1', role: 'admin' })
+  adminToken = (await loginAs(app, 'admin1')).accessToken
+  warehouseId = (await createWarehouse({ code: 'CH-1' })).id
+  const category = await createCategory()
+  const itemId = (await createItem({ code: 'REP-01', categoryId: category.id, effectiveFrom: '2025-01-01' })).id
+  batchId = (await seedBatch({ warehouseId, itemId, productionDate: '2026-11-01', qty: 100, actorUserId: admin.id })).id
+  storekeeperId = (await createUser({ username: 'store1', role: 'storekeeper', warehouseIds: [warehouseId] })).id
+  storeToken = (await loginAs(app, 'store1')).accessToken
+})
+
+after(async () => {
+  await app.close()
+  await closeTestPools()
+  await closePool()
+})
+
+describe('GET /dashboards/kpis', () => {
+  test('counts what actually moved, and says nothing when nothing has', async () => {
+    const empty = await app.inject({
+      method: 'GET',
+      url: `/api/v1/dashboards/kpis?from=${today()}&to=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(empty.statusCode, 200, empty.body)
+    const before = empty.json() as { turnover: number | null; dispatchPerDay: number }
+    assert.equal(before.dispatchPerDay, 0)
+
+    // One dispatch of 30 approved in full: one outflow movement, 30 cartons.
+    const created = await dispatch(30, '1')
+    assert.equal(created.statusCode, 201, created.body)
+    const id = (created.json() as { submission: { id: string } }).submission.id
+    const approved = await app.inject({
+      method: 'POST',
+      url: `/api/v1/submissions/${id}/approve`,
+      headers: authHeader(adminToken),
+      payload: {},
+    })
+    assert.equal(approved.statusCode, 200, approved.body)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/dashboards/kpis?from=${today()}&to=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    const body = response.json() as { turnover: number; dispatchPerDay: number; avgAgeDays: number; expiredValueCartons: number }
+    // 30 cartons out, 70 cartons left on hand.
+    assert.equal(body.turnover, 0.43)
+    assert.equal(body.dispatchPerDay, 1)
+    assert.equal(body.expiredValueCartons, 0)
+    assert.ok(body.avgAgeDays > 0)
+  })
+})
+
+describe('GET /reports/permit-gaps', () => {
+  test('names the numbers that are missing from a chamber sequence', async () => {
+    for (const permit of ['1', '2', '5']) {
+      const created = await dispatch(30, permit)
+      assert.equal(created.statusCode, 201, created.body)
+      const id = (created.json() as { submission: { id: string } }).submission.id
+      const approved = await app.inject({
+        method: 'POST',
+        url: `/api/v1/submissions/${id}/approve`,
+        headers: authHeader(adminToken),
+        payload: {},
+      })
+      assert.equal(approved.statusCode, 200, approved.body)
+    }
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/permit-gaps?warehouseId=${warehouseId}&year=${new Date().getFullYear()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as { sequenceStart: number; sequenceEnd: number; used: number; missing: number[] }
+    assert.equal(body.sequenceStart, 1)
+    assert.equal(body.sequenceEnd, 5)
+    assert.equal(body.used, 3)
+    assert.deepEqual(body.missing, [3, 4])
+  })
+})
+
+async function approveDispatch(qty: number, permitNo: string): Promise<void> {
+  const created = await dispatch(qty, permitNo)
+  assert.equal(created.statusCode, 201, created.body)
+  const id = (created.json() as { submission: { id: string } }).submission.id
+  const approved = await app.inject({
+    method: 'POST',
+    url: `/api/v1/submissions/${id}/approve`,
+    headers: authHeader(adminToken),
+    payload: {},
+  })
+  assert.equal(approved.statusCode, 200, approved.body)
+}
+
+describe('GET /reports/movements', () => {
+  test('groups by day and totals what the ledger holds', async () => {
+    await approveDispatch(30, '1')
+    await approveDispatch(30, '2')
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/movements?from=${today()}&to=${today()}&groupBy=day`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as {
+      rows: { key: string; inflow: number; outflow: number; net: number }[]
+      totals: { inflow: number; outflow: number; net: number }
+    }
+    assert.equal(body.rows.length, 1)
+    assert.equal(body.rows[0]!.key, today())
+    // The seeded opening balance is an inflow of 100; the two approvals are 60 out.
+    assert.equal(body.rows[0]!.inflow, 100)
+    assert.equal(body.rows[0]!.outflow, 60)
+    assert.equal(body.rows[0]!.net, 40)
+    assert.deepEqual(body.totals, { inflow: 100, outflow: 60, adjustment: 0, reversal: 0, net: 40 })
+  })
+
+  test('refuses a range longer than a year', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/reports/movements?from=2024-01-01&to=2026-01-02&groupBy=day',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 422)
+  })
+})
+
+describe('GET /reports/stock', () => {
+  test('rebuilds the balance from the ledger for a given date', async () => {
+    await approveDispatch(30, '1')
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/stock?asOf=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as { data: { batchId: string; qty: number }[] }
+    assert.equal(body.data.length, 1)
+    assert.equal(body.data[0]!.batchId, batchId)
+    assert.equal(body.data[0]!.qty, 70)
+
+    // A day before anything moved, the same batch held nothing.
+    const earlier = await app.inject({
+      method: 'GET',
+      url: '/api/v1/reports/stock?asOf=2020-01-01',
+      headers: authHeader(adminToken),
+    })
+    assert.deepEqual((earlier.json() as { data: unknown[] }).data, [])
+  })
+})
+
+describe('GET /reports/storekeeper/:id', () => {
+  test('counts one person activity for a period', async () => {
+    await approveDispatch(30, '1')
+    await approveDispatch(30, '2')
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/storekeeper/${storekeeperId}?from=${today()}&to=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as { submissions: number; approvals: number; rejections: number; adjustments: number }
+    assert.equal(body.submissions, 2)
+    assert.equal(body.approvals, 2)
+    assert.equal(body.rejections, 0)
+    assert.equal(body.adjustments, 0)
+  })
+})
