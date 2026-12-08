@@ -36,6 +36,7 @@ import { Settings } from './Settings'
 import { Users } from './Users'
 import { Login } from './Login'
 import { Chambers } from './Chambers'
+import { Movements } from './Movements'
 
 type Tab =
   | 'dispatch'
@@ -47,6 +48,7 @@ type Tab =
   | 'audit'
   | 'viewer'
   | 'chambers'
+  | 'movements'
   | 'users'
   | 'settings'
 
@@ -61,6 +63,7 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'reports', capability: 'masterdata.read' },
   { id: 'viewer', capability: 'masterdata.read' },
   { id: 'chambers', capability: 'masterdata.read' },
+  { id: 'movements', capability: 'movement.create' },
   { id: 'audit', capability: 'audit.read' },
   { id: 'users', capability: 'users.read' },
   { id: 'settings', capability: 'settings.read' },
@@ -794,6 +797,7 @@ export default function App() {
       'audit',
       'viewer',
       'chambers',
+      'movements',
       'users',
       'settings',
     ]
@@ -906,7 +910,18 @@ export default function App() {
         ) : activeTab === 'audit' ? (
           <AdminAudit />
         ) : activeTab === 'chambers' ? (
-          <Chambers canManage={session.capabilities.includes('masterdata.manage')} />
+          <Chambers
+            canManage={session.capabilities.includes('masterdata.manage')}
+            canAdjust={session.capabilities.includes('adjustment.post')}
+            canReverse={session.capabilities.includes('movement.reverse')}
+          />
+        ) : activeTab === 'movements' ? (
+          <Movements
+            canCreate={session.capabilities.includes('movement.create')}
+            canAdjust={session.capabilities.includes('adjustment.post')}
+            canReverse={session.capabilities.includes('movement.reverse')}
+            canCount={session.capabilities.includes('count.post')}
+          />
         ) : activeTab === 'users' ? (
           <Users />
         ) : activeTab === 'settings' ? (
