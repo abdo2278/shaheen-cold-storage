@@ -134,7 +134,10 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
 
               <h4 className="sub-title">{t('import.checks')}</h4>
               <p className="muted">
-                {t('import.checksResult', { passed: preview.passed, failed: preview.failed })}
+                {t('import.checksResult', {
+                  passedText: t('import.checks', { count: preview.passed }),
+                  failedText: t('import.checks', { count: preview.failed }),
+                })}
               </p>
               <ul className="list-plain">
                 {preview.checks.map((check) => (
