@@ -1432,7 +1432,7 @@ const arPolish = {
     },
   },
   chambers: {
-    add: {
+    addItem: {
       open: 'إضافة صنف',
       note: 'يُنشأ الصنف وتُسجَّل كميته كحركة وارد حقيقية في هذا العنبر، فلا مخزون بلا حركة.',
       production: 'تاريخ الإنتاج',
@@ -1458,7 +1458,7 @@ const enPolish = {
     },
   },
   chambers: {
-    add: {
+    addItem: {
       open: 'Add item',
       note: 'The item is created and its quantity is recorded as a real inbound movement in this chamber, so no stock exists without a movement.',
       production: 'Production date',
