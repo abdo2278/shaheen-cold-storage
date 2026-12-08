@@ -72,3 +72,13 @@ export const dispatchBodySchema = z
       .max(50, 'a dispatch is at most 50 lines'),
   })
   .strict()
+
+const permitIdsSchema = z.array(z.string().uuid()).min(1, 'pick at least one permit').max(200)
+
+export const bulkApprovePermitsBodySchema = z
+  .object({ ids: permitIdsSchema, note: z.string().trim().max(500).optional() })
+  .strict()
+
+export const bulkRejectPermitsBodySchema = z
+  .object({ ids: permitIdsSchema, reason: z.string().trim().min(3).max(500) })
+  .strict()
