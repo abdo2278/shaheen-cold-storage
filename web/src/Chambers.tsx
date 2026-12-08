@@ -620,6 +620,24 @@ export function Chambers({
                             </div>
                           </div>
 
+                          {canManage && (
+                            <div className="row-actions" style={{ marginBlockStart: 12 }}>
+                              <button type="button" className="btn btn-primary" onClick={openAddItem}>
+                                {t('chambers.addItem.open')}
+                              </button>
+                              <button type="button" className="btn btn-ghost" onClick={() => startRename(open)}>
+                                {t('chambers.rename')}
+                              </button>
+                              <button
+                                type="button"
+                                className={`btn ${open.isActive ? 'btn-ghost btn-danger-text' : 'btn-ghost'}`}
+                                onClick={() => setMode('stop')}
+                              >
+                                {open.isActive ? t('chambers.stop.action') : t('chambers.start.action')}
+                              </button>
+                            </div>
+                          )}
+
                           {(detail.data[0]?.items.length ?? 0) === 0 ? (
                             <div className="notice" style={{ marginBlock: 12 }}>
                               {t('chambers.empty.body')}
@@ -770,23 +788,6 @@ export function Chambers({
                             </ul>
                           )}
 
-                          {canManage && (
-                            <div className="row-actions">
-                              <button type="button" className="btn btn-primary" onClick={openAddItem}>
-                                {t('chambers.addItem.open')}
-                              </button>
-                              <button type="button" className="btn btn-ghost" onClick={() => startRename(open)}>
-                                {t('chambers.rename')}
-                              </button>
-                              <button
-                                type="button"
-                                className={`btn ${open.isActive ? 'btn-ghost btn-danger-text' : 'btn-ghost'}`}
-                                onClick={() => setMode('stop')}
-                              >
-                                {open.isActive ? t('chambers.stop.action') : t('chambers.start.action')}
-                              </button>
-                            </div>
-                          )}
                         </>
                       )}
                     </>
