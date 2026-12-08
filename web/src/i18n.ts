@@ -1421,6 +1421,22 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enImpo
 const arPolish = {
   items: {
     showInactive: 'إظهار غير المفعّلة',
+    where: {
+      title: 'أين يوجد هذا الصنف الآن',
+      empty: 'لا يوجد رصيد لهذا الصنف في أي عنبر.',
+      chamber: 'العنبر',
+      qty: 'الكمية',
+      batches: 'عدد الدفعات',
+      nearest: 'أقرب انتهاء',
+    },
+    ledger: {
+      title: 'حركات الصنف',
+      empty: 'لا توجد حركات مسجّلة لهذا الصنف.',
+      date: 'التاريخ',
+      type: 'الحركة',
+      qty: 'الكمية',
+      permit: 'رقم الإذن',
+    },
     off: {
       action: 'إيقاف الصنف',
       restore: 'إرجاع الصنف',
@@ -1447,6 +1463,22 @@ const arPolish = {
 const enPolish = {
   items: {
     showInactive: 'Show inactive',
+    where: {
+      title: 'Where this item is now',
+      empty: 'No stock of this item in any chamber.',
+      chamber: 'Chamber',
+      qty: 'Quantity',
+      batches: 'Batches',
+      nearest: 'Nearest expiry',
+    },
+    ledger: {
+      title: 'This item\'s movements',
+      empty: 'No movements recorded for this item.',
+      date: 'Date',
+      type: 'Movement',
+      qty: 'Quantity',
+      permit: 'Permit no.',
+    },
     off: {
       action: 'Deactivate item',
       restore: 'Bring back',
