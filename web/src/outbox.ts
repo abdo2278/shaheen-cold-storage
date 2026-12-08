@@ -40,9 +40,12 @@ export function newClientUuid(): string {
 
 export function createOutbox(store: OutboxStore, now: () => string = () => new Date().toISOString()) {
   async function enqueue(payload: Record<string, unknown>): Promise<OutboxItem> {
+    const clientUuid = String(payload.clientUuid ?? newClientUuid())
     const item: OutboxItem = {
-      clientUuid: String(payload.clientUuid ?? newClientUuid()),
-      payload,
+      clientUuid,
+      // The body carries the same uuid: the server dedupes on it, so a resend
+      // after a dropped answer returns the first permit instead of a second one.
+      payload: { ...payload, clientUuid },
       createdAt: now(),
       attempts: 0,
       status: 'queued',
