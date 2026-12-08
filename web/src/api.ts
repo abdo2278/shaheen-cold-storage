@@ -1256,16 +1256,21 @@ export type ItemMovementRow = {
 }
 
 const MOCK_ITEM_MOVEMENTS: Record<string, ItemMovementRow[]> = {
-  'it-1': [
-    { id: 'im-1', type: 'inflow', movementDate: '2026-11-01', qty: '240', permitNo: null, reason: 'رصيد افتتاحي' },
-    { id: 'im-2', type: 'outflow', movementDate: '2026-12-07', qty: '30', permitNo: '1043', reason: null },
-  ],
+  // Long enough to page: the ledger shows the newest twenty and offers the rest.
+  'it-1': Array.from({ length: 34 }, (_, index) => ({
+    id: `im-${index + 1}`,
+    type: index % 3 === 0 ? 'inflow' : 'outflow',
+    movementDate: `2026-${index < 20 ? '11' : '12'}-${String((index % 20) + 1).padStart(2, '0')}`,
+    qty: String(10 + index),
+    permitNo: index % 3 === 0 ? null : String(1040 + index),
+    reason: null,
+  })),
 }
 
 /** This item's own ledger rows, in and out, newest first. */
 export const fetchItemMovements = (itemId: string, limit = 20) =>
   isMock()
-    ? Promise.resolve(MOCK_ITEM_MOVEMENTS[itemId] ?? [])
+    ? Promise.resolve((MOCK_ITEM_MOVEMENTS[itemId] ?? []).slice(0, limit))
     : call<{ data?: Array<Record<string, unknown>> }>(`/movements?itemId=${itemId}&limit=${limit}`).then(
         (body) =>
           (body.data ?? []).map((row) => ({
@@ -2199,4 +2204,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+               }
