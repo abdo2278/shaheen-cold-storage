@@ -447,6 +447,8 @@ const arPhase5 = {
     demo: 'بيانات تجريبية',
   },
   common: {
+    negativeQty: 'بالسالب',
+    negativeQtyHint: 'الرصيد بالسالب: خرج من العنبر أكثر مما كان فيه. صحّحه بتسوية أو تصفير.',
     cancel: 'إلغاء',
     confirm: 'تأكيد',
     save: 'حفظ',
@@ -614,6 +616,8 @@ const enPhase5 = {
     demo: 'Sample data',
   },
   common: {
+    negativeQty: 'negative',
+    negativeQtyHint: 'This balance is below zero: more left the chamber than it held. Correct it with an adjustment or a zeroing.',
     cancel: 'Cancel',
     confirm: 'Confirm',
     save: 'Save',
