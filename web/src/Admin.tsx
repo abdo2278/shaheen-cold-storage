@@ -14,7 +14,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   bulkApprove,
+  bulkApprovePermits,
   bulkReject,
+  bulkRejectPermits,
   fetchAging,
   fetchAudit,
   fetchAuditVerify,
@@ -39,6 +41,7 @@ import {
   type AgingBucket,
   type AuditRow,
   type BulkApproveResult,
+  type BulkFailure,
   type ExpiryRow,
   type Kpis,
   type DispatchDailyReport,
@@ -83,10 +86,9 @@ export function AdminQueue() {
   const [problem, setProblem] = useState<string | null>(null)
 
   const open = useMemo(() => rows.find((row) => row.id === openId) ?? null, [rows, openId])
-  const submissionRows = rows.filter((row) => row.kind === 'submission')
-  // Bulk approval is the old table's one-batch-per-row shape. A permit is one
-  // document decided as a whole, so it is approved from its own panel.
-  const chosen = submissionRows.filter((row) => selected.has(row.id))
+  // A permit is one document, but it is still one item in a bulk decision: the
+  // server decides each permit whole, with its own lines and its own audit row.
+  const chosen = rows.filter((row) => selected.has(row.id))
   const [permitLines, setPermitLines] = useState<PermitLine[]>([])
   const cartons = chosen.reduce((sum, row) => sum + row.qtyRequested, 0)
   const oldest = rows.reduce((max, row) => Math.max(max, hoursSince(row.receivedAt)), 0)
@@ -99,7 +101,7 @@ export function AdminQueue() {
       return next
     })
 
-  const allSelected = submissionRows.length > 0 && submissionRows.every((row) => selected.has(row.id))
+  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
 
   // The panel of a permit lists the lines the decision will write.
   useEffect(() => {
@@ -137,14 +139,52 @@ export function AdminQueue() {
     }
   }
 
-  async function decide(kind: 'approve' | 'reject', ids: string[]) {
-    if (ids.length === 0) return
+  async function decideSelected(kind: 'approve' | 'reject') {
+    const permitIds = chosen.filter((row) => row.kind === 'permit').map((row) => row.id)
+    const submissionIds = chosen.filter((row) => row.kind === 'submission').map((row) => row.id)
+    if (permitIds.length === 0 && submissionIds.length === 0) return
     setBusy(true)
     setProblem(null)
     try {
-      const outcome = kind === 'approve' ? await bulkApprove(ids, note || undefined) : await bulkReject(ids, reason)
-      setResult(outcome)
-      setSelected(new Set(outcome.failed.map((failure) => failure.id)))
+      const approved = { count: 0, totalQty: 0 }
+      const rejected = { count: 0 }
+      const failed: BulkFailure[] = []
+      if (permitIds.length > 0) {
+        if (kind === 'approve') {
+          const outcome = await bulkApprovePermits(permitIds, note || undefined)
+          approved.count += outcome.approved
+          approved.totalQty += outcome.totalQty
+          failed.push(...outcome.failed)
+        } else {
+          const outcome = await bulkRejectPermits(permitIds, reason)
+          rejected.count += outcome.rejected
+          failed.push(...outcome.failed)
+        }
+      }
+      if (submissionIds.length > 0) {
+        if (kind === 'approve') {
+          const outcome = await bulkApprove(submissionIds, note || undefined)
+          approved.count += outcome.approved
+          approved.totalQty += outcome.totalQty
+          failed.push(...outcome.failed)
+        } else {
+          const outcome = await bulkReject(submissionIds, reason)
+          rejected.count += outcome.rejected
+          failed.push(...outcome.failed)
+        }
+      }
+      setResult(
+        kind === 'approve'
+          ? {
+              bulkActionId: 'queue',
+              approved: approved.count,
+              failed,
+              totalQty: approved.totalQty,
+              auditEntries: approved.count,
+            }
+          : { rejected: rejected.count, failed },
+      )
+      setSelected(new Set(failed.map((failure) => failure.id)))
       setNote('')
       setReason('')
       setConfirming(null)
@@ -153,6 +193,30 @@ export function AdminQueue() {
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error))
       setConfirming(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /**
+   * One row decided from its own card on a phone. Approving goes straight
+   * through; rejecting opens the reason dialog with this row selected, because a
+   * rejection without a reason is not something the record should hold.
+   */
+  async function decideRow(row: QueueRow, action: 'approve' | 'reject') {
+    if (action === 'reject') {
+      setSelected(new Set([row.id]))
+      setConfirming('reject')
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    try {
+      await decideOne(row.kind, row.id, 'approve', note || undefined)
+      setOpenId(null)
+      queue.reload()
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(false)
     }
@@ -218,7 +282,7 @@ export function AdminQueue() {
 
       {rows.length > 0 && (
         <div className="split">
-          <section className="panel">
+          <section className="panel queue-desk">
             <table className="data-table">
               <thead>
                 <tr>
@@ -227,9 +291,7 @@ export function AdminQueue() {
                       type="checkbox"
                       aria-label={t('queue.selectAll')}
                       checked={allSelected}
-                      onChange={() =>
-                        setSelected(allSelected ? new Set() : new Set(submissionRows.map((row) => row.id)))
-                      }
+                      onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.id)))}
                     />
                   </th>
                   <th>{t('queue.col.permit')}</th>
@@ -249,16 +311,12 @@ export function AdminQueue() {
                     onClick={() => setOpenId(row.id === openId ? null : row.id)}
                   >
                     <td onClick={(event) => event.stopPropagation()}>
-                      {row.kind === 'permit' ? (
-                        <span className="muted">—</span>
-                      ) : (
-                        <input
-                          type="checkbox"
-                          checked={selected.has(row.id)}
-                          aria-label={row.permitNo}
-                          onChange={() => toggle(row.id)}
-                        />
-                      )}
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.id)}
+                        aria-label={row.permitNo}
+                        onChange={() => toggle(row.id)}
+                      />
                     </td>
                     <td className="num" dir="ltr" style={{ fontWeight: 600 }}>
                       {row.permitNo}
@@ -292,6 +350,65 @@ export function AdminQueue() {
                 ))}
               </tbody>
             </table>
+          </section>
+
+          {/* On a phone the table clipped its own left columns, which put the
+              permit number and the checkbox off screen and made selection
+              impossible. The queue is cards there, and the decision sits in the
+              card it belongs to. */}
+          <section className="panel queue-phone">
+            <ul className="queue-cards">
+              {rows.map((row) => (
+                <li key={row.id} className="queue-card">
+                  <div className="row-between">
+                    <label className="queue-pick">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(row.id)}
+                        aria-label={row.permitNo}
+                        onChange={() => toggle(row.id)}
+                      />
+                      <span dir="ltr">{row.permitNo}</span>
+                    </label>
+                    <span className="value-lg">{row.qtyRequested}</span>
+                  </div>
+                  <div className="ci-sub muted">
+                    {row.kind === 'permit'
+                      ? `${t('approvals.lines', { count: row.lineCount })} · ${t('admin.queue.permitLines')}`
+                      : `${row.warehouseCode} · ${arabic ? row.itemNameAr : row.itemCode}`}
+                    {' · '}
+                    {t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) })}
+                  </div>
+                  {row.conflictDetail?.code && (
+                    <div className="notice">
+                      {t(`conflict.reasons.${row.conflictDetail.code}`, {
+                        defaultValue: row.conflictDetail.code,
+                      })}
+                    </div>
+                  )}
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ flex: 1 }}
+                      disabled={busy}
+                      onClick={() => void decideRow(row, 'approve')}
+                    >
+                      {t('queue.approve')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      style={{ flex: 1 }}
+                      disabled={busy}
+                      onClick={() => void decideRow(row, 'reject')}
+                    >
+                      {t('queue.reject')}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <aside className="panel">
@@ -409,7 +526,7 @@ export function AdminQueue() {
                       className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'}
                       style={{ flex: 1 }}
                       disabled={busy}
-                      onClick={() => void decide('approve', [open.id])}
+                      onClick={() => void decideRow(open, 'approve')}
                     >
                       {t('queue.approve')}
                     </button>
@@ -463,7 +580,7 @@ export function AdminQueue() {
                   type="button"
                   className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'}
                   disabled={busy || (confirming === 'reject' && reason.trim().length < 3)}
-                  onClick={() => void decide(confirming, chosen.map((row) => row.id))}
+                  onClick={() => void decideSelected(confirming)}
                 >
                   {t('admin.confirm')}
                 </button>
@@ -1119,4 +1236,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-}
+                                                   }
