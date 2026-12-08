@@ -200,6 +200,7 @@ const arPhase4 = {
       band: 'النطاق',
     },
     audit: { title: 'سجل التدقيق', from: 'من', to: 'إلى', refresh: 'تحديث', count: '{{count}} سطر', when: 'الوقت', who: 'من', action: 'الإجراء', entity: 'السجل' },
+    approvals: { summary: '{{count}} في الانتظار، أقدمها {{hours}} ساعة', waiting: 'منتظر {{hours}} ساعة' },
   },
   viewer: {
     title: 'نظرة عامة',
@@ -278,6 +279,7 @@ const enPhase4 = {
       band: 'Band',
     },
     audit: { title: 'Audit log', from: 'From', to: 'To', refresh: 'Refresh', count: '{{count}} rows', when: 'When', who: 'Who', action: 'Action', entity: 'Entity' },
+    approvals: { summary: '{{count}} waiting, oldest {{hours}}h', waiting: 'waiting {{hours}}h' },
   },
   viewer: {
     title: 'Overview',
