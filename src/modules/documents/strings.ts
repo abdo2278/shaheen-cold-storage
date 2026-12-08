@@ -8,7 +8,7 @@
  */
 export const DOCUMENT_STRINGS = {
   common: {
-    systemName: 'مخزن شاهر',
+    systemName: 'مخزن شاهين',
     printedFrom: 'نسخة مطبوعة من سجل النظام',
     date: 'التاريخ',
     chamber: 'الغرفة',
