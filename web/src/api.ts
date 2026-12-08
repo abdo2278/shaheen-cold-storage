@@ -606,7 +606,26 @@ const MOCK_QUEUE: Array<Omit<QueueRow, 'kind' | 'lineCount'>> = [
   },
 ]
 
-const mockQueue = () => MOCK_QUEUE.map((row) => ({ ...row, kind: 'submission' as const, lineCount: 1 }))
+const mockQueue = () => [
+  // A permit that needed approval: one row, two lines, decided as one document.
+  {
+    id: 'pm-q1',
+    kind: 'permit' as const,
+    lineCount: 2,
+    batchId: '',
+    warehouseCode: '',
+    itemCode: '',
+    itemNameAr: '',
+    qtyRequested: 40,
+    availableQty: 0,
+    permitNo: '88421',
+    receiverName: 'عميل تجريبي',
+    storekeeperUsername: 'storekeeper',
+    receivedAt: '2026-12-08T13:05:00Z',
+    conflictDetail: null,
+  },
+  ...MOCK_QUEUE.map((row) => ({ ...row, kind: 'submission' as const, lineCount: 1 })),
+]
 
 export interface ExpiryRow {
   batchId: string
@@ -1636,6 +1655,12 @@ export interface PermitLine {
 
 const MOCK_PERMITS: PermitRecord[] = [
   {
+    id: 'pm-q1', permitNo: '88421', permitYear: 2026, permitDate: '2026-12-08', direction: 'outflow',
+    status: 'pending', receiverName: 'عميل تجريبي', destinationName: null, storekeeperName: 'storekeeper',
+    notes: null, version: 2, lineCount: 2, qtyTotal: '40.000', firstLineDate: '2026-12-08',
+    lastLineDate: '2026-12-08', directions: ['outflow'], storekeepers: [],
+  },
+  {
     id: 'pm-1', permitNo: '1043', permitYear: 2026, permitDate: '2026-12-01', direction: 'outflow',
     status: 'draft', receiverName: 'مستلم تجريبي', destinationName: null, storekeeperName: 'admin',
     notes: null, version: 3, lineCount: 3, qtyTotal: '72.500', firstLineDate: '2026-12-01',
@@ -1650,6 +1675,11 @@ const MOCK_PERMITS: PermitRecord[] = [
 ]
 
 const MOCK_PERMIT_LINES: Record<string, PermitLine[]> = {
+  // The permit that waits in the mock queue: two chambers, one document.
+  'pm-q1': [
+    { id: 'pq-1', position: 1, batchId: 'b-1', qty: '20.000', lineDate: '2026-12-08', direction: 'outflow', chamberCode: 'CH-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-01', expiryDate: '2027-11-01', conflictCode: null, movementId: null },
+    { id: 'pq-2', position: 2, batchId: 'b-2', qty: '20.000', lineDate: '2026-12-08', direction: 'outflow', chamberCode: 'CH-3', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-02', expiryDate: '2027-03-14', conflictCode: null, movementId: null },
+  ],
   'pm-1': [
     { id: 'pl-1', position: 1, batchId: 'b-1', qty: '30.000', lineDate: '2026-12-01', direction: 'outflow', chamberCode: 'CH-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-01', expiryDate: '2027-11-01', conflictCode: null, movementId: null },
     { id: 'pl-2', position: 2, batchId: 'b-2', qty: '12.500', lineDate: '2026-12-02', direction: 'outflow', chamberCode: 'CH-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', productionDate: '2026-10-20', expiryDate: '2027-07-20', conflictCode: null, movementId: null },
