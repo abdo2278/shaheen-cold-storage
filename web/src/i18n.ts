@@ -1419,6 +1419,24 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBatc
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImport)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enImport)
 const arPolish = {
+  dispatch: {
+    chooseItem: 'اختر الصنف',
+    chooseChamber: 'من أي عنبر تأخذ؟',
+    chamberAvailable: 'المتاح في العنبر',
+    overChamber: 'العنبر لا يحمل هذا القدر، المتاح فيه {{qty}} كرتونة',
+    changeItem: 'تغيير الصنف',
+    changeChamber: 'تغيير العنبر',
+    chambersCount_one: 'عنبر واحد',
+    chambersCount_two: 'عنبران',
+    chambersCount_few: '{{count}} عنابر',
+    chambersCount_many: '{{count}} عنبراً',
+    chambersCount_other: '{{count}} عنبر',
+    batchesCount_one: 'دفعة واحدة',
+    batchesCount_two: 'دفعتان',
+    batchesCount_few: '{{count}} دفعات',
+    batchesCount_many: '{{count}} دفعة',
+    batchesCount_other: '{{count}} دفعة',
+  },
   items: {
     showInactive: 'إظهار غير المفعّلة',
     where: {
@@ -1461,6 +1479,18 @@ const arPolish = {
 }
 
 const enPolish = {
+  dispatch: {
+    chooseItem: 'Pick the item',
+    chooseChamber: 'Which chamber are you taking from?',
+    chamberAvailable: 'Available in this chamber',
+    overChamber: 'This chamber does not hold that much: {{qty}} cartons are in it',
+    changeItem: 'Change item',
+    changeChamber: 'Change chamber',
+    chambersCount_one: '{{count}} chamber',
+    chambersCount_other: '{{count}} chambers',
+    batchesCount_one: '{{count}} batch',
+    batchesCount_other: '{{count}} batches',
+  },
   items: {
     showInactive: 'Show inactive',
     where: {
