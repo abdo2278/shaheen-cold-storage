@@ -2077,3 +2077,19 @@ h1.danger {
     display: block;
   }
 }
+
+/* A range of days prints one day per page: a sheet that starts mid-page is a
+   sheet someone will read against the wrong day. */
+.daily-range .daily-sheet + .daily-sheet {
+  margin-block-start: var(--s4);
+}
+
+@media print {
+  .daily-range .daily-sheet + .daily-sheet {
+    break-before: page;
+  }
+
+  .daily-range .daily-sheet {
+    break-inside: avoid;
+  }
+}
