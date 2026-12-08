@@ -191,7 +191,7 @@ async function main(): Promise<void> {
 
   const adjusted = resolutions.find((r) => r.resolution === 'adjusted')
   const resolutionNote = adjusted
-    ? `<p class="note">صُفّرت ${ltrNumber(Number(adjusted.n))} دفعة سالبة في ${escapeHtml((adjusted.at ?? '').slice(0, 10))} كتسوية تجريبية بانتظار توقيع المسؤول، منها أربع دفعات موجودة في سجل الحركات فقط ولا تظهر في شيتات العنابر. الأرصدة أعلاه هي أرصدة الملف قبل التصفير.</p>`
+    ? `<p class="note">صُفّرت ${ltrNumber(Number(adjusted.n))} دفعة سالبة في <span dir="ltr">${escapeHtml((adjusted.at ?? '').slice(0, 10))}</span> كتسوية تجريبية بانتظار توقيع المسؤول، منها أربع دفعات موجودة في سجل الحركات فقط ولا تظهر في شيتات العنابر. الأرصدة أعلاه هي أرصدة الملف قبل التصفير.</p>`
     : ''
 
   const checkRows = (reconciliation?.checks ?? [])
