@@ -1775,6 +1775,12 @@ h1.danger {
     padding: 0;
   }
 
+  /* The sheet's own header carries the title, so the screen title would print
+     twice on the same page. The subtitle under it stays: it says the period. */
+  .page-head .page-title {
+    display: none;
+  }
+
   .print-head {
     display: block;
     margin-block-end: 14px;
@@ -1813,4 +1819,108 @@ h1.danger {
   .split > * + * {
     margin-block-start: 12px;
   }
+
+  /* The four figures print as labelled numbers on one line. As four bordered
+     boxes they read like empty fields to anyone holding the sheet. */
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 32px;
+    background: none;
+    border: 0;
+    padding: 0;
+    margin-block: 0 16px;
+  }
+
+  .stat {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    min-width: 0;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: #555;
+  }
+
+  .stat-value {
+    font-size: 18px;
+  }
+
+  .stat-hint {
+    display: none;
+  }
+}
+
+/* الأصناف: a search strip above the list, and the phone rows that mirror it. */
+.items-toolbar {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-block-end: var(--s3);
+}
+
+.items-toolbar .field {
+  min-width: 180px;
+}
+
+.items-toolbar .items-search {
+  flex: 1 1 240px;
+}
+
+.split-items {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.items-phone {
+  display: none;
+}
+
+.items-phone li {
+  padding: 10px 0;
+  border-block-end: 1px solid var(--line);
+}
+
+.items-phone .ci-main {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-weight: 600;
+}
+
+.items-phone .ci-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  margin-block-start: 4px;
+}
+
+@media (max-width: 899px) {
+  .split-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .items-phone {
+    display: block;
+    padding-inline: var(--s4);
+  }
+}
+
+/* The item panel's history rows: the same pair as the phone rows. */
+.split-aside .ci-main {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.split-aside .ci-sub {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  margin-block-start: 2px;
 }
