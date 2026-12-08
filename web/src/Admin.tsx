@@ -22,6 +22,7 @@ import {
   fetchPermitGaps,
   fetchQueue,
   fetchReconciliation,
+  fetchSettings,
   type AgingBucket,
   type AuditRow,
   type BulkApproveResult,
@@ -30,6 +31,7 @@ import {
   type PermitGaps,
   type QueueRow,
   type Reconciliation,
+  type SettingRow,
 } from './api'
 import {
   EmptyState,
@@ -349,6 +351,16 @@ export function AdminReports() {
   const [year, setYear] = useState(new Date().getFullYear())
   const [gaps, setGaps] = useState<PermitGaps | null>(null)
 
+  // The sheet carries the company's own name, which is a setting, never a
+  // constant in the code.
+  const loadSettings = useCallback(() => fetchSettings(), [])
+  const settings = useAsync(loadSettings)
+  const companyName = useMemo(() => {
+    const rows = (settings.data as SettingRow[] | null) ?? []
+    const row = rows.find((item) => item.key === 'company.name')
+    return row === undefined ? '' : String(row.value)
+  }, [settings.data])
+
   if (kpis.forbidden) return <ForbiddenNotice />
 
   const numbers = kpis.data as Kpis | null
@@ -356,7 +368,19 @@ export function AdminReports() {
 
   return (
     <div className="page">
-      <PageHeader title={t('admin.reports.title')} sub={t('overview.sub')} />
+      {/* Printed at the top of the sheet and nowhere else. */}
+      <div className="print-head">
+        <div className="print-brand">{companyName === '' ? t('app.short') : companyName}</div>
+        <div className="print-title">{t('admin.reports.title')}</div>
+        <div className="print-date" dir="ltr">
+          {formatDate(today)}
+        </div>
+      </div>
+      <PageHeader title={t('admin.reports.title')} sub={t('overview.sub')}>
+        <button type="button" className="btn btn-ghost no-print" onClick={() => window.print()}>
+          {t('admin.reports.print')}
+        </button>
+      </PageHeader>
 
       {numbers && (
         <div className="stats">
@@ -491,7 +515,7 @@ export function AdminReports() {
           <span className="panel-title">{t('admin.reports.permitGaps')}</span>
         </div>
         <div className="panel-body">
-          <div className="field-row">
+          <div className="field-row no-print">
             <label className="field">
               <span>{t('admin.reports.chamberId')}</span>
               <input value={warehouseId} onChange={(event) => setWarehouseId(event.target.value)} placeholder="uuid" dir="ltr" />
