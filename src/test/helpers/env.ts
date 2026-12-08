@@ -10,9 +10,15 @@
  */
 const appUrl =
   process.env.TEST_DATABASE_URL ?? 'postgresql://shaheen_app:app_dev_pw@127.0.0.1:5432/shaheen_test'
+// The owner URL follows the app URL's host and port unless it is given outright.
+// It used to be hardcoded to 5432, so on a machine whose Postgres listens
+// elsewhere (this sandbox is on 5433) setting TEST_DATABASE_URL alone left the
+// migrations hook dialling the wrong port and the whole suite failed with
+// ECONNREFUSED before a single test ran.
+const parsedAppUrl = new URL(appUrl)
 const ownerUrl =
   process.env.TEST_DATABASE_OWNER_URL ??
-  'postgresql://shaheen_owner:owner_dev_pw@127.0.0.1:5432/shaheen_test'
+  `postgresql://shaheen_owner:owner_dev_pw@${parsedAppUrl.hostname}:${parsedAppUrl.port || '5432'}/shaheen_test`
 
 process.env.NODE_ENV = 'test'
 process.env.DATABASE_URL = appUrl
