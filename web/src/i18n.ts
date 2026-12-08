@@ -1419,6 +1419,23 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBatc
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImport)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enImport)
 const arPolish = {
+  admin: {
+    reports: {
+      daily: {
+        title: 'الحركة اليومية',
+        day: 'اليوم',
+        read: 'اعرض',
+        item: 'الصنف',
+        inflow: 'وارد',
+        outflow: 'صادر',
+        returned: 'مرتجع',
+        total: 'إجمالي الكراتين',
+        sum: 'الإجمالي',
+        hint: 'اختر يوماً ثم اعرض حركته.',
+        empty: 'لا توجد حركات مسجّلة في هذا اليوم.',
+      },
+    },
+  },
   dispatch: {
     chooseItem: 'اختر الصنف',
     chooseChamber: 'من أي عنبر تأخذ؟',
@@ -1479,6 +1496,23 @@ const arPolish = {
 }
 
 const enPolish = {
+  admin: {
+    reports: {
+      daily: {
+        title: 'Daily movement',
+        day: 'Day',
+        read: 'Show',
+        item: 'Item',
+        inflow: 'In',
+        outflow: 'Out',
+        returned: 'Return',
+        total: 'Total cartons',
+        sum: 'Total',
+        hint: 'Pick a day, then show its movement.',
+        empty: 'No movements recorded on this day.',
+      },
+    },
+  },
   dispatch: {
     chooseItem: 'Pick the item',
     chooseChamber: 'Which chamber are you taking from?',
