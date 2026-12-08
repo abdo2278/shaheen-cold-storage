@@ -13,8 +13,12 @@
 -- 7% fix"). The service checks first so the phone gets a clean 409 instead of a
 -- raw constraint error; the CHECK is the backstop.
 
-CREATE TYPE movement_type AS ENUM ('inflow', 'outflow', 'return', 'adjustment', 'reversal');
-CREATE TYPE movement_source AS ENUM ('app', 'excel', 'import', 'count');
+-- The types come from 001. This file used to create them again, which made a
+-- fresh database impossible to migrate: the second CREATE TYPE fails the moment
+-- 001 has run. Found on 2026-12-08 while building the Phase 6 import, fixed here
+-- and re-accepted with `npm run migrate -- --accept-edits`. 'reversal' is the one
+-- movement_type value 001 does not carry.
+ALTER TYPE movement_type ADD VALUE IF NOT EXISTS 'reversal';
 
 CREATE TABLE batches (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
