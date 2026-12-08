@@ -40,7 +40,9 @@ function formatDate(iso: string | undefined): string {
   if (!iso) return ''
   const [year, month, day] = iso.slice(0, 10).split('-')
   if (!year || !month || !day) return iso
-  return `${day}-${month}-${year}`
+  // Same isolate as the phone: in an Arabic line the hyphens are neutral, so
+  // without this the date comes back as 2026-11-01 instead of 01-11-2026.
+  return `\u2066${day}-${month}-${year}\u2069`
 }
 
 function formatTime(iso: string): string {
@@ -196,12 +198,16 @@ export function AdminQueue() {
                   <div className="queue-line">
                     <strong>{arabic ? row.itemNameAr : row.itemCode}</strong>
                     {arabic && <span className="muted">{row.itemCode}</span>}
-                    {row.conflictDetail?.code && <span className="pill pill-queued">{row.conflictDetail.code}</span>}
+                    {row.conflictDetail?.code && (
+                      <span className="pill pill-queued">
+                        {t(`conflict.reasons.${row.conflictDetail.code}`, { defaultValue: row.conflictDetail.code })}
+                      </span>
+                    )}
                   </div>
                   <div className="queue-line">
                     <span>
-                      {t('admin.queue.produced')} {formatDate(row.productionDate)} · {t('admin.queue.expires')}{' '}
-                      {formatDate(row.expiryDate)}
+                      {t('admin.queue.produced')} <span className="nowrap">{formatDate(row.productionDate)}</span> ·{' '}
+                      {t('admin.queue.expires')} <span className="nowrap">{formatDate(row.expiryDate)}</span>
                     </span>
                   </div>
                   <div className="queue-line">
@@ -354,6 +360,7 @@ export function AdminReports() {
       </table>
 
       <h2>{t('admin.reports.expiry')}</h2>
+      <div className="table-scroll">
       <table className="table">
         <thead>
           <tr>
@@ -370,12 +377,13 @@ export function AdminReports() {
               <td>{formatDate(row.productionDate)}</td>
               <td>{formatDate(row.expiryDate)}</td>
               <td>{row.daysRemaining}</td>
-              <td>{row.band}</td>
+              <td>{t('bandValue.' + row.band, { defaultValue: row.band })}</td>
               <td>{row.qty}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
 
       <h2>{t('admin.reports.reconciliation')}</h2>
       {(() => {
