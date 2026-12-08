@@ -15,14 +15,17 @@ import { useTranslation } from 'react-i18next'
 import {
   addShelfLife,
   createItem,
+  fetchBatchRecords,
   fetchCategories,
   fetchItemDetail,
+  fetchItemMovements,
   fetchItems,
   updateItem,
+  type ItemMovementRow,
   type ItemRecord,
   type ShelfLifeVersion,
 } from './api'
-import { DateField, EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+import { DateField, EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, formatQty, useAsync } from './ui'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
 
@@ -49,6 +52,10 @@ export function Items({
   const [applied, setApplied] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [showInactive, setShowInactive] = useState(false)
+  const [holdings, setHoldings] = useState<
+    Array<{ warehouseId: string; warehouseCode: string; qty: number; batches: number; nearestExpiry: string | null }>
+  >([])
+  const [ledger, setLedger] = useState<ItemMovementRow[]>([])
   const [confirmOff, setConfirmOff] = useState(false)
   const [offProblem, setOffProblem] = useState<string | null>(null)
 
@@ -90,6 +97,60 @@ export function Items({
   const list = useAsync(loadItems)
   const categories = useAsync(useCallback(() => fetchCategories(), []))
   const rows = list.data ?? []
+
+  const selectedId = selected?.id ?? null
+
+  // Where the item is right now, and what it has done: two reads that already
+  // exist on the server, asked per item rather than per screen.
+  useEffect(() => {
+    if (selectedId === null) {
+      setHoldings([])
+      setLedger([])
+      return
+    }
+    let live = true
+    fetchBatchRecords({ itemId: selectedId })
+      .then((records) => {
+        if (!live) return
+        const byChamber = new Map<
+          string,
+          { warehouseId: string; warehouseCode: string; qty: number; batches: number; nearestExpiry: string | null }
+        >()
+        for (const record of records) {
+          const current =
+            byChamber.get(record.warehouseId) ?? {
+              warehouseId: record.warehouseId,
+              warehouseCode: record.warehouseCode,
+              qty: 0,
+              batches: 0,
+              nearestExpiry: null,
+            }
+          current.qty += record.qtyOnHand
+          current.batches += 1
+          if (
+            record.expiryDate !== '' &&
+            (current.nearestExpiry === null || record.expiryDate < current.nearestExpiry)
+          ) {
+            current.nearestExpiry = record.expiryDate
+          }
+          byChamber.set(record.warehouseId, current)
+        }
+        setHoldings([...byChamber.values()].sort((a, b) => b.qty - a.qty))
+      })
+      .catch(() => {
+        if (live) setHoldings([])
+      })
+    fetchItemMovements(selectedId)
+      .then((movements) => {
+        if (live) setLedger(movements)
+      })
+      .catch(() => {
+        if (live) setLedger([])
+      })
+    return () => {
+      live = false
+    }
+  }, [selectedId])
 
   async function stopItem() {
     if (selected === null) return
@@ -609,6 +670,72 @@ export function Items({
                       </dl>
                       <p className="muted">{t('items.readOnly')}</p>
                     </>
+                  )}
+                </div>
+
+                <div className="panel-body" style={{ paddingBlockStart: 0 }}>
+                  <h4 className="sub-title">{t('items.where.title')}</h4>
+                  {holdings.length === 0 ? (
+                    <p className="muted">{t('items.where.empty')}</p>
+                  ) : (
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>{t('items.where.chamber')}</th>
+                          <th className="num">{t('items.where.qty')}</th>
+                          <th className="num">{t('items.where.batches')}</th>
+                          <th>{t('items.where.nearest')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {holdings.map((row) => (
+                          <tr key={row.warehouseId} style={{ cursor: 'default' }}>
+                            <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                              {row.warehouseCode}
+                            </td>
+                            <td className="num" dir="ltr">
+                              {formatQty(row.qty)}
+                            </td>
+                            <td className="num">{row.batches}</td>
+                            <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                              {row.nearestExpiry === null ? '—' : formatDate(row.nearestExpiry)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+
+                  <h4 className="sub-title">{t('items.ledger.title')}</h4>
+                  {ledger.length === 0 ? (
+                    <p className="muted">{t('items.ledger.empty')}</p>
+                  ) : (
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>{t('items.ledger.date')}</th>
+                          <th>{t('items.ledger.type')}</th>
+                          <th className="num">{t('items.ledger.qty')}</th>
+                          <th>{t('items.ledger.permit')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ledger.map((row) => (
+                          <tr key={row.id} style={{ cursor: 'default' }}>
+                            <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                              {formatDate(row.movementDate)}
+                            </td>
+                            <td>{t(`manual.type.${row.type}`, { defaultValue: row.type })}</td>
+                            <td className="num" dir="ltr">
+                              {formatQty(row.qty)}
+                            </td>
+                            <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                              {row.permitNo ?? '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   )}
                 </div>
               </>
