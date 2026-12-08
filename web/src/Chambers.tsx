@@ -197,7 +197,7 @@ export function Chambers({
   async function submitAddItem() {
     if (open === null) return
     if (addCode.trim() === '' || addName.trim() === '' || addCategory === '' || addCartons.trim() === '') {
-      setAddProblem(t('chambers.add.missing'))
+      setAddProblem(t('chambers.addItem.missing'))
       return
     }
     setBusy(true)
@@ -224,7 +224,7 @@ export function Chambers({
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       setAddProblem(
-        createdCode === '' ? message : t('chambers.add.itemOnly', { code: createdCode, error: message }),
+        createdCode === '' ? message : t('chambers.addItem.itemOnly', { code: createdCode, error: message }),
       )
     } finally {
       setBusy(false)
@@ -458,7 +458,7 @@ export function Chambers({
 
                   {mode === 'addItem' && (
                     <>
-                      <p className="muted">{t('chambers.add.note')}</p>
+                      <p className="muted">{t('chambers.addItem.note')}</p>
                       <label className="field">
                         <span>{t('items.form.code')}</span>
                         <input dir="ltr" value={addCode} onChange={(event) => setAddCode(event.target.value)} />
@@ -491,12 +491,12 @@ export function Chambers({
                           />
                         </label>
                         <label className="field">
-                          <span>{t('chambers.add.production')}</span>
+                          <span>{t('chambers.addItem.production')}</span>
                           <DateField value={addProduction} onChange={setAddProduction} />
                         </label>
                       </div>
                       <label className="field">
-                        <span>{t('chambers.add.cartons')}</span>
+                        <span>{t('chambers.addItem.cartons')}</span>
                         <input
                           dir="ltr"
                           inputMode="decimal"
@@ -507,7 +507,7 @@ export function Chambers({
                       {addProblem !== null && <p className="form-error">{addProblem}</p>}
                       <div className="row-actions">
                         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitAddItem()}>
-                          {t('chambers.add.submit')}
+                          {t('chambers.addItem.submit')}
                         </button>
                         <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
                           {t('common.cancel')}
@@ -773,7 +773,7 @@ export function Chambers({
                           {canManage && (
                             <div className="row-actions">
                               <button type="button" className="btn btn-primary" onClick={openAddItem}>
-                                {t('chambers.add.open')}
+                                {t('chambers.addItem.open')}
                               </button>
                               <button type="button" className="btn btn-ghost" onClick={() => startRename(open)}>
                                 {t('chambers.rename')}
