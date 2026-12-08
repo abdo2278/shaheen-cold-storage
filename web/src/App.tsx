@@ -37,6 +37,7 @@ import { Users } from './Users'
 import { Login } from './Login'
 import { Chambers } from './Chambers'
 import { Items } from './Items'
+import { Permits } from './Permits'
 import { Movements } from './Movements'
 
 type Tab =
@@ -50,6 +51,7 @@ type Tab =
   | 'viewer'
   | 'chambers'
   | 'items'
+  | 'permits'
   | 'movements'
   | 'users'
   | 'settings'
@@ -66,6 +68,7 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'viewer', capability: 'masterdata.read' },
   { id: 'chambers', capability: 'masterdata.read' },
   { id: 'items', capability: 'masterdata.read' },
+  { id: 'permits', capability: 'masterdata.read' },
   { id: 'movements', capability: 'movement.create' },
   { id: 'audit', capability: 'audit.read' },
   { id: 'users', capability: 'users.read' },
@@ -804,6 +807,7 @@ export default function App() {
       'viewer',
       'chambers',
       'items',
+      'permits',
       'movements',
       'users',
       'settings',
@@ -932,6 +936,8 @@ export default function App() {
             focusItemId={editItemId}
             onFocusConsumed={() => setEditItemId(null)}
           />
+        ) : activeTab === 'permits' ? (
+          <Permits canWrite={session.capabilities.includes('submission.create')} />
         ) : activeTab === 'movements' ? (
           <Movements
             canCreate={session.capabilities.includes('movement.create')}
