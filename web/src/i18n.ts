@@ -1418,5 +1418,59 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBatc
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBatches)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImport)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enImport)
+const arPolish = {
+  items: {
+    showInactive: 'إظهار غير المفعّلة',
+    off: {
+      action: 'إيقاف الصنف',
+      restore: 'إرجاع الصنف',
+      title: 'إيقاف الصنف',
+      body: 'الصنف الموقوف لا يظهر في قائمة الأصناف ولا في محتويات العنابر، وحركاته وسجله يبقون في التقارير. لا يمكن إيقاف صنف ما زال فيه مخزون.',
+      confirm: 'إيقاف الصنف',
+      stopped: 'تم إيقاف الصنف.',
+      restored: 'تم إرجاع الصنف.',
+    },
+  },
+  chambers: {
+    add: {
+      open: 'إضافة صنف',
+      note: 'يُنشأ الصنف وتُسجَّل كميته كحركة وارد حقيقية في هذا العنبر، فلا مخزون بلا حركة.',
+      production: 'تاريخ الإنتاج',
+      cartons: 'الكراتين',
+      submit: 'إضافة الصنف',
+      missing: 'املأ الكود والاسم والتصنيف والكمية.',
+      itemOnly: 'أُنشئ الصنف {{code}}، لكن الكمية لم تُسجَّل: {{error}}',
+    },
+  },
+}
+
+const enPolish = {
+  items: {
+    showInactive: 'Show inactive',
+    off: {
+      action: 'Deactivate item',
+      restore: 'Bring back',
+      title: 'Deactivate item',
+      body: 'A deactivated item leaves the item list and the chamber contents; its movements and history stay in the reports. An item that still has stock cannot be deactivated.',
+      confirm: 'Deactivate item',
+      stopped: 'Item deactivated.',
+      restored: 'Item is back.',
+    },
+  },
+  chambers: {
+    add: {
+      open: 'Add item',
+      note: 'The item is created and its quantity is recorded as a real inbound movement in this chamber, so no stock exists without a movement.',
+      production: 'Production date',
+      cartons: 'Cartons',
+      submit: 'Add item',
+      missing: 'Fill in the code, the name, the category and the quantity.',
+      itemOnly: 'Item {{code}} was created, but the quantity was not recorded: {{error}}',
+    },
+  },
+}
+
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arReports2)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enReports2)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPolish)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPolish)
