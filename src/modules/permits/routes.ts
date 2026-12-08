@@ -19,6 +19,11 @@ export async function permitRoutes(app: FastifyInstance): Promise<void> {
   // that leaves two chambers is still one document and one decision.
   app.post('/dispatch', { config: { capability: 'submission.create' } }, controller.dispatch)
 
+  // Several permits at once. Each is still decided as one document, with its own
+  // lines and its own audit entry; one failure does not stop the others.
+  app.post('/permits/bulk-approve', { config: { capability: 'approval.decide' } }, controller.bulkApprove)
+  app.post('/permits/bulk-reject', { config: { capability: 'approval.decide' } }, controller.bulkReject)
+
   // The approval queue, read from permits rather than from the old submissions.
   app.get('/permits/queue', { config: { capability: 'approval.decide' } }, controller.queue)
 }
