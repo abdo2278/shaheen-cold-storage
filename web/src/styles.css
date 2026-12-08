@@ -1882,6 +1882,57 @@ h1.danger {
   grid-template-columns: minmax(0, 1fr) 360px;
 }
 
+/* الحركة اليومية: six columns do not fit a 360 phone, and the column he reads
+   most (إجمالي الكراتين) was the one cut off. On a phone each item is its own
+   block with the numbers labelled underneath; the table stays for the desk and
+   for the printed sheet. */
+.daily-phone {
+  display: none;
+}
+
+.daily-phone li {
+  padding: 10px 0;
+  border-block-end: 1px solid var(--line);
+}
+
+.daily-phone .ci-main {
+  font-weight: 600;
+}
+
+.daily-phone .ci-sub {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  margin-block-start: 4px;
+}
+
+.daily-phone dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--s3);
+  margin: 6px 0 0;
+}
+
+.daily-phone dt {
+  color: var(--text-dim);
+  font-size: var(--f-sm);
+}
+
+.daily-phone dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 899px) {
+  .daily-desk {
+    display: none;
+  }
+
+  .daily-phone {
+    display: block;
+    padding-inline: var(--s4);
+  }
+}
+
 .items-phone {
   display: none;
 }
