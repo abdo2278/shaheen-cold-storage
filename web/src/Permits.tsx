@@ -1,0 +1,450 @@
+/**
+ * الأذون: the permit as the paper document it is.
+ *
+ * A permit number is one document, whatever chambers it touches, and it holds
+ * lines. The header never invents one value for a document that has several: it
+ * reads the range when the lines span days, says both directions when they
+ * disagree, and names the storekeeper most of the lines came from with the
+ * others beside it. The lines are printed underneath and stay the truth.
+ *
+ * Two rules are answered where the mistake is made, not at approval: a line
+ * carries the header's direction, and a line is never dated before the header.
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  addPermitLine,
+  createPermit,
+  fetchBatches,
+  fetchPermit,
+  fetchPermits,
+  type BatchView,
+  type PermitDirection,
+  type PermitLine,
+  type PermitRecord,
+} from './api'
+import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+
+const DIRECTIONS: PermitDirection[] = ['outflow', 'inflow', 'return']
+
+function todayIso(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+function statusTone(status: string) {
+  if (status === 'approved') return 'ok' as const
+  if (status === 'rejected' || status === 'conflict') return 'bad' as const
+  if (status === 'pending') return 'warn' as const
+  return 'neutral' as const
+}
+
+export function Permits({ canWrite = false }: { canWrite?: boolean }) {
+  const { t } = useTranslation()
+
+  const [search, setSearch] = useState('')
+  const [applied, setApplied] = useState('')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [detail, setDetail] = useState<{ permit: PermitRecord; lines: PermitLine[] } | null>(null)
+  const [detailProblem, setDetailProblem] = useState<string | null>(null)
+
+  const [creating, setCreating] = useState(false)
+  const [newNo, setNewNo] = useState('')
+  const [newDate, setNewDate] = useState(todayIso)
+  const [newDirection, setNewDirection] = useState<PermitDirection>('outflow')
+  const [newReceiver, setNewReceiver] = useState('')
+
+  const [batchId, setBatchId] = useState('')
+  const [qty, setQty] = useState('')
+  const [lineDate, setLineDate] = useState(todayIso)
+  const [lineDirection, setLineDirection] = useState<PermitDirection>('outflow')
+
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setApplied(search.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  const list = useAsync(
+    useCallback(() => fetchPermits({ search: applied === '' ? undefined : applied }), [applied]),
+  )
+  const rows = list.data ?? []
+  const batches = useAsync(useCallback(() => fetchBatches(), []))
+
+  const open = useCallback(async (id: string) => {
+    setOpenId(id)
+    setDetailProblem(null)
+    setProblem(null)
+    setNotice(null)
+    setCreating(false)
+    try {
+      const loaded = await fetchPermit(id)
+      setDetail(loaded)
+      setLineDirection(loaded.permit.direction ?? 'outflow')
+      setLineDate(loaded.permit.permitDate ?? todayIso())
+      setBatchId('')
+      setQty('')
+    } catch (failure) {
+      setDetailProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }, [])
+
+  function startCreate() {
+    setCreating(true)
+    setOpenId(null)
+    setDetail(null)
+    setProblem(null)
+    setNotice(null)
+    setNewNo('')
+    setNewDate(todayIso())
+    setNewDirection('outflow')
+    setNewReceiver('')
+  }
+
+  async function submitCreate() {
+    if (newNo.trim() === '') {
+      setProblem(t('permits.badNumber'))
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    try {
+      const created = await createPermit({
+        permitNo: newNo.trim(),
+        permitDate: newDate,
+        direction: newDirection,
+        receiverName: newReceiver.trim() === '' ? undefined : newReceiver.trim(),
+      })
+      setCreating(false)
+      list.reload()
+      setNotice(t('permits.created', { no: created.permit.permitNo }))
+      await open(created.permit.id)
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitLine() {
+    if (detail === null) return
+    const header = detail.permit
+    if (batchId === '') {
+      setProblem(t('permits.pickBatch'))
+      return
+    }
+    const amount = Number(qty)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setProblem(t('permits.badQty'))
+      return
+    }
+    // Both rules answer here, before the request, so the mistake is named where
+    // it is made rather than at approval.
+    if (header.direction !== null && lineDirection !== header.direction) {
+      setProblem(
+        t('permits.lineDirectionMismatch', {
+          header: t(`permits.direction.${header.direction}`),
+          line: t(`permits.direction.${lineDirection}`),
+        }),
+      )
+      return
+    }
+    if (header.permitDate !== null && lineDate < header.permitDate) {
+      setProblem(t('permits.lineBeforeHeader', { date: formatDate(header.permitDate) }))
+      return
+    }
+
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      await addPermitLine(header.id, { batchId, qty: amount, lineDate, direction: lineDirection })
+      const refreshed = await fetchPermit(header.id)
+      setDetail(refreshed)
+      setBatchId('')
+      setQty('')
+      list.reload()
+      setNotice(t('permits.lineAdded'))
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** "01-12-2026 إلى 03-12-2026", or one date when every line shares a day. */
+  function rangeLabel(permit: PermitRecord): string {
+    const first = permit.firstLineDate
+    const last = permit.lastLineDate
+    if (first === null) return permit.permitDate === null ? '—' : formatDate(permit.permitDate)
+    if (last === null || first === last) return formatDate(first)
+    return `${formatDate(first)} — ${formatDate(last)}`
+  }
+
+  function directionLabel(permit: PermitRecord): string {
+    const directions = permit.directions.length > 0 ? permit.directions : permit.direction === null ? [] : [permit.direction]
+    if (directions.length === 0) return '—'
+    return directions.map((value) => t(`permits.direction.${value}`, { defaultValue: value })).join(' + ')
+  }
+
+  const stockBatches = (batches.data ?? []).filter((batch: BatchView) => batch.availableQty > 0)
+
+  return (
+    <div className="page">
+      <PageHeader title={t('permits.title')} sub={t('permits.sub', { count: rows.length })}>
+        {canWrite && (
+          <button type="button" className="btn btn-primary" onClick={startCreate}>
+            {t('permits.add')}
+          </button>
+        )}
+      </PageHeader>
+
+      <div className="items-toolbar">
+        <label className="field items-search">
+          <span>{t('permits.search')}</span>
+          <input
+            dir="ltr"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('permits.searchPlaceholder')}
+          />
+        </label>
+      </div>
+
+      {list.loading && <Skeleton rows={4} />}
+      {list.error && <ErrorState title={t('permits.error')} body={list.error} onRetry={list.reload} />}
+      {!list.loading && !list.error && rows.length === 0 && (
+        <EmptyState title={t('permits.empty.title')} body={t('permits.empty.body')} />
+      )}
+
+      {!list.loading && !list.error && rows.length > 0 && (
+        <div className="split split-items">
+          <section className="panel">
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('permits.col.number')}</th>
+                    <th>{t('permits.col.date')}</th>
+                    <th>{t('permits.col.direction')}</th>
+                    <th className="num">{t('permits.col.lines')}</th>
+                    <th className="num">{t('permits.col.qty')}</th>
+                    <th>{t('permits.col.status')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.id} aria-selected={row.id === openId} onClick={() => void open(row.id)}>
+                      <td dir="ltr" style={{ fontWeight: 600 }}>
+                        {row.permitNo}
+                      </td>
+                      <td dir="ltr">{rangeLabel(row)}</td>
+                      <td>{directionLabel(row)}</td>
+                      <td className="num">{row.lineCount}</td>
+                      <td className="num" dir="ltr">
+                        {row.qtyTotal}
+                      </td>
+                      <td>
+                        <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <aside className="panel split-aside">
+            {notice !== null && <div className="notice notice-ok">{notice}</div>}
+
+            {creating && (
+              <div className="panel-body">
+                <h3 className="panel-title">{t('permits.createTitle')}</h3>
+                <label className="field">
+                  <span>{t('permits.col.number')}</span>
+                  <input dir="ltr" value={newNo} onChange={(event) => setNewNo(event.target.value)} placeholder="1043" />
+                </label>
+                <label className="field">
+                  <span>{t('permits.form.date')}</span>
+                  <input dir="ltr" type="date" value={newDate} onChange={(event) => setNewDate(event.target.value)} />
+                </label>
+                <label className="field">
+                  <span>{t('permits.col.direction')}</span>
+                  <select
+                    value={newDirection}
+                    onChange={(event) => setNewDirection(event.target.value as PermitDirection)}
+                  >
+                    {DIRECTIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {t(`permits.direction.${value}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{t('permits.form.receiver')}</span>
+                  <input value={newReceiver} onChange={(event) => setNewReceiver(event.target.value)} />
+                </label>
+                {problem !== null && <p className="form-error">{problem}</p>}
+                <div className="row-actions">
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitCreate()}>
+                    {t('permits.form.create')}
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={() => setCreating(false)}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!creating && detail === null && (
+              <div className="panel-body">
+                <EmptyState title={t('permits.pick')} />
+              </div>
+            )}
+
+            {!creating && detailProblem !== null && (
+              <div className="panel-body">
+                <ErrorState title={t('permits.error')} body={detailProblem} onRetry={() => void open(openId ?? '')} />
+              </div>
+            )}
+
+            {!creating && detail !== null && (
+              <>
+                <div className="panel-head">
+                  <span className="panel-title" dir="ltr">
+                    {detail.permit.permitNo}
+                  </span>
+                  <Pill tone={statusTone(detail.permit.status)}>{t(`permits.status.${detail.permit.status}`)}</Pill>
+                </div>
+                <div className="panel-body">
+                  <dl className="kv">
+                    <div>
+                      <dt>{t('permits.col.date')}</dt>
+                      <dd dir="ltr">{rangeLabel(detail.permit)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('permits.col.direction')}</dt>
+                      <dd>{directionLabel(detail.permit)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('permits.col.storekeeper')}</dt>
+                      <dd>
+                        {detail.permit.storekeepers[0] ?? detail.permit.storekeeperName ?? '—'}
+                        {detail.permit.storekeepers.length > 1 && (
+                          <span className="inline-note">
+                            {' '}
+                            {t('permits.withOthers', {
+                              names: detail.permit.storekeepers.slice(1).join('، '),
+                            })}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t('permits.col.receiver')}</dt>
+                      <dd>{detail.permit.receiverName ?? detail.permit.destinationName ?? '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('permits.col.lines')}</dt>
+                      <dd>
+                        {detail.permit.lineCount} · <span dir="ltr">{detail.permit.qtyTotal}</span>
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {detail.lines.length > 0 && (
+                    <div className="table-scroll">
+                      <table className="data-table" style={{ marginBlock: 12 }}>
+                        <thead>
+                          <tr>
+                            <th>{t('permits.col.chamber')}</th>
+                            <th>{t('permits.col.item')}</th>
+                            <th className="num">{t('permits.col.qty')}</th>
+                            <th>{t('permits.col.date')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {detail.lines.map((line) => (
+                            <tr key={line.id} style={{ cursor: 'default' }}>
+                              <td dir="ltr">{line.chamberCode}</td>
+                              <td>
+                                <div>{line.itemNameAr}</div>
+                                <div className="inline-note" dir="ltr">
+                                  {line.itemCode}
+                                </div>
+                              </td>
+                              <td className="num" dir="ltr">
+                                {line.qty}
+                              </td>
+                              <td dir="ltr">{line.lineDate === null ? '—' : formatDate(line.lineDate)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {canWrite && detail.permit.status === 'draft' && (
+                    <>
+                      <h4 className="sub-title">{t('permits.addLine')}</h4>
+                      <label className="field">
+                        <span>{t('permits.col.batch')}</span>
+                        <select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
+                          <option value="">{t('permits.pickBatch')}</option>
+                          {stockBatches.map((batch) => (
+                            <option key={batch.batchId} value={batch.batchId}>
+                              {batch.itemName} — {batch.chamberName} — {batch.availableQty}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="field-row">
+                        <label className="field">
+                          <span>{t('permits.col.qty')}</span>
+                          <input dir="ltr" type="number" min={0} step="0.001" value={qty} onChange={(event) => setQty(event.target.value)} />
+                        </label>
+                        <label className="field">
+                          <span>{t('permits.col.date')}</span>
+                          <input dir="ltr" type="date" value={lineDate} onChange={(event) => setLineDate(event.target.value)} />
+                        </label>
+                        <label className="field">
+                          <span>{t('permits.col.direction')}</span>
+                          <select
+                            value={lineDirection}
+                            onChange={(event) => setLineDirection(event.target.value as PermitDirection)}
+                          >
+                            {DIRECTIONS.map((value) => (
+                              <option key={value} value={value}>
+                                {t(`permits.direction.${value}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      {problem !== null && <p className="form-error">{problem}</p>}
+                      <div className="row-actions">
+                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitLine()}>
+                          {t('permits.form.addLine')}
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {detail.permit.status !== 'draft' && (
+                    <p className="inline-note">{t('permits.locked')}</p>
+                  )}
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  )
+}
