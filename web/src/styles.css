@@ -565,11 +565,16 @@ body:has(.admin) .app { max-width: 1100px; }
     min-height: 44px;
     font-size: 16px;
   }
-  /* Five stock columns do not fit a 360-wide phone at desk padding. */
+  /* Five stock columns do not fit a 360-wide phone at desk padding, and a
+     header that is allowed to wrap splits a word in half on a narrow column. */
   .table th,
   .table td {
     padding: 0.25rem 0.25rem;
     font-size: 13px;
+  }
+  .table th {
+    font-size: 12px;
+    white-space: nowrap;
   }
 }
 
