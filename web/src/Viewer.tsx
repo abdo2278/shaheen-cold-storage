@@ -53,7 +53,11 @@ export function Viewer() {
       </div>
 
       <h2>{t('viewer.stock')}</h2>
-      <table className="table">
+      {/* Five columns do not fit a 360-wide phone. The table keeps its natural
+          width and scrolls sideways inside its own box instead of running off
+          the edge of the screen. */}
+      <div className="table-scroll">
+        <table className="table">
         <thead>
           <tr>
             <th>{t('viewer.chamber')}</th>
@@ -66,15 +70,16 @@ export function Viewer() {
         <tbody>
           {summary.map((row, index) => (
             <tr key={`${row.warehouseCode}-${row.itemCode}-${row.band}-${index}`}>
-              <td>{row.warehouseCode}</td>
-              <td>{row.itemCode}</td>
-              <td>{row.band}</td>
+              <td className="nowrap">{row.warehouseCode}</td>
+              <td className="nowrap">{row.itemCode}</td>
+              <td>{t('bandValue.' + row.band, { defaultValue: row.band })}</td>
               <td>{row.cartons}</td>
               <td>{row.batches}</td>
             </tr>
           ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }
