@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   fetchBatches,
+  fetchPermitPdf,
   fetchChamberRows,
   fetchItemOptions,
   fetchMovements,
@@ -31,6 +32,7 @@ type Action = 'opening' | 'return' | 'adjustment' | 'reverse'
 
 export interface MovementsProps {
   canCreate: boolean
+  canPrint?: boolean
   canAdjust: boolean
   canReverse: boolean
   canCount: boolean
@@ -58,7 +60,7 @@ const TYPE_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {
   reversal: 'bad',
 }
 
-export function Movements({ canCreate, canAdjust, canReverse, canCount, preset }: MovementsProps) {
+export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, canCount, preset }: MovementsProps) {
   const { t } = useTranslation()
 
   const ledger = useAsync(useCallback(() => fetchMovements(50), []))
@@ -77,6 +79,8 @@ export function Movements({ canCreate, canAdjust, canReverse, canCount, preset }
 
   const [action, setAction] = useState<Action>(actions[0] ?? 'return')
   const [problem, setProblem] = useState<string | null>(null)
+  const [printProblem, setPrintProblem] = useState<string | null>(null)
+  const [printing, setPrinting] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -121,6 +125,35 @@ export function Movements({ canCreate, canAdjust, canReverse, canCount, preset }
   function reset() {
     setProblem(null)
     setDone(null)
+  }
+
+  /**
+   * Opens the permit in a tab and lets the browser's own print dialog take it
+   * from there. The tab is opened before the request because a popup blocker
+   * only allows the click itself to open one.
+   */
+  async function printPermit(row: MovementRow) {
+    setPrintProblem(null)
+    setPrinting(row.id)
+    const tab = window.open('', '_blank')
+    try {
+      const blob = await fetchPermitPdf(row.id)
+      const url = URL.createObjectURL(blob)
+      if (tab === null) {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `permit-${row.permitNo ?? row.id}.pdf`
+        link.click()
+      } else {
+        tab.location.href = url
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (failure) {
+      if (tab !== null) tab.close()
+      setPrintProblem(t('manual.printFailed'))
+    } finally {
+      setPrinting(null)
+    }
   }
 
   async function submitOpening() {
@@ -260,6 +293,12 @@ export function Movements({ canCreate, canAdjust, canReverse, canCount, preset }
         ))}
       </div>
 
+      {printProblem && (
+        <div className="notice notice-error" role="alert">
+          {printProblem}
+        </div>
+      )}
+
       <div className="split split-chambers">
         <section className="panel">
           <div className="panel-head">
@@ -288,7 +327,7 @@ export function Movements({ canCreate, canAdjust, canReverse, canCount, preset }
                     <th className="num">{t('manual.col.cartons')}</th>
                     <th>{t('manual.col.permit')}</th>
                     <th>{t('manual.col.reason')}</th>
-                    {canReverse && <th />}
+                    {(canReverse || canPrint) && <th />}
                   </tr>
                 </thead>
                 <tbody>
@@ -314,24 +353,37 @@ export function Movements({ canCreate, canAdjust, canReverse, canCount, preset }
                           {row.permitNo === null ? t('manual.noPermit') : t('chambers.permit', { no: row.permitNo })}
                         </td>
                         <td className="muted">{row.reason ?? '—'}</td>
-                        {canReverse && (
+                        {(canReverse || canPrint) && (
                           <td>
-                            {row.type === 'reversal' ? (
-                              <span className="inline-note">—</span>
-                            ) : (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
-                                onClick={() => {
-                                  setAction('reverse')
-                                  setReverseTarget(row)
-                                  setReverseReason('')
-                                  reset()
-                                }}
-                              >
-                                {t('manual.reverseAction')}
-                              </button>
-                            )}
+                            <div className="ledger-actions">
+                              {canPrint && row.permitNo !== null && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  disabled={printing === row.id}
+                                  onClick={() => void printPermit(row)}
+                                >
+                                  {t('manual.printPermit')}
+                                </button>
+                              )}
+                              {canReverse &&
+                                (row.type === 'reversal' ? (
+                                  <span className="inline-note">{t('manual.notReversible')}</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => {
+                                      setAction('reverse')
+                                      setReverseTarget(row)
+                                      setReverseReason('')
+                                      reset()
+                                    }}
+                                  >
+                                    {t('manual.reverseAction')}
+                                  </button>
+                                ))}
+                            </div>
                           </td>
                         )}
                       </tr>
