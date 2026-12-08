@@ -1,0 +1,492 @@
+/**
+ * The phone app's three screens (plan section 8): dispatch, outbox, approvals,
+ * plus the conflict screen that a rejected offline dispatch lands on.
+ *
+ * Cold-room rules that shaped this file (plan section 4.10, and the note that
+ * these are acceptance criteria and not styling suggestions):
+ *  - every control is at least 64x64 px, because a glove is not a fingertip;
+ *  - the permit number is the only thing typed: quantity is stepped with two big
+ *    buttons and the destination is picked from a short list;
+ *  - the tap budget is five taps from opening the app to a recorded dispatch
+ *    (batch, quantity up, quantity up, permit field, submit);
+ *  - contrast is 7:1 or better, because the chamber has glare and a fogged visor.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { createOutbox, openIdbStore, type OutboxItem } from './outbox'
+import { decide, fetchBatches, fetchPendingApprovals, sendSubmission, type BatchView, type PendingApproval } from './api'
+import { demoConflict, demoOutbox } from './demo'
+
+type Tab = 'dispatch' | 'outbox' | 'approvals'
+
+/**
+ * A date as DD-MM-YYYY, built from the ISO string rather than left to the bidi
+ * algorithm. In a right-to-left row an ISO date renders reversed, which happens
+ * to read correctly today but depends on the phone's rendering, not on the code.
+ * A storekeeper reading a batch row must see the same characters on every phone.
+ */
+function formatDate(iso: string): string {
+  const [year, month, day] = iso.slice(0, 10).split('-')
+  if (!year || !month || !day) return iso
+  return `${day}-${month}-${year}`
+}
+
+/** The plan's approval threshold; the server enforces the real one from settings. */
+const CARTON_THRESHOLD = 25
+
+/**
+ * Cartons per tap. 20 is a compromise: the plan's tap budget is five taps from
+ * the app opening to a recorded dispatch, and at 10 a 60-carton trip costs six.
+ * The real step should be set from the per-trip counts the storekeepers record
+ * in the first month.
+ */
+const STEP = 20
+
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const up = () => setOnline(true)
+    const down = () => setOnline(false)
+    window.addEventListener('online', up)
+    window.addEventListener('offline', down)
+    return () => {
+      window.removeEventListener('online', up)
+      window.removeEventListener('offline', down)
+    }
+  }, [])
+  return online
+}
+
+function useOutbox() {
+  const outboxRef = useRef<ReturnType<typeof createOutbox> | null>(null)
+  const [items, setItems] = useState<OutboxItem[]>([])
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void openIdbStore().then((store) => {
+      if (cancelled) return
+      outboxRef.current = createOutbox(store)
+      setReady(true)
+      void outboxRef.current.list().then(setItems)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const refresh = useCallback(async () => {
+    if (!outboxRef.current) return
+    setItems(await outboxRef.current.list())
+  }, [])
+
+  const enqueue = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (!outboxRef.current) return null
+      const item = await outboxRef.current.enqueue(payload)
+      await refresh()
+      return item
+    },
+    [refresh],
+  )
+
+  const flush = useCallback(async () => {
+    if (!outboxRef.current) return
+    await outboxRef.current.flush(sendSubmission)
+    await refresh()
+  }, [refresh])
+
+  const drop = useCallback(
+    async (clientUuid: string) => {
+      if (!outboxRef.current) return
+      await outboxRef.current.store.delete(clientUuid)
+      await refresh()
+    },
+    [refresh],
+  )
+
+  return { items, ready, enqueue, flush, drop, refresh }
+}
+
+function StatusBar({ online, queued }: { online: boolean; queued: number }) {
+  const { t } = useTranslation()
+  return (
+    <div className="statusbar" role="status">
+      <span className={online ? 'pill pill-ok' : 'pill pill-off'}>
+        {online ? t('status.online') : t('status.offline')}
+      </span>
+      {queued > 0 && <span className="pill pill-queued">{t('status.queued', { count: queued })}</span>}
+    </div>
+  )
+}
+
+function DispatchScreen({
+  online,
+  onQueued,
+  onFlush,
+}: {
+  online: boolean
+  onQueued: (payload: Record<string, unknown>) => Promise<unknown>
+  onFlush: () => Promise<void>
+}) {
+  const { t, i18n } = useTranslation()
+  const [batches, setBatches] = useState<BatchView[]>([])
+  const [batch, setBatch] = useState<BatchView | null>(null)
+  const [qty, setQty] = useState(0)
+  const [permit, setPermit] = useState('')
+  // Destination and receiver default to the usual ones so the fast path stays at
+  // five taps; both stay changeable for the trip that is not usual. The lists are
+  // placeholders until the real destinations are collected on the floor.
+  const [destination, setDestination] = useState('chamber-2')
+  const [receiver, setReceiver] = useState('ahmed')
+  const [saved, setSaved] = useState<'none' | 'queued' | 'sent'>('none')
+  const arabic = i18n.language === 'ar'
+
+  useEffect(() => {
+    void fetchBatches().then(setBatches)
+  }, [])
+
+  const needsApproval = qty > CARTON_THRESHOLD
+  const canSubmit = qty > 0 && permit.trim().length >= 3 && qty <= (batch?.availableQty ?? 0)
+
+  async function submit() {
+    if (!batch || !canSubmit) return
+    await onQueued({
+      batchId: batch.batchId,
+      qty,
+      permitNo: permit.trim(),
+      destination,
+      receiver,
+      // The snapshot is what lets the server detect a stale dispatch instead of
+      // silently posting a movement against a balance that moved (section 4.6).
+      snapshotQty: batch.availableQty,
+    })
+    setSaved(online ? 'sent' : 'queued')
+    setQty(0)
+    setPermit('')
+    if (online) await onFlush()
+  }
+
+  // The storekeeper picks the batch. Nothing is pre-selected and the rows are not
+  // ranked by age: each one shows its own dates and its own balance, and a
+  // dispatch takes from that batch only.
+  if (!batch) {
+    return (
+      <div className="screen">
+        <h1>{t('dispatch.title')}</h1>
+        <p className="muted">{t('dispatch.chooseBatch')}</p>
+        <ul className="list">
+          {batches.map((option) => (
+            <li key={option.batchId}>
+              <button type="button" className="tap tap-secondary batch-row" onClick={() => setBatch(option)}>
+                <span className="batch-name">{arabic ? option.itemName : option.itemNameEn}</span>
+                <span className="batch-meta">
+                  {t('dispatch.produced')} {formatDate(option.productionDate)} · {t('dispatch.expires')} {formatDate(option.expiryDate)}
+                </span>
+                <span className="batch-qty">
+                  {option.availableQty} {t('dispatch.cartons')}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+
+  return (
+    <div className="screen">
+      <h1>{t('dispatch.title')}</h1>
+
+      <div className="card">
+        <div className="row-between">
+          <div>
+            <div className="label">{t('dispatch.item')}</div>
+            <div className="value-lg">{arabic ? batch.itemName : batch.itemNameEn}</div>
+          </div>
+          <button type="button" className="tap tap-secondary" onClick={() => setBatch(null)}>
+            {t('dispatch.changeBatch')}
+          </button>
+        </div>
+        <div className="row-between muted">
+          <span>
+            {t('dispatch.chamber')}: {arabic ? batch.chamberName : batch.chamberNameEn}
+          </span>
+          <span>
+            {t('dispatch.produced')} {formatDate(batch.productionDate)}
+          </span>
+        </div>
+        <div className="row-between muted">
+          <span>
+            {t('dispatch.expires')} {formatDate(batch.expiryDate)}
+          </span>
+        </div>
+        <div className="row-between">
+          <span className="label">{t('dispatch.available')}</span>
+          <span className="value-lg">{batch.availableQty}</span>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="label">{t('dispatch.cartons')}</div>
+        <div className="stepper">
+          <button
+            type="button"
+            className="tap tap-stepper"
+            aria-label={t('dispatch.less')}
+            onClick={() => setQty((q) => Math.max(0, q - STEP))}
+          >
+            −
+          </button>
+          <output className="qty" aria-live="polite">
+            {qty}
+          </output>
+          <button
+            type="button"
+            className="tap tap-stepper"
+            aria-label={t('dispatch.more')}
+            onClick={() => setQty((q) => Math.min(batch.availableQty, q + STEP))}
+          >
+            +
+          </button>
+        </div>
+        <div className={needsApproval ? 'pill pill-queued' : 'pill pill-ok'}>
+          {needsApproval ? t('dispatch.approval') : t('dispatch.auto')}
+        </div>
+      </div>
+
+      <label className="card">
+        <span className="label">{t('dispatch.destination')}</span>
+        <select className="tap tap-input" value={destination} onChange={(event) => setDestination(event.target.value)}>
+          <option value="chamber-2">{arabic ? 'غرفة 2' : 'Chamber 2'}</option>
+          <option value="chamber-4">{arabic ? 'غرفة 4' : 'Chamber 4'}</option>
+          <option value="dock">{arabic ? 'منصة التحميل' : 'Loading dock'}</option>
+        </select>
+      </label>
+
+      <label className="card">
+        <span className="label">{t('dispatch.receiver')}</span>
+        <select className="tap tap-input" value={receiver} onChange={(event) => setReceiver(event.target.value)}>
+          <option value="ahmed">{arabic ? 'أحمد' : 'Ahmed'}</option>
+          <option value="mahmoud">{arabic ? 'محمود' : 'Mahmoud'}</option>
+        </select>
+      </label>
+
+      <label className="card">
+        <span className="label">{t('dispatch.permit')}</span>
+        <input
+          className="tap tap-input"
+          inputMode="text"
+          autoComplete="off"
+          placeholder={t('dispatch.permitHint')}
+          value={permit}
+          onChange={(event) => setPermit(event.target.value)}
+        />
+      </label>
+
+      {/* The form is taller than a phone screen, so the primary action lives in a
+          bar pinned above the tab bar: always in reach of a gloved thumb, and the
+          cards scroll underneath it. */}
+      <div className="actionbar">
+        {saved !== 'none' && (
+          <p className={saved === 'sent' ? 'pill pill-ok' : 'pill pill-queued'}>
+            {saved === 'sent' ? t('dispatch.saved') : t('dispatch.queuedOffline')}
+          </p>
+        )}
+        <button type="button" className="tap tap-primary submit-sticky" disabled={!canSubmit} onClick={() => void submit()}>
+          {t('dispatch.submit')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function ConflictScreen({ item, onReduce, onCancel }: { item: OutboxItem; onReduce: (qty: number) => void; onCancel: () => void }) {
+  const { t } = useTranslation()
+  const detail = item.conflictDetail ?? {}
+  const requested = Number(detail.requestedQty ?? item.payload.qty ?? 0)
+  const current = Number(detail.currentQty ?? 0)
+  const reasonKey = String(detail.reason ?? 'BATCH_CHANGED')
+
+  return (
+    <div className="screen">
+      <h1 className="danger">{t('conflict.title')}</h1>
+      <p className="muted">{t('conflict.body')}</p>
+
+      <div className="card">
+        <div className="row-between">
+          <span className="label">{t('conflict.requested')}</span>
+          <span className="value-lg">{requested}</span>
+        </div>
+        <div className="row-between">
+          <span className="label">{t('conflict.current')}</span>
+          <span className="value-lg">{current}</span>
+        </div>
+        <div className="row-between">
+          <span className="label">{t('conflict.reason')}</span>
+          <span>{t(`conflict.reasons.${reasonKey}`)}</span>
+        </div>
+      </div>
+
+      <button type="button" className="tap tap-primary" onClick={() => onReduce(current)}>
+        {t('conflict.reduce')}
+      </button>
+      <button type="button" className="tap tap-secondary" onClick={() => onReduce(requested)}>
+        {t('conflict.refresh')}
+      </button>
+      <button type="button" className="tap tap-danger" onClick={onCancel}>
+        {t('conflict.cancel')}
+      </button>
+    </div>
+  )
+}
+
+function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[]; online: boolean; onFlush: () => Promise<void>; onDrop: (id: string) => Promise<void> }) {
+  const { t, i18n } = useTranslation()
+  return (
+    <div className="screen">
+      <h1>{t('nav.outbox')}</h1>
+      <button type="button" className="tap tap-primary" disabled={!online || items.length === 0} onClick={() => void onFlush()}>
+        {t('outbox.sendAll')} ({items.length})
+      </button>
+      <ul className="list">
+        {items.map((item) => (
+          <li key={item.clientUuid} className="card">
+            <div className="row-between">
+              <span className="value-lg">
+                {String(item.payload.permitNo)} · {String(item.payload.qty)}
+              </span>
+              <span className={`pill pill-${item.status === 'queued' ? 'queued' : item.status === 'conflict' ? 'off' : 'ok'}`}>
+                {t(`outbox.status.${item.status}`)}
+              </span>
+            </div>
+            {/* Fixed locale, so the timestamp reads the same way on every phone
+                instead of following whatever locale that phone happens to use. */}
+            <div className="muted">
+              {new Date(item.createdAt).toLocaleString(i18n.language === 'ar' ? 'ar-EG' : 'en-GB', {
+                day: '2-digit',
+                month: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </div>
+            <button type="button" className="tap tap-secondary" onClick={() => void onDrop(item.clientUuid)}>
+              {t('conflict.cancel')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ApprovalsScreen() {
+  const { t } = useTranslation()
+  const [rows, setRows] = useState<PendingApproval[]>([])
+  useEffect(() => {
+    void fetchPendingApprovals().then(setRows)
+  }, [])
+  async function act(id: string, action: 'approve' | 'reject') {
+    await decide(id, action)
+    setRows((current) => current.filter((row) => row.id !== id))
+  }
+  return (
+    <div className="screen">
+      <h1>{t('approvals.title')}</h1>
+      {rows.length === 0 && <p className="muted">{t('approvals.empty')}</p>}
+      <ul className="list">
+        {rows.map((row) => (
+          <li key={row.id} className="card">
+            <div className="row-between">
+              <span className="value-lg">{row.batchCode}</span>
+              <span className="value-lg">{row.qty}</span>
+            </div>
+            <div className="muted">
+              {row.permitNo} · {row.requestedBy}
+            </div>
+            <div className="row-actions">
+              <button type="button" className="tap tap-primary" onClick={() => void act(row.id, 'approve')}>
+                {t('approvals.approve')}
+              </button>
+              <button type="button" className="tap tap-danger" onClick={() => void act(row.id, 'reject')}>
+                {t('approvals.reject')}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export default function App() {
+  const { t } = useTranslation()
+  const online = useOnline()
+  const outbox = useOutbox()
+  // ?tab= lets a screenshot (or a bookmark the office keeps) open on one screen.
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab')
+    return asked === 'outbox' || asked === 'approvals' ? asked : 'dispatch'
+  })
+
+  // The conflict screen replaces the tabs until the storekeeper has decided, so a
+  // stale dispatch can never be forgotten behind another screen. ?screen=conflict
+  // renders it from the fixture for screenshots only.
+  const query = new URLSearchParams(window.location.search)
+  const conflict = useMemo(
+    () => outbox.items.find((item) => item.status === 'conflict') ?? (query.has('screen') ? demoConflict : null),
+    [outbox.items],
+  )
+  const queued = useMemo(() => outbox.items.filter((item) => item.status !== 'done').length, [outbox.items])
+
+  // Send anything left from a previous session as soon as the app opens with a
+  // network, so a dispatch recorded in the chamber does not wait for a tap.
+  useEffect(() => {
+    if (online && outbox.ready && queued > 0) void outbox.flush()
+  }, [online, outbox.ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function reduceTo(qty: number) {
+    if (!conflict) return
+    await outbox.drop(conflict.clientUuid)
+    await outbox.enqueue({ ...conflict.payload, qty })
+    await outbox.flush()
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div>
+          <div className="app-name">{t('app.name')}</div>
+          <div className="app-sub">{t('app.subtitle')}</div>
+        </div>
+        <StatusBar online={online} queued={queued} />
+      </header>
+
+      <main>
+        {conflict ? (
+          <ConflictScreen item={conflict} onReduce={(qty) => void reduceTo(qty)} onCancel={() => void outbox.drop(conflict.clientUuid)} />
+        ) : tab === 'dispatch' ? (
+          <DispatchScreen online={online} onQueued={outbox.enqueue} onFlush={outbox.flush} />
+        ) : tab === 'outbox' ? (
+          <OutboxScreen
+            items={outbox.items.length > 0 || !query.has('demo') ? outbox.items : demoOutbox}
+            online={online}
+            onFlush={outbox.flush}
+            onDrop={outbox.drop}
+          />
+        ) : (
+          <ApprovalsScreen />
+        )}
+      </main>
+
+      <nav className="tabbar">
+        {(['dispatch', 'outbox', 'approvals'] as Tab[]).map((name) => (
+          <button key={name} type="button" className={tab === name ? 'tab tab-active' : 'tab'} onClick={() => setTab(name)}>
+            {t(`nav.${name}`)}
+            {name === 'outbox' && queued > 0 && <span className="tab-count">{queued}</span>}
+          </button>
+        ))}
+      </nav>
+    </div>
+  )
+}
