@@ -1168,7 +1168,20 @@ export const postOpeningInventory = (body: {
  */
 export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
   isMock()
-    ? Promise.resolve(MOCK_BATCHES.filter(() => true))
+    ? Promise.resolve(
+        MOCK_BATCH_RECORDS.filter(
+          (record) => record.itemId === itemId && record.warehouseId === warehouseId && record.qtyOnHand > 0,
+        ).map((record) => ({
+          batchId: record.id,
+          itemName: record.itemNameAr,
+          itemNameEn: record.itemNameEn ?? record.itemNameAr,
+          chamberName: record.warehouseCode,
+          chamberNameEn: record.warehouseCode,
+          productionDate: record.productionDate,
+          expiryDate: record.expiryDate,
+          availableQty: record.qtyOnHand,
+        })),
+      )
     : call<{ data?: Array<Record<string, unknown>> }>(
         `/batches?hasStock=true&itemId=${itemId}&warehouseId=${warehouseId}`,
       ).then((body) =>
@@ -2004,4 +2017,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+      }
