@@ -1,0 +1,609 @@
+/**
+ * Users and permissions, wired to the endpoints that already exist:
+ * GET /users, POST /users, PATCH /users/:id, POST /users/:id/reset-password,
+ * POST /users/:id/deactivate, POST /users/:id/reactivate, GET /users/:id/activity.
+ *
+ * Two rules shaped this screen.
+ *
+ * Permissions are a fixed matrix in src/lib/capabilities.ts, not per-user
+ * switches, so the screen shows the matrix as a statement of fact and offers no
+ * checkboxes for it. What can be changed about a person is their role, their
+ * chambers (a storekeeper's only) and whether the account is active.
+ *
+ * The list has no last-activity column in the API, so the screen asks each row's
+ * activity endpoint once. With a handful of accounts that is a handful of small
+ * requests; if the account list grows, this becomes one server-side join and the
+ * screen does not change shape.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  createUser,
+  deactivateUser,
+  fetchChambers,
+  fetchUserActivity,
+  fetchUsers,
+  reactivateUser,
+  resetUserPassword,
+  updateUser,
+  type Chamber,
+  type Role,
+  type UserActivity,
+  type UserRow,
+} from './api'
+import {
+  CopyButton,
+  ErrorState,
+  ForbiddenNotice,
+  PageHeader,
+  Pill,
+  Skeleton,
+  formatDateTime,
+  useAsync,
+} from './ui'
+
+type Mode = 'matrix' | 'detail' | 'create' | 'edit'
+type Row = { row: UserRow; activity: UserActivity | null }
+
+const ROLES: Role[] = ['admin', 'storekeeper', 'viewer']
+
+export function Users() {
+  const { t } = useTranslation()
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [role, setRole] = useState<'' | Role>('')
+
+  // One search per pause in typing, not one per keystroke.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(searchInput.trim()), 300)
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
+  const load = useCallback(async (): Promise<Row[]> => {
+    const page = await fetchUsers({ role: role === '' ? undefined : role, search: search || undefined })
+    return Promise.all(
+      page.data.map(async (row) => {
+        try {
+          return { row, activity: await fetchUserActivity(row.id) }
+        } catch {
+          return { row, activity: null }
+        }
+      }),
+    )
+  }, [role, search])
+
+  const loadChambers = useCallback(() => fetchChambers(), [])
+  const users = useAsync(load)
+  const chambers = useAsync(loadChambers)
+
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [mode, setMode] = useState<Mode>('matrix')
+  const [temporary, setTemporary] = useState<{ username: string; password: string } | null>(null)
+  const [confirmOff, setConfirmOff] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const rows = users.data ?? []
+  const selected = useMemo(() => rows.find((entry) => entry.row.id === selectedId) ?? null, [rows, selectedId])
+
+  function pick(id: string) {
+    setSelectedId(id)
+    setMode('detail')
+    setTemporary(null)
+    setProblem(null)
+  }
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await work()
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (users.forbidden) return <ForbiddenNotice />
+
+  return (
+    <div className="page">
+      <PageHeader
+        title={t('users.title')}
+        sub={rows.length === 0 ? t('users.subZero') : t('users.sub', { count: rows.length })}
+      >
+        <input
+          className="tap-input"
+          style={{ fontSize: 14, width: 220, minHeight: 34 }}
+          placeholder={t('users.search')}
+          aria-label={t('users.search')}
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+        />
+        <select
+          className="tap-input"
+          style={{ fontSize: 14, minHeight: 34, width: 'auto' }}
+          value={role}
+          onChange={(event) => setRole(event.target.value as '' | Role)}
+          aria-label={t('users.col.role')}
+        >
+          <option value="">{t('users.filterAll')}</option>
+          {ROLES.map((name) => (
+            <option key={name} value={name}>
+              {t(`shell.role.${name}`)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setMode('create')
+            setSelectedId(null)
+            setTemporary(null)
+            setProblem(null)
+          }}
+        >
+          {t('users.add')}
+        </button>
+      </PageHeader>
+
+      {problem && <ErrorState title={t('users.error')} body={problem} />}
+
+      <div className="split split-wide">
+        <section className="panel">
+          {users.loading && (
+            <div className="panel-body">
+              <Skeleton rows={3} />
+            </div>
+          )}
+          {users.error && (
+            <div className="panel-body">
+              <ErrorState title={t('users.error')} body={users.error} onRetry={users.reload} />
+            </div>
+          )}
+          {!users.loading && rows.length === 0 && (
+            <div className="panel-body">
+              <div className="empty">
+                <div className="empty-title">{t('users.empty')}</div>
+                <p className="muted">{t('users.emptyHint')}</p>
+              </div>
+            </div>
+          )}
+          {rows.length > 0 && (
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{t('users.col.user')}</th>
+                  <th>{t('users.col.role')}</th>
+                  <th>{t('users.col.chambers')}</th>
+                  <th>{t('users.col.status')}</th>
+                  <th>{t('users.col.activity')}</th>
+                  <th>{t('users.col.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ row, activity }) => (
+                  <tr
+                    key={row.id}
+                    aria-selected={row.id === selectedId}
+                    onClick={() => pick(row.id)}
+                    style={row.isActive ? undefined : { opacity: 0.62 }}
+                  >
+                    <td>
+                      <div style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{row.fullName}</div>
+                      <div className="inline-note" dir="ltr">
+                        {row.username}
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`pill-role role-${row.role}`}>{t(`shell.role.${row.role}`)}</span>
+                    </td>
+                    <td>
+                      {row.warehouses.length === 0 ? (
+                        <span className="chip chip-all">{t('users.allChambers')}</span>
+                      ) : (
+                        <span className="chips-inline">
+                          {row.warehouses.map((chamber) => (
+                            <span key={chamber.id} className="chip" dir="ltr">
+                              {chamber.code}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <Pill tone={row.isActive ? 'ok' : 'bad'}>
+                        {row.isActive ? t('users.active') : t('users.inactive')}
+                      </Pill>
+                    </td>
+                    <td>
+                      {activity?.lastLoginAt ? (
+                        <span className="num" dir="ltr" style={{ display: 'inline-block', fontSize: 12 }}>
+                          {formatDateTime(activity.lastLoginAt)}
+                        </span>
+                      ) : (
+                        <span className="inline-note">{t('users.never')}</span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="row-actions" style={{ marginTop: 0 }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            pick(row.id)
+                          }}
+                        >
+                          {t('users.edit')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            pick(row.id)
+                            void run(async () => {
+                              const result = await resetUserPassword(row.id)
+                              setTemporary({ username: row.username, password: result.temporaryPassword })
+                            })
+                          }}
+                        >
+                          {t('users.reset')}
+                        </button>
+                        {row.isActive ? (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              pick(row.id)
+                              setConfirmOff(true)
+                            }}
+                          >
+                            {t('users.deactivate')}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              pick(row.id)
+                              void run(async () => {
+                                await reactivateUser(row.id)
+                                users.reload()
+                              })
+                            }}
+                          >
+                            {t('users.reactivate')}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+
+        <aside className="panel">
+          {mode === 'matrix' && <RoleMatrix />}
+
+          {mode === 'detail' && selected && (
+            <>
+              <div className="panel-head">
+                <span className="panel-title">{selected.row.fullName}</span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ marginInlineStart: 'auto' }}
+                  onClick={() => setMode('edit')}
+                >
+                  {t('users.edit')}
+                </button>
+              </div>
+              <div className="panel-body sheet-body" key={selected.row.id}>
+                <dl className="kv">
+                  <dt>{t('users.col.role')}</dt>
+                  <dd>{t(`shell.role.${selected.row.role}`)}</dd>
+                  <dt>{t('users.col.chambers')}</dt>
+                  <dd>
+                    {selected.row.warehouses.length === 0
+                      ? t('users.allChambers')
+                      : selected.row.warehouses.map((chamber) => chamber.code).join(' · ')}
+                  </dd>
+                  <dt>{t('users.activity.lastLogin')}</dt>
+                  <dd dir="ltr">{selected.activity?.lastLoginAt ? formatDateTime(selected.activity.lastLoginAt) : t('users.never')}</dd>
+                  <dt>{t('users.activity.movements')}</dt>
+                  <dd>{selected.activity?.movements ?? '—'}</dd>
+                  <dt>{t('users.activity.approvals')}</dt>
+                  <dd>{selected.activity?.approvals ?? '—'}</dd>
+                </dl>
+                <p className="inline-note">{t('users.matrix.note')}</p>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() =>
+                      void run(async () => {
+                        const result = await resetUserPassword(selected.row.id)
+                        setTemporary({ username: selected.row.username, password: result.temporaryPassword })
+                      })
+                    }
+                  >
+                    {t('users.reset')}
+                  </button>
+                  {selected.row.isActive ? (
+                    <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmOff(true)}>
+                      {t('users.deactivate')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() =>
+                        void run(async () => {
+                          await reactivateUser(selected.row.id)
+                          users.reload()
+                        })
+                      }
+                    >
+                      {t('users.reactivate')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {(mode === 'create' || (mode === 'edit' && selected)) && (
+            <UserForm
+              key={mode === 'edit' ? selected?.row.id : 'new'}
+              user={mode === 'edit' ? selected?.row ?? null : null}
+              chambers={chambers.data ?? []}
+              busy={busy}
+              onCancel={() => setMode(selected ? 'detail' : 'matrix')}
+              onSubmit={(input) =>
+                void run(async () => {
+                  if (mode === 'edit' && selected) {
+                    await updateUser(selected.row.id, {
+                      fullName: input.fullName,
+                      role: input.role,
+                      warehouseIds: input.warehouseIds,
+                    })
+                    setMode('detail')
+                  } else {
+                    const result = await createUser(input)
+                    if (result.temporaryPassword) {
+                      setTemporary({ username: result.user.username, password: result.temporaryPassword })
+                    }
+                    setSelectedId(result.user.id)
+                    setMode('detail')
+                  }
+                  users.reload()
+                })
+              }
+            />
+          )}
+
+          {temporary && (
+            <div className="panel-body" style={{ borderBlockStart: '1px solid var(--line)' }}>
+              <div className="notice" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                <strong>{t('users.temp.title')}</strong>
+                <span>{t('users.temp.body')}</span>
+                <code
+                  dir="ltr"
+                  style={{
+                    fontSize: 16,
+                    fontFamily: 'ui-monospace, monospace',
+                    background: 'var(--surface)',
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    border: '1px solid var(--line)',
+                  }}
+                >
+                  {temporary.password}
+                </code>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <CopyButton value={temporary.password} />
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTemporary(null)}>
+                    {t('users.temp.dismiss')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {confirmOff && selected && (
+        <div className="dialog" role="dialog" aria-modal="true">
+          <div className="panel" style={{ maxWidth: 420, margin: '0 auto', width: '100%' }}>
+            <div className="panel-head">
+              <span className="panel-title">{t('users.off.title')}</span>
+            </div>
+            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="muted" style={{ margin: 0 }}>
+                {t('users.off.body')}
+              </p>
+              <label className="field">
+                <span>{t('users.off.reason')}</span>
+                <input value={reason} onChange={(event) => setReason(event.target.value)} />
+              </label>
+              <div className="dialog-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setConfirmOff(false)
+                    setReason('')
+                  }}
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={busy || reason.trim().length < 3}
+                  onClick={() =>
+                    void run(async () => {
+                      await deactivateUser(selected.row.id, reason.trim())
+                      setConfirmOff(false)
+                      setReason('')
+                      users.reload()
+                    })
+                  }
+                >
+                  {t('users.off.confirm')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RoleMatrix() {
+  const { t } = useTranslation()
+  return (
+    <>
+      <div className="panel-head">
+        <span className="panel-title">{t('users.matrix.title')}</span>
+      </div>
+      <div className="panel-body">
+        <p className="inline-note" style={{ marginBlockEnd: 12 }}>
+          {t('users.matrix.intro')}
+        </p>
+        <div className="matrix">
+          {ROLES.map((name) => (
+            <div key={name} className="matrix-role">
+              <h3>
+                {t(`shell.role.${name}`)}
+                <span className={`pill-role role-${name}`}>
+                  <span className="code" dir="ltr">
+                    {name}
+                  </span>
+                </span>
+              </h3>
+              <p>{t(`users.matrix.${name}`)}</p>
+            </div>
+          ))}
+        </div>
+        <div className="notice" style={{ marginBlockStart: 12 }}>
+          {t('users.matrix.note')}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function UserForm({
+  user,
+  chambers,
+  busy,
+  onSubmit,
+  onCancel,
+}: {
+  user: UserRow | null
+  chambers: Chamber[]
+  busy: boolean
+  onSubmit: (input: { fullName: string; username: string; role: Role; warehouseIds: string[] }) => void
+  onCancel: () => void
+}) {
+  const { t } = useTranslation()
+  const [fullName, setFullName] = useState(user?.fullName ?? '')
+  const [username, setUsername] = useState(user?.username ?? '')
+  const [role, setRole] = useState<Role>(user?.role ?? 'storekeeper')
+  const [warehouseIds, setWarehouseIds] = useState<string[]>(user?.warehouses.map((chamber) => chamber.id) ?? [])
+
+  const valid = fullName.trim().length > 0 && (user !== null || username.trim().length >= 3)
+
+  return (
+    <>
+      <div className="panel-head">
+        <span className="panel-title">{user ? t('users.form.editTitle') : t('users.form.addTitle')}</span>
+      </div>
+      <form
+        className="panel-body"
+        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!valid) return
+          onSubmit({ fullName: fullName.trim(), username: username.trim().toLowerCase(), role, warehouseIds })
+        }}
+      >
+        <label className="field">
+          <span>{t('users.form.fullName')}</span>
+          <input value={fullName} onChange={(event) => setFullName(event.target.value)} required />
+        </label>
+        <label className="field">
+          <span>{t('users.form.username')}</span>
+          <input
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            dir="ltr"
+            disabled={user !== null}
+            required
+          />
+          <span className="inline-note">{t('users.form.usernameHint')}</span>
+        </label>
+        <label className="field">
+          <span>{t('users.form.role')}</span>
+          <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
+            {ROLES.map((name) => (
+              <option key={name} value={name}>
+                {t(`shell.role.${name}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {role === 'storekeeper' && (
+          <div className="field">
+            <span>{t('users.form.chambers')}</span>
+            <div className="chips-inline" style={{ gap: 8, flexWrap: 'wrap' }}>
+              {chambers.map((chamber) => {
+                const checked = warehouseIds.includes(chamber.id)
+                return (
+                  <label
+                    key={chamber.id}
+                    className="chip"
+                    style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '4px 8px' }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setWarehouseIds((current) =>
+                          checked ? current.filter((id) => id !== chamber.id) : [...current, chamber.id],
+                        )
+                      }
+                    />
+                    <span dir="ltr">{chamber.code}</span>
+                  </label>
+                )
+              })}
+            </div>
+            <span className="inline-note">{t('users.form.chambersHint')}</span>
+          </div>
+        )}
+
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>
+            {t('common.cancel')}
+          </button>
+          <button type="submit" className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'} disabled={busy || !valid}>
+            {user ? t('users.form.save') : t('users.form.create')}
+          </button>
+        </div>
+      </form>
+    </>
+  )
+}
