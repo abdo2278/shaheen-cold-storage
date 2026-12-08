@@ -24,6 +24,7 @@ import type { RouteRecord } from './types/fastify.js'
 
 import { auditRoutes } from './modules/audit/routes.js'
 import { batchRoutes } from './modules/batches/routes.js'
+import { documentRoutes } from './modules/documents/routes.js'
 import { inventoryRoutes } from './modules/inventory/routes.js'
 import { reportRoutes } from './modules/reports/routes.js'
 import { movementRoutes } from './modules/movements/routes.js'
@@ -103,6 +104,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       await api.register(warehouseRoutes)
       await api.register(batchRoutes)
       await api.register(reportRoutes)
+      await api.register(documentRoutes)
       await api.register(movementRoutes)
       await api.register(inventoryRoutes)
       await api.register(submissionRoutes)
