@@ -143,21 +143,32 @@ async function main(): Promise<void> {
     production_date: string
     original: string
     current: string
+    kind: string
   }>(
-    `SELECT parsed->>'warehouseName' AS warehouse,
-            parsed->>'itemName' AS item,
-            parsed->>'productionDate' AS production_date,
-            parsed->>'originalCartons' AS original,
-            parsed->>'currentCartons' AS current
-       FROM stg_batch
-      WHERE run_id = $1 AND status = 'valid' AND (parsed->>'currentCartons')::numeric < 0
-      ORDER BY (parsed->>'currentCartons')::numeric ASC`,
-    [args.run],
-  )
-
-  const resolutions = await query<{ resolution: string; n: string; at: string | null }>(
-    `SELECT resolution, count(*)::text AS n, max(decided_at)::text AS at
-       FROM batch_resolutions WHERE run_id = $1 GROUP BY 1 ORDER BY 1`,
+    `WITH r AS (
+       SELECT br.batch_id, w.name_ar AS warehouse, i.name_ar AS item,
+              b.production_date::text AS production_date,
+              br.excel_qty::text AS original, br.ledger_qty::text AS current,
+              EXISTS (SELECT 1 FROM audit_log a
+                       WHERE a.action = 'import.negative_batch_absent_from_sheet'
+                         AND a.entity_id::text = br.batch_id::text) AS absent,
+              (SELECT (st.parsed->>'currentCartons')::numeric FROM stg_batch st
+                WHERE st.run_id = br.run_id AND st.status = 'valid'
+                  AND st.parsed->>'warehouseName' = w.name_ar
+                  AND st.parsed->>'itemName' = i.name_ar
+                  AND st.parsed->>'productionDate' = b.production_date::text
+                LIMIT 1) AS file_qty
+         FROM batch_resolutions br
+         JOIN batches b ON b.id = br.batch_id
+         JOIN warehouses w ON w.id = b.warehouse_id
+         JOIN items i ON i.id = b.item_id
+        WHERE br.run_id = $1 AND br.resolution = 'adjusted')
+     SELECT warehouse, item, production_date, original, current,
+            CASE WHEN absent AND file_qty IS NULL THEN 'movement_only_zero'
+                 WHEN absent THEN 'movement_only_negative'
+                 ELSE 'sheet_negative' END AS kind
+       FROM r
+      ORDER BY CASE WHEN absent AND file_qty IS NULL THEN 3 WHEN absent THEN 2 ELSE 1 END, current::numeric ASC`,
     [args.run],
   )
 
@@ -182,12 +193,23 @@ async function main(): Promise<void> {
     )
     .join('')
 
+  const KIND_AR: Record<string, string> = {
+    sheet_negative: 'في شيت العنبر',
+    movement_only_negative: 'سجل الحركات فقط، بلا صف في شيت العنابر',
+    movement_only_zero: 'سجل الحركات فقط، بلا صف في شيت العنابر',
+  }
   const negativeRows = negatives
     .map(
       (n) =>
-        `<tr><td>${escapeHtml(n.warehouse)}</td><td>${escapeHtml(n.item)}</td><td class="num">${escapeHtml(n.production_date)}</td><td class="num">${ltrNumber(Number(n.original))}</td><td class="num">${ltrNumber(Number(n.current))}</td><td></td></tr>`,
+        `<tr><td>${escapeHtml(n.warehouse)}</td><td>${escapeHtml(n.item)}</td><td class="num">${escapeHtml(n.production_date)}</td><td class="num">${ltrNumber(Number(n.original))}</td><td class="num">${ltrNumber(Number(n.current))}</td><td>${escapeHtml(KIND_AR[n.kind] ?? n.kind)}</td><td></td></tr>`,
     )
     .join('')
+
+  const resolutions = await query<{ resolution: string; n: string; at: string | null }>(
+    `SELECT resolution, count(*)::text AS n, max(decided_at)::text AS at
+       FROM batch_resolutions WHERE run_id = $1 GROUP BY 1 ORDER BY 1`,
+    [args.run],
+  )
 
   const adjusted = resolutions.find((r) => r.resolution === 'adjusted')
   const resolutionNote = adjusted
@@ -201,8 +223,14 @@ async function main(): Promise<void> {
     )
     .join('')
 
+  const skUsers = await query<{ username: string; full_name: string }>(
+    `SELECT username, full_name FROM users WHERE role = 'storekeeper' ORDER BY username`,
+  )
   const storekeeperRows = summary.storekeepers
-    .map((person) => `<tr><td>${escapeHtml(person.name)}</td><td class="num">${person.rows}</td><td></td></tr>`)
+    .map((person) => {
+      const match = skUsers.find((u) => u.full_name.trim() === person.name.trim())
+      return `<tr><td>${escapeHtml(person.name)}</td><td class="num">${person.rows}</td><td>${match ? escapeHtml(match.username) : '—'}</td></tr>`
+    })
     .join('')
 
   const html = `<!doctype html>
@@ -267,7 +295,7 @@ async function main(): Promise<void> {
     بسبب مكتوب ومن يعتمدها، وإما جرد فعلي افتتاحي لكل دفعة. القرار يُكتب في العمود الأخير ويُعتمد بالتوقيع.
   </p>
   <table>
-    <thead><tr><th>العنبر</th><th>الصنف</th><th>تاريخ الإنتاج</th><th>الكراتين الأصلية</th><th>الرصيد حسب الملف</th><th>القرار</th></tr></thead>
+    <thead><tr><th>العنبر</th><th>الصنف</th><th>تاريخ الإنتاج</th><th>الكراتين الأصلية</th><th>الرصيد حسب الملف</th><th>النوع</th><th>القرار</th></tr></thead>
     <tbody>${negativeRows}</tbody>
   </table>
   ${resolutionNote}
