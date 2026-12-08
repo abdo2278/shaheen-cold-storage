@@ -33,6 +33,13 @@ function formatDate(iso: string): string {
   return `${day}-${month}-${year}`
 }
 
+/** Whole hours since a timestamp, for the storekeeper's "waiting N hours" line. */
+function hoursSince(iso: string): number {
+  const then = Date.parse(iso)
+  if (Number.isNaN(then)) return 0
+  return Math.max(0, Math.round((Date.now() - then) / 3_600_000))
+}
+
 /** The plan's approval threshold; the server enforces the real one from settings. */
 const CARTON_THRESHOLD = 25
 
@@ -395,6 +402,14 @@ function ApprovalsScreen() {
   return (
     <div className="screen">
       <h1>{t('approvals.title')}</h1>
+      {rows.length > 0 && (
+        <p className="muted">
+          {t('approvals.summary', {
+            count: rows.length,
+            hours: Math.max(...rows.map((row) => hoursSince(row.createdAt))),
+          })}
+        </p>
+      )}
       {rows.length === 0 && <p className="muted">{t('approvals.empty')}</p>}
       <ul className="list">
         {rows.map((row) => (
@@ -404,7 +419,7 @@ function ApprovalsScreen() {
               <span className="value-lg">{row.qty}</span>
             </div>
             <div className="muted">
-              {row.permitNo} · {row.requestedBy}
+              {row.permitNo} · {row.requestedBy} · {t('approvals.waiting', { hours: hoursSince(row.createdAt) })}
             </div>
             <div className="row-actions">
               <button type="button" className="tap tap-primary" onClick={() => void act(row.id, 'approve')}>
