@@ -181,12 +181,14 @@ export default i18next
  */
 const arPhase4 = {
   nav: { queue: 'قائمة الموافقات', reports: 'التقارير', audit: 'سجل التدقيق', viewer: 'العرض' },
+  // The band says what the stock is, not what colour it was painted: the owner
+  // read "برتقالي" on screen and asked what a colour had to do with his stock.
   bandValue: {
-    green: 'أخضر',
+    green: 'طازج',
     ok: 'طازج',
-    yellow: 'أصفر',
-    orange: 'برتقالي',
-    red: 'أحمر',
+    yellow: 'قريب الانتهاء',
+    orange: 'قريب الانتهاء',
+    red: 'قريب الانتهاء',
     expired: 'منتهي',
   },
   admin: {
@@ -247,7 +249,7 @@ const arPhase4 = {
       produced: 'الإنتاج',
       expires: 'الانتهاء',
       daysLeft: 'الأيام المتبقية',
-      band: 'النطاق',
+      band: 'الصلاحية',
     },
     audit: { title: 'سجل التدقيق', from: 'من', to: 'إلى', refresh: 'تحديث', count: '{{count}} سطر', when: 'الوقت', who: 'من', action: 'الإجراء', entity: 'السجل' },
     approvals: { summary: '{{count}} في الانتظار، أقدمها {{hours}} ساعة', waiting: 'منتظر {{hours}} ساعة' },
@@ -262,7 +264,7 @@ const arPhase4 = {
     stock: 'المخزون',
     chamber: 'عنبر',
     item: 'الصنف',
-    band: 'النطاق',
+    band: 'الصلاحية',
     batches2: 'الدفعات',
   },
 }
@@ -270,11 +272,11 @@ const arPhase4 = {
 const enPhase4 = {
   nav: { queue: 'Queue', reports: 'Reports', audit: 'Audit', viewer: 'Overview' },
   bandValue: {
-    green: 'Green',
+    green: 'Fresh',
     ok: 'Fresh',
-    yellow: 'Yellow',
-    orange: 'Orange',
-    red: 'Red',
+    yellow: 'Near expiry',
+    orange: 'Near expiry',
+    red: 'Near expiry',
     expired: 'Expired',
   },
   admin: {
@@ -335,7 +337,7 @@ const enPhase4 = {
       produced: 'Produced',
       expires: 'Expires',
       daysLeft: 'Days left',
-      band: 'Band',
+      band: 'Freshness',
     },
     audit: { title: 'Audit log', from: 'From', to: 'To', refresh: 'Refresh', count: '{{count}} rows', when: 'When', who: 'Who', action: 'Action', entity: 'Entity' },
     approvals: { summary: '{{count}} waiting, oldest {{hours}}h', waiting: 'waiting {{hours}}h' },
@@ -350,7 +352,7 @@ const enPhase4 = {
     stock: 'Stock',
     chamber: 'Chamber',
     item: 'Item',
-    band: 'Band',
+    band: 'Freshness',
     batches2: 'Batches',
   },
 }
