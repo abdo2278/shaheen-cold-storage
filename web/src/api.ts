@@ -1385,3 +1385,21 @@ export const addShelfLife = (id: string, body: { months: number; effectiveFrom: 
     body: JSON.stringify(body),
   }).then((result) => (result.data ?? []).map(toVersion))
 }
+
+/**
+ * The audit chain check. The server recomputes every row hash and its link to
+ * the row before it; a null firstBrokenId means nothing moved under us.
+ */
+export interface AuditVerify {
+  checked: number
+  firstBrokenId: number | null
+}
+
+export const fetchAuditVerify = (filters: { from?: string; to?: string } = {}) => {
+  if (isMock()) return Promise.resolve({ checked: 128, firstBrokenId: null })
+  const params = new URLSearchParams()
+  if (filters.from !== undefined) params.set('from', filters.from)
+  if (filters.to !== undefined) params.set('to', filters.to)
+  const query = params.toString()
+  return call<AuditVerify>(`/audit/verify${query === '' ? '' : `?${query}`}`)
+}
