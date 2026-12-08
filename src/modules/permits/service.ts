@@ -11,7 +11,9 @@
  * lines dated on different days or moving in both directions, and the header
  * reports that instead of refusing it.
  */
-import { withTransaction } from '../../db/pool.js'
+import { withTransaction, type Tx } from '../../db/pool.js'
+import * as movementsRepo from '../movements/repository.js'
+import { cartonThreshold } from '../submissions/service.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
 import { readLimit } from '../../lib/pagination.js'
@@ -19,6 +21,217 @@ import type { AuthContext } from '../../types/fastify.js'
 import * as repo from './repository.js'
 
 export type Direction = repo.Direction
+
+export type PermitDecision = {
+  permit: repo.PermitRow
+  status: repo.PermitStatus
+  movementIds: string[]
+  /** Present when the permit stopped on a line: nothing was written. */
+  conflict?: { code: string; batchId: string; requestedQty: number; currentQty: number }
+}
+
+/**
+ * Decides a permit: below the threshold it posts now, above it the whole permit
+ * waits as one pending item.
+ *
+ * The threshold compares the permit's total, not a line: it is about how much
+ * stock leaves the warehouse, not how many chambers it came from. Every line is
+ * checked and written in this one transaction, and the audit gets one row for the
+ * decision, with every line and movement inside it.
+ */
+type DecisionOutcome = {
+  status: repo.PermitStatus
+  movementIds: string[]
+  /** Set when a line could not be covered: what stopped it and what is really there. */
+  conflict?: { code: string; batchId: string; requestedQty: number; currentQty: number }
+}
+
+async function decideInTx(
+  tx: Tx,
+  actor: AuthContext,
+  permitId: string,
+  mode: 'submit' | 'approve',
+  note: string | null,
+  threshold: number,
+): Promise<DecisionOutcome> {
+  const permit = await repo.lockById(tx, permitId)
+  if (permit === undefined) throw errors.notFound('Permit')
+
+  const allowed = mode === 'submit' ? permit.status === 'draft' : permit.status === 'pending'
+  if (!allowed) {
+    throw errors.conflict('PERMIT_NOT_OPEN', `A ${permit.status} permit cannot be decided`, {
+      status: permit.status,
+    })
+  }
+
+  const lines = await repo.listLinesIn(tx, permitId)
+  if (lines.length === 0) {
+    throw errors.validationFailed([{ path: 'lines', message: 'a dispatch needs at least one line' }])
+  }
+
+  const total = lines.reduce((sum, line) => sum + Number(line.qty), 0)
+  const direction: repo.Direction = permit.direction ?? 'outflow'
+  const movementDate = permit.permitDate ?? new Date().toISOString().slice(0, 10)
+
+  // Above the threshold the whole permit waits, and nothing is written yet.
+  if (mode === 'submit' && total > threshold) {
+    await repo.setStatus(tx, permitId, 'pending', null)
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'permit.submitted',
+      entity: 'permit',
+      entityId: permitId,
+      after: { permitNo: permit.permitNo, total, threshold, lines: lines.length },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+    return { status: 'pending', movementIds: [] }
+  }
+
+  // Check every line before writing any of them, so a permit posts all of its
+  // lines or none. Balances are locked in batch order so two permits touching
+  // the same pair of batches cannot deadlock each other.
+  const ordered = [...lines].sort((a, b) => (a.batchId < b.batchId ? -1 : a.batchId > b.batchId ? 1 : 0))
+  const stock = new Map<string, number>()
+  for (const line of ordered) {
+    const balance = await movementsRepo.lockBalance(tx, line.batchId)
+    const conflict =
+      balance === undefined
+        ? 'BATCH_MISSING'
+        : balance.qtyOnHand < Number(line.qty)
+          ? 'INSUFFICIENT_STOCK'
+          : line.expiryDate !== null && line.expiryDate < movementDate
+            ? 'BATCH_EXPIRED'
+            : null
+
+    if (conflict !== null) {
+      await repo.setLineConflict(tx, line.id, conflict)
+      await repo.setStatus(tx, permitId, 'conflict', null)
+      await appendAudit(tx, {
+        actorUserId: actor.userId,
+        roleAtTime: actor.role,
+        action: 'permit.conflict',
+        entity: 'permit',
+        entityId: permitId,
+        after: { permitNo: permit.permitNo, lineId: line.id, batchId: line.batchId, qty: line.qty, code: conflict },
+        requestId: actor.requestId,
+        deviceId: actor.deviceId,
+      })
+      return {
+        status: 'conflict',
+        movementIds: [],
+        conflict: {
+          code: conflict,
+          batchId: line.batchId,
+          requestedQty: Number(line.qty),
+          currentQty: balance === undefined ? 0 : balance.qtyOnHand,
+        },
+      }
+    }
+
+    stock.set(line.batchId, (stock.get(line.batchId) ?? balance!.qtyOnHand) - Number(line.qty))
+  }
+
+  const movementIds: string[] = []
+  for (const line of lines) {
+    const movementId = await repo.insertMovementFromLine(tx, {
+      permitId,
+      permitLineId: line.id,
+      batchId: line.batchId,
+      type: direction,
+      qty: Number(line.qty),
+      movementDate,
+      fallbackStorekeeperId: actor.userId,
+      deviceId: actor.deviceId ?? 'web',
+    })
+    await movementsRepo.updateBalance(tx, line.batchId, stock.get(line.batchId)!)
+    await repo.markLineMovement(tx, line.id, movementId)
+    movementIds.push(movementId)
+  }
+
+  const reason = note ?? (mode === 'submit' ? 'auto-approved under the carton threshold' : 'approved')
+
+  await repo.setStatus(tx, permitId, 'approved', { decidedBy: actor.userId, reason })
+  await appendAudit(tx, {
+    actorUserId: actor.userId,
+    roleAtTime: actor.role,
+    action: 'permit.approved',
+    entity: 'permit',
+    entityId: permitId,
+    after: {
+      permitNo: permit.permitNo,
+      total,
+      threshold,
+      lines: lines.map((line) => ({ batchId: line.batchId, qty: line.qty })),
+      movementIds,
+    },
+    requestId: actor.requestId,
+    deviceId: actor.deviceId,
+  })
+
+  return { status: 'approved', movementIds }
+}
+
+async function decideNow(
+  actor: AuthContext,
+  permitId: string,
+  mode: 'submit' | 'approve',
+  note: string | null,
+): Promise<PermitDecision> {
+  const threshold = await cartonThreshold()
+  const result = await withTransaction((tx) => decideInTx(tx, actor, permitId, mode, note, threshold))
+
+  const fresh = await repo.findById(permitId)
+  if (fresh === undefined) throw errors.notFound('Permit')
+  return { permit: fresh, status: result.status, movementIds: result.movementIds, conflict: result.conflict }
+}
+
+/** The storekeeper hands the permit in: posts now, or waits for approval. */
+export async function submit(actor: AuthContext, permitId: string): Promise<PermitDecision> {
+  return decideNow(actor, permitId, 'submit', null)
+}
+
+/** The approver decides a permit that is waiting: every line, or none. */
+export async function approve(
+  actor: AuthContext,
+  permitId: string,
+  note?: string,
+): Promise<PermitDecision> {
+  return decideNow(actor, permitId, 'approve', note ?? null)
+}
+
+export async function reject(
+  actor: AuthContext,
+  permitId: string,
+  reason: string,
+): Promise<PermitDecision> {
+  await withTransaction(async (tx) => {
+    const permit = await repo.lockById(tx, permitId)
+    if (permit === undefined) throw errors.notFound('Permit')
+    if (permit.status !== 'pending') {
+      throw errors.conflict('PERMIT_NOT_OPEN', `A ${permit.status} permit cannot be rejected`, {
+        status: permit.status,
+      })
+    }
+
+    await repo.setStatus(tx, permitId, 'rejected', { decidedBy: actor.userId, reason })
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'permit.rejected',
+      entity: 'permit',
+      entityId: permitId,
+      after: { permitNo: permit.permitNo, reason },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+  })
+
+  const fresh = await repo.findById(permitId)
+  if (fresh === undefined) throw errors.notFound('Permit')
+  return { permit: fresh, status: 'rejected', movementIds: [] }
+}
 
 export async function list(input: {
   status?: repo.PermitStatus
@@ -177,4 +390,118 @@ export async function addLine(
   const fresh = await repo.findById(permitId)
   if (fresh === undefined) throw errors.notFound('Permit')
   return { permit: fresh, lines: await repo.listLines(permitId) }
+}
+
+export type DispatchInput = {
+  clientUuid: string
+  permitNo: string
+  permitDate?: string
+  destinationId?: string
+  receiverName?: string
+  lines: Array<{ batchId: string; qty: number }>
+}
+
+/**
+ * A dispatch from the floor: one permit, its lines and the decision on it, all
+ * in one transaction.
+ *
+ * The phone sends one request for the whole dispatch, because a permit is one
+ * document even when the stock comes from two chambers. The uuid the phone made
+ * is the idempotency key: a resend after a dropped answer returns the first
+ * decision instead of posting the same movements twice.
+ */
+export async function dispatch(
+  actor: AuthContext,
+  input: DispatchInput,
+): Promise<PermitDecision & { replayed: boolean }> {
+  const permitDate = input.permitDate ?? new Date().toISOString().slice(0, 10)
+  const permitYear = Number(permitDate.slice(0, 4))
+  const threshold = await cartonThreshold()
+
+  const result = await withTransaction(async (tx) => {
+    const already = await repo.findByClientUuid(tx, input.clientUuid)
+    if (already !== undefined) {
+      return {
+        permitId: already.id,
+        status: already.status,
+        movementIds: await repo.lineMovementIds(tx, already.id),
+        conflict: undefined,
+        replayed: true,
+      }
+    }
+
+    const inserted = await repo.insert(tx, {
+      permitYear,
+      permitNo: input.permitNo,
+      permitDate,
+      direction: 'outflow',
+      destinationId: input.destinationId ?? null,
+      receiverName: input.receiverName ?? null,
+      storekeeperUserId: actor.userId,
+      notes: null,
+      warehouseId: null,
+      clientUuid: input.clientUuid,
+    })
+    if (inserted === undefined) {
+      const holder = await repo.findHolder(permitYear, input.permitNo)
+      throw errors.conflict('PERMIT_DUPLICATE', `Permit ${input.permitNo} already exists for ${permitYear}`, {
+        permitId: holder?.id ?? null,
+        status: holder?.status ?? null,
+      })
+    }
+
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'permit.created',
+      entity: 'permit',
+      entityId: inserted.id,
+      after: { permitNo: input.permitNo, permitYear, permitDate, direction: 'outflow', lines: input.lines.length },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+
+    for (const [index, line] of input.lines.entries()) {
+      const batch = await repo.batchFacts(line.batchId)
+      if (batch === undefined) {
+        throw errors.validationFailed([{ path: `lines[${index}].batchId`, message: 'no batch has that id' }])
+      }
+      await repo.insertLine(tx, {
+        permitId: inserted.id,
+        batchId: batch.id,
+        qty: line.qty,
+        position: index + 1,
+        lineDate: permitDate,
+        direction: 'outflow',
+        chamberCode: batch.chamberCode,
+        itemCode: batch.itemCode,
+        itemNameAr: batch.itemNameAr,
+        productionDate: batch.productionDate,
+        expiryDate: batch.expiryDate,
+      })
+    }
+
+    const decision = await decideInTx(tx, actor, inserted.id, 'submit', null, threshold)
+    return { permitId: inserted.id, ...decision, replayed: false }
+  })
+
+  const fresh = await repo.findById(result.permitId)
+  if (fresh === undefined) throw errors.notFound('Permit')
+  return {
+    permit: fresh,
+    status: result.status,
+    movementIds: result.movementIds,
+    conflict: result.conflict,
+    replayed: result.replayed,
+  }
+}
+
+/** The approval queue: the permits waiting for a decision, and the ones stopped on a line. */
+export async function queue(): Promise<{ data: Array<repo.PermitRow & { conflictCode: string | null }> }> {
+  const [pending, stopped] = await Promise.all([
+    repo.list({ status: 'pending', limit: 200 }),
+    repo.list({ status: 'conflict', limit: 200 }),
+  ])
+  // The queue asks one question of a stopped permit: which line stopped it.
+  return { data: [...pending, ...stopped].map((row) => ({ ...row, conflictCode: row.conflictCodes[0] ?? null })) }
 }
