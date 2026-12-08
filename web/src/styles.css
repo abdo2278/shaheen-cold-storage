@@ -2008,3 +2008,29 @@ h1.danger {
   color: var(--text-dim);
   margin-block-start: 2px;
 }
+
+/* The permit's lines: one row per chamber, each removable, so a two-chamber
+   dispatch reads as one document rather than a stack of forms. */
+.lines-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lines-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--hair);
+  padding-top: 6px;
+}
+
+/* A line stays on one row on a 360-wide phone: the chamber and its cartons are
+   short, and wrapping them made two lines read as two different entries. */
+.lines-list li > span:first-child {
+  white-space: nowrap;
+}
