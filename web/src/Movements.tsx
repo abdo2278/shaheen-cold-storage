@@ -305,12 +305,14 @@ export function Movements({ canCreate, canAdjust, canReverse, canCount, preset }
                         </td>
                         <td>
                           <div>{batch?.itemName ?? '—'}</div>
-                          <div className="inline-note" dir="ltr">
-                            {batch?.chamberName ?? ''}
-                          </div>
+                          {batch?.chamberName ? (
+                            <div className="inline-note">{t('manual.chamberShort', { code: batch.chamberName })}</div>
+                          ) : null}
                         </td>
                         <td className="num">{num(amount)}</td>
-                        <td>{row.permitNo === null ? t('manual.noPermit') : t('chambers.permit', { no: row.permitNo })}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          {row.permitNo === null ? t('manual.noPermit') : t('chambers.permit', { no: row.permitNo })}
+                        </td>
                         <td className="muted">{row.reason ?? '—'}</td>
                         {canReverse && (
                           <td>
