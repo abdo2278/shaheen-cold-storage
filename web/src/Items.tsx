@@ -1,0 +1,563 @@
+/**
+ * الأصناف: the item list an admin curates.
+ *
+ * Three things happen on this screen: a search over the list, one item's name
+ * and category, and its shelf life. The shelf life is the careful one. A change
+ * never rewrites a batch that already exists: the panel posts a new version
+ * with the date it starts from and the reason for it, and the list keeps
+ * showing the version in force today.
+ *
+ * Create is here because the owner asked to add a صنف himself: without it the
+ * item list only ever holds what the workbook import brought in.
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  addShelfLife,
+  createItem,
+  fetchCategories,
+  fetchItemDetail,
+  fetchItems,
+  updateItem,
+  type ItemRecord,
+  type ShelfLifeVersion,
+} from './api'
+import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+
+const CODE = /^[A-Z0-9][A-Z0-9-]*$/
+
+/** Today as the date input wants it, in the browser's own calendar. */
+function todayIso(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+export function Items({
+  canManage = false,
+  focusItemId = null,
+  onFocusConsumed,
+}: {
+  canManage?: boolean
+  focusItemId?: string | null
+  onFocusConsumed?: () => void
+}) {
+  const { t } = useTranslation()
+
+  const [search, setSearch] = useState('')
+  const [applied, setApplied] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
+
+  const [selected, setSelected] = useState<ItemRecord | null>(null)
+  const [versions, setVersions] = useState<ShelfLifeVersion[]>([])
+  const [creating, setCreating] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const [newCode, setNewCode] = useState('')
+  const [newNameAr, setNewNameAr] = useState('')
+  const [newNameEn, setNewNameEn] = useState('')
+  const [newCategoryId, setNewCategoryId] = useState('')
+  const [newMonths, setNewMonths] = useState('12')
+  const [newFrom, setNewFrom] = useState(todayIso)
+
+  const [nameAr, setNameAr] = useState('')
+  const [nameEn, setNameEn] = useState('')
+  const [editCategoryId, setEditCategoryId] = useState('')
+  const [months, setMonths] = useState('')
+  const [from, setFrom] = useState(todayIso)
+  const [reason, setReason] = useState('')
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setApplied(search.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  const loadItems = useCallback(
+    () =>
+      fetchItems({
+        search: applied === '' ? undefined : applied,
+        categoryId: categoryFilter === '' ? undefined : categoryFilter,
+      }),
+    [applied, categoryFilter],
+  )
+  const list = useAsync(loadItems)
+  const categories = useAsync(useCallback(() => fetchCategories(), []))
+  const rows = list.data ?? []
+
+  const openEdit = useCallback(async (item: ItemRecord) => {
+    setCreating(false)
+    setSelected(item)
+    setNameAr(item.nameAr)
+    setNameEn(item.nameEn ?? '')
+    setEditCategoryId(item.categoryId)
+    setMonths(item.shelfLifeMonths === null ? '' : String(item.shelfLifeMonths))
+    setFrom(todayIso())
+    setReason('')
+    setProblem(null)
+    setNotice(null)
+    setVersions([])
+    try {
+      const detail = await fetchItemDetail(item.id)
+      setVersions(detail.shelfLife)
+    } catch {
+      // The versions are history, not the form: a failed read leaves the form usable.
+    }
+  }, [])
+
+  // The chamber detail hands over the item it wants opened.
+  useEffect(() => {
+    if (focusItemId === null || focusItemId === undefined || focusItemId === '') return
+    let live = true
+    fetchItemDetail(focusItemId)
+      .then((detail) => {
+        if (!live) return
+        void openEdit(detail.item)
+        onFocusConsumed?.()
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [focusItemId, openEdit, onFocusConsumed])
+
+  function startCreate() {
+    setSelected(null)
+    setCreating(true)
+    setProblem(null)
+    setNotice(null)
+    setNewCode('')
+    setNewNameAr('')
+    setNewNameEn('')
+    setNewCategoryId(categories.data?.[0]?.id ?? '')
+    setNewMonths('12')
+    setNewFrom(todayIso())
+  }
+
+  async function submitCreate() {
+    const code = newCode.trim().toUpperCase()
+    if (!CODE.test(code)) {
+      setProblem(t('items.badCode'))
+      return
+    }
+    if (newNameAr.trim() === '') {
+      setProblem(t('items.badName'))
+      return
+    }
+    if (newCategoryId === '') {
+      setProblem(t('items.badCategory'))
+      return
+    }
+    const shelfLife = Number(newMonths)
+    if (!Number.isInteger(shelfLife) || shelfLife < 1 || shelfLife > 60) {
+      setProblem(t('items.badMonths'))
+      return
+    }
+
+    setBusy(true)
+    setProblem(null)
+    try {
+      const created = await createItem({
+        code,
+        nameAr: newNameAr.trim(),
+        nameEn: newNameEn.trim() === '' ? undefined : newNameEn.trim(),
+        categoryId: newCategoryId,
+        shelfLifeMonths: shelfLife,
+        effectiveFrom: newFrom,
+      })
+      setCreating(false)
+      list.reload()
+      setNotice(t('items.created', { name: created.item.nameAr }))
+      void openEdit(created.item)
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitEdit() {
+    if (selected === null) return
+    const nextNameAr = nameAr.trim()
+    if (nextNameAr === '') {
+      setProblem(t('items.badName'))
+      return
+    }
+    const nextNameEn = nameEn.trim() === '' ? null : nameEn.trim()
+    const nameChanged =
+      nextNameAr !== selected.nameAr || nextNameEn !== selected.nameEn || editCategoryId !== selected.categoryId
+    const nextMonths = Number(months)
+    const monthsChanged = months.trim() !== '' && nextMonths !== selected.shelfLifeMonths
+
+    if (!nameChanged && !monthsChanged) {
+      setNotice(t('items.nothing'))
+      setProblem(null)
+      return
+    }
+    if (monthsChanged && !Number.isInteger(nextMonths)) {
+      setProblem(t('items.badMonths'))
+      return
+    }
+    if (monthsChanged && (nextMonths < 1 || nextMonths > 60)) {
+      setProblem(t('items.badMonths'))
+      return
+    }
+    if (monthsChanged && reason.trim().length < 3) {
+      setProblem(t('items.reasonNeeded'))
+      return
+    }
+
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      if (nameChanged) {
+        await updateItem(selected.id, {
+          nameAr: nextNameAr,
+          nameEn: nextNameEn,
+          categoryId: editCategoryId,
+        })
+      }
+      if (monthsChanged) {
+        const nextVersions = await addShelfLife(selected.id, {
+          months: nextMonths,
+          effectiveFrom: from,
+          reason: reason.trim(),
+        })
+        setVersions(nextVersions)
+        setReason('')
+      }
+      const detail = await fetchItemDetail(selected.id)
+      setSelected(detail.item)
+      setVersions(detail.shelfLife)
+      list.reload()
+      setNotice(t('items.saved'))
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const shelfLifeLabel = (item: ItemRecord) =>
+    item.shelfLifeMonths === null
+      ? t('items.monthsNone')
+      : t('items.months', { count: item.shelfLifeMonths })
+
+  return (
+    <div className="page">
+      <PageHeader
+        title={t('items.title')}
+        sub={rows.length === 0 ? t('items.subEmpty') : t('items.sub', { count: rows.length })}
+      >
+        {canManage && (
+          <button type="button" className="btn btn-primary" onClick={startCreate}>
+            {t('items.add')}
+          </button>
+        )}
+      </PageHeader>
+
+      <div className="items-toolbar">
+        <label className="field items-search">
+          <span>{t('items.search')}</span>
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('items.searchPlaceholder')}
+          />
+        </label>
+        <label className="field">
+          <span>{t('items.category')}</span>
+          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+            <option value="">{t('items.allCategories')}</option>
+            {(categories.data ?? []).map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.nameAr}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {list.loading && <Skeleton rows={5} />}
+      {list.error && <ErrorState title={t('items.error')} body={list.error} onRetry={list.reload} />}
+
+      {!list.loading && !list.error && rows.length === 0 && (
+        <EmptyState title={t('items.empty.title')} body={t('items.empty.body')} />
+      )}
+
+      {!list.loading && !list.error && rows.length > 0 && (
+        <div className="split split-items">
+          <section className="panel">
+            <div className="desk-only table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('items.col.item')}</th>
+                    <th>{t('items.col.category')}</th>
+                    <th>{t('items.col.shelfLife')}</th>
+                    <th>{t('items.col.state')}</th>
+                    {canManage && <th>{t('items.col.action')}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      aria-selected={row.id === selected?.id}
+                      onClick={canManage ? () => void openEdit(row) : undefined}
+                      style={canManage ? undefined : { cursor: 'default' }}
+                    >
+                      <td>
+                        <div>{row.nameAr}</div>
+                        <div className="inline-note" dir="ltr">
+                          {row.code}
+                        </div>
+                      </td>
+                      <td>{row.categoryNameAr}</td>
+                      <td>{shelfLifeLabel(row)}</td>
+                      <td>
+                        {row.isActive ? (
+                          <Pill tone="ok">{t('items.state.active')}</Pill>
+                        ) : (
+                          <Pill tone="bad">{t('items.state.stopped')}</Pill>
+                        )}
+                      </td>
+                      {canManage && (
+                        <td>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              void openEdit(row)
+                            }}
+                          >
+                            {t('items.edit')}
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="list-plain items-phone">
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <div className="ci-main">
+                    <span>{row.nameAr}</span>
+                    <span className="inline-note" dir="ltr">
+                      {row.code}
+                    </span>
+                  </div>
+                  <div className="ci-sub">
+                    <span>{row.categoryNameAr}</span>
+                    <span>{shelfLifeLabel(row)}</span>
+                    {row.isActive ? (
+                      <Pill tone="ok">{t('items.state.active')}</Pill>
+                    ) : (
+                      <Pill tone="bad">{t('items.state.stopped')}</Pill>
+                    )}
+                  </div>
+                  {canManage && (
+                    <div className="row-actions">
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openEdit(row)}>
+                        {t('items.edit')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <aside className="panel split-aside">
+            {notice !== null && <div className="notice notice-ok">{notice}</div>}
+
+            {creating && (
+              <div className="panel-body">
+                <h3 className="panel-title">{t('items.createTitle')}</h3>
+                <label className="field">
+                  <span>{t('items.form.code')}</span>
+                  <input
+                    dir="ltr"
+                    value={newCode}
+                    onChange={(event) => setNewCode(event.target.value.toUpperCase())}
+                    placeholder="CHK-07"
+                  />
+                </label>
+                <p className="inline-note">{t('items.form.codeHelp')}</p>
+                <label className="field">
+                  <span>{t('items.form.nameAr')}</span>
+                  <input value={newNameAr} onChange={(event) => setNewNameAr(event.target.value)} />
+                </label>
+                <label className="field">
+                  <span>{t('items.form.nameEn')}</span>
+                  <input dir="ltr" value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} />
+                </label>
+                <label className="field">
+                  <span>{t('items.form.category')}</span>
+                  <select value={newCategoryId} onChange={(event) => setNewCategoryId(event.target.value)}>
+                    {(categories.data ?? []).map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.nameAr}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="field-row">
+                  <label className="field">
+                    <span>{t('items.shelf.months')}</span>
+                    <input
+                      dir="ltr"
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={newMonths}
+                      onChange={(event) => setNewMonths(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t('items.shelf.effectiveFrom')}</span>
+                    <input dir="ltr" type="date" value={newFrom} onChange={(event) => setNewFrom(event.target.value)} />
+                  </label>
+                </div>
+                {problem !== null && <p className="form-error">{problem}</p>}
+                <div className="row-actions">
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitCreate()}>
+                    {t('items.form.create')}
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={() => setCreating(false)}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!creating && selected === null && (
+              <div className="panel-body">
+                <EmptyState title={canManage ? t('items.pick') : t('items.readOnly')} />
+              </div>
+            )}
+
+            {!creating && selected !== null && (
+              <>
+                <div className="panel-head">
+                  <span className="panel-title" dir="ltr">
+                    {selected.code}
+                  </span>
+                  <span className="inline-note">{selected.nameAr}</span>
+                </div>
+                <div className="panel-body">
+                  {canManage ? (
+                    <>
+                      <label className="field">
+                        <span>{t('items.form.nameAr')}</span>
+                        <input value={nameAr} onChange={(event) => setNameAr(event.target.value)} />
+                      </label>
+                      <label className="field">
+                        <span>{t('items.form.nameEn')}</span>
+                        <input dir="ltr" value={nameEn} onChange={(event) => setNameEn(event.target.value)} />
+                      </label>
+                      <label className="field">
+                        <span>{t('items.form.category')}</span>
+                        <select value={editCategoryId} onChange={(event) => setEditCategoryId(event.target.value)}>
+                          {(categories.data ?? []).map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.nameAr}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <h4 className="sub-title">{t('items.shelf.title')}</h4>
+                      <p className="muted">
+                        {selected.shelfLifeMonths === null || selected.shelfLifeEffectiveFrom === null
+                          ? t('items.shelf.none')
+                          : t('items.shelf.current', {
+                              months: t('items.months', { count: selected.shelfLifeMonths }),
+                              from: formatDate(selected.shelfLifeEffectiveFrom),
+                            })}
+                      </p>
+                      <div className="field-row">
+                        <label className="field">
+                          <span>{t('items.shelf.months')}</span>
+                          <input
+                            dir="ltr"
+                            type="number"
+                            min={1}
+                            max={60}
+                            value={months}
+                            onChange={(event) => setMonths(event.target.value)}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>{t('items.shelf.effectiveFrom')}</span>
+                          <input dir="ltr" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+                        </label>
+                      </div>
+                      <label className="field">
+                        <span>{t('items.shelf.reason')}</span>
+                        <input value={reason} onChange={(event) => setReason(event.target.value)} />
+                      </label>
+                      <p className="inline-note">{t('items.shelf.help')}</p>
+
+                      {versions.length > 0 && (
+                        <>
+                          <h4 className="sub-title">{t('items.shelf.history')}</h4>
+                          <ul className="list-plain">
+                            {versions.slice(0, 4).map((version) => (
+                              <li key={version.id}>
+                                <div className="ci-main">
+                                  <span>{t('items.months', { count: version.months })}</span>
+                                  <span className="inline-note" dir="ltr">
+                                    {formatDate(version.effectiveFrom)}
+                                  </span>
+                                </div>
+                                <div className="ci-sub">
+                                  <span>{version.reason}</span>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+
+                      {problem !== null && <p className="form-error">{problem}</p>}
+                      <div className="row-actions">
+                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitEdit()}>
+                          {t('items.form.save')}
+                        </button>
+                        <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>
+                          {t('common.cancel')}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <dl className="kv">
+                        <div>
+                          <dt>{t('items.col.category')}</dt>
+                          <dd>{selected.categoryNameAr}</dd>
+                        </div>
+                        <div>
+                          <dt>{t('items.col.shelfLife')}</dt>
+                          <dd>{shelfLifeLabel(selected)}</dd>
+                        </div>
+                      </dl>
+                      <p className="muted">{t('items.readOnly')}</p>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  )
+}
