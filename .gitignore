@@ -4,3 +4,11 @@ logs/
 .env
 *.log
 coverage/
+dist-web/
+var/
+node_modules/
+dist/
+logs/
+.env
+*.log
+coverage/
