@@ -155,6 +155,12 @@ async function main(): Promise<void> {
     [args.run],
   )
 
+  const resolutions = await query<{ resolution: string; n: string; at: string | null }>(
+    `SELECT resolution, count(*)::text AS n, max(decided_at)::text AS at
+       FROM batch_resolutions WHERE run_id = $1 GROUP BY 1 ORDER BY 1`,
+    [args.run],
+  )
+
   const rejectedTable = (rows: { sheet: string; row_no: number; reject_reason: string }[], label: string) =>
     rows.length === 0
       ? `<p class="ok">${escapeHtml(label)}: لا يوجد صف مرفوض.</p>`
@@ -182,6 +188,11 @@ async function main(): Promise<void> {
         `<tr><td>${escapeHtml(n.warehouse)}</td><td>${escapeHtml(n.item)}</td><td class="num">${escapeHtml(n.production_date)}</td><td class="num">${ltrNumber(Number(n.original))}</td><td class="num">${ltrNumber(Number(n.current))}</td><td></td></tr>`,
     )
     .join('')
+
+  const adjusted = resolutions.find((r) => r.resolution === 'adjusted')
+  const resolutionNote = adjusted
+    ? `<p class="note">صُفّرت ${ltrNumber(Number(adjusted.n))} دفعة سالبة في ${escapeHtml((adjusted.at ?? '').slice(0, 10))} كتسوية تجريبية بانتظار توقيع المسؤول، منها أربع دفعات موجودة في سجل الحركات فقط ولا تظهر في شيتات العنابر. الأرصدة أعلاه هي أرصدة الملف قبل التصفير.</p>`
+    : ''
 
   const checkRows = (reconciliation?.checks ?? [])
     .map(
@@ -259,6 +270,7 @@ async function main(): Promise<void> {
     <thead><tr><th>العنبر</th><th>الصنف</th><th>تاريخ الإنتاج</th><th>الكراتين الأصلية</th><th>الرصيد حسب الملف</th><th>القرار</th></tr></thead>
     <tbody>${negativeRows}</tbody>
   </table>
+  ${resolutionNote}
 
   <div class="page-break"></div>
   <h2>الصفوف التي لم تُستورد ولماذا</h2>
