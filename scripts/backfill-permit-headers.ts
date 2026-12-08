@@ -117,25 +117,28 @@ async function main(): Promise<void> {
        WHERE m.permit_id IS NOT NULL
        GROUP BY m.permit_id
     )
-    SELECT p.permit_id, pe.permit_no, pe.permit_year::text, w.code AS chamber,
+    SELECT p.permit_id, pe.permit_no, pe.permit_year::text,
            p.lines::text, p.dests::text, p.receivers::text, p.keepers::text,
            p.dates::text, p.types::text, p.inflows::text, p.outflows::text,
            p.chambers::text, p.first_date::text, p.last_date::text
       FROM p
       JOIN permits pe ON pe.id = p.permit_id
-      JOIN warehouses w ON w.id = pe.warehouse_id
      WHERE p.dests > 1 OR p.receivers > 1 OR p.keepers > 1 OR p.dates > 1
-        OR p.types > 1 OR p.chambers > 1
+        OR p.types > 1
      ORDER BY p.types DESC, p.dates DESC, p.keepers DESC, pe.permit_year, pe.permit_no
   `)
 
   const crossChamber = await query<Record<string, string>>(`
-    SELECT permit_no, permit_year::text AS permit_year, count(DISTINCT warehouse_id)::text AS chambers,
+    SELECT pe.permit_no, pe.permit_year::text AS permit_year,
+           count(DISTINCT b.warehouse_id)::text AS chambers,
            string_agg(DISTINCT w.code, ', ' ORDER BY w.code) AS chamber_codes
-      FROM permits pe JOIN warehouses w ON w.id = pe.warehouse_id
-     GROUP BY permit_no, permit_year
-    HAVING count(DISTINCT warehouse_id) > 1
-     ORDER BY count(DISTINCT warehouse_id) DESC, permit_year, permit_no
+      FROM movements m
+      JOIN batches b ON b.id = m.batch_id
+      JOIN warehouses w ON w.id = b.warehouse_id
+      JOIN permits pe ON pe.id = m.permit_id
+     GROUP BY pe.permit_no, pe.permit_year
+    HAVING count(DISTINCT b.warehouse_id) > 1
+     ORDER BY count(DISTINCT b.warehouse_id) DESC, pe.permit_year, pe.permit_no
   `)
 
   // The same figures measured the way the owner reads his workbook: one paper
@@ -199,7 +202,7 @@ async function main(): Promise<void> {
   lines.push('')
   lines.push('| | |')
   lines.push('|---|---|')
-  lines.push(`| Permits | ${t.permits} |`)
+  lines.push(`| Permits (one per paper document) | ${t.permits} |`)
   lines.push(`| Permits with at least one line | ${t.permits_with_lines} |`)
   lines.push(`| One line | ${t.one_line} |`)
   lines.push(`| More than one line | ${t.multi_line} |`)
@@ -237,15 +240,14 @@ async function main(): Promise<void> {
       'the shape below.',
   )
   lines.push('')
-  lines.push('## What the shape has to be')
+  lines.push('## The key, after the decision')
   lines.push('')
   lines.push(
     'Measured per paper permit, one number spans up to ' +
-      `${n.max_chambers} chambers and carries up to ${n.max_lines} lines. The current uniqueness, one permit ` +
-      'number per chamber per year, therefore splits one paper document into as many as ' +
-      `${n.max_chambers} permits, and no single header can describe the document: the chamber has to live on ` +
-      'the line, and the permit header has to be keyed by number and year alone. That is a change to the ' +
-      'uniqueness rule, so it is a decision for the owner, not something this backfill does on its own.',
+      `${n.max_chambers} chambers and carries up to ${n.max_lines} lines, so the chamber cannot be a property of ` +
+      'the permit. Migration 078 keys a permit by number and year alone, moves the chamber onto the line, and ' +
+      'merged the fragments: one paper document is now one permit with one header, and this report describes ' +
+      `${n.numbers} documents rather than the fragments they were stored as.`,
   )
   lines.push('')
   lines.push('## Permits whose header cannot hold their lines')
@@ -259,11 +261,11 @@ async function main(): Promise<void> {
       `${exceptions.filter((r) => Number(r.receivers) > 1).length} more than one receiver.`,
   )
   lines.push('')
-  lines.push('| Permit | Year | Chamber | Lines | Dates | From | To | Destinations | Receivers | Storekeepers | Directions |')
-  lines.push('|---|---|---|---|---|---|---|---|---|---|---|')
+  lines.push('| Permit | Year | Lines | Chambers | Dates | From | To | Destinations | Receivers | Storekeepers | Directions |')
+  lines.push('|---|---|---|---|---|---|---|---|---|---|')
   for (const row of exceptions) {
     lines.push(
-      `| ${row.permit_no} | ${row.permit_year} | ${row.chamber} | ${row.lines} | ${row.dates} | ` +
+      `| ${row.permit_no} | ${row.permit_year} | ${row.lines} | ${row.chambers} | ${row.dates} | ` +
         `${row.first_date} | ${row.last_date} | ${row.dests} | ${row.receivers} | ${row.keepers} | ${row.types} |`,
     )
   }
@@ -271,9 +273,9 @@ async function main(): Promise<void> {
   lines.push('## Permit numbers that span more than one chamber')
   lines.push('')
   lines.push(
-    `${crossChamber.length} permit numbers were used in more than one chamber. Uniqueness is one number per ` +
-      'chamber per year, so each of these is already several permits in the database, each with its own header. ' +
-      'The paper document is one; the header we keep is not.',
+    `${crossChamber.length} permit numbers were used in more than one chamber. Each is one permit with one ` +
+      'header; the chambers are the chambers of its lines. This is listed because it is the case that made the ' +
+      'old per-chamber key wrong, not because it is an exception.',
   )
   lines.push('')
   lines.push('| Permit | Year | Chambers |')
