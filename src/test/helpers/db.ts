@@ -42,6 +42,7 @@ export function ensureSchema(): Promise<void> {
 export async function resetDatabase(): Promise<void> {
   await ownerPool.query(`
     TRUNCATE TABLE audit_log, refresh_tokens, user_warehouses, item_shelf_life,
+                   attachments, pdf_jobs, idempotency_keys, dispatch_submissions,
                    movements, permits, batch_balances, batches,
                    items, categories, warehouses, destinations, settings, users
     RESTART IDENTITY CASCADE
