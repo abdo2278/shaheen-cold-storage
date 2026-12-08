@@ -313,7 +313,7 @@ export async function balanceMismatches(): Promise<
   return query<{ batchId: string; balance: number; ledgerSum: number }>(
     `SELECT bal.batch_id AS "batchId",
             bal.qty_on_hand AS balance,
-            COALESCE(SUM(m.qty_delta), 0)::int AS "ledgerSum"
+            COALESCE(SUM(m.qty_delta), 0)::numeric(14,3) AS "ledgerSum"
        FROM batch_balances bal
        LEFT JOIN movements m ON m.batch_id = bal.batch_id
       GROUP BY bal.batch_id, bal.qty_on_hand
