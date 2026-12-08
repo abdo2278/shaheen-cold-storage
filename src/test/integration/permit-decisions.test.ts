@@ -45,6 +45,7 @@ beforeEach(async () => {
   itemId = (await createItem({ code: 'CHK-01', categoryId: category.id, effectiveFrom: '2025-01-01' })).id
 
   await setThreshold(25)
+  batchDay = 10
 })
 
 after(async () => {
@@ -60,11 +61,15 @@ async function setThreshold(value: number) {
 }
 
 /** A batch with real stock behind it, so a movement can be written against it. */
+let batchDay = 10
 async function stocked(warehouse: string, qty: number): Promise<string> {
+  // One batch per warehouse, item and production date: the day moves so a test
+  // that needs two batches in the same chamber can have them.
+  batchDay += 1
   const batch = await seedBatch({
     warehouseId: warehouse,
     itemId,
-    productionDate: '2026-01-10',
+    productionDate: `2026-01-${String(batchDay).padStart(2, '0')}`,
     months: 12,
     actorUserId: adminId,
   })
@@ -327,5 +332,97 @@ describe('the dispatch endpoint the phone calls', () => {
     assert.equal(body.currentQty, 3)
     assert.equal((await movementsFor(body.permitId)).length, 0)
     assert.equal(await balance(first), 30)
+  })
+})
+
+describe('deciding several permits in one action', () => {
+  async function waiting(permitNo: string, qty: number) {
+    const first = await stocked(warehouseId, 60)
+    const second = await stocked(otherWarehouseId, 60)
+    const permitId = await openPermit(permitNo, [
+      { batchId: first, qty },
+      { batchId: second, qty },
+    ])
+    const submitted = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/submit`,
+      headers: authHeader(keeperToken),
+    })
+    assert.equal(submitted.statusCode, 200)
+    assert.equal((submitted.json() as { status: string }).status, 'pending')
+    return { permitId, first, second }
+  }
+
+  test('two waiting permits are approved at once, each still a whole document', async () => {
+    const one = await waiting('P-800', 20)
+    const two = await waiting('P-801', 20)
+
+    const approved = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permits/bulk-approve',
+      headers: authHeader(adminToken),
+      payload: { ids: [one.permitId, two.permitId], note: 'اعتماد دفعة واحدة' },
+    })
+    assert.equal(approved.statusCode, 200, approved.body)
+    const body = approved.json() as { decided: number; totalQty: number; failed: unknown[] }
+    assert.equal(body.decided, 2)
+    assert.equal(body.failed.length, 0)
+    assert.equal(body.totalQty, 80)
+
+    // Every line of both permits was written, and each permit carries exactly one
+    // approval entry: the decision is per document, not per line.
+    assert.equal((await movementsFor(one.permitId)).length, 2)
+    assert.equal((await movementsFor(two.permitId)).length, 2)
+    assert.equal(await auditCount(one.permitId, 'permit.approved'), 1)
+    assert.equal(await auditCount(two.permitId, 'permit.approved'), 1)
+    assert.equal(await balance(one.first), 40)
+  })
+
+  test('a permit that cannot be approved fails alone and the other goes through', async () => {
+    // The first permit is approved on its own before the batch runs, so when the
+    // batch reaches it there is nothing left to decide. The batch must record
+    // that one failure and still approve the permit beside it.
+    const done = await waiting('P-810', 20)
+    const first = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${done.permitId}/approve`,
+      headers: authHeader(adminToken),
+      payload: {},
+    })
+    assert.equal(first.statusCode, 200)
+    const fresh = await waiting('P-811', 20)
+
+    const approved = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permits/bulk-approve',
+      headers: authHeader(adminToken),
+      payload: { ids: [done.permitId, fresh.permitId] },
+    })
+    assert.equal(approved.statusCode, 200, approved.body)
+    const body = approved.json() as { decided: number; failed: Array<{ id: string; code: string }> }
+    assert.equal(body.decided, 1)
+    assert.equal(body.failed.length, 1)
+    assert.equal(body.failed[0]!.id, done.permitId)
+    assert.equal(body.failed[0]!.code, 'PERMIT_NOT_OPEN')
+    assert.equal((await movementsFor(fresh.permitId)).length, 2, 'the permit beside the failure still posted')
+    assert.equal((await movementsFor(done.permitId)).length, 2, 'the failed permit was not written twice')
+  })
+
+  test('two waiting permits are rejected at once and neither writes a movement', async () => {
+    const one = await waiting('P-820', 20)
+    const two = await waiting('P-821', 20)
+
+    const rejected = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permits/bulk-reject',
+      headers: authHeader(adminToken),
+      payload: { ids: [one.permitId, two.permitId], reason: 'الأوراق ناقصة' },
+    })
+    assert.equal(rejected.statusCode, 200, rejected.body)
+    assert.equal((rejected.json() as { decided: number }).decided, 2)
+    assert.equal((await movementsFor(one.permitId)).length, 0)
+    assert.equal((await movementsFor(two.permitId)).length, 0)
+    assert.equal(await auditCount(one.permitId, 'permit.rejected'), 1)
+    assert.equal(await auditCount(two.permitId, 'permit.rejected'), 1)
   })
 })
