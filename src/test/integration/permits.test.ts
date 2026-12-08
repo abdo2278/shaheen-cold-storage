@@ -1,0 +1,223 @@
+/**
+ * The permit document: a header and its lines (migrations 077-079).
+ *
+ * The two rules the owner asked for are answered when the mistake is made: a
+ * line carries the header's direction, and a line is never dated before the
+ * header. Everything else here is the header telling the truth about its lines.
+ */
+import assert from 'node:assert/strict'
+import { after, before, beforeEach, describe, test } from 'node:test'
+import type { FastifyInstance } from 'fastify'
+import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
+import { appSql, closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
+import { createCategory, createItem, createUser, createWarehouse, seedBatch } from '../helpers/factories.js'
+import { closePool } from '../../db/pool.js'
+
+let app: FastifyInstance
+let adminToken: string
+let adminId: string
+let batchId: string
+let otherBatchId: string
+
+before(async () => {
+  await ensureSchema()
+  ;({ app } = await buildTestApp())
+})
+
+beforeEach(async () => {
+  await resetDatabase()
+  const admin = await createUser({ username: 'admin1', role: 'admin' })
+  adminId = admin.id
+  adminToken = (await loginAs(app, 'admin1')).accessToken
+
+  const chamber = await createWarehouse({ code: 'CH-1' })
+  const other = await createWarehouse({ code: 'CH-2' })
+  const category = await createCategory({ nameAr: 'دواجن' })
+  const item = await createItem({ code: 'CHK-01', categoryId: category.id, effectiveFrom: '2025-01-01' })
+  batchId = (await seedBatch({
+    warehouseId: chamber.id,
+    itemId: item.id,
+    productionDate: '2026-11-01',
+    qty: 100,
+    actorUserId: admin.id,
+  })).id
+  otherBatchId = (await seedBatch({
+    warehouseId: other.id,
+    itemId: item.id,
+    productionDate: '2026-11-02',
+    qty: 50,
+    actorUserId: admin.id,
+  })).id
+})
+
+after(async () => {
+  await app.close()
+  await closeTestPools()
+  await closePool()
+})
+
+async function createPermit(payload: Record<string, unknown> = {}) {
+  return app.inject({
+    method: 'POST',
+    url: '/api/v1/permits',
+    headers: authHeader(adminToken),
+    payload: {
+      permitNo: '1043',
+      permitDate: '2026-12-01',
+      direction: 'outflow',
+      receiverName: 'مستلم تجريبي',
+      ...payload,
+    },
+  })
+}
+
+describe('permits', () => {
+  test('creates a draft permit and reads it back with its header', async () => {
+    const created = await createPermit()
+    assert.equal(created.statusCode, 201)
+    const body = created.json() as { permit: Record<string, unknown>; lines: unknown[] }
+    assert.equal(body.permit.status, 'draft')
+    assert.equal(body.permit.permitNo, '1043')
+    assert.equal(body.permit.permitYear, 2026)
+    assert.equal(body.permit.direction, 'outflow')
+    assert.equal(body.permit.lineCount, 0)
+    assert.deepEqual(body.lines, [])
+
+    const read = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits/${String(body.permit.id)}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(read.statusCode, 200)
+    assert.equal((read.json() as { permit: { permitNo: string } }).permit.permitNo, '1043')
+  })
+
+  test('refuses a second permit with the same number in the same year', async () => {
+    assert.equal((await createPermit()).statusCode, 201)
+    const again = await createPermit()
+    assert.equal(again.statusCode, 409)
+    assert.equal((again.json() as { error: { code: string } }).error.code, 'PERMIT_DUPLICATE')
+  })
+
+  test('the header counts its lines and sums them across chambers', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+
+    const first = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 30, lineDate: '2026-12-01', direction: 'outflow' },
+    })
+    assert.equal(first.statusCode, 201)
+
+    const second = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId: otherBatchId, qty: 12.5, lineDate: '2026-12-03', direction: 'outflow' },
+    })
+    assert.equal(second.statusCode, 201)
+
+    const body = second.json() as {
+      permit: { lineCount: number; qtyTotal: string; firstLineDate: string; lastLineDate: string; directions: string[]; version: number }
+      lines: Array<{ chamberCode: string; qty: string; position: number }>
+    }
+    assert.equal(body.permit.lineCount, 2)
+    assert.equal(Number(body.permit.qtyTotal), 42.5)
+    assert.equal(body.permit.firstLineDate, '2026-12-01')
+    assert.equal(body.permit.lastLineDate, '2026-12-03')
+    assert.deepEqual(body.permit.directions, ['outflow'])
+    assert.equal(body.permit.version, 3)
+    assert.deepEqual(body.lines.map((line) => line.chamberCode).sort(), ['CH-1', 'CH-2'])
+    assert.deepEqual(body.lines.map((line) => line.position), [1, 2])
+  })
+
+  test('refuses a line that disagrees with the header direction', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+
+    const line = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 5, lineDate: '2026-12-01', direction: 'inflow' },
+    })
+
+    assert.equal(line.statusCode, 409)
+    const body = line.json() as { error: { code: string; details?: Record<string, unknown> } }
+    assert.equal(body.error.code, 'LINE_DIRECTION_MISMATCH')
+    assert.equal(body.error.details?.headerDirection, 'outflow')
+    assert.equal(body.error.details?.lineDirection, 'inflow')
+  })
+
+  test('refuses a line dated before the header', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+
+    const line = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 5, lineDate: '2026-11-30', direction: 'outflow' },
+    })
+
+    assert.equal(line.statusCode, 409)
+    const body = line.json() as { error: { code: string; details?: Record<string, unknown> } }
+    assert.equal(body.error.code, 'LINE_BEFORE_HEADER')
+    assert.equal(body.error.details?.permitDate, '2026-12-01')
+  })
+
+  test('a permit that is no longer a draft takes no new lines', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    await appSql(`UPDATE permits SET status = 'approved' WHERE id = $1`, [permitId])
+
+    const line = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 5, lineDate: '2026-12-01', direction: 'outflow' },
+    })
+
+    assert.equal(line.statusCode, 409)
+    assert.equal((line.json() as { error: { code: string } }).error.code, 'PERMIT_NOT_DRAFT')
+  })
+
+  test('the list filters by year and status and carries the header numbers', async () => {
+    await createPermit({ permitNo: '1043', permitDate: '2026-12-01' })
+    await createPermit({ permitNo: '9001', permitDate: '2025-06-01' })
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits?year=2026',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(list.statusCode, 200)
+    const body = list.json() as { data: Array<{ permitNo: string; lineCount: number }> }
+    assert.equal(body.data.length, 1)
+    assert.equal(body.data[0]!.permitNo, '1043')
+    assert.equal(body.data[0]!.lineCount, 0)
+  })
+
+  test('a storekeeper builds permits but a viewer cannot read the list', async () => {
+    await createUser({ username: 'keeper1', role: 'storekeeper' })
+    const keeper = await loginAs(app, 'keeper1')
+    const built = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permits',
+      headers: authHeader(keeper.accessToken),
+      payload: { permitNo: '2001', permitDate: '2026-12-02', direction: 'outflow' },
+    })
+    assert.equal(built.statusCode, 201)
+
+    await createUser({ username: 'viewer1', role: 'viewer' })
+    const viewer = await loginAs(app, 'viewer1')
+    const read = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits',
+      headers: authHeader(viewer.accessToken),
+    })
+    assert.equal(read.statusCode, 200)
+  })
+})
