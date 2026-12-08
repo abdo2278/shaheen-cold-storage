@@ -10,7 +10,7 @@
  * Nothing here orders by age: the queue is newest first, and age appears only in
  * the aging line at the top, which measures the backlog and never chooses a batch.
  */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   bulkApprove,
@@ -31,6 +31,8 @@ import {
   type MovementReport,
   type StorekeeperReport,
   fetchPermitGaps,
+  decide as decideOne,
+  fetchPermit,
   fetchQueue,
   fetchReconciliation,
   fetchSettings,
@@ -41,6 +43,7 @@ import {
   type Kpis,
   type DispatchDailyReport,
   type PermitGaps,
+  type PermitLine,
   type QueueRow,
   type Reconciliation,
   type SettingRow,
@@ -80,7 +83,11 @@ export function AdminQueue() {
   const [problem, setProblem] = useState<string | null>(null)
 
   const open = useMemo(() => rows.find((row) => row.id === openId) ?? null, [rows, openId])
-  const chosen = rows.filter((row) => selected.has(row.id))
+  const submissionRows = rows.filter((row) => row.kind === 'submission')
+  // Bulk approval is the old table's one-batch-per-row shape. A permit is one
+  // document decided as a whole, so it is approved from its own panel.
+  const chosen = submissionRows.filter((row) => selected.has(row.id))
+  const [permitLines, setPermitLines] = useState<PermitLine[]>([])
   const cartons = chosen.reduce((sum, row) => sum + row.qtyRequested, 0)
   const oldest = rows.reduce((max, row) => Math.max(max, hoursSince(row.receivedAt)), 0)
 
@@ -92,7 +99,43 @@ export function AdminQueue() {
       return next
     })
 
-  const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
+  const allSelected = submissionRows.length > 0 && submissionRows.every((row) => selected.has(row.id))
+
+  // The panel of a permit lists the lines the decision will write.
+  useEffect(() => {
+    if (open === null || open.kind !== 'permit') {
+      setPermitLines([])
+      return
+    }
+    let live = true
+    fetchPermit(open.id)
+      .then((result) => {
+        if (live) setPermitLines(result.lines)
+      })
+      .catch(() => {
+        if (live) setPermitLines([])
+      })
+    return () => {
+      live = false
+    }
+  }, [open])
+
+  async function decidePermit(action: 'approve' | 'reject') {
+    if (open === null) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      await decideOne('permit', open.id, action, action === 'reject' ? reason : note || undefined)
+      setNote('')
+      setReason('')
+      setOpenId(null)
+      queue.reload()
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function decide(kind: 'approve' | 'reject', ids: string[]) {
     if (ids.length === 0) return
@@ -184,7 +227,9 @@ export function AdminQueue() {
                       type="checkbox"
                       aria-label={t('queue.selectAll')}
                       checked={allSelected}
-                      onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.id)))}
+                      onChange={() =>
+                        setSelected(allSelected ? new Set() : new Set(submissionRows.map((row) => row.id)))
+                      }
                     />
                   </th>
                   <th>{t('queue.col.permit')}</th>
@@ -204,20 +249,32 @@ export function AdminQueue() {
                     onClick={() => setOpenId(row.id === openId ? null : row.id)}
                   >
                     <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selected.has(row.id)}
-                        aria-label={row.permitNo}
-                        onChange={() => toggle(row.id)}
-                      />
+                      {row.kind === 'permit' ? (
+                        <span className="muted">—</span>
+                      ) : (
+                        <input
+                          type="checkbox"
+                          checked={selected.has(row.id)}
+                          aria-label={row.permitNo}
+                          onChange={() => toggle(row.id)}
+                        />
+                      )}
                     </td>
                     <td className="num" dir="ltr" style={{ fontWeight: 600 }}>
                       {row.permitNo}
                     </td>
-                    <td dir="ltr">{row.warehouseCode}</td>
-                    <td>{arabic ? row.itemNameAr : row.itemCode}</td>
+                    <td dir="ltr">
+                      {row.kind === 'permit' ? (
+                        <span className="muted">
+                          {row.lineCount} · {t('admin.queue.lines')}
+                        </span>
+                      ) : (
+                        row.warehouseCode
+                      )}
+                    </td>
+                    <td>{row.kind === 'permit' ? t('admin.queue.permitLines') : arabic ? row.itemNameAr : row.itemCode}</td>
                     <td className="num">{row.qtyRequested}</td>
-                    <td className="num">{row.availableQty}</td>
+                    <td className="num">{row.kind === 'permit' ? '—' : row.availableQty}</td>
                     <td>
                       {t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) })}
                     </td>
@@ -254,6 +311,74 @@ export function AdminQueue() {
                   </span>
                 </div>
                 <div className="panel-body sheet-body" key={open.id}>
+                  {open.kind === 'permit' ? (
+                    <>
+                      <dl className="kv">
+                        <dt>{t('queue.col.permit')}</dt>
+                        <dd dir="ltr">{open.permitNo}</dd>
+                        <dt>{t('admin.queue.lines')}</dt>
+                        <dd>{open.lineCount}</dd>
+                        <dt>{t('admin.queue.asked')}</dt>
+                        <dd>{open.qtyRequested}</dd>
+                        <dt>{t('admin.queue.receiver')}</dt>
+                        <dd>{open.receiverName ?? '—'}</dd>
+                        <dt>{t('admin.queue.storekeeper')}</dt>
+                        <dd dir="ltr">{open.storekeeperUsername}</dd>
+                        <dt>{t('admin.audit.when')}</dt>
+                        <dd dir="ltr">{formatDateTime(open.receivedAt)}</dd>
+                      </dl>
+                      {open.conflictDetail?.code && (
+                        <div className="notice">
+                          {t(`conflict.reasons.${open.conflictDetail.code}`, { defaultValue: open.conflictDetail.code })}
+                        </div>
+                      )}
+                      <ul className="lines-list">
+                        {permitLines.map((line) => (
+                          <li key={line.id}>
+                            <span>
+                              {t('dispatch.line', {
+                                chamber: line.chamberCode,
+                                qty: line.qty,
+                              })}
+                            </span>
+                            <span className="muted" dir="ltr">
+                              {line.itemCode}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {problem && <div className="notice">{problem}</div>}
+                      <label className="field">
+                        <span>{t('admin.queue.permitNote')}</span>
+                        <input value={note} onChange={(event) => setNote(event.target.value)} />
+                      </label>
+                      <label className="field">
+                        <span>{t('admin.queue.permitReason')}</span>
+                        <input value={reason} onChange={(event) => setReason(event.target.value)} />
+                      </label>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'}
+                          style={{ flex: 1 }}
+                          disabled={busy}
+                          onClick={() => void decidePermit('approve')}
+                        >
+                          {t('queue.approve')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          style={{ flex: 1 }}
+                          disabled={busy || reason.trim().length < 3}
+                          onClick={() => void decidePermit('reject')}
+                        >
+                          {t('queue.reject')}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
                   <dl className="kv">
                     <dt>{t('admin.queue.item')}</dt>
                     <dd>{arabic ? open.itemNameAr : open.itemCode}</dd>
@@ -299,6 +424,8 @@ export function AdminQueue() {
                       {t('queue.reject')}
                     </button>
                   </div>
+                    </>
+                  )}
                 </div>
               </>
             )}
