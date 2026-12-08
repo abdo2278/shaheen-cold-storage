@@ -124,3 +124,112 @@ describe('GET /reports/dispatch-daily', () => {
     assert.equal(Number(body.totals.total), 0)
   })
 })
+
+/**
+ * A range is the same sheet repeated: one page per day that had movement.
+ * A day in the middle with nothing in it is left out rather than printed
+ * blank, and a caller that asks for one day still gets a single sheet.
+ */
+describe('GET /reports/dispatch-daily?from=&to=', () => {
+  test('one sheet per day that moved, in date order, each complete on its own', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: '2026-01-10', actorUserId: adminId })
+
+    await post('inflow', { batchId: batch.id, qty: 40, movementDate: day(-4) })
+    await post('outflow', { batchId: batch.id, qty: 15, movementDate: day(-4), permitNo: '078/2026' })
+    // Nothing at all on day -3 and -2.
+    await post('inflow', { batchId: batch.id, qty: 7, movementDate: day(-1) })
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/dispatch-daily?from=${day(-5)}&to=${day(0)}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, JSON.stringify(response.json()))
+    const body = response.json() as {
+      from: string
+      to: string
+      days: Array<{
+        date: string
+        rows: Array<{ itemCode: string; inflow: string; outflow: string; total: string }>
+        totals: { inflow: string; outflow: string; total: string }
+      }>
+    }
+
+    assert.equal(body.from, day(-5))
+    assert.equal(body.to, day(0))
+    assert.deepEqual(
+      body.days.map((sheet) => sheet.date),
+      [day(-4), day(-1)],
+      'only the days that moved, oldest first',
+    )
+
+    const first = body.days[0]!
+    assert.equal(first.rows.length, 1)
+    assert.equal(Number(first.totals.inflow), 40)
+    assert.equal(Number(first.totals.outflow), 15)
+    assert.equal(Number(first.totals.total), 55)
+
+    const second = body.days[1]!
+    assert.equal(second.rows.length, 1)
+    assert.equal(Number(second.totals.inflow), 7)
+    assert.equal(Number(second.totals.outflow), 0, 'the earlier day does not leak forward')
+    assert.equal(Number(second.totals.total), 7)
+  })
+
+  test('a range with no movement answers with no days, not an error', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/dispatch-daily?from=${day(-9)}&to=${day(-5)}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200)
+    const body = response.json() as { days: unknown[] }
+    assert.deepEqual(body.days, [])
+  })
+
+  test('a range that ends before it starts is refused', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/dispatch-daily?from=${day(-1)}&to=${day(-5)}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 422)
+  })
+
+  test('a from without a to is refused rather than guessed at', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/dispatch-daily?from=${day(-5)}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 422)
+  })
+
+  test('a range longer than a quarter is refused, and the quarter itself is allowed', async () => {
+    const tooLong = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/dispatch-daily?from=${day(-100)}&to=${day(0)}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(tooLong.statusCode, 422)
+
+    const atLimit = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/dispatch-daily?from=${day(-92)}&to=${day(0)}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(atLimit.statusCode, 200, JSON.stringify(atLimit.json()))
+  })
+
+  test('one day still answers with a single sheet, not a list of one', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/dispatch-daily?date=${day(-1)}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200)
+    const body = response.json() as { date?: string; days?: unknown }
+    assert.equal(body.date, day(-1))
+    assert.equal(body.days, undefined)
+  })
+})
