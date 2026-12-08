@@ -13,6 +13,7 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
     expiryBefore: query.expiryBefore,
     hasStock: query.hasStock === undefined ? undefined : query.hasStock === 'true',
     cursor: query.cursor ?? null,
+    orderBy: query.orderBy,
     limit: query.limit,
   })
 
