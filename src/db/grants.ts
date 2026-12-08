@@ -34,6 +34,10 @@ const READ_WRITE = [
   'batches',
   'batch_balances',
   'permits',
+  // 077: the lines of a permit that is still being built. A line is updated in
+  // place (its conflict code) and can be removed while the permit is a draft, so
+  // it is read-write and it is also in DELETABLE below.
+  'permit_lines',
   // Phase 3: the phone's queue, its attachments, the idempotency table and the
   // PDF queue. A submission is updated in place as it is decided, so it is not
   // append-only; attachments are written once and never changed.
@@ -59,8 +63,9 @@ const READ_WRITE = [
 /** Append-only: SELECT and INSERT only. */
 const APPEND_ONLY = ['audit_log', 'movements']
 
-/** Rows the app is allowed to remove: sessions, and the assignment join table. */
-const DELETABLE = ['refresh_tokens', 'user_warehouses']
+/** Rows the app is allowed to remove: sessions, the assignment join table, and a
+ * line the storekeeper takes off a permit that has not been submitted yet. */
+const DELETABLE = ['refresh_tokens', 'user_warehouses', 'permit_lines']
 
 /**
  * Views. Postgres checks SELECT on the view itself before it runs it, so a role
