@@ -1864,3 +1864,74 @@ export const undoImportRun = (runId: string) => {
   if (isMock()) return Promise.resolve({ undone: true })
   return call<Record<string, unknown>>(`/import/runs/${runId}/undo`, { method: 'POST' })
 }
+
+/**
+ * تقارير الحركات وأمين المخزن.
+ *
+ * The movement report groups one way at a time over a date range, and always
+ * carries its totals so a page of rows never has to be added up by hand. The
+ * storekeeper report is counts by person over a period, written by user id so it
+ * still answers for someone who has since been deactivated.
+ */
+export type MovementGroupBy = 'day' | 'item' | 'warehouse' | 'type'
+
+export interface MovementReportRow {
+  key: string
+  inflow: number
+  outflow: number
+  adjustment: number
+  reversal: number
+  net: number
+}
+
+export interface MovementReport {
+  from: string
+  to: string
+  groupBy: MovementGroupBy
+  rows: MovementReportRow[]
+  totals: Omit<MovementReportRow, 'key'>
+}
+
+export interface StorekeeperReport {
+  userId: string
+  from: string
+  to: string
+  submissions: number
+  approvals: number
+  rejections: number
+  adjustments: number
+}
+
+const MOCK_MOVEMENT_REPORT: MovementReport = {
+  from: '2026-11-08',
+  to: '2026-12-08',
+  groupBy: 'day',
+  rows: [
+    { key: '2026-12-07', inflow: 0, outflow: 30, adjustment: 0, reversal: 0, net: -30 },
+    { key: '2026-12-05', inflow: 120, outflow: 0, adjustment: 0, reversal: 0, net: 120 },
+    { key: '2026-12-03', inflow: 0, outflow: 0, adjustment: -4, reversal: 0, net: -4 },
+  ],
+  totals: { inflow: 120, outflow: 30, adjustment: -4, reversal: 0, net: 86 },
+}
+
+const MOCK_STOREKEEPER_REPORT: StorekeeperReport = {
+  userId: 'demo',
+  from: '2026-11-08',
+  to: '2026-12-08',
+  submissions: 42,
+  approvals: 38,
+  rejections: 4,
+  adjustments: 6,
+}
+
+export const fetchMovementReport = (query: { from: string; to: string; groupBy: MovementGroupBy }) => {
+  if (isMock()) return Promise.resolve({ ...MOCK_MOVEMENT_REPORT, from: query.from, to: query.to, groupBy: query.groupBy })
+  const params = new URLSearchParams({ from: query.from, to: query.to, groupBy: query.groupBy })
+  return call<MovementReport>(`/reports/movements?${params.toString()}`)
+}
+
+export const fetchStorekeeperReport = (userId: string, from: string, to: string) => {
+  if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
+  const params = new URLSearchParams({ from, to })
+  return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
+}
