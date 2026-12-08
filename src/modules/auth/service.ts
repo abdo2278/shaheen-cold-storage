@@ -15,6 +15,7 @@ import { env } from '../../config/env.js'
 import { query, withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { capabilitiesFor, type Capability, type Role } from '../../lib/capabilities.js'
+import { cartonThreshold } from '../submissions/service.js'
 import { errors } from '../../lib/errors.js'
 import { checkPasswordRules, hashPassword, verifyPassword } from '../../lib/passwords.js'
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from '../../lib/tokens.js'
@@ -412,6 +413,8 @@ export type MeResult = {
   role: Role
   warehouses: Array<{ id: string; code: string; nameAr: string }>
   capabilities: Capability[]
+  /** Above this many cartons a dispatch waits for approval instead of posting. */
+  cartonThreshold: number
 }
 
 export async function me(userId: string): Promise<MeResult> {
@@ -423,5 +426,6 @@ export async function me(userId: string): Promise<MeResult> {
     role: user.role,
     warehouses: await repo.listWarehousesForUser(user.id, user.role),
     capabilities: capabilitiesFor(user.role),
+    cartonThreshold: await cartonThreshold(),
   }
 }
