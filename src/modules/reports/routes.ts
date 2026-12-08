@@ -9,5 +9,7 @@ export async function reportRoutes(app: FastifyInstance): Promise<void> {
   app.get('/reports/movements', { config: { capability: 'masterdata.read' } }, controller.movements)
   app.get('/reports/stock', { config: { capability: 'masterdata.read' } }, controller.stock)
   app.get('/reports/storekeeper/:id', { config: { capability: 'audit.read' } }, controller.storekeeper)
+  app.get('/reports/expiry', { config: { capability: 'masterdata.read' } }, controller.expiry)
+  app.get('/reports/reconciliation', { config: { capability: 'audit.read' } }, controller.reconciliation)
   app.get('/reports/permit-gaps', { config: { capability: 'audit.read' } }, controller.permitGaps)
 }
