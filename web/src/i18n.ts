@@ -1570,3 +1570,62 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arRepo
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enReports2)
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPolish)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPolish)
+
+// The dispatch is one permit with its lines (a two-chamber withdrawal is still
+// one document), and the queue reads permits now, so both screens need words for
+// a line and for the document's total.
+const arPermitLines = {
+  dispatch: {
+    lines: 'سطور الإذن',
+    addLine: 'أضف سطراً',
+    remove: 'احذف السطر',
+    total: 'إجمالي الإذن',
+    lineHint: 'أضف سطراً لكل عنبر، ثم سجّل الإذن مرة واحدة.',
+    line: 'عنبر {{chamber}} · {{qty}} كرتونة',
+    noLines: 'لم تُضف سطوراً بعد',
+  },
+  approvals: {
+    lines_one: 'سطر واحد',
+    lines_two: 'سطران',
+    lines_few: '{{count}} سطور',
+    lines_many: '{{count}} سطراً',
+    lines_other: '{{count}} سطر',
+  },
+  admin: {
+    queue: {
+      lines: 'السطور',
+      permitLines: 'سطور الإذن',
+      permitNote: 'ملاحظة الاعتماد (اختياري)',
+      permitReason: 'سبب الرفض',
+      permitDecided: 'تم اعتماد الإذن',
+      permitRejected: 'تم رفض الإذن',
+    },
+  },
+}
+const enPermitLines = {
+  dispatch: {
+    lines: 'Permit lines',
+    addLine: 'Add a line',
+    remove: 'Remove line',
+    total: 'Permit total',
+    lineHint: 'Add one line per chamber, then record the permit once.',
+    line: '{{chamber}} · {{qty}}',
+    noLines: 'No lines added yet',
+  },
+  approvals: {
+    lines_one: '{{count}} line',
+    lines_other: '{{count}} lines',
+  },
+  admin: {
+    queue: {
+      lines: 'Lines',
+      permitLines: 'Permit lines',
+      permitNote: 'Approval note (optional)',
+      permitReason: 'Reason for rejection',
+      permitDecided: 'Permit approved',
+      permitRejected: 'Permit rejected',
+    },
+  },
+}
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPermitLines)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPermitLines)
