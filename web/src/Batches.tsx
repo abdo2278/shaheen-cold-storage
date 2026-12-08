@@ -16,7 +16,7 @@ import {
   type BatchMovement,
   type BatchRecord,
 } from './api'
-import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, formatQty, roleName, useAsync } from './ui'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 
@@ -27,7 +27,7 @@ function bandTone(band: BatchBand) {
 }
 
 function cartons(value: number): string {
-  return value.toFixed(3)
+  return formatQty(value)
 }
 
 export function Batches() {
@@ -217,7 +217,6 @@ export function Batches() {
                             <th>{t('batches.movType')}</th>
                             <th className="num">{t('batches.col.qty')}</th>
                             <th>{t('batches.movDate')}</th>
-                            <th>{t('batches.movPermit')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -226,14 +225,20 @@ export function Batches() {
                               <td>
                                 <div>{t(`permits.direction.${movement.type}`, { defaultValue: movement.type })}</div>
                                 {movement.storekeeperName !== null && (
-                                  <div className="inline-note">{movement.storekeeperName}</div>
+                                  <div className="inline-note">{roleName(t, movement.storekeeperName)}</div>
                                 )}
                               </td>
                               <td className="num" dir="ltr">
-                                {movement.qty}
+                                {formatQty(movement.qty)}
                               </td>
-                              <td dir="ltr">{formatDate(movement.movementDate)}</td>
-                              <td dir="ltr">{movement.permitNo ?? '—'}</td>
+                              <td dir="ltr">
+                                {formatDate(movement.movementDate)}
+                                {movement.permitNo !== null && (
+                                  <div className="inline-note">
+                                    {t('batches.movPermit')} {movement.permitNo}
+                                  </div>
+                                )}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -248,4 +253,4 @@ export function Batches() {
       )}
     </div>
   )
-}
+                                                                        }
