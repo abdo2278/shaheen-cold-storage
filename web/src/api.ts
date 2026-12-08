@@ -1154,3 +1154,234 @@ export async function fetchPermitPdf(movementId: string): Promise<Blob> {
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
   return await response.blob()
 }
+
+
+/**
+ * الأصناف: the list an admin curates, and the one place a shelf life changes.
+ *
+ * A shelf-life change never edits a batch that already exists. The server keeps
+ * versions with an effective date and every batch keeps the months it was made
+ * with, so this posts a new version instead of writing a field.
+ */
+export interface ItemRecord {
+  id: string
+  code: string
+  nameAr: string
+  nameEn: string | null
+  unit: string
+  isActive: boolean
+  categoryId: string
+  categoryNameAr: string
+  shelfLifeMonths: number | null
+  shelfLifeEffectiveFrom: string | null
+}
+
+export interface CategoryRecord {
+  id: string
+  nameAr: string
+  nameEn: string | null
+  isActive: boolean
+}
+
+export interface ShelfLifeVersion {
+  id: string
+  months: number
+  effectiveFrom: string
+  reason: string
+  createdByName: string
+  createdAt: string
+}
+
+const MOCK_CATEGORIES: CategoryRecord[] = [
+  { id: 'cat-1', nameAr: 'دواجن', nameEn: 'Poultry', isActive: true },
+  { id: 'cat-2', nameAr: 'لحوم', nameEn: 'Meat', isActive: true },
+  { id: 'cat-3', nameAr: 'أسماك', nameEn: 'Fish', isActive: true },
+  { id: 'cat-4', nameAr: 'خضروات', nameEn: 'Vegetables', isActive: true },
+]
+
+const MOCK_ITEM_ROWS: ItemRecord[] = [
+  { id: 'it-1', code: 'CHK-01', nameAr: 'دجاج مجمد', nameEn: 'Frozen chicken', unit: 'كرتونة', isActive: true, categoryId: 'cat-1', categoryNameAr: 'دواجن', shelfLifeMonths: 12, shelfLifeEffectiveFrom: '2026-01-01' },
+  { id: 'it-2', code: 'BEEF-02', nameAr: 'لحم بقري', nameEn: 'Beef', unit: 'كرتونة', isActive: true, categoryId: 'cat-2', categoryNameAr: 'لحوم', shelfLifeMonths: 9, shelfLifeEffectiveFrom: '2026-02-15' },
+  { id: 'it-3', code: 'FSH-03', nameAr: 'سمك فيليه', nameEn: 'Fish fillet', unit: 'كرتونة', isActive: true, categoryId: 'cat-3', categoryNameAr: 'أسماك', shelfLifeMonths: 6, shelfLifeEffectiveFrom: '2025-11-01' },
+  { id: 'it-4', code: 'POT-04', nameAr: 'بطاطس مجمدة', nameEn: 'Frozen potatoes', unit: 'كرتونة', isActive: true, categoryId: 'cat-4', categoryNameAr: 'خضروات', shelfLifeMonths: 18, shelfLifeEffectiveFrom: '2026-03-01' },
+  { id: 'it-5', code: 'ONI-05', nameAr: 'بصل مفروم', nameEn: 'Chopped onion', unit: 'كرتونة', isActive: false, categoryId: 'cat-4', categoryNameAr: 'خضروات', shelfLifeMonths: 12, shelfLifeEffectiveFrom: '2025-09-10' },
+  { id: 'it-6', code: 'SHP-06', nameAr: 'لحم ضأن', nameEn: 'Lamb', unit: 'كرتونة', isActive: true, categoryId: 'cat-2', categoryNameAr: 'لحوم', shelfLifeMonths: null, shelfLifeEffectiveFrom: null },
+]
+
+const MOCK_SHELF_LIFE: Record<string, ShelfLifeVersion[]> = {
+  'it-1': [
+    { id: 'sl-3', months: 12, effectiveFrom: '2026-01-01', reason: 'قرار المورد للموسم الجديد', createdByName: 'admin', createdAt: '2026-01-01T08:00:00Z' },
+    { id: 'sl-2', months: 9, effectiveFrom: '2025-06-01', reason: 'أول تسجيل للصنف', createdByName: 'admin', createdAt: '2025-06-01T08:00:00Z' },
+  ],
+  'it-2': [
+    { id: 'sl-4', months: 9, effectiveFrom: '2026-02-15', reason: 'تحديث بطاقة الصنف', createdByName: 'admin', createdAt: '2026-02-15T09:30:00Z' },
+  ],
+}
+
+function toItemRecord(row: Record<string, unknown>): ItemRecord {
+  const months = row.shelfLifeMonths
+  return {
+    id: String(row.id ?? ''),
+    code: String(row.code ?? ''),
+    nameAr: String(row.nameAr ?? ''),
+    nameEn: (row.nameEn as string | null) ?? null,
+    unit: String(row.unit ?? 'كرتونة'),
+    isActive: Boolean(row.isActive ?? true),
+    categoryId: String(row.categoryId ?? ''),
+    categoryNameAr: String(row.categoryNameAr ?? ''),
+    shelfLifeMonths: months === null || months === undefined ? null : Number(months),
+    shelfLifeEffectiveFrom: (row.shelfLifeEffectiveFrom as string | null) ?? null,
+  }
+}
+
+function toVersion(row: Record<string, unknown>): ShelfLifeVersion {
+  return {
+    id: String(row.id ?? ''),
+    months: Number(row.months ?? 0),
+    effectiveFrom: String(row.effectiveFrom ?? ''),
+    reason: String(row.reason ?? ''),
+    createdByName: String(row.createdByName ?? ''),
+    createdAt: String(row.createdAt ?? ''),
+  }
+}
+
+export const fetchCategories = () =>
+  isMock()
+    ? Promise.resolve(MOCK_CATEGORIES)
+    : call<{ data?: Array<Record<string, unknown>> }>('/categories').then((body) =>
+        (body.data ?? []).map((row) => ({
+          id: String(row.id ?? ''),
+          nameAr: String(row.nameAr ?? ''),
+          nameEn: (row.nameEn as string | null) ?? null,
+          isActive: Boolean(row.isActive ?? true),
+        })),
+      )
+
+export const fetchItems = (query: { search?: string; categoryId?: string; limit?: number } = {}) => {
+  if (isMock()) {
+    const needle = (query.search ?? '').trim().toLowerCase()
+    return Promise.resolve(
+      MOCK_ITEM_ROWS.filter(
+        (row) =>
+          (query.categoryId === undefined || row.categoryId === query.categoryId) &&
+          (needle === '' ||
+            row.nameAr.toLowerCase().includes(needle) ||
+            row.code.toLowerCase().includes(needle) ||
+            (row.nameEn ?? '').toLowerCase().includes(needle)),
+      ),
+    )
+  }
+  const params = new URLSearchParams({ limit: String(query.limit ?? 200) })
+  if (query.search !== undefined && query.search.trim() !== '') params.set('search', query.search.trim())
+  if (query.categoryId !== undefined) params.set('categoryId', query.categoryId)
+  return call<{ data?: Array<Record<string, unknown>> }>(`/items?${params.toString()}`).then((body) =>
+    (body.data ?? []).map(toItemRecord),
+  )
+}
+
+export const fetchItemDetail = (id: string) =>
+  isMock()
+    ? Promise.resolve({
+        item: MOCK_ITEM_ROWS.find((row) => row.id === id) ?? MOCK_ITEM_ROWS[0]!,
+        shelfLife: MOCK_SHELF_LIFE[id] ?? [],
+      })
+    : call<{ item: Record<string, unknown>; shelfLife?: Array<Record<string, unknown>> }>(`/items/${id}`).then(
+        (body) => ({
+          item: toItemRecord(body.item),
+          shelfLife: (body.shelfLife ?? []).map(toVersion),
+        }),
+      )
+
+export const createItem = (body: {
+  code: string
+  nameAr: string
+  nameEn?: string
+  categoryId: string
+  shelfLifeMonths: number
+  effectiveFrom?: string
+}) => {
+  if (isMock()) {
+    const category = MOCK_CATEGORIES.find((row) => row.id === body.categoryId) ?? MOCK_CATEGORIES[0]!
+    const created: ItemRecord = {
+      id: `it-${Date.now()}`,
+      code: body.code,
+      nameAr: body.nameAr,
+      nameEn: body.nameEn ?? null,
+      unit: 'كرتونة',
+      isActive: true,
+      categoryId: category.id,
+      categoryNameAr: category.nameAr,
+      shelfLifeMonths: body.shelfLifeMonths,
+      shelfLifeEffectiveFrom: body.effectiveFrom ?? null,
+    }
+    MOCK_ITEM_ROWS.unshift(created)
+    MOCK_SHELF_LIFE[created.id] = [
+      {
+        id: `sl-${Date.now()}`,
+        months: body.shelfLifeMonths,
+        effectiveFrom: body.effectiveFrom ?? '',
+        reason: 'أول تسجيل للصنف',
+        createdByName: 'admin',
+        createdAt: new Date().toISOString(),
+      },
+    ]
+    return Promise.resolve({ item: created, shelfLife: MOCK_SHELF_LIFE[created.id]! })
+  }
+  return call<{ item: Record<string, unknown>; shelfLife?: Array<Record<string, unknown>> }>('/items', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then((result) => ({ item: toItemRecord(result.item), shelfLife: (result.shelfLife ?? []).map(toVersion) }))
+}
+
+export const updateItem = (
+  id: string,
+  patch: { nameAr?: string; nameEn?: string | null; categoryId?: string; isActive?: boolean },
+) => {
+  if (isMock()) {
+    const row = MOCK_ITEM_ROWS.find((entry) => entry.id === id)
+    if (row !== undefined) {
+      if (patch.nameAr !== undefined) row.nameAr = patch.nameAr
+      if (patch.nameEn !== undefined) row.nameEn = patch.nameEn
+      if (patch.isActive !== undefined) row.isActive = patch.isActive
+      if (patch.categoryId !== undefined) {
+        row.categoryId = patch.categoryId
+        row.categoryNameAr = MOCK_CATEGORIES.find((c) => c.id === patch.categoryId)?.nameAr ?? row.categoryNameAr
+      }
+    }
+    return Promise.resolve(row ?? MOCK_ITEM_ROWS[0]!)
+  }
+  return call<Record<string, unknown>>(`/items/${id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(patch),
+  }).then(toItemRecord)
+}
+
+export const addShelfLife = (id: string, body: { months: number; effectiveFrom: string; reason: string }) => {
+  if (isMock()) {
+    const row = MOCK_ITEM_ROWS.find((entry) => entry.id === id)
+    if (row !== undefined) {
+      row.shelfLifeMonths = body.months
+      row.shelfLifeEffectiveFrom = body.effectiveFrom
+    }
+    const versions = [
+      {
+        id: `sl-${Date.now()}`,
+        months: body.months,
+        effectiveFrom: body.effectiveFrom,
+        reason: body.reason,
+        createdByName: 'admin',
+        createdAt: new Date().toISOString(),
+      },
+      ...(MOCK_SHELF_LIFE[id] ?? []),
+    ]
+    MOCK_SHELF_LIFE[id] = versions
+    return Promise.resolve(versions)
+  }
+  return call<{ data?: Array<Record<string, unknown>> }>(`/items/${id}/shelf-life`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then((result) => (result.data ?? []).map(toVersion))
+}
