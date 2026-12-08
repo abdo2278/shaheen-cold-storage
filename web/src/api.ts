@@ -396,7 +396,9 @@ export const fetchKpis = (from: string, to: string) =>
     : call<Kpis>(`/dashboards/kpis?from=${from}&to=${to}`)
 
 export const fetchPermitGaps = (warehouseId: string, year: number) =>
-  call<PermitGaps>(`/reports/permit-gaps?warehouseId=${warehouseId}&year=${year}`)
+  isMock()
+    ? Promise.resolve({ warehouseId, year, sequenceStart: 1043, sequenceEnd: 1050, used: 6, missing: [1047, 1049] })
+    : call<PermitGaps>(`/reports/permit-gaps?warehouseId=${warehouseId}&year=${year}`)
 
 const MOCK_AUDIT: AuditRow[] = [
   {
@@ -1934,4 +1936,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+                }
