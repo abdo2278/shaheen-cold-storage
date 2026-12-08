@@ -21,6 +21,12 @@ import {
   type AuditVerify,
   fetchExpiry,
   fetchKpis,
+  fetchMovementReport,
+  fetchStorekeeperReport,
+  fetchUsers,
+  type MovementGroupBy,
+  type MovementReport,
+  type StorekeeperReport,
   fetchPermitGaps,
   fetchQueue,
   fetchReconciliation,
@@ -372,6 +378,39 @@ export function AdminReports() {
   const expiryRows = (expiry.data as ExpiryRow[] | null) ?? []
   const agingRows = (aging.data as AgingBucket[] | null) ?? []
 
+  // The movement report and the storekeeper report are read on demand: they take
+  // a range the admin chooses, so nothing is fetched until it is asked for.
+  const [groupBy, setGroupBy] = useState<MovementGroupBy>('day')
+  const [movementReport, setMovementReport] = useState<MovementReport | null>(null)
+  const [reportProblem, setReportProblem] = useState<string | null>(null)
+  const [keeperId, setKeeperId] = useState('')
+  const [keeperReport, setKeeperReport] = useState<StorekeeperReport | null>(null)
+  const people = useAsync(useCallback(() => fetchUsers({}), []))
+
+  async function readMovementReport() {
+    setReportProblem(null)
+    try {
+      setMovementReport(await fetchMovementReport({ from: monthAgo, to: today, groupBy }))
+    } catch (failure) {
+      setMovementReport(null)
+      setReportProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
+
+  async function readKeeperReport() {
+    if (keeperId === '') {
+      setReportProblem(t('admin.reports.pickStorekeeper'))
+      return
+    }
+    setReportProblem(null)
+    try {
+      setKeeperReport(await fetchStorekeeperReport(keeperId, monthAgo, today))
+    } catch (failure) {
+      setKeeperReport(null)
+      setReportProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
+
   return (
     <div className="page">
       {/* Printed at the top of the sheet and nowhere else. */}
@@ -558,6 +597,130 @@ export function AdminReports() {
           )}
         </div>
       </section>
+
+      <div className="split" style={{ marginBlockStart: 16 }}>
+        <section className="panel">
+          <div className="panel-head">
+            <span className="panel-title">{t('admin.reports.movementsTitle')}</span>
+            <span className="inline-note">
+              {t('admin.reports.rangeNote', { from: formatDate(monthAgo), to: formatDate(today) })}
+            </span>
+          </div>
+          <div className="panel-body">
+            <div className="field-row">
+              <label className="field">
+                <span>{t('admin.reports.groupBy')}</span>
+                <select value={groupBy} onChange={(event) => setGroupBy(event.target.value as MovementGroupBy)}>
+                  {(['day', 'item', 'warehouse', 'type'] as MovementGroupBy[]).map((value) => (
+                    <option key={value} value={value}>
+                      {t(`admin.reports.group.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="btn btn-ghost" onClick={() => void readMovementReport()}>
+                {t('admin.reports.read')}
+              </button>
+            </div>
+            {reportProblem !== null && <p className="form-error">{reportProblem}</p>}
+            {movementReport !== null && (
+              <div className="table-scroll">
+                <table className="data-table" style={{ marginBlockStart: 12 }}>
+                  <thead>
+                    <tr>
+                      <th>{t('admin.reports.movementCol.key')}</th>
+                      <th className="num">{t('admin.reports.movementCol.inflow')}</th>
+                      <th className="num">{t('admin.reports.movementCol.outflow')}</th>
+                      <th className="num">{t('admin.reports.movementCol.adjustment')}</th>
+                      <th className="num">{t('admin.reports.movementCol.reversal')}</th>
+                      <th className="num">{t('admin.reports.movementCol.net')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movementReport.rows.map((row) => (
+                      <tr key={row.key} style={{ cursor: 'default' }}>
+                        <td dir="ltr">{row.key}</td>
+                        <td className="num" dir="ltr">{row.inflow}</td>
+                        <td className="num" dir="ltr">{row.outflow}</td>
+                        <td className="num" dir="ltr">{row.adjustment}</td>
+                        <td className="num" dir="ltr">{row.reversal}</td>
+                        <td className="num" dir="ltr">{row.net}</td>
+                      </tr>
+                    ))}
+                    <tr style={{ cursor: 'default' }}>
+                      <td>
+                        <strong>{t('admin.reports.totals')}</strong>
+                      </td>
+                      <td className="num" dir="ltr">
+                        <strong>{movementReport.totals.inflow}</strong>
+                      </td>
+                      <td className="num" dir="ltr">
+                        <strong>{movementReport.totals.outflow}</strong>
+                      </td>
+                      <td className="num" dir="ltr">
+                        <strong>{movementReport.totals.adjustment}</strong>
+                      </td>
+                      <td className="num" dir="ltr">
+                        <strong>{movementReport.totals.reversal}</strong>
+                      </td>
+                      <td className="num" dir="ltr">
+                        <strong>{movementReport.totals.net}</strong>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <span className="panel-title">{t('admin.reports.storekeeperTitle')}</span>
+            <span className="inline-note">
+              {t('admin.reports.rangeNote', { from: formatDate(monthAgo), to: formatDate(today) })}
+            </span>
+          </div>
+          <div className="panel-body">
+            <div className="field-row">
+              <label className="field">
+                <span>{t('admin.reports.storekeeperTitle')}</span>
+                <select value={keeperId} onChange={(event) => setKeeperId(event.target.value)}>
+                  <option value="">{t('admin.reports.pickStorekeeper')}</option>
+                  {((people.data?.data ?? []) as Array<{ id: string; fullName: string; username: string }>).map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.fullName} ({person.username})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="btn btn-ghost" onClick={() => void readKeeperReport()}>
+                {t('admin.reports.read')}
+              </button>
+            </div>
+            {keeperReport !== null && (
+              <div className="stats" style={{ marginBlockStart: 12 }}>
+                <div className="stat">
+                  <span className="stat-label">{t('admin.reports.keeper.submissions')}</span>
+                  <span className="stat-value">{keeperReport.submissions}</span>
+                </div>
+                <div className="stat">
+                  <span className="stat-label">{t('admin.reports.keeper.approvals')}</span>
+                  <span className="stat-value">{keeperReport.approvals}</span>
+                </div>
+                <div className="stat">
+                  <span className="stat-label">{t('admin.reports.keeper.rejections')}</span>
+                  <span className="stat-value">{keeperReport.rejections}</span>
+                </div>
+                <div className="stat">
+                  <span className="stat-label">{t('admin.reports.keeper.adjustments')}</span>
+                  <span className="stat-value">{keeperReport.adjustments}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   )
 }
