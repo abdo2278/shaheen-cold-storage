@@ -11,6 +11,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { checkDatabase } from '../../db/pool.js'
+import { integrity as ledgerIntegrity } from '../movements/service.js'
 
 function readVersion(): string {
   if (process.env.APP_VERSION !== undefined && process.env.APP_VERSION.length > 0) {
@@ -38,13 +39,31 @@ export type HealthReport = {
   fontCheck: string
   versions: { node: string; postgres: string | null }
   uptimeSeconds: number
+  /**
+   * Plan section 5.8: the balance-versus-ledger check, on the health page.
+   * 0 is healthy, null means the check could not run. Anything else is a bug
+   * worth waking up for, so it turns the page red.
+   */
+  ledgerMismatchBatches: number | null
 }
 
 export async function buildHealthReport(): Promise<HealthReport> {
   const db = await checkDatabase()
 
+  // A failure here must not take the whole health page down: "the check did not
+  // run" is itself information, and null says exactly that.
+  let ledgerMismatchBatches: number | null = null
+  if (db.ok) {
+    try {
+      const integrity = await ledgerIntegrity()
+      ledgerMismatchBatches = integrity.mismatchedBatches
+    } catch {
+      ledgerMismatchBatches = null
+    }
+  }
+
   return {
-    status: db.ok ? 'ok' : 'error',
+    status: db.ok && ledgerMismatchBatches === 0 ? 'ok' : 'error',
     version: readVersion(),
     db: db.ok ? 'up' : 'down',
     dbLatencyMs: db.latencyMs,
@@ -53,6 +72,7 @@ export async function buildHealthReport(): Promise<HealthReport> {
     // Phase 3 starts the PDF worker; Phase 5 adds the Arabic font self-check.
     pdfWorker: 'not_configured',
     fontCheck: 'not_configured',
+    ledgerMismatchBatches,
     versions: {
       node: process.version,
       // "PostgreSQL 17.12 on x86_64-..." -> "PostgreSQL 17.12"
