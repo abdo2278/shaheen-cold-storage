@@ -2,9 +2,11 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
 import {
+  expiryReportQuerySchema,
   kpiQuerySchema,
   movementReportQuerySchema,
   permitGapQuerySchema,
+  reconciliationQuerySchema,
   stockAsOfQuerySchema,
   storekeeperReportQuerySchema,
 } from './schema.js'
@@ -36,4 +38,14 @@ export async function storekeeper(
 ) {
   const query = parse(storekeeperReportQuerySchema, request.query)
   return reply.status(200).send(await service.storekeeperReport(request.params.id, query.from, query.to))
+}
+
+export async function expiry(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(expiryReportQuerySchema, request.query)
+  return reply.status(200).send({ data: await service.expiryReport(query) })
+}
+
+export async function reconciliation(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(reconciliationQuerySchema, request.query)
+  return reply.status(200).send(await service.reconciliation(query.date, query.warehouseId))
 }
