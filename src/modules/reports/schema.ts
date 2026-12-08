@@ -47,3 +47,18 @@ export const storekeeperReportQuerySchema = z
     to: isoDate,
   })
   .strict()
+
+export const expiryReportQuerySchema = z
+  .object({
+    asOf: isoDate,
+    warehouseId: z.string().uuid().optional(),
+    band: z.enum(['red', 'orange', 'yellow', 'green']).optional(),
+  })
+  .strict()
+
+export const reconciliationQuerySchema = z
+  .object({
+    date: isoDate,
+    warehouseId: z.string().uuid().optional(),
+  })
+  .strict()
