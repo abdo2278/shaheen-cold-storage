@@ -490,7 +490,51 @@ export function AdminReports() {
           ) : daily.rows.length === 0 ? (
             <p className="muted">{t('admin.reports.daily.empty')}</p>
           ) : (
-            <div className="table-scroll">
+            <>
+            <ul className="list-plain daily-phone no-print">
+              {daily.rows.map((row) => (
+                <li key={`${row.itemCode}-${row.productionDate}`}>
+                  <div className="ci-main">
+                    <span>{row.itemNameAr}</span>
+                    <span className="inline-note" dir="ltr">
+                      {row.itemCode}
+                    </span>
+                  </div>
+                  <div className="ci-sub">
+                    {t('admin.reports.produced')}{' '}
+                    <span className="stamp" dir="ltr">
+                      {formatDate(row.productionDate)}
+                    </span>
+                  </div>
+                  <dl>
+                    <dt>{t('admin.reports.daily.inflow')}</dt>
+                    <dd dir="ltr">{formatQty(row.inflow)}</dd>
+                    <dt>{t('admin.reports.daily.outflow')}</dt>
+                    <dd dir="ltr">{formatQty(row.outflow)}</dd>
+                    <dt>{t('admin.reports.daily.returned')}</dt>
+                    <dd dir="ltr">{formatQty(row.returned)}</dd>
+                    <dt>{t('admin.reports.daily.total')}</dt>
+                    <dd dir="ltr">{formatQty(row.total)}</dd>
+                  </dl>
+                </li>
+              ))}
+              <li>
+                <div className="ci-main">
+                  <span>{t('admin.reports.daily.sum')}</span>
+                </div>
+                <dl>
+                  <dt>{t('admin.reports.daily.inflow')}</dt>
+                  <dd dir="ltr">{formatQty(daily.totals.inflow)}</dd>
+                  <dt>{t('admin.reports.daily.outflow')}</dt>
+                  <dd dir="ltr">{formatQty(daily.totals.outflow)}</dd>
+                  <dt>{t('admin.reports.daily.returned')}</dt>
+                  <dd dir="ltr">{formatQty(daily.totals.returned)}</dd>
+                  <dt>{t('admin.reports.daily.total')}</dt>
+                  <dd dir="ltr">{formatQty(daily.totals.total)}</dd>
+                </dl>
+              </li>
+            </ul>
+            <div className="table-scroll daily-desk">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -544,6 +588,7 @@ export function AdminReports() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       </section>
