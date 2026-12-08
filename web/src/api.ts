@@ -90,18 +90,20 @@ export interface SendResult {
  */
 export async function sendSubmission(item: OutboxItem): Promise<SendResult> {
   if (isMock()) {
-    // In mock mode every third carton count "conflicts", so the conflict screen
-    // can be reached by hand as well as by the seeded ?screen=conflict URL.
-    const qty = Number(item.payload.qty ?? 0)
+    // In mock mode a dispatch bigger than the mock balance "conflicts", so the
+    // conflict screen can be reached by hand as well as by the ?screen=conflict URL.
+    const lines = (item.payload.lines as Array<{ qty?: number }> | undefined) ?? []
+    const qty = lines.reduce((sum, line) => sum + Number(line.qty ?? 0), 0)
     if (qty > 200) {
       return {
         status: 409,
         body: { code: 'CONFLICT', reason: 'BATCH_CHANGED', requestedQty: qty, currentQty: 180 },
       }
     }
-    return { status: 201, body: { id: 'mock-submission', status: 'pending_approval' } }
+    return { status: 201, body: { id: 'mock-permit', status: 'approved' } }
   }
-  const response = await fetch(`${API}/submissions`, {
+  // One request for the whole dispatch: the permit, its lines and the decision.
+  const response = await fetch(`${API}/dispatch`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'content-type': 'application/json', 'idempotency-key': item.clientUuid },
@@ -113,8 +115,11 @@ export async function sendSubmission(item: OutboxItem): Promise<SendResult> {
 
 export interface PendingApproval {
   id: string
+  /** A permit is one document with its lines; an old submission is one batch. */
+  kind: 'permit' | 'submission'
   batchCode: string
   qty: number
+  lines: number
   requestedBy: string
   permitNo: string
   createdAt: string
@@ -124,30 +129,59 @@ export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
   if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
   if (isMock()) {
     return [
-      { id: 'sub-1', batchCode: 'B-2411', qty: 60, requestedBy: 'store1', permitNo: 'P-88421', createdAt: '2026-12-08T12:40:00Z' },
-      { id: 'sub-2', batchCode: 'B-2408', qty: 120, requestedBy: 'store1', permitNo: 'P-88422', createdAt: '2026-12-08T13:05:00Z' },
+      { id: 'permit-1', kind: 'permit', batchCode: 'CH-3', qty: 40, lines: 2, requestedBy: 'store1', permitNo: 'P-88421', createdAt: '2026-12-08T12:40:00Z' },
+      { id: 'sub-2', kind: 'submission', batchCode: 'B-2408', qty: 120, lines: 1, requestedBy: 'store1', permitNo: 'P-88422', createdAt: '2026-12-08T13:05:00Z' },
     ]
   }
-  const response = await fetch(`${API}/submissions?status=pending`, { credentials: 'include' })
-  if (!response.ok) throw new Error(`approvals lookup failed: ${response.status}`)
-  const body = (await response.json()) as { submissions?: Array<Record<string, unknown>> }
-  return (body.submissions ?? []).map((row) => ({
-    id: String(row.id),
-    batchCode: String(row.batch_code ?? ''),
-    qty: Number(row.qty ?? 0),
-    requestedBy: String(row.requested_by_name ?? ''),
-    permitNo: String(row.permit_no ?? ''),
-    createdAt: String(row.created_at ?? ''),
-  }))
+  // A permit with its lines is what waits for a decision now. Rows recorded
+  // before that still wait in the old table, so both are read and both are shown.
+  const [permits, legacy] = await Promise.all([
+    call<{ data: PermitQueueRow[] }>('/permits/queue'),
+    fetch(`${API}/submissions?status=pending`, { credentials: 'include' }).then(async (response) => {
+      if (!response.ok) return [] as Array<Record<string, unknown>>
+      const body = (await response.json()) as { submissions?: Array<Record<string, unknown>> }
+      return body.submissions ?? []
+    }),
+  ])
+  return [
+    ...permits.data.map((row) => ({
+      id: row.id,
+      kind: 'permit' as const,
+      batchCode: row.permitNo,
+      qty: Number(row.qtyTotal),
+      lines: row.lineCount,
+      requestedBy: row.storekeeperName ?? '',
+      permitNo: row.permitNo,
+      createdAt: row.createdAt ?? '',
+    })),
+    ...legacy.map((row) => ({
+      id: String(row.id),
+      kind: 'submission' as const,
+      batchCode: String(row.batch_code ?? ''),
+      qty: Number(row.qty ?? 0),
+      lines: 1,
+      requestedBy: String(row.requested_by_name ?? ''),
+      permitNo: String(row.permit_no ?? ''),
+      createdAt: String(row.created_at ?? ''),
+    })),
+  ]
 }
 
-export async function decide(id: string, action: 'approve' | 'reject', reason?: string): Promise<void> {
+export async function decide(
+  kind: 'permit' | 'submission',
+  id: string,
+  action: 'approve' | 'reject',
+  reason?: string,
+): Promise<void> {
   if (isMock()) return
-  const response = await fetch(`${API}/submissions/${id}/${action}`, {
+  // A permit is decided as a document: the server writes every line or none.
+  const path = kind === 'permit' ? `/permits/${id}/${action}` : `/submissions/${id}/${action}`
+  const body = action === 'reject' ? { reason: reason ?? '' } : reason ? { note: reason } : {}
+  const response = await fetch(`${API}${path}`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(reason ? { reason } : {}),
+    body: JSON.stringify(body),
   })
   if (!response.ok) throw new Error(`${action} failed: ${response.status}`)
 }
@@ -162,6 +196,10 @@ export async function decide(id: string, action: 'approve' | 'reject', reason?: 
  */
 export interface QueueRow {
   id: string
+  /** Where the decision lands: a permit document, or an old single-batch row. */
+  kind: 'permit' | 'submission'
+  /** How many lines the document carries (a permit can span chambers). */
+  lineCount: number
   batchId: string
   warehouseCode: string
   itemCode: string
@@ -355,10 +393,52 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
   return (await response.json()) as T
 }
 
-export const fetchQueue = () =>
-  isMock()
-    ? Promise.resolve(mockQueue())
-    : call<{ data: QueueRow[] }>('/submissions/pending').then((body) => body.data)
+export const fetchQueue = () => (isMock() ? Promise.resolve(mockQueue()) : loadQueue())
+
+/**
+ * The queue reads permits first: a dispatch that needed approval is one permit
+ * with its lines, and approving it writes every line. Rows recorded before the
+ * permit existed are still listed, from the old table, so nothing is stranded.
+ */
+async function loadQueue(): Promise<QueueRow[]> {
+  const [permits, legacy] = await Promise.all([
+    call<{ data: PermitQueueRow[] }>('/permits/queue'),
+    call<{ data: QueueRow[] }>('/submissions/pending'),
+  ])
+  return [
+    ...permits.data.map((row) => ({
+      id: row.id,
+      kind: 'permit' as const,
+      lineCount: row.lineCount,
+      batchId: '',
+      warehouseCode: '',
+      itemCode: '',
+      itemNameAr: '',
+      qtyRequested: Number(row.qtyTotal),
+      availableQty: 0,
+      permitNo: row.permitNo,
+      receiverName: row.receiverName,
+      storekeeperUsername: row.storekeeperName ?? '',
+      receivedAt: row.createdAt ?? '',
+      conflictDetail: row.status === 'conflict' ? { code: row.conflictCode ?? 'INSUFFICIENT_STOCK' } : null,
+    })),
+    ...legacy.data.map((row) => ({ ...row, kind: 'submission' as const, lineCount: 1 })),
+  ]
+}
+
+export interface PermitQueueRow {
+  id: string
+  permitNo: string
+  permitDate: string | null
+  status: 'draft' | 'pending' | 'approved' | 'rejected' | 'conflict'
+  lineCount: number
+  qtyTotal: string
+  storekeeperName: string | null
+  receiverName: string | null
+  destinationName: string | null
+  createdAt: string | null
+  conflictCode: string | null
+}
 
 export const fetchAging = (hours = 24) =>
   isMock()
@@ -475,7 +555,7 @@ export const fetchSummary = () =>
  * opened and looked at without a database (`?mock=1`). They are never used when
  * the real API answers, and they are shaped exactly like the real responses.
  */
-const MOCK_QUEUE: QueueRow[] = [
+const MOCK_QUEUE: Array<Omit<QueueRow, 'kind' | 'lineCount'>> = [
   {
     id: '9f1c1c7e-0000-4000-8000-000000000101',
     batchId: '9f1c1c7e-0000-4000-8000-000000000001',
@@ -526,7 +606,7 @@ const MOCK_QUEUE: QueueRow[] = [
   },
 ]
 
-const mockQueue = () => MOCK_QUEUE
+const mockQueue = () => MOCK_QUEUE.map((row) => ({ ...row, kind: 'submission' as const, lineCount: 1 }))
 
 export interface ExpiryRow {
   batchId: string
@@ -2058,4 +2138,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+  }
