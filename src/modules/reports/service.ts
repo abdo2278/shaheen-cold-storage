@@ -158,6 +158,72 @@ export type MovementReport = {
  * string, so nothing a caller sends can reach the SQL. A year is the longest
  * range accepted, which keeps one request from scanning the whole ledger.
  */
+export type DispatchDailyRow = {
+  itemCode: string
+  itemNameAr: string
+  productionDate: string
+  inflow: string
+  outflow: string
+  returned: string
+  total: string
+}
+
+export type DispatchDailyReport = {
+  date: string
+  rows: DispatchDailyRow[]
+  totals: { inflow: string; outflow: string; returned: string; total: string }
+}
+
+/**
+ * One day of movement, per item and production date.
+ *
+ * The owner's sheet: الصنف، تاريخ الإنتاج، وارد، صادر، مرتجع، إجمالي الكراتين.
+ * The row key is the pair, because the same item from two production dates is
+ * two different things on the floor. A type that did not happen that day is a
+ * zero, never a blank, so the columns line up and add up.
+ *
+ * إجمالي الكراتين is the cartons that moved on that row that day: the three
+ * columns added. It is not the balance left in the batch, which belongs to the
+ * stock report, and it is not a net, which would let an in and an out cancel
+ * and hide a day's work from the sheet.
+ */
+export async function dispatchDaily(date: string): Promise<DispatchDailyReport> {
+  const rows = await query<Omit<DispatchDailyRow, 'total'>>(
+    `SELECT i.code AS "itemCode",
+            i.name_ar AS "itemNameAr",
+            b.production_date::text AS "productionDate",
+            coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3)::text AS inflow,
+            coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3)::text AS outflow,
+            coalesce(sum(CASE WHEN m.type = 'return' THEN m.qty ELSE 0 END), 0)::numeric(14,3)::text AS returned
+       FROM movements m
+       JOIN batches b ON b.id = m.batch_id
+       JOIN items i ON i.id = b.item_id
+      WHERE m.movement_date = $1::date
+      GROUP BY i.code, i.name_ar, b.production_date
+      ORDER BY b.production_date ASC, i.name_ar ASC`,
+    [date],
+  )
+
+  const withTotals = rows.map((row) => ({
+    ...row,
+    total: (Number(row.inflow) + Number(row.outflow) + Number(row.returned)).toFixed(3),
+  }))
+
+  const sum = (pick: (row: DispatchDailyRow) => string) =>
+    withTotals.reduce((running, row) => running + Number(pick(row)), 0).toFixed(3)
+
+  return {
+    date,
+    rows: withTotals,
+    totals: {
+      inflow: sum((row) => row.inflow),
+      outflow: sum((row) => row.outflow),
+      returned: sum((row) => row.returned),
+      total: sum((row) => row.total),
+    },
+  }
+}
+
 export async function movements(params: {
   from: string
   to: string
