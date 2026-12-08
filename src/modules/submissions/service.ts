@@ -31,7 +31,11 @@ import * as repo from './repository.js'
 const CONFLICT_ACTIONS = ['adjust_quantity', 'cancel', 'send_to_admin']
 
 /** Plan appendix A: quantities at or below this need no second person. */
-async function cartonThreshold(): Promise<number> {
+/**
+ * The one place the approval threshold is read, so the screen and the server
+ * cannot disagree: the session carries this number to the form.
+ */
+export async function cartonThreshold(): Promise<number> {
   const row = await queryOne<{ value: number }>(
     `SELECT value_json AS "value" FROM settings WHERE key = 'approval.cartonThreshold'`,
   )
