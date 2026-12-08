@@ -1229,6 +1229,29 @@ const MOCK_DISPATCH_DAILY_ROWS: DispatchDailyRow[] = [
 ]
 
 /** One day of movement, per item and production date, with the day's totals. */
+export interface DispatchDailyRange {
+  from: string
+  to: string
+  days: DispatchDailyReport[]
+}
+
+/**
+ * The same sheet for each day in the range that had movements.
+ *
+ * The mock answers two days out of the last three, so the gap a real range
+ * leaves for a day that moved nothing is visible without reading the code.
+ */
+export const fetchDispatchDailyRange = (from: string, to: string) => {
+  if (!isMock()) return call<DispatchDailyRange>(`/reports/dispatch-daily?from=${from}&to=${to}`)
+  const shift = (iso: string, days: number) =>
+    new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+  return Promise.all([fetchDispatchDaily(shift(to, -2)), fetchDispatchDaily(to)]).then(([older, newer]) => ({
+    from,
+    to,
+    days: [older, newer].filter((sheet) => sheet.date >= from && sheet.date <= to),
+  }))
+}
+
 export const fetchDispatchDaily = (date: string) =>
   isMock()
     ? Promise.resolve({
@@ -2204,4 +2227,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+      }
