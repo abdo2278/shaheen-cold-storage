@@ -1618,4 +1618,4 @@ export const addPermitLine = (
       body: JSON.stringify(body),
     },
   ).then((result) => ({ permit: toPermit(result.permit), lines: [] }))
-                           }
+}
