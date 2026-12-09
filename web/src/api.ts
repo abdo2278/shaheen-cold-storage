@@ -1464,6 +1464,29 @@ export type MovementFilters = {
    * `adjustmentOut`, `reversal`, `opening`. Empty or missing means every type.
    */
   types?: string[]
+  /** Which page of the list, counted from 1. The screen pages at 30. */
+  page?: number
+}
+
+/** One page of the ledger, and how many rows the same filters match in all. */
+export const fetchMovementPage = (
+  filters: MovementFilters = {},
+): Promise<{ rows: MovementRow[]; total: number }> => {
+  const limit = filters.limit ?? 30
+  if (isMock()) {
+    return fetchMovements({ ...filters, limit, page: filters.page }).then((rows) => ({
+      rows,
+      total: rows.length,
+    }))
+  }
+  const params = new URLSearchParams({ limit: String(limit), page: String(filters.page ?? 1) })
+  if (filters.itemId !== undefined) params.set('itemId', filters.itemId)
+  if (filters.expiryDate !== undefined) params.set('expiryDate', filters.expiryDate)
+  if (filters.types !== undefined && filters.types.length > 0) params.set('types', filters.types.join(','))
+  return call<{ data: MovementRow[]; page?: { total?: number } }>(`/movements?${params.toString()}`).then((body) => ({
+    rows: body.data,
+    total: body.page?.total ?? body.data.length,
+  }))
 }
 
 export const fetchMovements = (filters: number | MovementFilters = 50) => {
