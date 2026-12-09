@@ -2368,14 +2368,18 @@ input[type='radio'] {
 .import-phone,
 .audit-phone,
 .movements-phone,
-.expiry-phone {
+.expiry-phone,
+.users-phone,
+.ledger-phone {
   display: none;
 }
 
 .items-phone li,
 .audit-phone li,
 .movements-phone li,
-.expiry-phone li {
+.expiry-phone li,
+.users-phone li,
+.ledger-phone li {
   padding: 10px 0;
   border-block-end: 1px solid var(--line);
 }
@@ -2384,8 +2388,39 @@ input[type='radio'] {
    lines instead, so they opt out of the grid. */
 .audit-phone li,
 .movements-phone li,
-.expiry-phone li {
+.expiry-phone li,
+.users-phone li,
+.ledger-phone li {
   display: block;
+}
+
+/* The users card and the ledger card pair a label with its value on a line
+   each, the way the permits card does. */
+.users-phone dl,
+.ledger-phone dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--s3);
+  margin: 6px 0 0;
+  font-size: var(--f-xs);
+}
+
+.users-phone dt,
+.ledger-phone dt {
+  color: var(--text-dim);
+}
+
+.users-phone dd,
+.ledger-phone dd {
+  margin: 0;
+  text-align: end;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.users-phone .row-actions,
+.ledger-phone .row-actions {
+  margin-block-start: 8px;
 }
 
 /* The audit card is three stacked lines: the time, the action on a line of its
@@ -2440,7 +2475,9 @@ input[type='radio'] {
   .import-phone,
   .audit-phone,
   .movements-phone,
-  .expiry-phone {
+  .expiry-phone,
+  .users-phone,
+  .ledger-phone {
     display: block;
     padding-inline: var(--s4);
   }
