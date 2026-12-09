@@ -113,6 +113,57 @@ export async function findHeader(client: Tx | undefined, countId: string): Promi
   return client === undefined ? queryOne<CountHeader>(sql, [countId]) : client.query<CountHeader>(sql, [countId]).then((r) => r.rows[0])
 }
 
+/**
+ * What a blank count sheet needs: the lines a count would hold right now, in the
+ * order the count screen shows them, and nothing else.
+ *
+ * No quantity is selected on purpose. The sheet the counter carries is blind: a
+ * book number on the paper invites copying it, and a number that reaches the
+ * browser can be read from the page even if it is hidden on the paper.
+ */
+/** The chamber a sheet is printed for: its code and Arabic name. */
+export async function findChamber(
+  id: string,
+): Promise<{ id: string; code: string; nameAr: string } | undefined> {
+  const rows = await query<{ id: string; code: string; nameAr: string }>(
+    `SELECT id, code, name_ar AS "nameAr" FROM warehouses WHERE id = $1::uuid`,
+    [id],
+  )
+  return rows[0]
+}
+
+export type SheetLine = {
+  batchId: string
+  itemCode: string
+  itemNameAr: string
+  productionDate: string
+  expiryDate: string
+}
+
+export async function sheetLines(
+  warehouseId: string,
+  warehouseIds: string[] | undefined,
+): Promise<SheetLine[]> {
+  const params: unknown[] = [warehouseId]
+  const narrowed =
+    warehouseIds === undefined
+      ? ''
+      : `AND b.warehouse_id = ANY($${params.push(warehouseIds)}::uuid[])`
+  return await query<SheetLine>(
+    `SELECT b.id AS "batchId",
+            i.code AS "itemCode",
+            i.name_ar AS "itemNameAr",
+            b.production_date::text AS "productionDate",
+            b.expiry_date::text AS "expiryDate"
+       FROM batches b
+       JOIN items i ON i.id = b.item_id
+       JOIN batch_balances bb ON bb.batch_id = b.id
+      WHERE b.warehouse_id = $1::uuid ${narrowed}
+      ORDER BY i.name_ar, b.expiry_date`,
+    params,
+  )
+}
+
 export async function linesOf(client: Tx | undefined, countId: string): Promise<CountLine[]> {
   const sql = `
     SELECT l.batch_id AS "batchId",
