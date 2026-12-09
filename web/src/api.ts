@@ -449,8 +449,21 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
     if (refreshed) return call<T>(path, init, true)
   }
   if (response.status === 403) {
-    const body = (await response.json().catch(() => ({}))) as { error?: { code?: string } }
+    const body = (await response.json().catch(() => ({}))) as {
+      error?: { code?: string; message?: string; details?: Record<string, unknown> }
+    }
     if (body.error?.code === 'PASSWORD_CHANGE_REQUIRED') throw new PasswordChangeRequired()
+    // A 403 that names a code carries a reason a screen can say in Arabic ("this
+    // chamber is not assigned to you"). Only a bare 403 is the generic "this is
+    // not for your role", which stays a Forbidden for the screens that show it.
+    if (body.error?.code !== undefined) {
+      throw new ApiError(
+        403,
+        body.error.code,
+        body.error.message ?? body.error.code,
+        body.error.details ?? {},
+      )
+    }
     throw new Forbidden('forbidden')
   }
   if (!response.ok) {
