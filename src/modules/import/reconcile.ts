@@ -25,6 +25,9 @@ export type CheckResult = {
   /** The rows that make it fail, or the rows it lists by design (R8, R9). */
   rows: string[]
   note?: string
+  /** The same check in Arabic. The screen shows this one when the app is Arabic,
+   *  so an Arabic reader never meets an English sentence in the middle of it. */
+  ar?: { title: string; expected: string; actual: string; rows: string[]; note?: string }
 }
 
 export type ReconcileResult = {
