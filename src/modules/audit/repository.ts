@@ -48,6 +48,9 @@ export type AuditFilters = {
   to?: string
 }
 
+/** A bare `YYYY-MM-DD`, with no time of day on it. */
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
 function buildWhere(filters: AuditFilters): { where: string; params: unknown[] } {
   const conditions: string[] = []
   const params: unknown[] = []
@@ -74,8 +77,15 @@ function buildWhere(filters: AuditFilters): { where: string; params: unknown[] }
     conditions.push(`a.occurred_at >= $${params.length}`)
   }
   if (filters.to !== undefined) {
+    // A date with no time means "through the end of that day", not midnight at
+    // its start: the screen's default period ends today, and midnight excluded
+    // everything that happened today from the log he was looking at.
     params.push(filters.to)
-    conditions.push(`a.occurred_at <= $${params.length}`)
+    conditions.push(
+      DAY_ONLY.test(filters.to)
+        ? `a.occurred_at < ($${params.length}::date + 1)`
+        : `a.occurred_at <= $${params.length}`,
+    )
   }
 
   return {
@@ -136,7 +146,9 @@ export async function rowsForVerify(filters: { from?: string; to?: string }): Pr
   }
   if (filters.to !== undefined) {
     params.push(filters.to)
-    conditions.push(`occurred_at <= $${params.length}`)
+    conditions.push(
+      DAY_ONLY.test(filters.to) ? `occurred_at < ($${params.length}::date + 1)` : `occurred_at <= $${params.length}`,
+    )
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
