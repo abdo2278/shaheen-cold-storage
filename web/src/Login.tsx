@@ -5,7 +5,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LangToggle } from './LangToggle'
-import { login, PasswordChangeRequired, type Me } from './api'
+import { ApiError, login, PasswordChangeRequired, type Me } from './api'
 
 export function Login({
   onSignedIn,
@@ -21,7 +21,8 @@ export function Login({
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<'invalid' | 'locked' | 'network' | null>(null)
+  const [error, setError] = useState<'invalid' | 'locked' | 'server' | 'network' | null>(null)
+  const [requestId, setRequestId] = useState('')
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -35,10 +36,19 @@ export function Login({
         onMustChange(username.trim(), password)
         return
       }
-      const code = problem instanceof Error ? problem.message.toUpperCase() : ''
-      if (code.includes('INVALID') || code.includes('UNAUTHENTICATED')) setError('invalid')
-      else if (code.includes('LOCK') || code.includes('RATE')) setError('locked')
-      else setError('network')
+      /* Say what actually happened. Only a request that never reached the server
+         is a network problem: a 500 or a 403 used to be described as one too, and
+         that sends the storekeeper to check a connection that is fine. */
+      setRequestId('')
+      if (problem instanceof ApiError) {
+        if (problem.status === 401) setError('invalid')
+        else if (problem.code === 'ACCOUNT_LOCKED' || problem.status === 423 || problem.status === 429) setError('locked')
+        else {
+          setError('server')
+          setRequestId(String((problem.details as { requestId?: unknown } | null)?.requestId ?? ''))
+        }
+      } else if (problem instanceof TypeError) setError('network')
+      else setError('server')
     } finally {
       setBusy(false)
     }
@@ -89,6 +99,11 @@ export function Login({
           <div className="error-state" role="alert">
             <div className="error-title">{t('login.errorTitle')}</div>
             <p className="muted">{t(`login.${error}`)}</p>
+            {error === 'server' && requestId !== '' && (
+              <p className="muted" dir="ltr">
+                {requestId}
+              </p>
+            )}
           </div>
         )}
 
