@@ -2278,13 +2278,20 @@ input[type='radio'] {
 }
 
 .items-phone,
-.import-phone {
+.import-phone,
+.audit-phone {
   display: none;
 }
 
-.items-phone li {
+.items-phone li,
+.audit-phone li {
   padding: 10px 0;
   border-block-end: 1px solid var(--line);
+}
+
+.audit-phone .ci-main,
+.audit-phone .ci-sub {
+  flex-wrap: wrap;
 }
 
 .items-phone .ci-main {
@@ -2310,7 +2317,8 @@ input[type='radio'] {
   }
 
   .items-phone,
-  .import-phone {
+  .import-phone,
+  .audit-phone {
     display: block;
     padding-inline: var(--s4);
   }
