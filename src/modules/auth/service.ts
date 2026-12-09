@@ -311,6 +311,21 @@ async function revokeFamilyForReuse(
   })
 }
 
+/**
+ * The account lock answers before the rate limit does (user, 09:35): a storekeeper
+ * whose account is locked needs to see that, not "wait a few minutes" and then
+ * keep trying. The login route calls this from a preHandler, which the route runs
+ * before the limiter's own hook, so a locked account is refused with 423 and the
+ * request never counts against the limit. An unknown username has no lock to
+ * report, so nothing is said here and the limiter is the one that answers.
+ */
+export async function assertNotLocked(username: string): Promise<void> {
+  const user = await repo.findUserByUsername(username)
+  if (user?.locked_until != null && user.locked_until.getTime() > Date.now()) {
+    throw errors.accountLocked(user.locked_until)
+  }
+}
+
 export async function logout(presentedToken: string | undefined, context: RequestContext): Promise<void> {
   if (!presentedToken) return
 
