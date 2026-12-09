@@ -300,7 +300,7 @@ const arPhase4 = {
     approvals: { summary: '{{count}} في الانتظار، أقدمها {{hours}} ساعة', waiting: 'منتظر {{hours}} ساعة' },
   },
   viewer: {
-    title: 'نظرة عامة',
+    title: 'المخزون',
     cartons: 'كراتين في المخزن',
     cartonsCol: 'كراتين',
     batches: 'دفعات',
@@ -324,9 +324,7 @@ const enPhase4 = {
     yellow: 'Near expiry',
     orange: 'Near expiry',
     red: 'Near expiry',
-    expired: 'Expired cartons',
-    empty: 'No stock yet',
-    emptyHint: 'What the chambers hold appears here, one row per item and batch.',
+    expired: 'Expired',
   },
   admin: {
     loading: 'Loading…',
@@ -418,11 +416,15 @@ const enPhase4 = {
     approvals: { summary: '{{count}} waiting, oldest {{hours}}h', waiting: 'waiting {{hours}}h' },
   },
   viewer: {
-    title: 'Overview',
+    /* The tab is labelled المخزون, so the page says the same. Two screens both
+       titled نظرة عامة is what made the owner's report hard to place. */
+    title: 'Stock',
     cartons: 'Cartons in stock',
     cartonsCol: 'Cartons',
     batches: 'Batches',
-    expired: 'Expired',
+    expired: 'Expired cartons',
+    empty: 'No stock yet',
+    emptyHint: 'What the chambers hold appears here, one row per item and batch.',
     perDay: 'Dispatches per day',
     stock: 'Stock',
     chamber: 'Chamber',
@@ -455,10 +457,10 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPhas
 const arPhase5 = {
   nav: {
     overview: 'نظرة عامة',
-    queue: 'قائمة الانتظار',
+    queue: 'قائمة الموافقات',
     reports: 'التقارير',
     audit: 'سجل التدقيق',
-    users: 'المستخدمون',
+    users: 'المستخدمون والصلاحيات',
     settings: 'الإعدادات',
     viewer: 'المخزون',
     dispatch: 'صرف',
@@ -602,7 +604,8 @@ const arPhase5 = {
     error: 'تعذر تحميل الإعدادات',
   },
   queue: {
-    title: 'قائمة الانتظار',
+    /* The tab is labelled قائمة الموافقات, so the page says the same. */
+    title: 'قائمة الموافقات',
     sub: '{{count}} في الانتظار، أقدمها {{hours}} ساعة',
     subEmpty: 'لا شيء في الانتظار',
     col: {
@@ -633,7 +636,7 @@ const enPhase5 = {
     queue: 'Approval queue',
     reports: 'Reports',
     audit: 'Audit log',
-    users: 'Users',
+    users: 'Users and permissions',
     settings: 'Settings',
     viewer: 'Stock',
     dispatch: 'Dispatch',
