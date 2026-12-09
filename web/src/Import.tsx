@@ -232,7 +232,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
           </div>
         )}
         {!runs.loading && !runs.error && (runs.data ?? []).length > 0 && (
-          <div className="table-scroll">
+          <div className="desk-only table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
@@ -277,6 +277,35 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
               </tbody>
             </table>
           </div>
+        )}
+
+        {!runs.loading && !runs.error && (runs.data ?? []).length > 0 && (
+          <ul className="list-plain import-phone">
+            {(runs.data ?? []).map((run) => (
+              <li key={run.id}>
+                <div className="ci-main">
+                  <span>{run.fileName}</span>
+                  <Pill tone={run.status === 'committed' ? 'ok' : run.status === 'undone' ? 'bad' : 'neutral'}>
+                    {t(`import.status.${run.status}`, { defaultValue: run.status })}
+                  </Pill>
+                </div>
+                <div className="ci-sub">
+                  <span dir="ltr">{formatDateTime(run.createdAt)}</span>
+                  <span dir="ltr">{kilobytes(run.byteSize)}</span>
+                </div>
+                <div className="row-actions">
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openRun(run.id)}>
+                    {openRunId === run.id ? t('import.detail.close') : t('import.detail.open')}
+                  </button>
+                  {run.status === 'committed' && canRun && (
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void undo(run)}>
+                      {t('import.undo')}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
 
         {openRunId !== null && (
