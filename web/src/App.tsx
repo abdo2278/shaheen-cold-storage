@@ -44,6 +44,7 @@ import {
 import { demoConflict, demoOutbox } from './demo'
 import { AdminAudit, AdminQueue, AdminReports } from './Admin'
 import { Viewer } from './Viewer'
+import { Counts } from './Counts'
 import { Overview } from './Overview'
 import { Settings } from './Settings'
 import { Users } from './Users'
@@ -98,6 +99,7 @@ type Tab =
   | 'import'
   | 'movements'
   | 'users'
+  | 'counts'
   | 'settings'
 
 /**
@@ -118,6 +120,7 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'movements', capability: 'movement.create' },
   { id: 'audit', capability: 'audit.read' },
   { id: 'users', capability: 'users.read' },
+  { id: 'counts', capability: 'count.post' },
   { id: 'settings', capability: 'settings.read' },
 ]
 
@@ -1209,6 +1212,7 @@ export default function App() {
       'import',
       'movements',
       'users',
+      'counts',
       'settings',
     ]
     return known.includes(asked as Tab) ? (asked as Tab) : 'dispatch'
@@ -1405,6 +1409,8 @@ export default function App() {
             canReverse={session.capabilities.includes('movement.reverse')}
             canCount={session.capabilities.includes('count.post')}
           />
+        ) : activeTab === 'counts' ? (
+          <Counts canCount={session.capabilities.includes('count.post')} />
         ) : activeTab === 'users' ? (
           <Users />
         ) : activeTab === 'settings' ? (
@@ -1434,4 +1440,4 @@ export default function App() {
       </nav>
     </div>
   )
-}
+    }
