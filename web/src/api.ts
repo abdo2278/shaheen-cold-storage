@@ -1922,6 +1922,38 @@ export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
         })),
       )
 
+export type BackupRow = {
+  id: string
+  kind: 'manual' | 'nightly'
+  status: 'running' | 'done' | 'failed'
+  startedAt: string
+  finishedAt: string | null
+  byteSize: number | null
+  sha256: string | null
+  fileName: string | null
+  error: string | null
+  createdBy: string | null
+  createdByName: string | null
+}
+
+/** The register of database copies, newest first. */
+export async function fetchBackups(): Promise<BackupRow[]> {
+  if (isMock()) return []
+  const body = await call<{ data?: BackupRow[] }>('/backups')
+  return body.data ?? []
+}
+
+/** Takes a copy now. The server writes it and answers with the finished row. */
+export async function createBackup(): Promise<BackupRow> {
+  if (isMock()) throw new Error('BACKUP_NEEDS_SERVER')
+  return await call<BackupRow>('/backups', { method: 'POST' })
+}
+
+/** Downloads a copy. The bytes are the dump itself, gzipped. */
+export async function downloadBackup(id: string, fileName: string): Promise<void> {
+  await downloadExport(`/backups/${id}/download`, fileName)
+}
+
 /**
  * A report export. The server builds the workbook and names the file; this only
  * carries the bytes to the tab, so a failed export says so instead of leaving a
