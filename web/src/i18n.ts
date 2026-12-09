@@ -486,19 +486,23 @@ const arPhase5 = {
   },
   overview: {
     title: 'نظرة عامة',
-    sub: 'آخر ٣٠ يوماً، والمخزون كما هو الآن.',
+    /* The 30-day window belongs to two cards, not five. Say which. */
+    sub: 'الدوران والصرف عن آخر ٣٠ يومًا، والباقي كما هو الآن.',
     turnover: 'معدل الدوران',
     avgAge: 'متوسط العمر بالأيام',
     expired: 'كراتين منتهية',
     perDay: 'صرف في اليوم',
-    aging: 'الانتظار حسب العنبر',
-    agingHint: 'ما زال بانتظار قرار',
+    /* This panel counts old dispatch rows over 24 hours old; the card above it
+       counts every document waiting, permits included. Two populations, so two
+       labels that say what each one is. */
+    aging: 'دفعات قديمة تنتظر',
+    agingHint: 'أكثر من ٢٤ ساعة، من سجل الصرف القديم',
     chamber: 'العنبر',
     count: 'العدد',
     oldest: 'أقدمها بالساعات',
     empty: 'لا شيء في الانتظار',
     emptyHint: 'كل ما سُجّل من الصرف تم اعتماده أو رفضه.',
-    backlog: 'أذونات تنتظر قراراً',
+    backlog: 'بانتظار قرار',
   },
   users: {
     title: 'المستخدمون والصلاحيات',
@@ -656,19 +660,19 @@ const enPhase5 = {
   },
   overview: {
     title: 'Overview',
-    sub: 'The last 30 days, and the stock as it stands.',
+    sub: 'Turnover and dispatch over the last 30 days; the rest as it stands now.',
     turnover: 'Turnover',
     avgAge: 'Average age in days',
     expired: 'Expired cartons',
     perDay: 'Dispatches per day',
-    aging: 'Waiting by chamber',
-    agingHint: 'still waiting for a decision',
+    aging: 'Old dispatches waiting',
+    agingHint: 'over 24 hours old, from the older dispatch records',
     chamber: 'Chamber',
     count: 'Count',
     oldest: 'Oldest in hours',
     empty: 'Nothing is waiting',
     emptyHint: 'Everything recorded has been approved or rejected.',
-    backlog: 'Permits waiting for a decision',
+    backlog: 'Awaiting a decision',
   },
   users: {
     title: 'Users and permissions',
