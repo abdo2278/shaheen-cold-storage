@@ -751,6 +751,14 @@ export function AdminReports() {
   const [keeperId, setKeeperId] = useState('')
   const [keeperReport, setKeeperReport] = useState<StorekeeperReport | null>(null)
 
+  // The movement report and the storekeeper report read the period the admin
+  // picks, chosen the same way as the daily sheet: one day, or a range of days.
+  const [reportMode, setReportMode] = useState<'day' | 'range'>('range')
+  const [reportDay, setReportDay] = useState(today)
+  const [reportFrom, setReportFrom] = useState(monthAgo)
+  const [reportTo, setReportTo] = useState(today)
+  const period = reportMode === 'day' ? { from: reportDay, to: reportDay } : { from: reportFrom, to: reportTo }
+
   // The owner's daily sheet: one row per item and production date, read for a
   // single day he picks, so a storekeeper can reconcile the paper of that day.
   const [dayDate, setDayDate] = useState(today)
@@ -782,7 +790,7 @@ export function AdminReports() {
   async function readMovementReport() {
     setReportProblem(null)
     try {
-      setMovementReport(await fetchMovementReport({ from: monthAgo, to: today, groupBy }))
+      setMovementReport(await fetchMovementReport({ from: period.from, to: period.to, groupBy }))
     } catch (failure) {
       setMovementReport(null)
       setReportProblem(failure instanceof Error ? failure.message : String(failure))
@@ -796,7 +804,7 @@ export function AdminReports() {
     }
     setReportProblem(null)
     try {
-      setKeeperReport(await fetchStorekeeperReport(keeperId, monthAgo, today))
+      setKeeperReport(await fetchStorekeeperReport(keeperId, period.from, period.to))
     } catch (failure) {
       setKeeperReport(null)
       setReportProblem(failure instanceof Error ? failure.message : String(failure))
@@ -890,6 +898,34 @@ export function AdminReports() {
             <div className="panel-body">
               <div className="side-fields">
                 <label className="field">
+                  <span className="label">{t('admin.reports.daily.mode')}</span>
+                  <select
+                    className="input"
+                    value={reportMode}
+                    onChange={(event) => setReportMode(event.target.value === 'day' ? 'day' : 'range')}
+                  >
+                    <option value="day">{t('admin.reports.daily.modeDay')}</option>
+                    <option value="range">{t('admin.reports.daily.modeRange')}</option>
+                  </select>
+                </label>
+                {reportMode === 'day' ? (
+                  <label className="field">
+                    <span className="label">{t('admin.reports.daily.day')}</span>
+                    <DateField value={reportDay} onChange={setReportDay} />
+                  </label>
+                ) : (
+                  <>
+                    <label className="field">
+                      <span className="label">{t('admin.reports.daily.from')}</span>
+                      <DateField value={reportFrom} onChange={setReportFrom} />
+                    </label>
+                    <label className="field">
+                      <span className="label">{t('admin.reports.daily.to')}</span>
+                      <DateField value={reportTo} onChange={setReportTo} />
+                    </label>
+                  </>
+                )}
+                <label className="field">
                   <span>{t('admin.reports.groupBy')}</span>
                   <select value={groupBy} onChange={(event) => setGroupBy(event.target.value as MovementGroupBy)}>
                     {(['day', 'item', 'warehouse', 'type'] as MovementGroupBy[]).map((value) => (
@@ -912,6 +948,34 @@ export function AdminReports() {
             </div>
             <div className="panel-body">
               <div className="side-fields">
+                <label className="field">
+                  <span className="label">{t('admin.reports.daily.mode')}</span>
+                  <select
+                    className="input"
+                    value={reportMode}
+                    onChange={(event) => setReportMode(event.target.value === 'day' ? 'day' : 'range')}
+                  >
+                    <option value="day">{t('admin.reports.daily.modeDay')}</option>
+                    <option value="range">{t('admin.reports.daily.modeRange')}</option>
+                  </select>
+                </label>
+                {reportMode === 'day' ? (
+                  <label className="field">
+                    <span className="label">{t('admin.reports.daily.day')}</span>
+                    <DateField value={reportDay} onChange={setReportDay} />
+                  </label>
+                ) : (
+                  <>
+                    <label className="field">
+                      <span className="label">{t('admin.reports.daily.from')}</span>
+                      <DateField value={reportFrom} onChange={setReportFrom} />
+                    </label>
+                    <label className="field">
+                      <span className="label">{t('admin.reports.daily.to')}</span>
+                      <DateField value={reportTo} onChange={setReportTo} />
+                    </label>
+                  </>
+                )}
                 <label className="field">
                   <span>{t('admin.reports.pickStorekeeper')}</span>
                   <select value={keeperId} onChange={(event) => setKeeperId(event.target.value)}>
@@ -1138,13 +1202,13 @@ export function AdminReports() {
           <div className="panel-head">
             <span className="panel-title">{t('admin.reports.movementsTitle')}</span>
             <span className="inline-note">
-              {t('admin.reports.rangeNote', { from: formatDate(monthAgo), to: formatDate(today) })}
+              {t('admin.reports.rangeNote', { from: formatDate(period.from), to: formatDate(period.to) })}
             </span>
           </div>
           <div className="panel-body">
             {reportProblem !== null && <p className="form-error">{reportProblem}</p>}
             {movementReport !== null && (
-              <div className="table-scroll">
+              <div className="table-scroll desk-only">
                 <table className="data-table" style={{ marginBlockStart: 12 }}>
                   <thead>
                     <tr>
@@ -1196,6 +1260,68 @@ export function AdminReports() {
                 </table>
               </div>
             )}
+            {movementReport !== null && (
+              <ul className="list-plain movements-phone">
+                {movementReport.rows.map((row) => (
+                  <li key={row.key}>
+                    <div className="ap-when" dir="ltr">
+                      {groupBy === 'day' ? formatDate(row.key) : row.key}
+                    </div>
+                    <div className="ap-meta">
+                      <span>
+                        {t('admin.reports.movementCol.inflow')} <span dir="ltr">{formatQty(row.inflow)}</span>
+                      </span>
+                      <span>
+                        {t('admin.reports.movementCol.outflow')} <span dir="ltr">{formatQty(row.outflow)}</span>
+                      </span>
+                      <span>
+                        {t('admin.reports.movementCol.adjustmentIn')}{' '}
+                        <span dir="ltr">{formatQty(row.adjustmentIn)}</span>
+                      </span>
+                      <span>
+                        {t('admin.reports.movementCol.adjustmentOut')}{' '}
+                        <span dir="ltr">{formatQty(row.adjustmentOut)}</span>
+                      </span>
+                      <span>
+                        {t('admin.reports.movementCol.reversal')} <span dir="ltr">{formatQty(row.reversal)}</span>
+                      </span>
+                      <span>
+                        {t('admin.reports.movementCol.net')} <span dir="ltr">{formatQty(row.net)}</span>
+                      </span>
+                    </div>
+                  </li>
+                ))}
+                <li>
+                  <div className="ap-action">{t('admin.reports.totals')}</div>
+                  <div className="ap-meta">
+                    <span>
+                      {t('admin.reports.movementCol.inflow')}{' '}
+                      <span dir="ltr">{formatQty(movementReport.totals.inflow)}</span>
+                    </span>
+                    <span>
+                      {t('admin.reports.movementCol.outflow')}{' '}
+                      <span dir="ltr">{formatQty(movementReport.totals.outflow)}</span>
+                    </span>
+                    <span>
+                      {t('admin.reports.movementCol.adjustmentIn')}{' '}
+                      <span dir="ltr">{formatQty(movementReport.totals.adjustmentIn)}</span>
+                    </span>
+                    <span>
+                      {t('admin.reports.movementCol.adjustmentOut')}{' '}
+                      <span dir="ltr">{formatQty(movementReport.totals.adjustmentOut)}</span>
+                    </span>
+                    <span>
+                      {t('admin.reports.movementCol.reversal')}{' '}
+                      <span dir="ltr">{formatQty(movementReport.totals.reversal)}</span>
+                    </span>
+                    <span>
+                      {t('admin.reports.movementCol.net')}{' '}
+                      <span dir="ltr">{formatQty(movementReport.totals.net)}</span>
+                    </span>
+                  </div>
+                </li>
+              </ul>
+            )}
           </div>
         </section>
 
@@ -1203,7 +1329,7 @@ export function AdminReports() {
           <div className="panel-head">
             <span className="panel-title">{t('admin.reports.storekeeperTitle')}</span>
             <span className="inline-note">
-              {t('admin.reports.rangeNote', { from: formatDate(monthAgo), to: formatDate(today) })}
+              {t('admin.reports.rangeNote', { from: formatDate(period.from), to: formatDate(period.to) })}
             </span>
           </div>
           <div className="panel-body">
@@ -1409,4 +1535,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-}
+                                }
