@@ -21,6 +21,19 @@ function detailOf(item: NotificationView, t: (key: string, options?: Record<stri
   if (item.source === 'expiring') {
     return t('bell.detail.expiring', { ...shared, qty: item.qty ?? 0, days: item.daysRemaining ?? 0 })
   }
+  if (item.source === 'permit_pending') {
+    return t('bell.detail.permitPending', {
+      no: item.permitNo ?? '',
+      days: item.waitingDays ?? 0,
+      lines: item.lineCount ?? 0,
+    })
+  }
+  if (item.source === 'permit_rejected') {
+    return t('bell.detail.permitRejected', { no: item.permitNo ?? '', reason: item.reason ?? '' })
+  }
+  if (item.source === 'account_locked') {
+    return t('bell.detail.accountLocked', { username: item.username ?? '', until: item.lockedUntil ?? '' })
+  }
   return t('bell.detail.negative', { ...shared, qty: item.qty ?? 0 })
 }
 
@@ -105,4 +118,4 @@ export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
       )}
     </div>
   )
-}
+      }
