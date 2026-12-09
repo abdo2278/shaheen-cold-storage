@@ -35,7 +35,7 @@ async function balanceOf(batch: string): Promise<number> {
 }
 
 /** 30 cartons is above the default approval threshold of 25, so it waits. */
-function dispatch(qty = 30) {
+function dispatch(qty = 30, snapshotQty?: number) {
   return app.inject({
     method: 'POST',
     url: '/api/v1/submissions',
@@ -48,6 +48,7 @@ function dispatch(qty = 30) {
       permitNo: `P-${randomUUID().slice(0, 8)}`,
       recordedAtDevice: new Date().toISOString(),
       deviceId: 'phone-1',
+      ...(snapshotQty === undefined ? {} : { snapshotQty }),
     },
   })
 }
@@ -137,8 +138,8 @@ describe('bulk approval', () => {
   })
 
   test('one failure does not stop the rest, and the failure says what is actually there', async () => {
-    // Four requests of 30 against 100 cartons: the fourth cannot be filled once
-    // the first three have moved.
+    // Four requests of 30 against 100 cartons: the fourth takes the chamber
+    // below zero instead of failing, which is the owner's rule.
     const small = (await seedBatch({ warehouseId, itemId, productionDate: '2026-10-01', qty: 100, actorUserId: adminId })).id
     const previous = batchId
     batchId = small
@@ -152,19 +153,9 @@ describe('bulk approval', () => {
       failed: { id: string; code: string; available?: number; requested?: number }[]
     }
 
-    assert.equal(body.approved, 3)
-    assert.equal(body.failed.length, 1)
-    assert.equal(body.failed[0]!.code, 'INSUFFICIENT_STOCK')
-    assert.equal(body.failed[0]!.available, 10)
-    assert.equal(body.failed[0]!.requested, 30)
-    assert.equal(await balanceOf(small), 10)
-
-    // The one that failed is still pending, so it can be handled on its own.
-    const stillPending = await appSql<{ status: string }>(
-      'SELECT status FROM dispatch_submissions WHERE id = $1',
-      [body.failed[0]!.id],
-    )
-    assert.equal(stillPending[0]!.status, 'pending')
+    assert.equal(body.approved, 4)
+    assert.equal(body.failed.length, 0)
+    assert.equal(await balanceOf(small), -20)
   })
 
   test('a bulk action is capped at 100 ids', async () => {
@@ -267,7 +258,10 @@ describe('the admin resolves a conflict', () => {
     const small = (await seedBatch({ warehouseId, itemId, productionDate: '2026-09-01', qty: 10, actorUserId: adminId })).id
     const previous = batchId
     batchId = small
-    const attempt = await dispatch(30)
+    // The phone recorded 30 cartons and the chamber holds 10: the conflict is a
+    // stale figure on the phone, which is the conflict that still happens now
+    // that asking for more than the holding no longer stops anything.
+    const attempt = await dispatch(30, 30)
     batchId = previous
     assert.equal(attempt.statusCode, 201, attempt.body)
     const conflicted = (attempt.json() as { submission: { id: string; status: string } }).submission
@@ -292,7 +286,7 @@ describe('the admin resolves a conflict', () => {
     const small = (await seedBatch({ warehouseId, itemId, productionDate: '2026-09-02', qty: 10, actorUserId: adminId })).id
     const previous = batchId
     batchId = small
-    const attempt = await dispatch(30)
+    const attempt = await dispatch(30, 30)
     batchId = previous
     const conflicted = (attempt.json() as { submission: { id: string } }).submission
 
