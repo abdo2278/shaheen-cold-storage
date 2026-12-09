@@ -46,7 +46,11 @@ async function loadPermitData(movementId: string): Promise<PermitData | undefine
             i.code || ' / ' || to_char(b.production_date, 'YYYY-MM-DD') AS "batchCode",
             i.name_ar AS "itemName",
             w.code AS "warehouseCode",
-            u.full_name AS "storekeeperName",
+            -- A movement imported from the workbook may carry a name with no
+            -- user behind it (the import leaves the link empty when the name
+            -- matches nobody). It still has to print: the paper shows the name
+            -- the row carried, or a dash.
+            COALESCE(u.full_name, '—') AS "storekeeperName",
             -- Local time on the sheet, not the raw timestamptz: the permit is read
             -- in the workshop, where the clock is Cairo's.
             to_char(m.received_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD HH24:MI') AS "receivedAt"
@@ -54,7 +58,7 @@ async function loadPermitData(movementId: string): Promise<PermitData | undefine
        JOIN batches b ON b.id = m.batch_id
        JOIN items i ON i.id = b.item_id
        JOIN warehouses w ON w.id = b.warehouse_id
-       JOIN users u ON u.id = m.storekeeper_user_id
+       LEFT JOIN users u ON u.id = m.storekeeper_user_id
        -- The permit number lives on the permit (permits is scoped per chamber and
        -- year), so an inflow with no permit simply prints a dash.
        LEFT JOIN permits p ON p.id = m.permit_id
