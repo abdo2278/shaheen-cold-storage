@@ -9,7 +9,7 @@ import { withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
 import { bandSql, loadThresholds, type ExpiryBand, type ExpiryThresholds } from '../../lib/expiry.js'
-import { assertChamberAllowed, chamberScope } from '../../lib/scope.js'
+import { assertChamberAllowed, assertReadInChamber, chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as movementsRepo from '../movements/repository.js'
 import * as repo from './repository.js'
@@ -59,6 +59,13 @@ export async function get(id: string): Promise<repo.BatchRow> {
   const thresholds = await loadThresholds()
   const batch = await repo.findById(id, bandSql('b.expiry_date', thresholds))
   if (batch === undefined) throw errors.notFound('Batch')
+  return batch
+}
+
+/** The batch, if it is in one of the actor's chambers. */
+export async function getForActor(actor: AuthContext, id: string): Promise<repo.BatchRow> {
+  const batch = await get(id)
+  assertReadInChamber(actor, batch.warehouseId)
   return batch
 }
 
@@ -181,8 +188,14 @@ export type BatchMovementPage = {
 }
 
 /** Every movement on one batch, a page at a time, newest first. */
-export async function movements(batchId: string, limit: number, cursor?: string): Promise<BatchMovementPage> {
-  await get(batchId)
+export async function movements(
+  batchId: string,
+  limit: number,
+  cursor?: string,
+  actor?: AuthContext,
+): Promise<BatchMovementPage> {
+  const batch = await get(batchId)
+  if (actor !== undefined) assertReadInChamber(actor, batch.warehouseId)
   const decoded = cursor === undefined ? null : repo.decodeMovementCursor(cursor)
   const fetched = await movementsRepo.forBatch(batchId, limit + 1, decoded)
   const rows = fetched.slice(0, limit)
