@@ -2328,7 +2328,66 @@ const enScan = {
   },
 }
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBellMore)
+// ورقة الجرد المطبوعة. The paper the counter carries into the chamber.
+const arCountSheet = {
+  counts: {
+    sheet: {
+      title: 'ورقة جرد',
+      blankTitle: 'ورقة جرد على الورق',
+      blankHint: 'اطبع ورقة فاضية للعنبر من غير ما تفتح جرد. السطور هي نفسها اللي هتظهر في الجرد لما تفتحه.',
+      openBlank: 'اطبع ورقة فاضية',
+      printSheet: 'اطبع الورقة',
+      print: 'طباعة',
+      back: 'رجوع',
+      chamber: 'العنبر',
+      count: 'الجرد',
+      noCount: 'بدون جرد مفتوح',
+      date: 'التاريخ',
+      lines: 'السطور',
+      lineNo: '#',
+      itemCode: 'كود الصنف',
+      item: 'الصنف',
+      production: 'الإنتاج',
+      expiry: 'الانتهاء',
+      qty: 'العدد',
+      note: 'ملاحظة',
+      countedBy: 'اسم من عدّ',
+      signature: 'التوقيع',
+      foot: 'اكتب العدد بالكراتين في خانة العدد. الورقة من غير أرصدة الدفتر عمدًا، عشان العدّ يطلع من العنبر مش من الشاشة.',
+    },
+  },
+}
+const enCountSheet = {
+  counts: {
+    sheet: {
+      title: 'Count sheet',
+      blankTitle: 'A blank count sheet',
+      blankHint: 'Print a blank sheet for a chamber without opening a count. The lines are the ones the count will hold once you open it.',
+      openBlank: 'Print a blank sheet',
+      printSheet: 'Print the sheet',
+      print: 'Print',
+      back: 'Back',
+      chamber: 'Chamber',
+      count: 'Count',
+      noCount: 'no count open',
+      date: 'Date',
+      lines: 'Lines',
+      lineNo: '#',
+      itemCode: 'Item code',
+      item: 'Item',
+      production: 'Produced',
+      expiry: 'Expires',
+      qty: 'Count',
+      note: 'Note',
+      countedBy: 'Counted by',
+      signature: 'Signature',
+      foot: 'Write the cartons in the count column. The sheet carries no book balance on purpose, so the count comes from the chamber, not the screen.',
+    },
+  },
+}
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arScan)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arCountSheet)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enCountSheet)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enScan)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBellMore)
 
