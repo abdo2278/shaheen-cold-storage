@@ -1894,16 +1894,19 @@ h1.danger {
   align-items: start;
 }
 
-.work > .work-side {
-  grid-column: 1;
-  grid-row: 1 / span 8;
+.work-side {
   position: sticky;
   top: var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
 }
 
-.work > :not(.work-side) {
-  grid-column: 2;
+.work-main {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
 }
 
 @media screen and (max-width: 899px) {
@@ -1911,16 +1914,12 @@ h1.danger {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .work > .work-side {
+  .work-side {
     position: static;
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .work > :not(.work-side) {
-    grid-column: 1;
   }
 }
+
+
 
 /* الحركة اليومية: six columns do not fit a 360 phone, and the column he reads
    most (إجمالي الكراتين) was the one cut off. On a phone each item is its own
