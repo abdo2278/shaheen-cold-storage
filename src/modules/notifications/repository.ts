@@ -203,3 +203,64 @@ export async function lockedAccounts(): Promise<LockedAccountRow[]> {
       LIMIT 50`,
   )
 }
+
+export type ImportProblemRow = {
+  run_id: string
+  file_name: string
+  status: string
+  created_at: string
+  rejected_rows: number
+  reconcile_failed: number
+}
+
+/**
+ * Import runs that came back with something to look at: rows the cleaner refused,
+ * or a reconciliation check that did not pass.
+ *
+ * A run that was undone is history and says nothing about the shop now, so it is
+ * left out. The counts live in the run's own summary and reconciliation jsonb, so
+ * the bell reads them where the import screen reads them and the two cannot
+ * disagree.
+ */
+export async function importRunsWithProblems(): Promise<ImportProblemRow[]> {
+  const rejected = `(COALESCE((r.summary->'counts'->>'rejectedBatches')::int, 0)
+                   + COALESCE((r.summary->'counts'->>'rejectedMovements')::int, 0))`
+  return query<ImportProblemRow>(
+    `SELECT r.id AS run_id,
+            r.file_name,
+            r.status,
+            r.created_at::text AS created_at,
+            ${rejected} AS rejected_rows,
+            COALESCE((r.reconciliation->>'failed')::int, 0) AS reconcile_failed
+       FROM import_runs r
+      WHERE r.status IN ('preview', 'committed', 'failed')
+        AND (${rejected} > 0 OR COALESCE((r.reconciliation->>'failed')::int, 0) > 0)
+      ORDER BY r.created_at DESC
+      LIMIT 20`,
+  )
+}
+
+export type OpeningMissingRow = { warehouse_id: string; warehouse_name_ar: string; batches: number }
+
+/**
+ * A chamber that holds stock and has no opening count at all: its first cartons
+ * have no counted origin, which is the gap the opening count exists to close.
+ *
+ * A chamber whose opening count was posted is not a notification, whatever its
+ * stock does afterwards.
+ */
+export async function chambersWithoutOpeningCount(
+  warehouseIds: string[] | null,
+): Promise<OpeningMissingRow[]> {
+  const params: unknown[] = []
+  return query<OpeningMissingRow>(
+    `SELECT w.id AS warehouse_id, w.name_ar AS warehouse_name_ar, count(DISTINCT b.id)::int AS batches
+       FROM warehouses w
+       JOIN batches b ON b.warehouse_id = w.id
+       JOIN batch_balances bb ON bb.batch_id = b.id AND bb.qty_on_hand <> 0
+      WHERE NOT EXISTS (SELECT 1 FROM opening_counts oc WHERE oc.warehouse_id = w.id)${scope('w.id', warehouseIds, params)}
+      GROUP BY w.id, w.name_ar
+      ORDER BY w.name_ar`,
+    params,
+  )
+}
