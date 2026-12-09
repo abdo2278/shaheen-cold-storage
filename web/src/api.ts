@@ -2345,6 +2345,11 @@ export interface ImportPreview {
   storekeepers: Array<{ name: string; rows: number }>
   /** Rejections and warnings grouped by reason, from the server's own summary. */
   issues: ImportIssue[]
+  /** Chambers the workbook names that the system does not have, and near misses. */
+  chambers: {
+    missing: Array<{ name: string; rows: number }>
+    nearMisses: Array<{ name: string; rows: number; existingCode: string; existingName: string }>
+  }
 }
 
 export interface ImportIssue {
@@ -2403,6 +2408,13 @@ export const previewImport = (file: File): Promise<ImportPreview> => {
         { code: 'WAREHOUSE_UNKNOWN', severity: 'blocking', count: 900, examples: ['chamber "عنبر ٧" is not in the register'] },
         { code: 'QTY_ZERO', severity: 'blocking', count: 12, examples: [] },
       ],
+      chambers: {
+        missing: [
+          { name: 'عنبر 7', rows: 420 },
+          { name: 'عنبر 8', rows: 310 },
+        ],
+        nearMisses: [{ name: 'عنبر الامل', rows: 12, existingCode: 'CH09', existingName: 'عنبر الأمل' }],
+      },
     })
   }
   const form = new FormData()
@@ -2449,8 +2461,30 @@ export const previewImport = (file: File): Promise<ImportPreview> => {
         name: String(row.name ?? ''),
         rows: Number(row.rows ?? 0),
       })),
+      chambers: {
+        missing: (((summary.chambers ?? {}) as Record<string, unknown>).missing as Array<Record<string, unknown>> | undefined ?? []).map(
+          (row) => ({ name: String(row.name ?? ''), rows: Number(row.rows ?? 0) }),
+        ),
+        nearMisses: (((summary.chambers ?? {}) as Record<string, unknown>).nearMisses as Array<Record<string, unknown>> | undefined ?? []).map(
+          (row) => ({
+            name: String(row.name ?? ''),
+            rows: Number(row.rows ?? 0),
+            existingCode: String(row.existingCode ?? ''),
+            existingName: String(row.existingName ?? ''),
+          }),
+        ),
+      },
     }
   })
+}
+
+/** Adds the chambers the preview listed as missing. Nothing is created until this is called. */
+export const createImportChambers = (runId: string) => {
+  if (isMock()) return Promise.resolve({ created: [{ id: 'c1', code: 'CH-1', name: 'عنبر 7' }], skipped: [] as string[] })
+  return call<{ created: Array<{ id: string; code: string; name: string }>; skipped: string[] }>(
+    `/import/runs/${encodeURIComponent(runId)}/create-chambers`,
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+  )
 }
 
 export const commitImport = (token: string, allowPartial = false) => {
