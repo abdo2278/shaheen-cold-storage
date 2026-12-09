@@ -186,6 +186,35 @@ export function useAsync<T>(load: () => Promise<T>): AsyncState<T> {
 }
 
 /** A copy button that confirms in place, 100ms check then back. */
+/** The page control every list uses: previous, where you are, next. The screen
+ *  formats its own state line, because each list counts something different. */
+export function Pager({
+  state,
+  page,
+  pageCount,
+  onPrev,
+  onNext,
+}: {
+  state: string
+  page: number
+  pageCount: number
+  onPrev: () => void
+  onNext: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="pager" role="navigation" aria-label={t('pager.label')}>
+      <button type="button" className="btn btn-ghost" disabled={page <= 1} onClick={onPrev}>
+        {t('pager.prev')}
+      </button>
+      <span className="pager-state">{state}</span>
+      <button type="button" className="btn btn-ghost" disabled={page >= pageCount} onClick={onNext}>
+        {t('pager.next')}
+      </button>
+    </div>
+  )
+}
+
 export function CopyButton({ value }: { value: string }) {
   const { t } = useTranslation()
   const [done, setDone] = useState(false)
