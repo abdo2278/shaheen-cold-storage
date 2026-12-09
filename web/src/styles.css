@@ -1881,7 +1881,45 @@ h1.danger {
 }
 
 .split-items {
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+/* One work layout for the list screens: the choices sit in a rail beside the
+   content on a desk, and stack above it on a phone. Same rail the reports
+   screen uses, so the two read as one product. */
+.work {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+}
+
+.work > .work-side {
+  grid-column: 1;
+  grid-row: 1 / span 8;
+  position: sticky;
+  top: var(--s3);
+}
+
+.work > :not(.work-side) {
+  grid-column: 2;
+  min-width: 0;
+}
+
+@media screen and (max-width: 899px) {
+  .work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .work > .work-side {
+    position: static;
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .work > :not(.work-side) {
+    grid-column: 1;
+  }
 }
 
 /* الحركة اليومية: six columns do not fit a 360 phone, and the column he reads
