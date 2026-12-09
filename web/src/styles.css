@@ -2242,7 +2242,43 @@ input[type='radio'] {
   }
 }
 
-.items-phone {
+
+/* The import runs list on a phone: a card per run, because a five-column table
+   squeezes the date into four lines and hides the buttons off the edge. */
+.import-phone li {
+  display: block;
+  padding: 10px 0;
+  border-block-end: 1px solid var(--line);
+}
+
+.import-phone .ci-main {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  align-items: baseline;
+  font-weight: 600;
+}
+
+.import-phone .ci-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  margin-block-start: 4px;
+}
+
+.import-phone .ci-sub span {
+  white-space: nowrap;
+}
+
+.import-phone .row-actions {
+  margin-block-start: 8px;
+}
+
+.items-phone,
+.import-phone {
   display: none;
 }
 
@@ -2273,7 +2309,8 @@ input[type='radio'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .items-phone {
+  .items-phone,
+  .import-phone {
     display: block;
     padding-inline: var(--s4);
   }
