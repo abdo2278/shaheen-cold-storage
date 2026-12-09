@@ -469,7 +469,7 @@ describe('GET /movements?itemId=', () => {
         headers: authHeader(adminToken),
         payload: { batchId: id, qty, movementDate: today() },
       })
-      assert.equal(created.statusCode, 201)
+      assert.equal(created.statusCode, 201, JSON.stringify(created.json()))
     }
 
     const response = await app.inject({
@@ -681,5 +681,59 @@ describe('GET /movements by type', () => {
     // A token the server does not know is a bad request, refused rather than
     // quietly dropped and answered with a wider list than was asked for.
     assert.equal(refused.statusCode, 422)
+  })
+})
+
+describe('the ledger names its own rows', () => {
+  let adminToken: string
+  let warehouseId: string
+  let itemId: string
+
+  before(async () => {
+    await ensureSchema()
+  })
+
+  beforeEach(async () => {
+    await resetDatabase()
+    await createUser({ username: 'admin1', role: 'admin' })
+    adminToken = (await loginAs(app, 'admin1')).accessToken
+    const warehouse = await createWarehouse({ code: 'CH01' })
+    warehouseId = warehouse.id
+    // The shelf life has to cover the production date, or the batch is refused.
+    const item = await createItem({
+      code: 'LED-01',
+      categoryId: (await createCategory()).id,
+      effectiveFrom: '2025-01-01',
+    })
+    itemId = item.id
+  })
+
+  // No after hook here: the describes above already close the pools, and closing
+  // them twice is an error.
+  test('each ledger row carries its item and chamber names', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(adminToken),
+      payload: { warehouseId, itemId, productionDate: daysAgo(20), openingQty: 7 },
+    })
+    assert.equal(created.statusCode, 201)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/movements?limit=10&page=1',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200)
+    const body = response.json() as {
+      data: Array<{ itemNameAr?: string; itemCode?: string; warehouseCode?: string; reason?: string }>
+    }
+    assert.equal(body.data.length, 1)
+    // The screen must never have to look the item up: it comes with the row.
+    assert.equal(body.data[0]!.itemCode, 'LED-01')
+    assert.ok((body.data[0]!.itemNameAr ?? '') !== '')
+    assert.equal(body.data[0]!.warehouseCode, 'CH01')
+    // And the opening balance reads in Arabic, not "opening quantity".
+    assert.equal(body.data[0]!.reason, 'رصيد افتتاحي')
   })
 })
