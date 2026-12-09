@@ -263,22 +263,26 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
               </table>
             </div>
 
-            <ul className="list-plain items-phone">
+            <ul className="list-plain items-phone permits-phone">
               {rows.map((row) => (
                 <li key={row.id}>
                   <div className="ci-main">
                     <span dir="ltr">{row.permitNo}</span>
-                    {row.matchedOn === 'pass' ? (
-                      <span className="inline-note">{t('permits.matchedPass', { no: row.permitPassNo ?? '' })}</span>
-                    ) : null}
                     <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
                   </div>
-                  <div className="ci-sub">
-                    <span dir="ltr">{rangeLabel(row)}</span>
-                    <span>{directionLabel(row)}</span>
-                    <span>{t('permits.col.lineCount', { count: row.lineCount })}</span>
-                    <span dir="ltr">{formatQty(row.qtyTotal)}</span>
-                  </div>
+                  {row.matchedOn === 'pass' ? (
+                    <span className="inline-note">{t('permits.matchedPass', { no: row.permitPassNo ?? '' })}</span>
+                  ) : null}
+                  <dl>
+                    <dt>{t('permits.col.date')}</dt>
+                    <dd dir="ltr">{rangeLabel(row)}</dd>
+                    <dt>{t('permits.col.direction')}</dt>
+                    <dd>{directionLabel(row)}</dd>
+                    <dt>{t('permits.col.lines')}</dt>
+                    <dd className="num">{row.lineCount}</dd>
+                    <dt>{t('permits.col.qty')}</dt>
+                    <dd className="num" dir="ltr">{formatQty(row.qtyTotal)}</dd>
+                  </dl>
                   <div className="row-actions">
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => void open(row.id)}>
                       {t('permits.open')}
