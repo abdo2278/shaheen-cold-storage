@@ -32,7 +32,13 @@ export const listPermitsQuerySchema = z
     status: z.enum(['draft', 'pending', 'approved', 'rejected', 'conflict']).optional(),
     year: z.string().regex(/^\d{4}$/).optional(),
     search: z.string().trim().max(40).optional(),
+    /** The permit date range, inclusive on both ends. Nothing means no bound. */
+    from: isoDateSchema.optional(),
+    to: isoDateSchema.optional(),
+    direction: directionSchema.optional(),
     limit: z.string().optional(),
+    /** 1-based page. The register is read a page at a time, 30 by default. */
+    page: z.string().regex(/^\d+$/, 'page must be a whole number').optional(),
   })
   .strict()
 
