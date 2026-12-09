@@ -46,6 +46,7 @@ import { Overview } from './Overview'
 import { Settings } from './Settings'
 import { Users } from './Users'
 import { Login } from './Login'
+import { Bell } from './Bell'
 import { Chambers } from './Chambers'
 import { Items } from './Items'
 import { Permits } from './Permits'
@@ -1237,6 +1238,15 @@ export default function App() {
           </div>
           <div className="topbar-end">
             {isMock() && <span className="pill demo-pill">{t('shell.demo')}</span>}
+            <Bell
+              onGo={(notice) => {
+                // A notice about a batch belongs on the batches screen; a notice
+                // about an item's level belongs on the items screen.
+                const target: Tab =
+                  notice.source === 'expiring' || notice.source === 'negative_balance' ? 'batches' : 'items'
+                setTab(reachable.has(target) ? target : activeTab)
+              }}
+            />
             <button
               type="button"
               className="btn btn-ghost btn-sm skin-toggle"
@@ -1360,4 +1370,4 @@ export default function App() {
       </nav>
     </div>
   )
-}
+            }
