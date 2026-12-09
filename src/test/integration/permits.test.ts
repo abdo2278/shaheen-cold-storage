@@ -526,3 +526,105 @@ describe('posting a permit moves the balance the way its direction says', () => 
     assert.equal(Number(movement[0]!.d), -10)
   })
 })
+
+/**
+ * A draft's lines are not stock yet, so the balance does not know about them.
+ * A second line on the same batch has to see the first one: the form shows what
+ * is left, and the server refuses a line that takes more than that (owner,
+ * 2026-12-09: a draft carried 151.998 and 152 on one batch and still offered more).
+ */
+describe('a draft counts its own lines against a batch', () => {
+  async function addLine(permitId: string, direction: 'inflow' | 'outflow', qty: number) {
+    return app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty, direction },
+    })
+  }
+
+  test('a second outflow line is refused once the draft takes what the batch holds', async () => {
+    const created = await createPermit({ permitNo: '1049' })
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    // The batch holds 100.
+    assert.equal((await addLine(permitId, 'outflow', 60)).statusCode, 201)
+
+    const second = await addLine(permitId, 'outflow', 60)
+    assert.equal(second.statusCode, 409)
+    const body = second.json() as { error: { code: string; details?: Record<string, number> } }
+    assert.equal(body.error.code, 'LINE_EXCEEDS_BALANCE')
+    assert.equal(body.error.details?.available, 100)
+    assert.equal(body.error.details?.committed, 60)
+    assert.equal(body.error.details?.remaining, 40)
+
+    // What is left is still allowed, so the guard is the remainder and not a freeze.
+    assert.equal((await addLine(permitId, 'outflow', 40)).statusCode, 201)
+  })
+
+  test('an inbound draft may put two lines on one batch, because it adds stock', async () => {
+    const created = await createPermit({ permitNo: '1050', direction: 'inflow' })
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    assert.equal((await addLine(permitId, 'inflow', 60)).statusCode, 201)
+    assert.equal((await addLine(permitId, 'inflow', 60)).statusCode, 201)
+  })
+})
+
+/**
+ * The register is read a page at a time: 30 to a page (owner, 2026-12-09:
+ * "خليها اول 30 و اعرف اتنقل بين الصفحات"), with a total counted from the same
+ * filters as the page, so the counter cannot promise a page that is not there.
+ */
+describe('the permits register pages', () => {
+  test('a page holds 30, the total counts them all, and the last page is short', async () => {
+    for (let i = 0; i < 32; i += 1) {
+      const no = String(1100 + i)
+      assert.equal((await createPermit({ permitNo: no })).statusCode, 201)
+    }
+
+    const first = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits',
+      headers: authHeader(adminToken),
+    })
+    const firstBody = first.json() as { data: unknown[]; total: number; page: number; pageSize: number }
+    assert.equal(firstBody.pageSize, 30)
+    assert.equal(firstBody.total, 32)
+    assert.equal(firstBody.page, 1)
+    assert.equal(firstBody.data.length, 30)
+
+    const second = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits?page=2',
+      headers: authHeader(adminToken),
+    })
+    const secondBody = second.json() as { data: unknown[]; total: number; page: number }
+    assert.equal(secondBody.page, 2)
+    assert.equal(secondBody.total, 32)
+    assert.equal(secondBody.data.length, 2)
+
+    const third = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits?page=3',
+      headers: authHeader(adminToken),
+    })
+    assert.equal((third.json() as { data: unknown[] }).data.length, 0)
+  })
+
+  test('the filters hold while paging, and the total follows them', async () => {
+    for (let i = 0; i < 31; i += 1) {
+      const no = String(1200 + i)
+      const direction = i % 2 === 0 ? 'outflow' : 'inflow'
+      assert.equal((await createPermit({ permitNo: no, direction })).statusCode, 201)
+    }
+
+    const inflow = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits?direction=inflow',
+      headers: authHeader(adminToken),
+    })
+    const body = inflow.json() as { data: Array<{ direction: string }>; total: number }
+    assert.equal(body.total, 15)
+    assert.equal(body.data.length, 15)
+    assert.ok(body.data.every((row) => row.direction === 'inflow'))
+  })
+})
