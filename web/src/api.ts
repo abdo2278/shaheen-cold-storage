@@ -686,7 +686,7 @@ const MOCK_AUDIT: AuditRow[] = [
   },
 ]
 
-export const fetchAudit = (params: { from?: string; to?: string; limit?: number }) => {
+export const fetchAudit = (params: { from?: string; to?: string; limit?: number; page?: number }) => {
   if (isMock()) {
     const limit = params.limit ?? 50
     const rows = MOCK_AUDIT.slice(0, limit)
@@ -696,6 +696,7 @@ export const fetchAudit = (params: { from?: string; to?: string; limit?: number 
   if (params.from) search.set('from', params.from)
   if (params.to) search.set('to', params.to)
   search.set('limit', String(params.limit ?? 50))
+  search.set('page', String(params.page ?? 1))
   return call<{ data: AuditRow[]; page: { total: number } }>(`/audit?${search.toString()}`)
 }
 
