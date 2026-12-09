@@ -47,26 +47,39 @@ const READ_WRITE = [
   'idempotency_keys',
   'pdf_jobs',
   'documents',
-  // Phase 6: the import run, its staging rows and issues, the opening count and
-  // its lines, and one resolution row per negative batch. The staging tables are
-  // written and cleared per run, so they are read-write; nothing here is
-  // append-only, because a preview is deleted and repeated by design.
-  'import_runs',
-  'stg_item',
-  'stg_batch',
-  'stg_movement',
-  'stg_issue',
+  // Phase 6: the opening count and its lines. The import run and its staging
+  // rows are in DELETABLE below: an attempt that never committed is removed from
+  // the list, and its staged rows go with it through the foreign key.
   'opening_counts',
   'opening_count_lines',
-  'batch_resolutions',
 ]
 
 /** Append-only: SELECT and INSERT only. */
 const APPEND_ONLY = ['audit_log', 'movements', 'notification_dismissals']
 
-/** Rows the app is allowed to remove: sessions, the assignment join table, and a
- * line the storekeeper takes off a permit that has not been submitted yet. */
-const DELETABLE = ['refresh_tokens', 'user_warehouses', 'permit_lines']
+/**
+ * Rows the app is allowed to remove: sessions, the assignment join table, a line
+ * the storekeeper takes off a permit that has not been submitted yet, and an
+ * import attempt that never wrote anything.
+ *
+ * The staging tables and the resolution rows are here because the delete of an
+ * import run cascades into them, and Postgres performs that cascade as the app
+ * role: without DELETE on them the removal fails on the foreign key. Nothing in
+ * the ledger is in this list - movements, batches, items and permits point at a
+ * run without a cascade, so a delete that would take stock history with it fails
+ * instead of succeeding.
+ */
+const DELETABLE = [
+  'refresh_tokens',
+  'user_warehouses',
+  'permit_lines',
+  'import_runs',
+  'stg_item',
+  'stg_batch',
+  'stg_movement',
+  'stg_issue',
+  'batch_resolutions',
+]
 
 /**
  * Views. Postgres checks SELECT on the view itself before it runs it, so a role
@@ -132,4 +145,4 @@ if (invokedDirectly) {
       logger.error({ err: error }, 'applying grants failed')
       process.exit(1)
     })
-}
+  }
