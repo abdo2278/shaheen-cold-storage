@@ -745,7 +745,10 @@ export const fetchSummary = () =>
         { warehouseCode: 'CH-3', itemCode: 'CHK-01', band: 'green', cartons: 210, batches: 2 },
         { warehouseCode: 'CH-5', itemCode: 'BEEF-02', band: 'yellow', cartons: 90, batches: 1 },
       ] as SummaryRow[])
-    : call<SummaryRow[]>('/inventory/summary')
+    : // The endpoint answers { data: [...] }. Reading it as a bare array made
+      // every card and the stock table read zero with real stock in the
+      // database: the response was an object, so the screen kept an empty list.
+      call<{ data?: SummaryRow[] }>('/inventory/summary').then((body) => body.data ?? [])
 
 /**
  * Mock fixtures for the Phase 4 screens, so the queue and the reports can be
