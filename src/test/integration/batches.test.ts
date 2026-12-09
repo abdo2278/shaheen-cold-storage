@@ -213,3 +213,117 @@ describe('GET /batches', () => {
     assert.equal(today().length, 10)
   })
 })
+
+describe('GET /batches by item and expiry date', () => {
+  test('the item and the expiry date together name exactly one batch', async () => {
+    const first = await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(adminToken),
+      payload: { warehouseId, itemId, productionDate: daysAgo(20), openingQty: 10 },
+    })
+    const second = await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(adminToken),
+      payload: { warehouseId, itemId, productionDate: daysAgo(200), openingQty: 4 },
+    })
+    assert.equal(first.statusCode, 201)
+    assert.equal(second.statusCode, 201)
+
+    const firstBody = first.json() as { id: string; expiryDate: string }
+    const secondBody = second.json() as { id: string; expiryDate: string }
+    assert.notEqual(firstBody.expiryDate, secondBody.expiryDate)
+
+    const both = await app.inject({
+      method: 'GET',
+      url: `/api/v1/batches?itemId=${itemId}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal((both.json() as { data: unknown[] }).data.length, 2)
+
+    const one = await app.inject({
+      method: 'GET',
+      url: `/api/v1/batches?itemId=${itemId}&expiryDate=${firstBody.expiryDate}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(one.statusCode, 200)
+    const rows = (one.json() as { data: Array<{ id: string }> }).data
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0]!.id, firstBody.id)
+  })
+})
+
+describe('GET /batches band filter', () => {
+  test('finds a batch that sits past the first page of the unfiltered list', async () => {
+    // Created first, so it is the last row in creation order (newest first).
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(adminToken),
+      payload: { warehouseId, itemId, productionDate: daysAgo(340), openingQty: 3 },
+    })
+    for (const days of [40, 30]) {
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/batches',
+        headers: authHeader(adminToken),
+        payload: { warehouseId, itemId, productionDate: daysAgo(days), openingQty: 3 },
+      })
+    }
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/batches?band=red&limit=1',
+      headers: authHeader(adminToken),
+    })
+
+    assert.equal(response.statusCode, 200)
+    const rows = (response.json() as { data: Array<{ band: string }> }).data
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0]!.band, 'red')
+  })
+})
+
+describe('GET /batches/:id/movements paging', () => {
+  test('two pages cover every movement, newest first, with no repeat', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(adminToken),
+      payload: { warehouseId, itemId, productionDate: daysAgo(30), openingQty: 1 },
+    })
+    const batch = created.json() as { id: string }
+
+    for (const qty of [2, 3]) {
+      const posted = await app.inject({
+        method: 'POST',
+        url: '/api/v1/movements/inflow',
+        headers: authHeader(adminToken),
+        payload: { batchId: batch.id, qty, movementDate: today() },
+      })
+      assert.equal(posted.statusCode, 201)
+    }
+
+    const firstPage = await app.inject({
+      method: 'GET',
+      url: `/api/v1/batches/${batch.id}/movements?limit=2`,
+      headers: authHeader(adminToken),
+    })
+    const firstBody = firstPage.json() as { data: Array<{ id: string }>; nextCursor: string | null }
+    assert.equal(firstBody.data.length, 2)
+    assert.notEqual(firstBody.nextCursor, null)
+
+    const secondPage = await app.inject({
+      method: 'GET',
+      url: `/api/v1/batches/${batch.id}/movements?limit=2&cursor=${encodeURIComponent(firstBody.nextCursor!)}`,
+      headers: authHeader(adminToken),
+    })
+    const secondBody = secondPage.json() as { data: Array<{ id: string }>; nextCursor: string | null }
+    assert.equal(secondBody.data.length, 1)
+    assert.equal(secondBody.nextCursor, null)
+
+    const ids = [...firstBody.data, ...secondBody.data].map((row) => row.id)
+    assert.equal(new Set(ids).size, 3)
+  })
+})
