@@ -68,6 +68,15 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
       ? []
       : [`pivot counts ${pivotOps} operations, import reads ${movements.valid.length} valid + ${knownTypeRejected} rejected of a known type = ${movements.valid.length + knownTypeRejected}`],
     note: 'Every row read is either importable, rejected with a reason, or blank. Nothing is dropped silently.',
+    ar: {
+      title: 'عدد صفوف الحركات',
+      expected: `${movements.rowsRead} صف حركة في الملف${pivotOps === null ? '' : `، منها ${pivotOps} يحسبها الجدول المحوري في الملف`}`,
+      actual: `${movements.valid.length} قابلة للاستيراد، ${movements.rejected.length} مرفوضة، ${movements.skipped} فارغة أو رأس جدول مكرر`,
+      rows: r1PivotTies
+        ? []
+        : [`الجدول المحوري يحسب ${pivotOps} عملية، والاستيراد يقرأ ${movements.valid.length} صحيحة + ${knownTypeRejected} مرفوضة من نوع معروف = ${movements.valid.length + knownTypeRejected}`],
+      note: 'كل صف مقروء إما قابل للاستيراد، أو مرفوض بسببه، أو فارغ. لا يُسقط شيء بصمت.',
+    },
   })
 
   // ---- R2: inflow / outflow / return totals per type, against the workbook pivot.
@@ -94,6 +103,7 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
   // out of the label rather than compared to it.
   const typeWord = (label: string) => (['صادر', 'وارد', 'مرتجع', 'تسويه'] as const).find((word) => label.includes(word)) ?? label
   const r2Rows: string[] = []
+  const r2RowsAr: string[] = []
   for (const pivot of checks.pivotByType) {
     if (pivot.cartons === null || pivot.operations === null) continue
     const word = typeWord(pivot.label)
@@ -105,6 +115,9 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
       r2Rows.push(
         `${word}: workbook ${pivot.operations} rows / ${money(pivot.cartons)} cartons, import ${valid.ops} rows / ${money(valid.cartons)} cartons, rejected ${rejected.ops} rows / ${money(rejected.cartons)} cartons`,
       )
+      r2RowsAr.push(
+        `${word}: الملف ${pivot.operations} صف / ${money(pivot.cartons)} كرتونة، والاستيراد ${valid.ops} صف / ${money(valid.cartons)} كرتونة، والمرفوض ${rejected.ops} صف / ${money(rejected.cartons)} كرتونة`,
+      )
     }
   }
   const pivotSummary = checks.pivotByType
@@ -115,6 +128,14 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
       return `${word} ${money(valid.cartons)} of ${money(pivot.cartons!)}`
     })
     .join(', ')
+  const pivotSummaryAr = checks.pivotByType
+    .filter((pivot) => pivot.cartons !== null)
+    .map((pivot) => {
+      const word = typeWord(pivot.label)
+      const valid = validByRaw.get(word) ?? { ops: 0, cartons: 0 }
+      return `${word} ${money(valid.cartons)} من ${money(pivot.cartons!)}`
+    })
+    .join('، ')
   results.push({
     code: 'R2',
     title: 'Inflow / outflow / return totals',
@@ -123,6 +144,16 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     actual: pivotSummary || 'no pivot found in the workbook',
     rows: r2Rows,
     note: 'The workbook pivot counts every row, including the ones the import rejects, so the two sides tie only when the rejected rows are added back in. That is what this check does.',
+    ar: {
+      title: 'إجماليات الوارد والصادر والمرتجع',
+      expected:
+        checks.pivotTotal?.cartons === null || checks.pivotTotal === null
+          ? 'الجدول المحوري في الملف'
+          : `${money(checks.pivotTotal.cartons)} كرتونة في الجدول المحوري للملف`,
+      actual: pivotSummaryAr || 'لا يوجد جدول محوري في الملف',
+      rows: r2RowsAr,
+      note: 'الجدول المحوري في الملف يعدّ كل الصفوف، بما فيها المرفوضة، فلا يتطابق الطرفان إلا بعد إضافة المرفوض. هذا ما يفعله هذا الفحص.',
+    },
   })
 
   // ---- R3: totals per item.
@@ -146,6 +177,13 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     actual: `${money(importedCartons)} cartons over ${byItem.size} items, plus ${money(rejectedCartons)} in rejected rows`,
     rows: r3Pass ? [] : [`items add up to ${money(importedCartons + rejectedCartons)}, the workbook says ${money(pivotCartons ?? 0)}`],
     note: 'The workbook carries no per-item total, so the per-item sums are checked against the workbook total instead: if one item lost a row, the sum would not close.',
+    ar: {
+      title: 'إجماليات كل صنف',
+      expected: pivotCartons === null ? 'إجمالي الملف' : `${money(pivotCartons)} كرتونة على كل صفوف الحركات`,
+      actual: `${money(importedCartons)} كرتونة على ${byItem.size} صنفًا، ومعها ${money(rejectedCartons)} في صفوف مرفوضة`,
+      rows: r3Pass ? [] : [`مجموع الأصناف ${money(importedCartons + rejectedCartons)}، والملف يقول ${money(pivotCartons ?? 0)}`],
+      note: 'الملف لا يحمل إجماليًا لكل صنف، لذلك تُقارن مجموعات الأصناف بإجمالي الملف: لو ضاع صف من صنف لما أُغلق المجموع.',
+    },
   })
 
   // ---- R4: closing stock per batch, against the workbook's own current column.
@@ -153,6 +191,7 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
   let matched = 0
   const noCached: string[] = []
   const r4Rows: string[] = []
+  const r4RowsAr: string[] = []
   for (const batch of batches.valid) {
     const sheet = batch.sheetCurrentCartons
     if (sheet === null) {
@@ -164,6 +203,9 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     else {
       r4Rows.push(
         `${batch.warehouseName} / ${batch.itemName} / ${batch.productionDate}: workbook ${money(sheet)}, recomputed ${money(batch.currentCartons)}`,
+      )
+      r4RowsAr.push(
+        `${batch.warehouseName} / ${batch.itemName} / ${batch.productionDate}: الملف ${money(sheet)}، والمحسوب ${money(batch.currentCartons)}`,
       )
     }
   }
@@ -178,10 +220,21 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
       noCached.length === 0
         ? undefined
         : `${noCached.length} batch rows carry no calculated current figure in the file (Excel has not recalculated them), so there is nothing to compare against; their recomputed figure is the only one there is.`,
+    ar: {
+      title: 'الرصيد الختامي لكل دفعة',
+      expected: `${batches.valid.length} صف دفعة، منها ${compared} يحمل رقمًا حاليًا في الملف`,
+      actual: `${matched} من ${compared} يطابق الملف تمامًا`,
+      rows: r4RowsAr.slice(0, 20),
+      note:
+        noCached.length === 0
+          ? undefined
+          : `${noCached.length} صف دفعة بلا رقم حالي محسوب في الملف (إكسل لم يعده)، فلا شيء يُقارن به، والرقم المحسوب هو المتاح.`,
+    },
   })
 
   // ---- R5: closing stock per chamber, against متابعة الصلاحيات.
   const r5Rows: string[] = []
+  const r5RowsAr: string[] = []
   const stockByChamber = new Map<string, number>()
   for (const batch of batches.valid) {
     stockByChamber.set(batch.warehouseName, (stockByChamber.get(batch.warehouseName) ?? 0) + batch.currentCartons)
@@ -191,6 +244,7 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     const ours = stockByChamber.get(row.chamber) ?? 0
     if (Math.abs(row.currentCartons - ours) >= 0.005) {
       r5Rows.push(`${row.chamber}: workbook ${money(row.currentCartons)}, recomputed ${money(ours)}`)
+      r5RowsAr.push(`${row.chamber}: الملف ${money(row.currentCartons)}، والمحسوب ${money(ours)}`)
     }
   }
   results.push({
@@ -200,6 +254,12 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     expected: `${checks.chamberStock.length} chambers totalling ${money(checks.chamberStockTotal ?? 0)} cartons in متابعة الصلاحيات`,
     actual: `${stockByChamber.size} chambers totalling ${money([...stockByChamber.values()].reduce((sum, qty) => sum + qty, 0))} cartons recomputed from the movement log`,
     rows: r5Rows,
+    ar: {
+      title: 'الرصيد الختامي لكل عنبر',
+      expected: `${checks.chamberStock.length} عنبرًا بمجموع ${money(checks.chamberStockTotal ?? 0)} كرتونة في متابعة الصلاحيات`,
+      actual: `${stockByChamber.size} عنبرًا بمجموع ${money([...stockByChamber.values()].reduce((sum, qty) => sum + qty, 0))} كرتونة محسوبة من سجل الحركات`,
+      rows: r5RowsAr,
+    },
   })
 
   // ---- R6: permit numbers.
@@ -219,6 +279,12 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     expected: `${permitsAll.size} distinct permit numbers in the movement rows`,
     actual: `${permitsValid.size} of them appear on importable rows`,
     rows: permitsOnlyRejected.slice(0, 20).map((permit) => `permit ${permit} appears only on rejected rows`),
+    ar: {
+      title: 'أرقام الأذون',
+      expected: `${permitsAll.size} رقم إذن مختلف في صفوف الحركات`,
+      actual: `${permitsValid.size} منها على صفوف قابلة للاستيراد`,
+      rows: permitsOnlyRejected.slice(0, 20).map((permit) => `الإذن ${permit} لا يظهر إلا على صفوف مرفوضة`),
+    },
   })
 
   // ---- R7: storekeeper attribution.
@@ -231,6 +297,13 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     actual: unmapped.length === 0 ? 'all names mapped' : `${unmapped.length} names to map: ${unmapped.map((s) => `${s.name} (${s.rows} rows)`).join(', ')}`,
     rows: unmapped.map((s) => `${s.name}: ${s.rows} rows`),
     note: 'The commit refuses to run until every name is mapped, because a movement without a storekeeper is a movement nobody owns.',
+    ar: {
+      title: 'نسبة الحركات إلى أمين المخزن',
+      expected: 'كل اسم أمين مخزن في الملف مربوط بمستخدم',
+      actual: unmapped.length === 0 ? 'كل الأسماء مربوطة' : `${unmapped.length} اسمًا يحتاج ربطًا: ${unmapped.map((s) => `${s.name} (${s.rows} صف)`).join('، ')}`,
+      rows: unmapped.map((s) => `${s.name}: ${s.rows} صف`),
+      note: 'الاستيراد لا ينفَّذ قبل ربط كل الأسماء، لأن حركة بلا أمين مخزن حركة بلا صاحب.',
+    },
   })
 
   // ---- R8: expiry recomputation.
@@ -243,6 +316,13 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     actual: expiry === undefined ? 'no differences' : `${expiry.count} batches differ`,
     rows: expiry === undefined ? [] : expiry.examples.map((example) => `${example.sheet} row ${example.rowNo}: ${example.detail}`),
     note: 'The sheet expiry is not imported. It is recomputed from the shelf life, and every difference is listed here so the owner can say which one is wrong.',
+    ar: {
+      title: 'إعادة حساب تاريخ الانتهاء',
+      expected: 'كل تاريخ انتهاء = تاريخ الإنتاج + مدة صلاحية الصنف',
+      actual: expiry === undefined ? 'لا فروق' : `${expiry.count} دفعة مختلفة`,
+      rows: expiry === undefined ? [] : expiry.examples.map((example) => `${example.sheet} صف ${example.rowNo}`),
+      note: 'تاريخ الانتهاء في الملف لا يُستورد: يُحسب من مدة الصلاحية، وكل فرق مذكور هنا ليحدد صاحبه أيهما الخطأ.',
+    },
   })
 
   // ---- R9: negative batches. Listed, never resolved here.
@@ -257,10 +337,20 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
       .slice(0, 40)
       .map((batch) => `${batch.warehouseName} / ${batch.itemName} / ${batch.productionDate}: opens at ${money(batch.currentCartons)} from ${money(batch.originalCartons)}`),
     note: 'R9 does not pass or fail: the decision on what happens to each negative batch is the owner\'s (Option A adjustment or Option B count), not the import\'s.',
+    ar: {
+      title: 'الدفعات السالبة',
+      expected: 'كل دفعة سالبة مذكورة بأرقامها ليقرر صاحب المخزن (بند 11.6)',
+      actual: `${negatives.length} دفعة تفتح برصيد سالب`,
+      rows: negatives
+        .slice(0, 40)
+        .map((batch) => `${batch.warehouseName} / ${batch.itemName} / ${batch.productionDate}: تفتح بـ ${money(batch.currentCartons)} من ${money(batch.originalCartons)}`),
+      note: 'هذا الفحص لا ينجح ولا يفشل: قرار كل دفعة سالبة لصاحب المخزن، لا للاستيراد.',
+    },
   })
 
   // ---- R10: opening balances.
   const r10Rows: string[] = []
+  const r10RowsAr: string[] = []
   const openingByChamber = new Map<string, number>()
   for (const batch of batches.valid) {
     if (batch.originalCartons > 0) openingByChamber.set(batch.warehouseName, (openingByChamber.get(batch.warehouseName) ?? 0) + 1)
@@ -271,7 +361,10 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
   for (const [chamber, rows] of rowsByChamber) {
     const openings = openingByChamber.get(chamber) ?? 0
     const zeros = rows - openings
-    if (openings + zeros !== rows) r10Rows.push(`${chamber}: ${openings} opening movements for ${rows} batch rows`)
+    if (openings + zeros !== rows) {
+      r10Rows.push(`${chamber}: ${openings} opening movements for ${rows} batch rows`)
+      r10RowsAr.push(`${chamber}: ${openings} حركة افتتاحية لـ ${rows} صف دفعة`)
+    }
   }
   results.push({
     code: 'R10',
@@ -281,8 +374,15 @@ export function reconcilePreview(input: PreviewReconcileInput): ReconcileResult 
     actual: `${batches.valid.length - zeroRows} opening movements across ${rowsByChamber.size} chambers`,
     rows: r10Rows,
     note: 'A batch that opens at zero still exists as a batch; it just has no opening movement, because a movement of zero is not a movement.',
+    ar: {
+      title: 'الأرصدة الافتتاحية',
+      expected: `${batches.valid.length} صف دفعة يصبح حركة افتتاحية لكل واحد، إلا ${zeroRows} صفًا يفتح بصفر`,
+      actual: `${batches.valid.length - zeroRows} حركة افتتاحية على ${rowsByChamber.size} عنبرًا`,
+      rows: r10RowsAr,
+      note: 'الدفعة التي تفتح بصفر تبقى دفعة، لكن بلا حركة افتتاحية، لأن الحركة بصفر ليست حركة.',
+    },
   })
 
   const failed = results.filter((check) => !check.pass).length
   return { ranAt: new Date().toISOString(), passed: results.length - failed, failed, checks: results }
-}
+    }
