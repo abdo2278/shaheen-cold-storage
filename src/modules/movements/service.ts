@@ -16,7 +16,7 @@
 import { withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
-import { chamberScope } from '../../lib/scope.js'
+import { assertReadInChamber, chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as batchesRepo from '../batches/repository.js'
 import * as repo from './repository.js'
@@ -362,6 +362,13 @@ export async function list(
 export async function get(id: string): Promise<repo.MovementRow> {
   const movement = await repo.findById(id)
   if (movement === undefined) throw errors.notFound('Movement')
+  return movement
+}
+
+/** The movement, if its batch is in one of the actor's chambers. */
+export async function getForActor(actor: AuthContext, id: string): Promise<repo.MovementRow> {
+  const movement = await get(id)
+  assertReadInChamber(actor, movement.warehouseId)
   return movement
 }
 
