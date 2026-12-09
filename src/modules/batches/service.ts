@@ -23,7 +23,7 @@ export async function list(filters: repo.ListFilters, actor: AuthContext): Promi
   return repo.list(bandSql('b.expiry_date', thresholds), { ...filters, scopeWarehouseIds: chamberScope(actor) })
 }
 
-export type BatchPage = { rows: repo.BatchRow[]; nextCursor: string | null }
+export type BatchPage = { rows: repo.BatchRow[]; nextCursor: string | null; total: number }
 
 /**
  * One page of batches, plus the marker for the next page.
@@ -35,12 +35,15 @@ export type BatchPage = { rows: repo.BatchRow[]; nextCursor: string | null }
  */
 export async function listPage(filters: repo.ListFilters, actor: AuthContext): Promise<BatchPage> {
   const thresholds = await loadThresholds()
+  const band = bandSql('b.expiry_date', thresholds)
   const order = filters.orderBy ?? 'created'
-  const fetched = await repo.list(bandSql('b.expiry_date', thresholds), {
-    ...filters,
-    scopeWarehouseIds: chamberScope(actor),
-    limit: filters.limit + 1,
-  })
+  const scoped = { ...filters, scopeWarehouseIds: chamberScope(actor) }
+
+  // A page number needs an offset and a count, so the screens get both. The
+  // cursor is still returned for anything that reads this endpoint a page at a
+  // time, but the page line comes from the count.
+  const fetched = await repo.list(band, { ...scoped, limit: filters.limit + 1 })
+  const total = await repo.count(band, scoped)
   const rows = fetched.slice(0, filters.limit)
   // The cursor is the last row the caller was shown, not the probe row: the next
   // page starts after it, so nothing is skipped and the probe is simply read again.
@@ -48,6 +51,7 @@ export async function listPage(filters: repo.ListFilters, actor: AuthContext): P
   return {
     rows,
     nextCursor: last === undefined ? null : repo.encodeBatchCursor(last, order),
+    total,
   }
 }
 
