@@ -1988,3 +1988,49 @@ const arCat = { categoryAdd: { label: 'تصنيف جديد', placeholder: 'مث�
 const enCat = { categoryAdd: { label: 'New category', placeholder: 'For example: Poultry', action: 'Add category', none: 'No categories yet. Add the first one below.' } }
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arCat)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enCat)
+
+const arImp = {
+  import: {
+    checkCode: {
+      R1: 'R1 عدد صفوف الحركات',
+      R2: 'R2 وارد وصادر ومرتجع لكل عنبر',
+      R3: 'R3 المجموع لكل صنف',
+      R4: 'R4 الرصيد الختامي لكل دفعة',
+      R5: 'R5 الرصيد الختامي لكل عنبر',
+      R6: 'R6 أرقام الأذون',
+      R7: 'R7 نسبة الحركات لأمناء المخزن',
+      R8: 'R8 إعادة حساب الصلاحية',
+      R9: 'R9 دفعات برصيد سالب',
+      R10: 'R10 الأرصدة الافتتاحية',
+    },
+    issues: {
+      title: 'أسباب الرفض والتنبيه',
+      chamberHint: 'هذه العنابر غير موجودة في النظام. أضفها من شاشة العنابر بنفس الاسم كما في الملف، ثم أعد قراءة الملف.',
+    },
+    issue: {
+      ITEM_UNKNOWN: 'صنف غير مذكور في ورقة الأصناف',
+      ITEM_ZERO: 'الصنف مكتوب 0',
+      QTY_FRACTIONAL: 'كمية بكسر',
+      QTY_ZERO: 'كمية صفر',
+      QTY_NEGATIVE: 'كمية بالسالب',
+      QTY_MISSING: 'كمية غير مقروءة',
+      TYPE_UNKNOWN: 'نوع حركة غير معروف',
+      WAREHOUSE_UNKNOWN: 'عنبر غير موجود في النظام',
+      CHAMBER_NOT_IN_REGISTER: 'عنبر غير موجود في النظام',
+      DATE_MISSING: 'تاريخ الحركة غير مقروء',
+      DATE_INVALID: 'تاريخ غير صالح',
+      DATE_AMBIGUOUS: 'تاريخ ملتبس',
+      PRODUCTION_DATE_MISSING: 'تاريخ الإنتاج غير مقروء',
+      PRODUCTION_AFTER_MOVEMENT: 'الإنتاج بعد تاريخ الحركة',
+      PERMIT_AMBIGUOUS: 'رقم إذن ملتبس',
+      PERMIT_MISSING: 'بلا رقم إذن',
+      DUPLICATE_MOVEMENT_ROW: 'صف مكرر',
+      STOREKEEPER_UNKNOWN: 'أمين مخزن بلا حساب',
+      EXPIRY_MISMATCH: 'الصلاحية لا تطابق المحسوبة',
+      SHELF_LIFE_MISSING: 'مدة الصلاحية غير مقروءة',
+      ITEM_MASTER_MISSING: 'صنف غير موجود في بيانات الأصناف',
+      SHEET_NOT_RECOGNISED: 'ورقة غير معروفة',
+    },
+  },
+}
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImp)
