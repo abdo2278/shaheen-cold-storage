@@ -166,6 +166,16 @@ export async function revokeAllRefreshTokens(tx: Tx, userId: string): Promise<nu
   return result.rowCount ?? 0
 }
 
+/**
+ * Ends the access tokens as well as the refresh tokens. The auth hook compares
+ * the token's epoch with this column on every request, so bumping it makes every
+ * access token already issued for this user fail its next request instead of
+ * living out its remaining minutes.
+ */
+export async function bumpTokenEpoch(tx: Tx, userId: string): Promise<void> {
+  await tx.query('UPDATE users SET token_epoch = token_epoch + 1 WHERE id = $1', [userId])
+}
+
 export async function countLiveSessions(userId: string): Promise<number> {
   const rows = await query<{ count: number }>(
     'SELECT count(*)::int AS count FROM refresh_tokens WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()',
