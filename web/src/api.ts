@@ -2866,10 +2866,26 @@ export const commitImport = (
   })
 }
 
-export const fetchImportRuns = () => {
-  if (isMock()) return Promise.resolve(MOCK_IMPORT_RUNS)
-  return call<{ data?: Array<Record<string, unknown>> }>('/import/runs?limit=20').then((body) =>
-    (body.data ?? []).map((row) => ({
+/**
+ * One page of the import runs, newest first, with the count.
+ *
+ * The endpoint used to answer a bare array capped at 20 with no cursor, so the
+ * twenty-first run was unreachable. It now takes a page number and says how
+ * many runs there are.
+ */
+export const fetchImportRuns = (params: { page?: number; limit?: number } = {}) => {
+  const page = params.page ?? 1
+  const limit = params.limit ?? 30
+  if (isMock()) {
+    return Promise.resolve({
+      rows: MOCK_IMPORT_RUNS.slice((page - 1) * limit, page * limit),
+      total: MOCK_IMPORT_RUNS.length,
+    })
+  }
+  return call<{ data?: Array<Record<string, unknown>>; page?: { total?: number } }>(
+    `/import/runs?limit=${limit}&page=${page}`,
+  ).then((body) => ({
+    rows: (body.data ?? []).map((row) => ({
       id: String(row.id ?? ''),
       status: String(row.status ?? ''),
       fileName: String(row.fileName ?? ''),
@@ -2877,7 +2893,8 @@ export const fetchImportRuns = () => {
       createdAt: String(row.createdAt ?? ''),
       committedAt: (row.committedAt as string | null) ?? null,
     })),
-  )
+    total: body.page?.total ?? 0,
+  }))
 }
 
 export const undoImportRun = (runId: string) => {
