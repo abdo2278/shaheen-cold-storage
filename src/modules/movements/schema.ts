@@ -57,6 +57,8 @@ export const listQuerySchema = z
   .object({
     warehouseId: z.string().uuid().optional(),
     itemId: z.string().uuid().optional(),
+    /** One item with one expiry date is one batch's history. */
+    expiryDate: isoDate.optional(),
     batchId: z.string().uuid().optional(),
     type: z.enum(['inflow', 'outflow', 'return', 'adjustment', 'reversal']).optional(),
     storekeeperId: z.string().uuid().optional(),
