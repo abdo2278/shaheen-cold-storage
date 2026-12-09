@@ -53,6 +53,31 @@ import { Batches } from './Batches'
 import { Import } from './Import'
 import { Movements } from './Movements'
 
+/**
+ * Two skins of one design language, not two designs: the same layout, spacing and
+ * type, with a light and a dark set of colours. The choice is remembered on the
+ * device, and the app opens light unless the system asks for dark, so it looks the
+ * same every morning until someone flips the switch in the header.
+ */
+type Skin = 'light' | 'dark'
+
+const SKIN_KEY = 'shaheen.skin'
+
+function useSkin(): [Skin, () => void] {
+  const [skin, setSkin] = useState<Skin>(() => {
+    const saved = window.localStorage.getItem(SKIN_KEY)
+    if (saved === 'dark' || saved === 'light') return saved
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.skin = skin
+    window.localStorage.setItem(SKIN_KEY, skin)
+  }, [skin])
+
+  return [skin, () => setSkin((current) => (current === 'dark' ? 'light' : 'dark'))]
+}
+
 type Tab =
   | 'dispatch'
   | 'outbox'
@@ -1098,6 +1123,7 @@ export default function App() {
 
   // The session is restored once, before anything else is drawn: the refresh
   // cookie if there is one, and the access token this tab is already holding.
+  const [skin, toggleSkin] = useSkin()
   const [session, setSession] = useState<Me | null>(null)
   const [booting, setBooting] = useState(true)
 
@@ -1211,6 +1237,15 @@ export default function App() {
           </div>
           <div className="topbar-end">
             {isMock() && <span className="pill demo-pill">{t('shell.demo')}</span>}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm skin-toggle"
+              onClick={toggleSkin}
+              aria-label={t('shell.skin.switch')}
+              title={t('shell.skin.switch')}
+            >
+              <span aria-hidden="true">{skin === 'dark' ? '\u263e' : '\u2600'}</span>
+            </button>
             <StatusBar online={online} queued={queued} />
             <span className="who">{t('shell.signedInAs', { name: session.user.fullName })}</span>
             <button
