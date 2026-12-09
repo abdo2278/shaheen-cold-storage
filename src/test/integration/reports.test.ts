@@ -167,7 +167,7 @@ describe('GET /reports/movements', () => {
     assert.equal(body.rows[0]!.inflow, 100)
     assert.equal(body.rows[0]!.outflow, 60)
     assert.equal(body.rows[0]!.net, 40)
-    assert.deepEqual(body.totals, { inflow: 100, outflow: 60, adjustment: 0, reversal: 0, net: 40 })
+    assert.deepEqual(body.totals, { inflow: 100, outflow: 60, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: 40 })
   })
 
   test('refuses a range longer than a year', async () => {
@@ -247,7 +247,7 @@ describe('GET /reports/expiry and /reports/reconciliation', () => {
     assert.deepEqual((filtered.json() as { data: unknown[] }).data, [])
   })
 
-  test('the daily reconciliation adds up: opening + inflow - outflow + adjustment + reversal = closing', async () => {
+  test('the daily reconciliation adds up: opening + inflow - outflow + adjustmentIn - adjustmentOut + reversal = closing', async () => {
     await approveDispatch(30, '1')
 
     const response = await app.inject({
@@ -257,15 +257,78 @@ describe('GET /reports/expiry and /reports/reconciliation', () => {
     })
     assert.equal(response.statusCode, 200, response.body)
     const body = response.json() as {
-      rows: { opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }[]
-      totals: { opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }
+      rows: {
+        opening: number
+        inflow: number
+        outflow: number
+        adjustmentIn: number
+        adjustmentOut: number
+        reversal: number
+        closing: number
+      }[]
+      totals: {
+        opening: number
+        inflow: number
+        outflow: number
+        adjustmentIn: number
+        adjustmentOut: number
+        reversal: number
+        closing: number
+      }
     }
     assert.equal(body.rows.length, 1)
     const row = body.rows[0]!
     assert.equal(row.inflow, 100)
     assert.equal(row.outflow, 30)
     assert.equal(row.closing, 70)
-    assert.equal(row.opening + row.inflow - row.outflow + row.adjustment + row.reversal, row.closing)
+    assert.equal(
+      row.opening + row.inflow - row.outflow + row.adjustmentIn - row.adjustmentOut + row.reversal,
+      row.closing,
+    )
     assert.equal(body.totals.closing, 70)
+  })
+
+  test('a تسوية that adds and a تسوية that takes are two figures, not a net', async () => {
+    const up = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/adjustment',
+      headers: authHeader(adminToken),
+      payload: { batchId, qtyDelta: 5, reason: 'جرد زائد', movementDate: today() },
+    })
+    assert.ok([200, 201].includes(up.statusCode), up.body)
+    const down = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/adjustment',
+      headers: authHeader(adminToken),
+      payload: { batchId, qtyDelta: -3, reason: 'جرد ناقص', movementDate: today() },
+    })
+    assert.ok([200, 201].includes(down.statusCode), down.body)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/reconciliation?date=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as {
+      rows: { adjustmentIn: number; adjustmentOut: number; closing: number }[]
+    }
+    const row = body.rows[0]!
+    // Both are cartons the ledger really moved, and neither hides the other.
+    assert.equal(row.adjustmentIn, 5)
+    assert.equal(row.adjustmentOut, 3)
+    assert.equal(row.closing, 102)
+
+    const report = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/movements?from=${today()}&to=${today()}&groupBy=day`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(report.statusCode, 200, report.body)
+    const totals = (report.json() as { totals: { adjustmentIn: number; adjustmentOut: number; net: number } }).totals
+    assert.equal(totals.adjustmentIn, 5)
+    assert.equal(totals.adjustmentOut, 3)
+    // Net is the whole day: the seeded opening of 100, then +5 and -3.
+    assert.equal(totals.net, 102)
   })
 })
