@@ -53,7 +53,8 @@ export const addPermitLineBodySchema = z
   .object({
     batchId: z.string().uuid(),
     qty: z.number().positive().max(1_000_000),
-    lineDate: isoDateSchema,
+    /** Accepted for older clients and ignored: the line takes the permit's date. */
+    lineDate: isoDateSchema.optional(),
     direction: directionSchema,
   })
   .strict()
