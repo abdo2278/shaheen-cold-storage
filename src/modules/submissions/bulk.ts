@@ -157,7 +157,11 @@ export async function pending(filters: {
 }
 
 export type AgingBucket = {
-  warehouse: string | null
+  /** The chamber, as an id, its code and its Arabic name. The overview shows the
+   * name: a backlog row that reads CH-1 makes the office look the code up. */
+  warehouseId: string | null
+  warehouseCode: string | null
+  warehouseNameAr: string | null
   storekeeper: string | null
   count: number
   oldestHours: number
@@ -172,10 +176,14 @@ export type AgingBucket = {
  * age, and this reads age only to make the backlog visible.
  */
 export async function aging(olderThanHours: number, groupBy: 'warehouse' | 'storekeeper'): Promise<AgingBucket[]> {
-  const groupColumn = groupBy === 'warehouse' ? 'w.code' : 'u.username'
+  // Grouped by the chamber's id, so a chamber is one row and a renamed chamber
+  // never splits its backlog in two.
+  const byWarehouse = groupBy === 'warehouse'
   return query<AgingBucket>(
-    `SELECT ${groupBy === 'warehouse' ? 'w.code' : 'NULL'} AS "warehouse",
-            ${groupBy === 'storekeeper' ? 'u.username' : 'NULL'} AS "storekeeper",
+    `SELECT ${byWarehouse ? 'w.id' : 'NULL'} AS "warehouseId",
+            ${byWarehouse ? 'w.code' : 'NULL'} AS "warehouseCode",
+            ${byWarehouse ? 'w.name_ar' : 'NULL'} AS "warehouseNameAr",
+            ${byWarehouse ? 'NULL' : 'u.username'} AS "storekeeper",
             count(*)::int AS "count",
             round(max(extract(epoch FROM (now() - s.received_at)) / 3600)::numeric, 1)::float8 AS "oldestHours"
        FROM dispatch_submissions s
@@ -184,8 +192,8 @@ export async function aging(olderThanHours: number, groupBy: 'warehouse' | 'stor
        JOIN users u ON u.id = s.storekeeper_user_id
       WHERE s.status = 'pending'
         AND s.received_at <= now() - ($1::int * interval '1 hour')
-      GROUP BY ${groupColumn}
-      ORDER BY count(*) DESC, 1, 2`,
+      GROUP BY ${byWarehouse ? 'w.id, w.code, w.name_ar' : 'u.id, u.username'}
+      ORDER BY count(*) DESC, 1, 4`,
     [olderThanHours],
   )
 }
