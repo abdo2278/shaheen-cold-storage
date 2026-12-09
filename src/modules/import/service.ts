@@ -54,6 +54,7 @@ import type {
   SheetReport,
 } from './types.js'
 import { reconcilePreview } from './reconcile-preview.js'
+import { analyseChambers, loadExisting } from './chambers.js'
 import { reconcileRun, type ReconcileResult } from './reconcile.js'
 
 export type ImportActor = {
@@ -324,7 +325,19 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
     return { name: sheet.name, kind: 'ignored', dataRows: 0, validRows: 0, rejectedRows: 0, skippedRows: 0, note: sheet.note }
   })
 
+  // ---- chambers the workbook names that the register does not have.
+  const namedChambers = new Map<string, number>()
+  for (const chamber of workbook.chambers) {
+    namedChambers.set(chamber.warehouseName, (namedChambers.get(chamber.warehouseName) ?? 0) + chamber.rows.length)
+  }
+  for (const row of workbook.movements) {
+    const name = text(row.cells[5])
+    if (name !== '') namedChambers.set(name, (namedChambers.get(name) ?? 0) + 1)
+  }
+  const chamberFindings = analyseChambers(namedChambers, await loadExisting())
+
   const summary: ImportSummary = {
+    chambers: chamberFindings,
     file: { name: input.fileName, sha256, byteSize: input.buffer.byteLength },
     sheets,
     counts: {
@@ -1028,4 +1041,4 @@ export async function negativeBatches(runId: string) {
       ORDER BY w.name_ar, i.name_ar, b.production_date`,
     [runId],
   )
-}
+    }
