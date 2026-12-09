@@ -16,6 +16,7 @@
 import { withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
+import { chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as batchesRepo from '../batches/repository.js'
 import * as repo from './repository.js'
@@ -351,8 +352,8 @@ export async function reverse(
   return (await repo.findById(id))!
 }
 
-export async function list(filters: repo.MovementListFilters): Promise<repo.MovementRow[]> {
-  return repo.list(filters)
+export async function list(filters: repo.MovementListFilters, actor: AuthContext): Promise<repo.MovementRow[]> {
+  return repo.list({ ...filters, scopeWarehouseIds: chamberScope(actor) })
 }
 
 export async function get(id: string): Promise<repo.MovementRow> {
