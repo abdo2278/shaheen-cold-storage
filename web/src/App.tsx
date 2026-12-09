@@ -52,6 +52,7 @@ import { Users } from './Users'
 import { Login } from './Login'
 import { ChangePassword } from './ChangePassword'
 import { Bell } from './Bell'
+import { Scan } from './Scan'
 import { Chambers } from './Chambers'
 import { Items } from './Items'
 import { Permits } from './Permits'
@@ -372,11 +373,16 @@ function DispatchScreen({
   onQueued,
   onFlush,
   cartonThreshold,
+  initialItemId = null,
+  onInitialConsumed,
 }: {
   online: boolean
   onQueued: (payload: Record<string, unknown>) => Promise<unknown>
   onFlush: () => Promise<void>
   cartonThreshold: number
+  /** The صنف a barcode resolved to, chosen before the screen opened. */
+  initialItemId?: string | null
+  onInitialConsumed?: () => void
 }) {
   const { t, i18n } = useTranslation()
   const arabic = i18n.language === 'ar'
@@ -415,6 +421,14 @@ function DispatchScreen({
           setItemId(rows[0]!.itemId)
           setChamberId(rows[0]!.warehouseId)
         }
+        if (initialItemId !== null) {
+          const held = rows.find((row) => row.itemId === initialItemId)
+          if (held !== undefined) {
+            setItemId(held.itemId)
+            setChamberId(held.warehouseId)
+          }
+          onInitialConsumed?.()
+        }
       })
       .catch(() => {
         if (live) setLoad('error')
@@ -422,7 +436,7 @@ function DispatchScreen({
     return () => {
       live = false
     }
-  }, [attempt])
+  }, [attempt, initialItemId, onInitialConsumed])
 
   const items = useMemo<StockItem[]>(() => {
     const map = new Map<string, StockItem & { chamberIds: Set<string> }>()
@@ -1194,6 +1208,9 @@ export default function App() {
   // ?tab= lets a screenshot (or a bookmark the office keeps) open on one screen.
   // Set when the chamber detail asks for one item to open on the items screen.
   const [editItemId, setEditItemId] = useState<string | null>(null)
+  // A scanned code, waiting for the dispatch screen to take it.
+  const [scannedItemId, setScannedItemId] = useState<string | null>(null)
+  const [scanOpen, setScanOpen] = useState(false)
   /** The batch an expiry row asked to open, handed to the stock screen. */
   const [batchFocus, setBatchFocus] = useState<{ itemId: string; expiryDate: string } | null>(null)
 
@@ -1301,6 +1318,17 @@ export default function App() {
           </div>
           <div className="topbar-end">
             {isMock() && <span className="pill demo-pill">{t('shell.demo')}</span>}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm scan-btn"
+              aria-label={t('scan.title')}
+              onClick={() => setScanOpen(true)}
+            >
+              <span className="scan-btn-mark" aria-hidden="true">
+                ▣
+              </span>
+              <span className="scan-btn-text">{t('scan.short')}</span>
+            </button>
             <Bell
               onGo={(notice) => {
                 // The server says which screen a notice belongs to; the shell
@@ -1364,6 +1392,24 @@ export default function App() {
         </nav>
       </header>
 
+      {scanOpen && (
+        <Scan
+          onClose={() => setScanOpen(false)}
+          onDispatch={(item) => {
+            // A scan that ends in a movement: the dispatch screen opens with the
+            // صنف already chosen, so the next thing typed is the quantity.
+            setScannedItemId(item.id)
+            setScanOpen(false)
+            setTab('dispatch')
+          }}
+          onOpenItem={(item) => {
+            setEditItemId(item.id)
+            setScanOpen(false)
+            setTab('items')
+          }}
+        />
+      )}
+
       <main className="content">
         {conflict ? (
           <ConflictScreen item={conflict} onReduce={(qty) => void reduceTo(qty)} onCancel={() => void outbox.drop(conflict.clientUuid)} />
@@ -1373,6 +1419,8 @@ export default function App() {
             onQueued={outbox.enqueue}
             onFlush={outbox.flush}
             cartonThreshold={session.cartonThreshold ?? CARTON_THRESHOLD}
+            initialItemId={scannedItemId}
+            onInitialConsumed={() => setScannedItemId(null)}
           />
         ) : activeTab === 'outbox' ? (
           <OutboxScreen
@@ -1459,4 +1507,4 @@ export default function App() {
       </nav>
     </div>
   )
-            }
+              }
