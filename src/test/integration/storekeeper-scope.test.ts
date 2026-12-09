@@ -1,0 +1,125 @@
+/**
+ * A storekeeper works only in the chambers assigned to them, and a storekeeper
+ * with none works nowhere: the empty assignment is a real answer, not "all".
+ * Admin and viewer are not narrowed, and the tests check both sides.
+ */
+import assert from 'node:assert/strict'
+import { after, before, beforeEach, describe, test } from 'node:test'
+import type { FastifyInstance } from 'fastify'
+import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
+import { closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
+import { createCategory, createItem, createUser, createWarehouse } from '../helpers/factories.js'
+import { closePool } from '../../db/pool.js'
+import { assertChamberAllowed } from '../../lib/scope.js'
+
+let app: FastifyInstance
+let adminToken: string
+let emptyToken: string
+let oneToken: string
+let chamberOne: string
+let chamberTwo: string
+let itemId: string
+
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+}
+
+async function makeBatch(warehouseId: string, qty: number, productionDate: string): Promise<string> {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/v1/batches',
+    headers: authHeader(adminToken),
+    payload: { warehouseId, itemId, productionDate, openingQty: qty },
+  })
+  assert.equal(response.statusCode, 201, response.body)
+  return (response.json() as { id: string }).id
+}
+
+before(async () => {
+  await ensureSchema()
+  ;({ app } = await buildTestApp())
+})
+
+beforeEach(async () => {
+  await resetDatabase()
+  await createUser({ username: 'admin1', role: 'admin' })
+  adminToken = (await loginAs(app, 'admin1')).accessToken
+
+  chamberOne = (await createWarehouse({ code: 'CH01', nameAr: 'عنبر 1' })).id
+  chamberTwo = (await createWarehouse({ code: 'CH02', nameAr: 'عنبر 2' })).id
+  const category = await createCategory()
+  itemId = (await createItem({ code: 'BEEF-01', categoryId: category.id, months: 12, effectiveFrom: '2025-01-01' })).id
+
+  await createUser({ username: 'keeper0', role: 'storekeeper' })
+  await createUser({ username: 'keeper1', role: 'storekeeper', warehouseIds: [chamberOne] })
+  emptyToken = (await loginAs(app, 'keeper0')).accessToken
+  oneToken = (await loginAs(app, 'keeper1')).accessToken
+
+  await makeBatch(chamberOne, 10, daysAgo(30))
+  await makeBatch(chamberTwo, 20, daysAgo(40))
+})
+
+after(async () => {
+  await app.close()
+  await closeTestPools()
+  await closePool()
+})
+
+async function get(path: string, token: string) {
+  return app.inject({ method: 'GET', url: `/api/v1${path}`, headers: authHeader(token) })
+}
+
+describe('storekeeper chamber scope', () => {
+  test('an admin still sees both chambers', async () => {
+    const batches = (await get('/batches', adminToken)).json() as { data: Array<{ warehouseId: string }> }
+    assert.equal(batches.data.length, 2)
+  })
+
+  test('a storekeeper with no chambers sees nothing', async () => {
+    const batches = (await get('/batches', emptyToken)).json() as { data: unknown[] }
+    assert.deepEqual(batches.data, [], 'zero chambers must mean zero rows, not every row')
+
+    const stock = (await get('/inventory/stock', emptyToken)).json() as { data: unknown[] }
+    assert.deepEqual(stock.data, [])
+
+    const expiry = (await get('/inventory/expiry', emptyToken)).json() as { data: unknown[] }
+    assert.deepEqual(expiry.data, [])
+
+    const movements = (await get('/movements', emptyToken)).json() as { data: unknown[] }
+    assert.deepEqual(movements.data, [])
+  })
+
+  test('a storekeeper sees only their own chamber', async () => {
+    const batches = (await get('/batches', oneToken)).json() as { data: Array<{ warehouseId: string }> }
+    assert.equal(batches.data.length, 1)
+    assert.equal(batches.data[0]!.warehouseId, chamberOne)
+
+    const movements = (await get('/movements', oneToken)).json() as { data: unknown[] }
+    assert.equal(movements.data.length, 1, 'only the movement of their own chamber')
+
+    const otherMovements = (await get(`/movements?warehouseId=${chamberTwo}`, oneToken)).json() as { data: unknown[] }
+    assert.deepEqual(otherMovements.data, [])
+
+    const other = (await get(`/batches?warehouseId=${chamberTwo}`, oneToken)).json() as { data: unknown[] }
+    assert.deepEqual(other.data, [], 'asking for another chamber by id must not open it')
+  })
+
+  test('a storekeeper cannot open a batch at all, and the chamber rule backs that up', async () => {
+    // Opening stock is admin work today, so the capability refuses it before the
+    // chamber rule is reached. Both layers say no, which is the point.
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(oneToken),
+      payload: { warehouseId: chamberTwo, itemId, productionDate: daysAgo(10), openingQty: 5 },
+    })
+    assert.equal(response.statusCode, 403)
+
+    const keeper = { userId: 'x', role: 'storekeeper' as const, warehouseIds: [chamberOne] }
+    assert.throws(
+      () => assertChamberAllowed(keeper, chamberTwo),
+      (failure: unknown) => (failure as { code: string }).code === 'WAREHOUSE_NOT_ASSIGNED',
+    )
+    assert.doesNotThrow(() => assertChamberAllowed(keeper, chamberOne))
+  })
+})
