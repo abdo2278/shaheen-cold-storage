@@ -1909,6 +1909,29 @@ h1.danger {
   gap: var(--s4);
 }
 
+/* The ledger's two filters ride in its own panel head, not in a band above the
+   page: one item with one expiry date is one batch. */
+.ledger-filters {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.ledger-filters .field {
+  min-width: 140px;
+}
+
+@media screen and (max-width: 899px) {
+  .ledger-filters {
+    width: 100%;
+  }
+
+  .ledger-filters .field {
+    flex: 1 1 140px;
+  }
+}
+
 /* A tick box carries the accent, so it reads as a control in either skin
    instead of a white square on a dark card. */
 input[type='checkbox'],
