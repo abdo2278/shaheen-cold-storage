@@ -1834,6 +1834,7 @@ export interface PermitLine {
   expiryDate: string | null
   conflictCode: string | null
   movementId: string | null
+  storekeeperName?: string | null
 }
 
 const MOCK_PERMITS: PermitRecord[] = [
@@ -1864,7 +1865,7 @@ const MOCK_PERMIT_LINES: Record<string, PermitLine[]> = {
     { id: 'pq-2', position: 2, batchId: 'b-2', qty: '20.000', lineDate: '2026-12-08', direction: 'outflow', chamberCode: 'CH-3', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-02', expiryDate: '2027-03-14', conflictCode: null, movementId: null },
   ],
   'pm-1': [
-    { id: 'pl-1', position: 1, batchId: 'b-1', qty: '30.000', lineDate: '2026-12-01', direction: 'outflow', chamberCode: 'CH-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-01', expiryDate: '2027-11-01', conflictCode: null, movementId: null },
+    { id: 'pl-1', position: 1, batchId: 'b-1', qty: '30.000', lineDate: '2026-12-01', direction: 'outflow', chamberCode: 'CH-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-01', expiryDate: '2027-11-01', conflictCode: null, movementId: 'mv-1', storekeeperName: 'storekeeper' },
     { id: 'pl-2', position: 2, batchId: 'b-2', qty: '12.500', lineDate: '2026-12-02', direction: 'outflow', chamberCode: 'CH-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', productionDate: '2026-10-20', expiryDate: '2027-07-20', conflictCode: null, movementId: null },
     { id: 'pl-3', position: 3, batchId: 'b-3', qty: '30.000', lineDate: '2026-12-03', direction: 'outflow', chamberCode: 'CH-3', itemCode: 'FSH-03', itemNameAr: 'سمك فيليه', productionDate: '2026-09-15', expiryDate: '2027-03-15', conflictCode: null, movementId: null },
   ],
@@ -1943,6 +1944,7 @@ export const fetchPermit = (id: string) => {
         expiryDate: (row.expiryDate as string | null) ?? null,
         conflictCode: (row.conflictCode as string | null) ?? null,
         movementId: (row.movementId as string | null) ?? null,
+        storekeeperName: (row.storekeeperName as string | null) ?? null,
       })),
     }),
   )
@@ -2359,4 +2361,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-                        }
+}
