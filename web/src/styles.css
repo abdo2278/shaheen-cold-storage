@@ -2370,7 +2370,8 @@ input[type='radio'] {
 .movements-phone,
 .expiry-phone,
 .users-phone,
-.ledger-phone {
+.ledger-phone,
+.overview-phone {
   display: none;
 }
 
@@ -2477,7 +2478,8 @@ input[type='radio'] {
   .movements-phone,
   .expiry-phone,
   .users-phone,
-  .ledger-phone {
+  .ledger-phone,
+  .overview-phone {
     display: block;
     padding-inline: var(--s4);
   }
