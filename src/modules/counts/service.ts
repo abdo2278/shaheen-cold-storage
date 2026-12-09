@@ -19,6 +19,7 @@
 import { withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
+import { assertChamberAllowed, assertReadInChamber, chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as movements from '../movements/service.js'
 import * as repo from './repository.js'
@@ -33,14 +34,27 @@ function today(): string {
   ).padStart(2, '0')}`
 }
 
-export async function list(input: { status?: 'draft' | 'closed'; limit: number; offset: number }) {
-  return repo.list(input)
+export async function list(
+  actor: AuthContext,
+  input: { status?: 'draft' | 'closed'; limit: number; offset: number },
+) {
+  return repo.list({ ...input, scopeWarehouseIds: chamberScope(actor) })
 }
 
 export async function get(countId: string): Promise<{ count: repo.CountHeader; lines: repo.CountLine[] }> {
   const count = await repo.findHeader(undefined, countId)
   if (count === undefined) throw errors.notFound('Stock count')
   return { count, lines: await repo.linesOf(undefined, countId) }
+}
+
+/** The count, if it was opened on one of the actor's chambers. */
+export async function getForActor(
+  actor: AuthContext,
+  countId: string,
+): Promise<{ count: repo.CountHeader; lines: repo.CountLine[] }> {
+  const result = await get(countId)
+  assertReadInChamber(actor, result.count.warehouseId)
+  return result
 }
 
 /**
@@ -52,6 +66,7 @@ export async function open(
   actor: AuthContext,
   input: { warehouseId: string; note?: string },
 ): Promise<{ count: repo.CountHeader; lines: repo.CountLine[] }> {
+  assertChamberAllowed(actor, input.warehouseId)
   const id = await withTransaction(async (tx) => {
     const existing = await tx.query<{ id: string }>(
       `SELECT id FROM stock_counts WHERE warehouse_id = $1 AND status = 'draft'`,
@@ -259,4 +274,4 @@ export async function cancel(actor: AuthContext, countId: string): Promise<void>
       deviceId: actor.deviceId,
     })
   })
-        }
+}
