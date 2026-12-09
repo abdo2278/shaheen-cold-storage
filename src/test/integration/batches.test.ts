@@ -285,6 +285,42 @@ describe('GET /batches band filter', () => {
   })
 })
 
+describe('GET /batches paging', () => {
+  test('pages with the true count, and a second page holds different batches', async () => {
+    for (const days of [10, 20, 30, 40, 50]) {
+      await app.inject({
+        method: 'POST',
+        url: '/api/v1/batches',
+        headers: authHeader(adminToken),
+        payload: { warehouseId, itemId, productionDate: daysAgo(days), openingQty: 2 },
+      })
+    }
+
+    const first = await app.inject({
+      method: 'GET',
+      url: '/api/v1/batches?limit=2&page=1',
+      headers: authHeader(adminToken),
+    })
+    const second = await app.inject({
+      method: 'GET',
+      url: '/api/v1/batches?limit=2&page=2',
+      headers: authHeader(adminToken),
+    })
+
+    const firstBody = first.json() as { data: Array<{ id: string }>; page: { total: number; hasMore: boolean } }
+    const secondBody = second.json() as { data: Array<{ id: string }> }
+
+    assert.equal(first.statusCode, 200)
+    assert.equal(firstBody.page.total, 5)
+    assert.equal(firstBody.page.hasMore, true)
+    assert.equal(firstBody.data.length, 2)
+    assert.equal(secondBody.data.length, 2)
+
+    const firstIds = firstBody.data.map((row) => row.id)
+    for (const row of secondBody.data) assert.ok(!firstIds.includes(row.id))
+  })
+})
+
 describe('GET /batches/:id/movements paging', () => {
   test('two pages cover every movement, newest first, with no repeat', async () => {
     const created = await app.inject({
