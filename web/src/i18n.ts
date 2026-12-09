@@ -2034,3 +2034,6 @@ const arImp = {
   },
 }
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImp)
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, { users: { noChambers: 'لا عنبر مُسند' } })
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, { users: { noChambers: 'No chamber assigned' } })
