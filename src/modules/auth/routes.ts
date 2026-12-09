@@ -8,6 +8,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { env } from '../../config/env.js'
 import * as controller from './controller.js'
+import * as service from './service.js'
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post(
@@ -21,6 +22,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         rateLimit: {
           max: env.LOGIN_RATE_LIMIT_MAX,
           timeWindow: '15 minutes',
+          // preHandler, not the default onRequest, so the lock check below runs
+          // first: a locked account is answered with 423 and never counts here.
+          hook: 'preHandler',
           keyGenerator: (request: FastifyRequest) => {
             const username =
               typeof request.body === 'object' && request.body !== null
@@ -29,6 +33,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
             return `login:${username}:${request.ip}`
           },
         },
+      },
+      preHandler: async (request: FastifyRequest) => {
+        const username =
+          typeof request.body === 'object' && request.body !== null
+            ? String((request.body as { username?: unknown }).username ?? '').toLowerCase()
+            : ''
+        if (username !== '') await service.assertNotLocked(username)
       },
     },
     controller.login,
