@@ -2491,6 +2491,9 @@ export type NotificationSource =
   | 'at_or_below_minimum'
   | 'zero_in_chamber'
   | 'expiring'
+  | 'permit_pending'
+  | 'permit_rejected'
+  | 'account_locked'
 
 export interface NotificationView {
   key: string
@@ -2504,6 +2507,15 @@ export interface NotificationView {
   minQty: number | null
   expiryDate: string | null
   daysRemaining: number | null
+  /** The permit sources carry the number a person recognises, and its state. */
+  permitNo: string | null
+  waitingDays: number | null
+  lineCount: number | null
+  decidedAt: string | null
+  reason: string | null
+  /** The account source carries who and until when. */
+  username: string | null
+  lockedUntil: string | null
 }
 
 const MOCK_NOTIFICATIONS: NotificationView[] = [
@@ -2519,6 +2531,13 @@ const MOCK_NOTIFICATIONS: NotificationView[] = [
     minQty: null,
     expiryDate: null,
     daysRemaining: null,
+    permitNo: null,
+    waitingDays: null,
+    lineCount: null,
+    decidedAt: null,
+    reason: null,
+    username: null,
+    lockedUntil: null,
   },
   {
     key: 'at_or_below_minimum:w1:i2',
@@ -2532,6 +2551,13 @@ const MOCK_NOTIFICATIONS: NotificationView[] = [
     minQty: 10,
     expiryDate: null,
     daysRemaining: null,
+    permitNo: null,
+    waitingDays: null,
+    lineCount: null,
+    decidedAt: null,
+    reason: null,
+    username: null,
+    lockedUntil: null,
   },
   {
     key: 'expiring:mock-3',
@@ -2545,6 +2571,13 @@ const MOCK_NOTIFICATIONS: NotificationView[] = [
     minQty: null,
     expiryDate: '2026-12-19',
     daysRemaining: 10,
+    permitNo: null,
+    waitingDays: null,
+    lineCount: null,
+    decidedAt: null,
+    reason: null,
+    username: null,
+    lockedUntil: null,
   },
 ]
 
