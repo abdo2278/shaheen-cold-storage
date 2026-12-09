@@ -134,3 +134,72 @@ export async function dismiss(userId: string, key: string): Promise<void> {
     [userId, key],
   )
 }
+
+export type PendingPermitRow = {
+  permit_id: string
+  permit_no: string
+  warehouse_id: string
+  warehouse_name_ar: string
+  waiting_days: number
+  line_count: number
+}
+
+/**
+ * Permits that have been waiting for a decision for more than a day. The permit
+ * is the unit a person recognises, so the notice names the number and counts its
+ * lines rather than listing them.
+ */
+export async function permitsWaiting(warehouseIds: string[] | null, days: number): Promise<PendingPermitRow[]> {
+  const params: unknown[] = [days]
+  return query<PendingPermitRow>(
+    `SELECT p.id AS permit_id, p.permit_no, p.warehouse_id, w.name_ar AS warehouse_name_ar,
+            floor(extract(epoch FROM (now() - p.created_at)) / 86400)::int AS waiting_days,
+            (SELECT count(*)::int FROM permit_lines pl WHERE pl.permit_id = p.id) AS line_count
+       FROM permits p
+       JOIN warehouses w ON w.id = p.warehouse_id
+      WHERE p.status = 'pending'
+        AND p.created_at <= now() - ($1::int * interval '1 day')${scope('p.warehouse_id', warehouseIds, params)}
+      ORDER BY p.created_at ASC
+      LIMIT 50`,
+    params,
+  )
+}
+
+export type RejectedPermitRow = {
+  permit_id: string
+  permit_no: string
+  warehouse_id: string
+  warehouse_name_ar: string
+  decided_at: string
+  reason: string | null
+}
+
+/** A rejection is the storekeeper's own business: it goes to whoever raised it. */
+export async function rejectedPermitsFor(userId: string): Promise<RejectedPermitRow[]> {
+  return query<RejectedPermitRow>(
+    `SELECT p.id AS permit_id, p.permit_no, p.warehouse_id, w.name_ar AS warehouse_name_ar,
+            to_char(p.decided_at, 'YYYY-MM-DD') AS decided_at, p.decision_reason AS reason
+       FROM permits p
+       JOIN warehouses w ON w.id = p.warehouse_id
+      WHERE p.status = 'rejected'
+        AND p.storekeeper_user_id = $1
+        AND p.decided_at IS NOT NULL
+        AND p.decided_at > now() - interval '30 days'
+      ORDER BY p.decided_at DESC
+      LIMIT 50`,
+    [userId],
+  )
+}
+
+export type LockedAccountRow = { user_id: string; username: string; locked_until: string }
+
+/** Accounts still inside their lockout. Admin only: it is an account fact, not stock. */
+export async function lockedAccounts(): Promise<LockedAccountRow[]> {
+  return query<LockedAccountRow>(
+    `SELECT id AS user_id, username, to_char(locked_until, 'YYYY-MM-DD HH24:MI') AS locked_until
+       FROM users
+      WHERE locked_until IS NOT NULL AND locked_until > now()
+      ORDER BY locked_until DESC
+      LIMIT 50`,
+  )
+}
