@@ -30,6 +30,7 @@ import { inventoryRoutes } from './modules/inventory/routes.js'
 import { reportRoutes } from './modules/reports/routes.js'
 import { movementRoutes } from './modules/movements/routes.js'
 import { notificationRoutes } from './modules/notifications/routes.js'
+import { countRoutes } from './modules/counts/routes.js'
 import { permitRoutes } from './modules/permits/routes.js'
 import { authRoutes } from './modules/auth/routes.js'
 import { categoryRoutes } from './modules/categories/routes.js'
@@ -114,6 +115,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       await api.register(inventoryRoutes)
       await api.register(submissionRoutes)
       await api.register(notificationRoutes)
+      await api.register(countRoutes)
       await api.register(settingsRoutes)
       await api.register(auditRoutes)
     },
@@ -127,4 +129,4 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   app.log.info({ env: env.NODE_ENV }, 'app built')
 
   return app
-}
+      }
