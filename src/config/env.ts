@@ -43,6 +43,11 @@ const envSchema = z.object({
   // username+IP. The window is fixed; the count is a variable so the test suite
   // can raise it for the tests that are not about rate limiting.
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(5),
+  // The shop floor shares one line, so these are set to catch automation rather
+  // than to punish a shared IP: a person changes a password a few times a year,
+  // and a real client refreshes roughly four times an hour per device.
+  CHANGE_PASSWORD_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+  REFRESH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
 
   // The refresh cookie is Secure only when the connection is HTTPS. Caddy
   // provides HTTPS in production; local development over http needs this off or
