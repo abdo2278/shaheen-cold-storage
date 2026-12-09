@@ -22,10 +22,23 @@ import {
   type BatchMovement,
   type BatchRecord,
 } from './api'
-import { EmptyState, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatQty, roleName, useAsync } from './ui'
+import {
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Pager,
+  Pill,
+  Qty,
+  Skeleton,
+  formatDate,
+  formatQty,
+  roleName,
+  useAsync,
+} from './ui'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
-const PAGE = 50
+/** The list pages at 30, the same as every other list. */
+const PAGE = 30
 const MOVEMENT_PAGE = 50
 
 function bandTone(band: BatchBand) {
@@ -50,9 +63,9 @@ export function Batches({
   const [expiryDate, setExpiryDate] = useState(focus?.expiryDate ?? '')
 
   const [rows, setRows] = useState<BatchRecord[]>([])
-  const [cursor, setCursor] = useState<string | null>(null)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
-  const [moreLoading, setMoreLoading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   const [openId, setOpenId] = useState<string | null>(null)
@@ -69,21 +82,22 @@ export function Batches({
       itemId: itemId === '' ? undefined : itemId,
       expiryDate: expiryDate === '' ? undefined : expiryDate,
       limit: PAGE,
+      page,
     }),
-    [band, itemId, expiryDate],
+    [band, itemId, expiryDate, page],
   )
 
   const loadFirst = useCallback(async () => {
     setLoading(true)
     setProblem(null)
     try {
-      const page = await fetchBatchPage(filters())
-      setRows(page.rows)
-      setCursor(page.nextCursor)
+      const answer = await fetchBatchPage(filters())
+      setRows(answer.rows)
+      setTotal(answer.total)
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : String(failure))
       setRows([])
-      setCursor(null)
+      setTotal(0)
     } finally {
       setLoading(false)
     }
@@ -93,19 +107,10 @@ export function Batches({
     void loadFirst()
   }, [loadFirst])
 
-  const loadMore = useCallback(async () => {
-    if (cursor === null || moreLoading) return
-    setMoreLoading(true)
-    try {
-      const page = await fetchBatchPage({ ...filters(), cursor })
-      setRows((current) => [...current, ...page.rows])
-      setCursor(page.nextCursor)
-    } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setMoreLoading(false)
-    }
-  }, [cursor, filters, moreLoading])
+  // A new filter is a new list, so it starts at its first page.
+  useEffect(() => {
+    setPage(1)
+  }, [band, itemId, expiryDate])
 
   const shown = rows.filter((row) => {
     const needle = search.trim().toLowerCase()
@@ -179,7 +184,7 @@ export function Batches({
 
   return (
     <div className="page">
-      <PageHeader title={t('batches.title')} sub={t('batches.sub', { count: rows.length })} />
+      <PageHeader title={t('batches.title')} sub={t('batches.sub', { count: total })} />
 
       <div className="items-toolbar">
         <label className="field items-search">
@@ -297,13 +302,21 @@ export function Batches({
               ))}
             </ul>
 
-            {cursor !== null && (
-              <div className="panel-body">
-                <button type="button" className="btn btn-ghost" onClick={() => void loadMore()} disabled={moreLoading}>
-                  {moreLoading ? t('batches.loadingMore') : t('batches.loadMore')}
-                </button>
-              </div>
-            )}
+            <div className="panel-body">
+              <Pager
+                state={t('batches.pagerState', {
+                  page,
+                  pages: Math.max(1, Math.ceil(total / PAGE)),
+                  total,
+                })}
+                page={page}
+                pageCount={Math.max(1, Math.ceil(total / PAGE))}
+                onPrev={() => setPage((value) => Math.max(1, value - 1))}
+                onNext={() =>
+                  setPage((value) => Math.min(Math.max(1, Math.ceil(total / PAGE)), value + 1))
+                }
+              />
+            </div>
           </section>
 
           <aside className="panel split-aside">
