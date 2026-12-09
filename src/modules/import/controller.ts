@@ -13,6 +13,7 @@ import {
 import * as service from './service.js'
 import { undoRun } from './undo.js'
 import * as opening from './opening.js'
+import { createMissingChambers } from './chambers.js'
 
 /** The biggest workbook the importer accepts (plan 7.20: 413 over 20 MB). */
 const MAX_WORKBOOK_BYTES = 20 * 1024 * 1024
@@ -93,5 +94,12 @@ export async function resolveNegative(request: FastifyRequest, reply: FastifyRep
 export async function openingInventory(request: FastifyRequest, reply: FastifyReply) {
   const body = parse(openingCountSchema, request.body)
   const result = await opening.postOpeningCount({ ...body, actor: actorOf(request) })
+  return reply.status(201).send(result)
+}
+
+/** Adds the chambers the preview listed as missing. Nothing else is created. */
+export async function createChambers(request: FastifyRequest, reply: FastifyReply) {
+  const params = parse(runIdSchema, request.params)
+  const result = await createMissingChambers(params.id, actorOf(request))
   return reply.status(201).send(result)
 }
