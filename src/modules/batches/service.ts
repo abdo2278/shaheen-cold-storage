@@ -125,7 +125,9 @@ export async function create(actor: AuthContext, input: CreateBatchInput): Promi
         storekeeperUserId: actor.userId,
         approvedBy: null,
         reversesMovementId: null,
-        reason: input.note ?? 'opening quantity',
+        // Arabic, because this text is what the ledger shows under السبب on an
+        // Arabic screen.
+        reason: input.note ?? 'رصيد افتتاحي',
         deviceId: actor.deviceId,
       })
 
@@ -137,7 +139,7 @@ export async function create(actor: AuthContext, input: CreateBatchInput): Promi
         action: 'movement.inflow',
         entity: 'movement',
         entityId: opening.id,
-        after: { batchId: batch.id, qty: input.openingQty, reason: 'opening quantity' },
+        after: { batchId: batch.id, qty: input.openingQty, reason: input.note ?? 'رصيد افتتاحي' },
         requestId: actor.requestId,
         deviceId: actor.deviceId,
       })
