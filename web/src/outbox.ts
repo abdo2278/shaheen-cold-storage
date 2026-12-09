@@ -24,6 +24,8 @@ export interface OutboxItem {
   lastError?: string
   /** Set when the server answered 409 with a conflict body. */
   conflictDetail?: Record<string, unknown>
+  /** The code the server refused with, so the screen can say why in Arabic. */
+  lastCode?: string
 }
 
 export interface OutboxStore {
@@ -104,8 +106,16 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
         return { sent, stopped: true }
       }
       // 4xx other than a conflict: the request itself is wrong, retrying will not
-      // help, so mark it failed and let the storekeeper see it.
-      await store.put({ ...syncing, status: 'failed', lastError: JSON.stringify(response.body) })
+      // help, so mark it failed and let the storekeeper see it. The refusal's own
+      // code is kept beside the raw body, so the screen says the reason in Arabic
+      // instead of putting the server's JSON in front of him.
+      const refusal = response.body.error as { code?: string } | undefined
+      await store.put({
+        ...syncing,
+        status: 'failed',
+        lastCode: refusal?.code,
+        lastError: JSON.stringify(response.body),
+      })
       sent += 0
     }
     return { sent, stopped: false }
