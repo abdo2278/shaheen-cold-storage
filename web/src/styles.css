@@ -2886,3 +2886,55 @@ input[type='radio'] {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+/* The bell groups its notices by source: one heading per group, the source name
+   on the start side and how many are in it. */
+.bell-group {
+  list-style: none;
+}
+
+.bell-group + .bell-group {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 2px;
+}
+
+.bell-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted, #667085);
+}
+
+.bell-group-count {
+  font-variant-numeric: tabular-nums;
+  background: var(--hover, rgb(0 0 0 / 6%));
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.bell-group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The page control for a list that pages on the server. One row, so it never
+   widens the page at 360. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+.pager-state {
+  font-size: 13px;
+  color: var(--muted, #6b7280);
+  white-space: nowrap;
+}
