@@ -319,7 +319,7 @@ describe('the count list and a cancelled draft', () => {
     assert.equal(own.json().lines.length, 0, 'a chamber with no batches has an empty sheet, not an error')
   })
 
-  test('a storekeeper cannot open or close a count', async () => {
+  test('a storekeeper runs the count of his own chamber, end to end', async () => {
     const keeper = await createUser({ username: 'store1', role: 'storekeeper' })
     await appSql('INSERT INTO user_warehouses (user_id, warehouse_id) VALUES ($1, $2)', [keeper.id, warehouseId])
     const session = await loginAs(app, 'store1')
@@ -330,7 +330,75 @@ describe('the count list and a cancelled draft', () => {
       headers: authHeader(session.accessToken),
       payload: { warehouseId },
     })
+    assert.equal(opened.statusCode, 201)
+    const countId = opened.json().count.id
+
+    const counted = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/counts/${countId}/lines/${batchId}`,
+      headers: authHeader(session.accessToken),
+      payload: { countedQty: 100 },
+    })
+    assert.equal(counted.statusCode, 200)
+
+    const refreshed = await app.inject({
+      method: 'POST',
+      url: `/api/v1/counts/${countId}/refresh`,
+      headers: authHeader(session.accessToken),
+    })
+    assert.equal(refreshed.statusCode, 200)
+
+    const closed = await app.inject({
+      method: 'POST',
+      url: `/api/v1/counts/${countId}/close`,
+      headers: authHeader(session.accessToken),
+      payload: {},
+    })
+    assert.equal(closed.statusCode, 200)
+    assert.equal(closed.json().count.status, 'closed')
+  })
+
+  test("a storekeeper cannot open a count in a chamber he does not hold", async () => {
+    const keeper = await createUser({ username: 'store1', role: 'storekeeper' })
+    await appSql('INSERT INTO user_warehouses (user_id, warehouse_id) VALUES ($1, $2)', [
+      keeper.id,
+      otherWarehouseId,
+    ])
+    const session = await loginAs(app, 'store1')
+
+    // A write in another chamber is the dispatch path's refusal: 403.
+    const opened = await app.inject({
+      method: 'POST',
+      url: '/api/v1/counts',
+      headers: authHeader(session.accessToken),
+      payload: { warehouseId },
+    })
     assert.equal(opened.statusCode, 403)
+
+    // And another chamber's count, by id, is a 404: he has no business knowing
+    // it exists, the same answer an unknown id gets.
+    const admin = await openCount()
+    const adminCountId = admin.json().count.id
+    const peek = await app.inject({
+      method: 'GET',
+      url: `/api/v1/counts/${adminCountId}`,
+      headers: authHeader(session.accessToken),
+    })
+    assert.equal(peek.statusCode, 404)
+    for (const [method, url, payload] of [
+      ['PATCH', `/api/v1/counts/${adminCountId}/lines/${batchId}`, { countedQty: 5 }],
+      ['POST', `/api/v1/counts/${adminCountId}/refresh`, undefined],
+      ['POST', `/api/v1/counts/${adminCountId}/close`, {}],
+      ['DELETE', `/api/v1/counts/${adminCountId}`, undefined],
+    ] as const) {
+      const refused = await app.inject({
+        method,
+        url,
+        headers: authHeader(session.accessToken),
+        ...(payload === undefined ? {} : { payload }),
+      })
+      assert.equal(refused.statusCode, 404, `${method} ${url} must not reach another chamber's count`)
+    }
   })
 })
 
