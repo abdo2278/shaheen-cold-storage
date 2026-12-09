@@ -2289,13 +2289,31 @@ input[type='radio'] {
   border-block-end: 1px solid var(--line);
 }
 
-.audit-phone .ci-main {
+/* .list-plain lays its rows out as a four-column grid; the audit card is three
+   stacked lines instead, so it opts out of the grid. */
+.audit-phone li {
   display: block;
 }
 
-.audit-phone .ci-sub {
+/* The audit card is three stacked lines: the time, the action on a line of its
+   own so a long label never wraps around the date, then who and what. */
+.audit-phone .ap-when {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+}
+
+.audit-phone .ap-action {
+  font-weight: 600;
+  margin-block-start: 2px;
+}
+
+.audit-phone .ap-meta {
+  display: flex;
   flex-wrap: wrap;
   gap: 2px var(--s3);
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+  margin-block-start: 4px;
 }
 
 .items-phone .ci-main {
