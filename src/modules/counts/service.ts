@@ -120,6 +120,19 @@ export async function open(
   return get(id)
 }
 
+/**
+ * The draft, if it is still a draft and it sits in one of the actor's chambers.
+ *
+ * A keeper runs the count of his own chamber now, so every by-id write narrows
+ * first: another chamber's count answers the same 404 an unknown id does, rather
+ * than telling him it exists.
+ */
+async function requireDraftInChamber(actor: AuthContext, countId: string): Promise<repo.CountHeader> {
+  const count = await requireDraft(countId)
+  assertReadInChamber(actor, count.warehouseId)
+  return count
+}
+
 async function requireDraft(countId: string): Promise<repo.CountHeader> {
   const count = await repo.findHeader(undefined, countId)
   if (count === undefined) throw errors.notFound('Stock count')
@@ -136,7 +149,7 @@ export async function setCounted(
   batchId: string,
   countedQty: number | null,
 ): Promise<{ count: repo.CountHeader; lines: repo.CountLine[] }> {
-  await requireDraft(countId)
+  await requireDraftInChamber(actor, countId)
 
   await withTransaction(async (tx) => {
     const updated = await repo.setCounted(tx, countId, batchId, countedQty)
@@ -166,7 +179,7 @@ export async function refresh(
   actor: AuthContext,
   countId: string,
 ): Promise<{ count: repo.CountHeader; lines: repo.CountLine[]; added: number }> {
-  await requireDraft(countId)
+  await requireDraftInChamber(actor, countId)
 
   const added = await withTransaction(async (tx) => {
     const inserted = await repo.fillLines(tx, countId)
@@ -202,7 +215,7 @@ export async function close(
   countId: string,
   input: { note?: string } = {},
 ): Promise<{ count: repo.CountHeader; lines: repo.CountLine[]; settled: number }> {
-  await requireDraft(countId)
+  await requireDraftInChamber(actor, countId)
 
   const before = await repo.linesOf(undefined, countId)
   const stale = before.filter((line) => line.stale)
@@ -277,7 +290,7 @@ export async function close(
 
 /** Cancels a draft. A closed count is history and is never removed. */
 export async function cancel(actor: AuthContext, countId: string): Promise<void> {
-  const count = await requireDraft(countId)
+  const count = await requireDraftInChamber(actor, countId)
 
   await withTransaction(async (tx) => {
     await repo.removeDraft(tx, countId)
