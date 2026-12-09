@@ -3289,3 +3289,153 @@ input[type='radio'] {
     font-size: 1.25em;
   }
 }
+
+/*
+ * ورقة الجرد. On screen it is a white A4-shaped card so he sees the paper
+ * before it is taken; on paper the toolbar and the app chrome drop out and the
+ * table is the page. Rows are tall enough to write a number in by hand, and the
+ * header row repeats on every page the browser makes.
+ */
+.page-sheet {
+  max-width: 210mm;
+  margin-inline: auto;
+}
+
+.sheet-bar {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-block-end: 12px;
+}
+
+.count-sheet {
+  padding: 14mm 10mm;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #d8dbe0);
+  border-radius: 8px;
+}
+
+.sheet-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin-block: 10px 12px;
+  font-size: 0.95em;
+}
+
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.sheet-table th,
+.sheet-table td {
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong, #9aa0a6);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.sheet-table th {
+  background: var(--surface-2, #f5f5f4);
+  font-weight: 700;
+}
+
+.sheet-table tbody td {
+  height: 34px;
+}
+
+.sheet-no {
+  width: 26px;
+  text-align: center;
+}
+
+.sheet-code {
+  width: 88px;
+  font-family: var(--mono, ui-monospace, monospace);
+}
+
+.sheet-date {
+  width: 78px;
+  white-space: nowrap;
+}
+
+.sheet-write {
+  width: 24mm;
+}
+
+.sheet-sign {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 32px;
+  margin-block-start: 14px;
+  font-size: 0.95em;
+}
+
+.sheet-foot {
+  margin-block-start: 8px;
+  font-size: 0.82em;
+  color: var(--text-dim, #6b6b66);
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  .page-sheet {
+    max-width: none;
+  }
+
+  .count-sheet {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .sheet-table {
+    font-size: 11.5px;
+  }
+
+  .sheet-table thead {
+    display: table-header-group;
+  }
+
+  .sheet-table tr {
+    break-inside: avoid;
+  }
+
+  .sheet-table tbody td {
+    height: 9mm;
+  }
+
+  .sheet-sign,
+  .sheet-foot {
+    break-inside: avoid;
+  }
+}
+
+/* A4 is 210mm wide; on a phone the sheet is wider than the screen, so the
+   preview scrolls inside its own box instead of pushing the page sideways. */
+.sheet-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+@media screen {
+  .sheet-scroll .count-sheet {
+    min-width: 720px;
+  }
+}
+
+@media print {
+  .sheet-scroll {
+    overflow: visible;
+  }
+
+  .sheet-scroll .count-sheet {
+    min-width: 0;
+  }
+}
