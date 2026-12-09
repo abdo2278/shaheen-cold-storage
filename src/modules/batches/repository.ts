@@ -30,6 +30,8 @@ export type BatchRow = {
 
 export type ListFilters = {
   warehouseId?: string
+  /** A storekeeper's own chambers. An empty list matches nothing, by design. */
+  scopeWarehouseIds?: string[]
   itemId?: string
   hasStock?: boolean
   /** Exact expiry date, the batch the storekeeper picked off a label. */
@@ -113,6 +115,10 @@ export async function list(bandExpression: string, filters: ListFilters): Promis
   if (filters.warehouseId !== undefined) {
     params.push(filters.warehouseId)
     where.push(`b.warehouse_id = $${params.length}`)
+  }
+  if (filters.scopeWarehouseIds !== undefined) {
+    params.push(filters.scopeWarehouseIds)
+    where.push(`b.warehouse_id = ANY($${params.length}::uuid[])`)
   }
   if (filters.itemId !== undefined) {
     params.push(filters.itemId)
