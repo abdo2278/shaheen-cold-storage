@@ -407,6 +407,44 @@ describe('GET /movements', () => {
     })
     assert.equal((none.json() as { data: unknown[] }).data.length, 0)
   })
+
+  test('pages with the true count, and a second page holds different rows', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 90, actorUserId: adminId })
+
+    for (let index = 0; index < 5; index += 1) {
+      const posted = await app.inject({
+        method: 'POST',
+        url: '/api/v1/movements/inflow',
+        headers: authHeader(adminToken),
+        payload: { batchId: batch.id, qty: 1, movementDate: today() },
+      })
+      assert.equal(posted.statusCode, 201)
+    }
+
+    const first = await app.inject({
+      method: 'GET',
+      url: '/api/v1/movements?limit=2&page=1',
+      headers: authHeader(adminToken),
+    })
+    const second = await app.inject({
+      method: 'GET',
+      url: '/api/v1/movements?limit=2&page=2',
+      headers: authHeader(adminToken),
+    })
+
+    const firstBody = first.json() as { data: Array<{ id: string }>; page: { total: number; hasMore: boolean } }
+    const secondBody = second.json() as { data: Array<{ id: string }> }
+
+    assert.equal(first.statusCode, 200)
+    // Five outflows plus the opening balance the seed wrote.
+    assert.equal(firstBody.page.total, 6)
+    assert.equal(firstBody.page.hasMore, true)
+    assert.equal(firstBody.data.length, 2)
+    assert.equal(secondBody.data.length, 2)
+
+    const firstIds = firstBody.data.map((row) => row.id)
+    for (const row of secondBody.data) assert.ok(!firstIds.includes(row.id))
+  })
 })
 
 describe('GET /movements?itemId=', () => {
