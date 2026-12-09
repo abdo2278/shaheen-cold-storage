@@ -2211,3 +2211,258 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
     },
   },
 })
+
+// The settings catalogue's descriptions are English and come from the server, so
+// every key the shop actually has carries its own Arabic label here; a key with no
+// entry falls back to the description rather than showing nothing.
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  settings: {
+    items: {
+      'expiry__thresholds__red': { label: 'حد النطاق الأحمر (أيام قبل الانتهاء)', hint: '' },
+      'expiry__thresholds__orange': { label: 'حد النطاق البرتقالي (أيام قبل الانتهاء)', hint: '' },
+      'expiry__thresholds__yellow': { label: 'حد النطاق الأصفر (أيام قبل الانتهاء)', hint: '' },
+      'approval__cartonThreshold': { label: 'حد الكراتين اللي فوقه الصرف يحتاج اعتماد', hint: '0 يعني كل صرف يحتاج اعتماد.' },
+      'approval__requireOverrideApproval': { label: 'أي صرف بتجاوز يحتاج اعتماد', hint: '' },
+      'approval__requireAdjustmentApproval': { label: 'التسويات تحتاج اعتماد', hint: '' },
+      'approval__countVarianceTolerance': { label: 'فرق الجرد المسموح به (كرتونة)', hint: 'الفرق الأكبر من كده يحتاج اعتماد.' },
+      'approval__requireScanForOutflow': { label: 'صورة الإذن مطلوبة قبل الاعتماد', hint: '' },
+      'approval__requireApprovalOutsideAssigned': { label: 'حركات خارج عنابر أمين المخزن تحتاج اعتماد', hint: '' },
+      'approval__agingHours': { label: 'بعد كام ساعة يظهر الطلب في قائمة التأخير', hint: '' },
+      'stock__allowNegativeOverride': { label: 'السماح بالرصيد السالب', hint: 'مقفول: لازم يفضل مغلق، وظهوره هنا للعلم فقط.' },
+      'permits__scope': { label: 'نطاق ترقيم الأذون', hint: 'رقم الإذن لكل عنبر في السنة.' },
+      'permits__gapWarningThreshold': { label: 'تنبيه لو رقم الإذن أقل من أعلى رقم بكذا', hint: '' },
+      'files__maxUploadMb': { label: 'أقصى حجم للمرفق (ميجابايت)', hint: '' },
+      'files__pdfRetentionMonths': { label: 'مدة الاحتفاظ بملفات PDF (بالشهور)', hint: '' },
+      'backup__warnAfterHours': { label: 'تنبيه بعد كام ساعة بدون نسخة احتياطية', hint: '' },
+      'backup__failAfterHours': { label: 'خطأ بعد كام ساعة بدون نسخة احتياطية', hint: '' },
+      'sync__offlineStaleHours': { label: 'الطلب المعلّق الأقدم من كام ساعة يُراجع يدويًا', hint: '' },
+      'sync__minAppVersion': { label: 'أقل إصدار مسموح للتطبيق', hint: 'الأجهزة الأقدم بتتطلب تحديث.' },
+      'ui__defaultLocale': { label: 'لغة الواجهة الافتراضية', hint: '' },
+      'report__dailyHour': { label: 'ساعة إصدار التقرير اليومي', hint: '' },
+    },
+    choice: {
+      per_warehouse_year: 'لكل عنبر في السنة',
+      ar: 'عربي',
+      en: 'إنجليزي',
+    },
+    yes: 'نعم',
+    no: 'لا',
+  },
+})
+
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  settings: {
+    items: {
+      'expiry__thresholds__red': { label: 'Red band upper bound, in days before expiry' },
+      'expiry__thresholds__orange': { label: 'Orange band upper bound, in days before expiry' },
+      'expiry__thresholds__yellow': { label: 'Yellow band upper bound, in days before expiry' },
+      'approval__cartonThreshold': { label: 'Outflow above this many cartons needs approval' },
+      'approval__requireOverrideApproval': { label: 'Any dispatch that used an override needs approval' },
+      'approval__requireAdjustmentApproval': { label: 'Adjustments always need approval' },
+      'approval__countVarianceTolerance': { label: 'A count variance above this many cartons needs approval' },
+      'approval__requireScanForOutflow': { label: 'Permit scan required before approval' },
+      'approval__requireApprovalOutsideAssigned': { label: 'Movements outside the storekeeper chambers need approval' },
+      'approval__agingHours': { label: 'When a pending submission appears on the aging list, in hours' },
+      'stock__allowNegativeOverride': { label: 'Must stay off; shown so it is visible and locked' },
+      'permits__scope': { label: 'Permit number uniqueness scope' },
+      'permits__gapWarningThreshold': { label: 'Warn when a permit number is this far below the highest' },
+      'files__maxUploadMb': { label: 'Attachment size limit in megabytes' },
+      'files__pdfRetentionMonths': { label: 'How long generated PDFs are kept, in months' },
+      'backup__warnAfterHours': { label: 'Health turns amber after this many hours without a backup' },
+      'backup__failAfterHours': { label: 'Health turns red after this many hours without a backup' },
+      'sync__offlineStaleHours': { label: 'A queued item older than this is held for review' },
+      'sync__minAppVersion': { label: 'Phones below this version are told to update' },
+      'ui__defaultLocale': { label: 'Default interface language' },
+      'report__dailyHour': { label: 'Hour of the day the daily report is generated' },
+    },
+    choice: {
+      per_warehouse_year: 'Per chamber, per year',
+      ar: 'Arabic',
+      en: 'English',
+    },
+    yes: 'Yes',
+    no: 'No',
+  },
+})
+
+// Counted phrases the screens ask for that the dictionary never had: without these
+// i18next prints the key itself, so a header read "settings.sub".
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  "settings": {
+    "sub": {
+      "_one": "إعداد واحد",
+      "_two": "إعدادين",
+      "_few": "{{count}} إعدادات",
+      "_many": "{{count}} إعدادًا",
+      "_other": "{{count}} إعداد",
+      "_zero": "مفيش إعدادات"
+    }
+  },
+  "items": {
+    "sub": {
+      "_one": "صنف واحد",
+      "_two": "صنفين",
+      "_few": "{{count}} أصناف",
+      "_many": "{{count}} صنفًا",
+      "_other": "{{count}} صنف",
+      "_zero": "مفيش أصناف"
+    },
+    "months": {
+      "_one": "شهر واحد",
+      "_two": "شهرين",
+      "_few": "{{count}} شهور",
+      "_many": "{{count}} شهرًا",
+      "_other": "{{count}} شهر"
+    }
+  },
+  "chambers": {
+    "sub": {
+      "_one": "عنبر واحد",
+      "_two": "عنبرين",
+      "_few": "{{count}} عنابر · {{holding}} كرتونة",
+      "_many": "{{count}} عنبرًا · {{holding}} كرتونة",
+      "_other": "{{count}} عنبر · {{holding}} كرتونة",
+      "_zero": "مفيش عنابر"
+    }
+  },
+  "batches": {
+    "sub": {
+      "_one": "دفعة واحدة",
+      "_two": "دفعتين",
+      "_few": "{{count}} دفعات",
+      "_many": "{{count}} دفعة",
+      "_other": "{{count}} دفعة",
+      "_zero": "مفيش دفعات"
+    }
+  },
+  "users": {
+    "sub": {
+      "_one": "مستخدم واحد",
+      "_two": "مستخدمين",
+      "_few": "{{count}} مستخدمين",
+      "_many": "{{count}} مستخدمًا",
+      "_other": "{{count}} مستخدم",
+      "_zero": "مفيش مستخدمين"
+    }
+  },
+  "approvals": {
+    "lines": {
+      "_one": "سطر واحد",
+      "_two": "سطرين",
+      "_few": "{{count}} سطور",
+      "_many": "{{count}} سطرًا",
+      "_other": "{{count}} سطر"
+    }
+  },
+  "dispatch": {
+    "chambersCount": {
+      "_one": "عنبر واحد",
+      "_two": "عنبرين",
+      "_few": "{{count}} عنابر",
+      "_many": "{{count}} عنبرًا",
+      "_other": "{{count}} عنبر"
+    },
+    "batchesCount": {
+      "_one": "دفعة واحدة",
+      "_two": "دفعتين",
+      "_few": "{{count}} دفعات",
+      "_many": "{{count}} دفعة",
+      "_other": "{{count}} دفعة"
+    }
+  },
+  "permits": {
+    "col": {
+      "lineCount": {
+        "_one": "سطر واحد",
+        "_two": "سطرين",
+        "_few": "{{count}} سطور",
+        "_many": "{{count}} سطرًا",
+        "_other": "{{count}} سطر"
+      }
+    }
+  },
+  "admin": {
+    "audit": {
+      "count": {
+        "_one": "قيد واحد",
+        "_two": "قيدين",
+        "_few": "{{count}} قيود",
+        "_many": "{{count}} قيدًا",
+        "_other": "{{count}} قيد",
+        "_zero": "مفيش قيود"
+      },
+      "verifyOk": "السلسلة سليمة حتى الآن ({{count}} قيد متحقق)",
+      "verifyBroken": "السلسلة مكسورة عند القيد {{id}} ({{count}} قيد متحقق)"
+    }
+  }
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  "settings": {
+    "sub": {
+      "one": "{{count}} setting",
+      "other": "{{count}} settings"
+    }
+  },
+  "items": {
+    "sub": {
+      "one": "{{count}} item",
+      "other": "{{count}} items"
+    },
+    "months": {
+      "one": "{{count}} month",
+      "other": "{{count}} months"
+    }
+  },
+  "chambers": {
+    "sub": {
+      "one": "{{count}} chamber · {{holding}} cartons",
+      "other": "{{count}} chambers · {{holding}} cartons"
+    }
+  },
+  "batches": {
+    "sub": {
+      "one": "{{count}} batch",
+      "other": "{{count}} batches"
+    }
+  },
+  "users": {
+    "sub": {
+      "one": "{{count}} user",
+      "other": "{{count}} users"
+    }
+  },
+  "approvals": {
+    "lines": {
+      "one": "{{count}} line",
+      "other": "{{count}} lines"
+    }
+  },
+  "dispatch": {
+    "chambersCount": {
+      "one": "{{count}} chamber",
+      "other": "{{count}} chambers"
+    },
+    "batchesCount": {
+      "one": "{{count}} batch",
+      "other": "{{count}} batches"
+    }
+  },
+  "permits": {
+    "col": {
+      "lineCount": {
+        "one": "{{count}} line",
+        "other": "{{count}} lines"
+      }
+    }
+  },
+  "admin": {
+    "audit": {
+      "count": {
+        "one": "{{count}} entry",
+        "other": "{{count}} entries"
+      },
+      "verifyOk": "The chain checks out so far ({{count}} entries verified)",
+      "verifyBroken": "The chain breaks at entry {{id}} ({{count}} entries verified)"
+    }
+  }
+})
