@@ -6,12 +6,18 @@
  * stock a dispatch against it can use. The screen is read-only; what moves a
  * balance is a movement, and the batch detail lists them so a wrong number can be
  * traced to the line that made it.
+ *
+ * The list is paged, and the item and the expiry date are asked of the server:
+ * one item with one expiry date is one batch, so those two fields are how a
+ * storekeeper reaches the batch on the label in front of him. Filtering the page
+ * in the browser would hide a batch that sits past it.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   fetchBatchMovements,
-  fetchBatchRecords,
+  fetchBatchPage,
+  fetchItemOptions,
   type BatchBand,
   type BatchMovement,
   type BatchRecord,
@@ -19,6 +25,8 @@ import {
 import { EmptyState, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatQty, roleName, useAsync } from './ui'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
+const PAGE = 50
+const MOVEMENT_PAGE = 50
 
 function bandTone(band: BatchBand) {
   if (band === 'ok' || band === 'green') return 'ok' as const
@@ -26,22 +34,72 @@ function bandTone(band: BatchBand) {
   return 'warn' as const
 }
 
-function cartons(value: number): string {
-  return formatQty(value)
-}
-
 export function Batches() {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [band, setBand] = useState('')
+  const [itemId, setItemId] = useState('')
+  const [expiryDate, setExpiryDate] = useState('')
+
+  const [rows, setRows] = useState<BatchRecord[]>([])
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [moreLoading, setMoreLoading] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
   const [openId, setOpenId] = useState<string | null>(null)
   const [movements, setMovements] = useState<BatchMovement[]>([])
+  const [movementCursor, setMovementCursor] = useState<string | null>(null)
   const [movementProblem, setMovementProblem] = useState<string | null>(null)
+  const [movementLoading, setMovementLoading] = useState(false)
 
-  const list = useAsync(
-    useCallback(() => fetchBatchRecords({ band: band === '' ? undefined : band }), [band]),
+  const items = useAsync(useCallback(() => fetchItemOptions(), []))
+
+  const filters = useCallback(
+    () => ({
+      band: band === '' ? undefined : band,
+      itemId: itemId === '' ? undefined : itemId,
+      expiryDate: expiryDate === '' ? undefined : expiryDate,
+      limit: PAGE,
+    }),
+    [band, itemId, expiryDate],
   )
-  const rows = (list.data ?? []).filter((row) => {
+
+  const loadFirst = useCallback(async () => {
+    setLoading(true)
+    setProblem(null)
+    try {
+      const page = await fetchBatchPage(filters())
+      setRows(page.rows)
+      setCursor(page.nextCursor)
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setRows([])
+      setCursor(null)
+    } finally {
+      setLoading(false)
+    }
+  }, [filters])
+
+  useEffect(() => {
+    void loadFirst()
+  }, [loadFirst])
+
+  const loadMore = useCallback(async () => {
+    if (cursor === null || moreLoading) return
+    setMoreLoading(true)
+    try {
+      const page = await fetchBatchPage({ ...filters(), cursor })
+      setRows((current) => [...current, ...page.rows])
+      setCursor(page.nextCursor)
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setMoreLoading(false)
+    }
+  }, [cursor, filters, moreLoading])
+
+  const shown = rows.filter((row) => {
     const needle = search.trim().toLowerCase()
     if (needle === '') return true
     return (
@@ -57,10 +115,16 @@ export function Batches() {
   const loadMovements = useCallback(async (batchId: string) => {
     setMovementProblem(null)
     setMovements([])
+    setMovementCursor(null)
+    setMovementLoading(true)
     try {
-      setMovements(await fetchBatchMovements(batchId))
+      const page = await fetchBatchMovements(batchId, MOVEMENT_PAGE)
+      setMovements(page.rows)
+      setMovementCursor(page.nextCursor)
     } catch (failure) {
       setMovementProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setMovementLoading(false)
     }
   }, [])
 
@@ -68,6 +132,22 @@ export function Batches() {
     if (openId === null) return
     void loadMovements(openId)
   }, [openId, loadMovements])
+
+  const moreMovements = useCallback(async () => {
+    if (openId === null || movementCursor === null || movementLoading) return
+    setMovementLoading(true)
+    try {
+      const page = await fetchBatchMovements(openId, MOVEMENT_PAGE, movementCursor)
+      setMovements((current) => [...current, ...page.rows])
+      setMovementCursor(page.nextCursor)
+    } catch (failure) {
+      setMovementProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setMovementLoading(false)
+    }
+  }, [movementCursor, movementLoading, openId])
+
+  const filtered = band !== '' || itemId !== '' || expiryDate !== '' || search.trim() !== ''
 
   return (
     <div className="page">
@@ -77,6 +157,21 @@ export function Batches() {
         <label className="field items-search">
           <span>{t('batches.search')}</span>
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('batches.searchPlaceholder')} />
+        </label>
+        <label className="field">
+          <span>{t('batches.filterItem')}</span>
+          <select value={itemId} onChange={(event) => setItemId(event.target.value)}>
+            <option value="">{t('batches.allItems')}</option>
+            {(items.data ?? []).map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.nameAr}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('batches.filterExpiry')}</span>
+          <input dir="ltr" type="date" value={expiryDate} onChange={(event) => setExpiryDate(event.target.value)} />
         </label>
         <label className="field">
           <span>{t('batches.col.band')}</span>
@@ -89,15 +184,29 @@ export function Batches() {
             ))}
           </select>
         </label>
+        {filtered && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setSearch('')
+              setBand('')
+              setItemId('')
+              setExpiryDate('')
+            }}
+          >
+            {t('batches.clear')}
+          </button>
+        )}
       </div>
 
-      {list.loading && <Skeleton rows={5} />}
-      {list.error && <ErrorState title={t('batches.error')} body={list.error} onRetry={list.reload} />}
-      {!list.loading && !list.error && rows.length === 0 && (
+      {loading && <Skeleton rows={5} />}
+      {!loading && problem !== null && <ErrorState title={t('batches.error')} body={problem} onRetry={() => void loadFirst()} />}
+      {!loading && problem === null && shown.length === 0 && (
         <EmptyState title={t('batches.empty.title')} body={t('batches.empty.body')} />
       )}
 
-      {!list.loading && !list.error && rows.length > 0 && (
+      {!loading && problem === null && shown.length > 0 && (
         <div className="split split-items">
           <section className="panel">
             <div className="desk-only table-scroll">
@@ -113,7 +222,7 @@ export function Batches() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => (
+                  {shown.map((row) => (
                     <tr key={row.id} aria-selected={row.id === openId} onClick={() => setOpenId(row.id)}>
                       <td>
                         <div>{row.itemNameAr}</div>
@@ -137,7 +246,7 @@ export function Batches() {
             </div>
 
             <ul className="list-plain items-phone">
-              {rows.map((row) => (
+              {shown.map((row) => (
                 <li key={row.id}>
                   <div className="ci-main">
                     <span>{row.itemNameAr}</span>
@@ -159,6 +268,14 @@ export function Batches() {
                 </li>
               ))}
             </ul>
+
+            {cursor !== null && (
+              <div className="panel-body">
+                <button type="button" className="btn btn-ghost" onClick={() => void loadMore()} disabled={moreLoading}>
+                  {moreLoading ? t('batches.loadingMore') : t('batches.loadMore')}
+                </button>
+              </div>
+            )}
           </section>
 
           <aside className="panel split-aside">
@@ -244,6 +361,16 @@ export function Batches() {
                         </tbody>
                       </table>
                     </div>
+                  )}
+                  {movementCursor !== null && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => void moreMovements()}
+                      disabled={movementLoading}
+                    >
+                      {movementLoading ? t('batches.loadingMore') : t('batches.movementsMore')}
+                    </button>
                   )}
                 </div>
               </>
