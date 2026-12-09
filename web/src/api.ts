@@ -2080,19 +2080,50 @@ export interface BatchMovement {
   reason: string | null
 }
 
+/**
+ * The demo batches, and each one's own movements.
+ *
+ * These have to agree with themselves: the card shows a balance beside the
+ * movements that produced it, and a storekeeper reads the two together. So every
+ * batch here carries movements whose sum is exactly its qtyOnHand, its expiry is
+ * its production date plus the shelf life printed on the card, and its band
+ * matches the days left today. Hand-written numbers that do not add up teach a
+ * reader to distrust the screen.
+ */
 const MOCK_BATCH_RECORDS: BatchRecord[] = [
-  { id: 'bt-1', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-03-14', shelfLifeMonths: 12, qtyOnHand: 180, band: 'ok' },
-  { id: 'bt-2', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: -7, band: 'yellow' },
-  { id: 'bt-3', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2026-12-20', shelfLifeMonths: 9, qtyOnHand: 30, band: 'ok' },
-  { id: 'bt-4', warehouseId: 'w-5', warehouseCode: 'CH-5', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2027-01-20', shelfLifeMonths: 9, qtyOnHand: 90, band: 'ok' },
+  { id: 'bt-1', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-11-01', shelfLifeMonths: 12, qtyOnHand: 180, band: 'ok' },
+  { id: 'bt-2', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2025-12-20', expiryDate: '2026-12-20', shelfLifeMonths: 12, qtyOnHand: -7, band: 'red' },
+  { id: 'bt-3', warehouseId: 'w-3', warehouseCode: 'CH-3', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-10-20', expiryDate: '2027-07-20', shelfLifeMonths: 9, qtyOnHand: 30, band: 'ok' },
+  { id: 'bt-4', warehouseId: 'w-5', warehouseCode: 'CH-5', itemId: 'it-2', itemCode: 'BEEF-02', itemNameAr: 'لحم بقري', itemNameEn: 'Beef', productionDate: '2026-04-20', expiryDate: '2027-01-20', shelfLifeMonths: 9, qtyOnHand: 90, band: 'orange' },
   { id: 'bt-5', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-11-01', expiryDate: '2027-11-01', shelfLifeMonths: 12, qtyOnHand: 240, band: 'ok' },
-  { id: 'bt-6', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-01-05', expiryDate: '2027-01-05', shelfLifeMonths: 12, qtyOnHand: 12, band: 'ok' },
+  { id: 'bt-6', warehouseId: 'w-1', warehouseCode: 'CH-1', itemId: 'it-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', itemNameEn: 'Frozen chicken', productionDate: '2026-01-05', expiryDate: '2027-01-05', shelfLifeMonths: 12, qtyOnHand: 12, band: 'red' },
 ]
 
-const MOCK_BATCH_MOVEMENTS: BatchMovement[] = [
-  { id: 'bm-1', type: 'inflow', movementDate: '2026-11-01', qty: '240.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
-  { id: 'bm-2', type: 'outflow', movementDate: '2026-12-07', qty: '30.000', permitNo: '1043', storekeeperName: 'storekeeper', receiverName: 'مستلم تجريبي', reason: null },
-]
+const MOCK_BATCH_MOVEMENTS: Record<string, BatchMovement[]> = {
+  'bt-1': [
+    { id: 'bm-1a', type: 'inflow', movementDate: '2026-11-01', qty: '200.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
+    { id: 'bm-1b', type: 'outflow', movementDate: '2026-12-02', qty: '20.000', permitNo: '1039', storekeeperName: 'storekeeper', receiverName: 'مستلم تجريبي', reason: null },
+  ],
+  'bt-2': [
+    { id: 'bm-2a', type: 'inflow', movementDate: '2025-12-20', qty: '100.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
+    { id: 'bm-2b', type: 'outflow', movementDate: '2026-12-05', qty: '107.000', permitNo: '1041', storekeeperName: 'storekeeper', receiverName: 'مستلم تجريبي', reason: null },
+  ],
+  'bt-3': [
+    { id: 'bm-3a', type: 'inflow', movementDate: '2026-10-20', qty: '40.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
+    { id: 'bm-3b', type: 'outflow', movementDate: '2026-11-28', qty: '10.000', permitNo: '1040', storekeeperName: 'storekeeper', receiverName: 'مستلم تجريبي', reason: null },
+  ],
+  'bt-4': [
+    { id: 'bm-4a', type: 'inflow', movementDate: '2026-04-20', qty: '120.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
+    { id: 'bm-4b', type: 'outflow', movementDate: '2026-12-07', qty: '30.000', permitNo: '1043', storekeeperName: 'storekeeper', receiverName: 'مستلم تجريبي', reason: null },
+  ],
+  'bt-5': [
+    { id: 'bm-5a', type: 'inflow', movementDate: '2026-11-01', qty: '240.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
+  ],
+  'bt-6': [
+    { id: 'bm-6a', type: 'inflow', movementDate: '2026-01-05', qty: '20.000', permitNo: null, storekeeperName: 'admin', receiverName: null, reason: 'رصيد افتتاحي' },
+    { id: 'bm-6b', type: 'outflow', movementDate: '2026-09-10', qty: '8.000', permitNo: '1042', storekeeperName: 'storekeeper', receiverName: 'مستلم تجريبي', reason: null },
+  ],
+}
 
 export const createBatch = (body: {
   warehouseId: string
@@ -2186,7 +2217,7 @@ export const fetchBatchMovements = (
   limit = 50,
   cursor?: string,
 ): Promise<BatchMovementPage> => {
-  if (isMock()) return Promise.resolve({ rows: MOCK_BATCH_MOVEMENTS, nextCursor: null })
+  if (isMock()) return Promise.resolve({ rows: MOCK_BATCH_MOVEMENTS[batchId] ?? [], nextCursor: null })
   const params = new URLSearchParams({ limit: String(limit) })
   if (cursor !== undefined) params.set('cursor', cursor)
   return call<{ data?: Array<Record<string, unknown>>; nextCursor?: string | null }>(
@@ -2425,4 +2456,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+  }
