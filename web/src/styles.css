@@ -2859,3 +2859,30 @@ input[type='radio'] {
     display: none;
   }
 }
+
+/* The file picker. The native control draws the browser's own "Choose File" and
+   "No file chosen", which put English on an Arabic screen; it stays in the DOM
+   for the picker itself and an Arabic button drives it. */
+.file-input-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.file-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.file-pick-name {
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
