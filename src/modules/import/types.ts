@@ -106,6 +106,14 @@ export type CleanMovement = {
   notes: string | null
 }
 
+/** Chambers the workbook names, compared with the system's register. */
+export type ChamberFindings = {
+  /** Not in the system and not a spelling of one that is: can be added. */
+  missing: { name: string; rows: number; alsoSpelled?: string[] }[]
+  /** Look like an existing chamber (letters, spaces, case): never offered as new. */
+  nearMisses: { name: string; rows: number; existingId: string; existingCode: string; existingName: string }[]
+}
+
 /** What one sheet contributed, for the run summary. */
 export type SheetReport = {
   name: string
@@ -154,4 +162,5 @@ export type ImportSummary = {
   }
   storekeepers: { name: string; rows: number }[]
   issues: IssueReport[]
+  chambers?: ChamberFindings
 }
