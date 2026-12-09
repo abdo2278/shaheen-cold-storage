@@ -238,6 +238,7 @@ export async function countOtherActiveAdmins(userId: string): Promise<number> {
 export async function activityOf(userId: string): Promise<{
   movements: number
   approvals: number
+  lastSeenAt: Date | null
   lastLoginAt: Date | null
 }> {
   // Counted from the audit log rather than from the ledger tables: the audit log
@@ -252,10 +253,16 @@ export async function activityOf(userId: string): Promise<{
     [userId],
   )
 
+  // The account's own last_seen_at, written on login and on every refresh. It
+  // falls back to the audit log's last sign-in for a row the backfill could not
+  // reach, so the screen never shows a blank for an account that has signed in.
+  const seen = await query<{ last_seen_at: Date | null }>('SELECT last_seen_at FROM users WHERE id = $1', [userId])
+
   const row = rows[0]
   return {
     movements: row?.movements ?? 0,
     approvals: row?.approvals ?? 0,
+    lastSeenAt: seen[0]?.last_seen_at ?? row?.last_login_at ?? null,
     lastLoginAt: row?.last_login_at ?? null,
   }
 }
