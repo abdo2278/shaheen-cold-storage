@@ -79,6 +79,20 @@ export const errors = {
   },
 
   /** 404: unknown id. */
+  /** 500: no Chromium browser was found, so nothing can be printed to PDF. */
+  pdfNoBrowser(): AppError {
+    return new AppError('PDF_NO_BROWSER', 500, 'No Chrome or Edge was found to print the permit', {
+      hint: 'Set CHROME_BIN in .env to the browser executable, for example C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    })
+  },
+
+  /** 500: the browser was found but the permit did not come out. */
+  pdfRenderFailed(detail: string): AppError {
+    return new AppError('PDF_RENDER_FAILED', 500, 'The permit could not be printed', {
+      detail: detail.slice(0, 300),
+    })
+  },
+
   notFound(what: string): AppError {
     return new AppError('NOT_FOUND', 404, `${what} not found`)
   },
