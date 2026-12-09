@@ -101,6 +101,18 @@ test('a conflict blocks later flushes until it is resolved', async () => {
   assert.deepEqual(result, { sent: 0, stopped: true })
 })
 
+test('a refusal that names a code keeps the code, so the screen can say why', async () => {
+  const outbox = createOutbox(memoryStore(), clock())
+  await outbox.enqueue(body('P-1'))
+  await outbox.flush(async () => ({
+    status: 403,
+    body: { error: { code: 'WAREHOUSE_NOT_ASSIGNED', message: 'This chamber is not assigned to you' } },
+  }))
+  const pending = await outbox.pending()
+  assert.equal(pending[0].status, 'failed')
+  assert.equal(pending[0].lastCode, 'WAREHOUSE_NOT_ASSIGNED')
+})
+
 test('a 422 is marked failed rather than retried forever', async () => {
   const outbox = createOutbox(memoryStore(), clock())
   await outbox.enqueue(body('P-1'))
