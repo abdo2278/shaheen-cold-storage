@@ -295,6 +295,7 @@ const arPhase4 = {
       verifyBroken_other: 'السجل مكسور عند السطر {{id}}: {{count}} سطر سليم قبله.',
       verifyFailed: 'تعذّر إتمام التحقق.',
       verifyEmpty: 'لا سطور في هذه المدة لنتحقق منها.',
+      pagerState: 'صفحة {{page}} من {{pages}} · {{total}} سجل',
     },
     approvals: { summary: '{{count}} في الانتظار، أقدمها {{hours}} ساعة', waiting: 'منتظر {{hours}} ساعة' },
   },
@@ -408,6 +409,7 @@ const enPhase4 = {
       verifyBroken_other: 'The log breaks at row {{id}}: {{count}} rows before it are intact.',
       verifyFailed: 'The check could not finish.',
       verifyEmpty: 'No rows in this period to check.',
+      pagerState: 'Page {{page}} of {{pages}} · {{total}} rows',
     },
     approvals: { summary: '{{count}} waiting, oldest {{hours}}h', waiting: 'waiting {{hours}}h' },
   },
@@ -1268,6 +1270,7 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPhas
 /** الأذون: the permit document, a header and its lines. */
 const arPermits = {
   nav: { permits: 'الأذون' },
+  pager: { label: 'التنقل بين الصفحات', prev: 'السابق', next: 'التالي' },
   permits: {
     title: 'الأذون',
     sub: '{{count}} إذن',
@@ -1362,6 +1365,7 @@ const arPermits = {
 
 const enPermits = {
   nav: { permits: 'Permits' },
+  pager: { label: 'Pages', prev: 'Previous', next: 'Next' },
   permits: {
     title: 'Permits',
     sub: '{{count}} permits',
