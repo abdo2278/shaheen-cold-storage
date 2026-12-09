@@ -13,7 +13,7 @@ import * as service from './service.js'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(listCountsQuerySchema, request.query)
-  const page = await service.list({
+  const page = await service.list(request.auth!, {
     status: query.status,
     limit: query.limit,
     offset: (query.page - 1) * query.limit,
@@ -31,7 +31,7 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
 
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   const { id } = parse(countIdParamsSchema, request.params)
-  return reply.status(200).send(await service.get(id))
+  return reply.status(200).send(await service.getForActor(request.auth!, id))
 }
 
 export async function open(request: FastifyRequest, reply: FastifyReply) {
