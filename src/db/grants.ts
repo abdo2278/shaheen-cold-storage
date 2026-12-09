@@ -14,6 +14,7 @@
  * ledger and the audit log are the two places where that matters enough to take
  * the ability away from the application itself.
  */
+import { pathToFileURL } from 'node:url'
 import pg from 'pg'
 import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
@@ -119,7 +120,7 @@ export async function applyGrants(connectionString?: string): Promise<number> {
   }
 }
 
-const invokedDirectly = process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`
+const invokedDirectly = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
 
 if (invokedDirectly) {
   applyGrants()
