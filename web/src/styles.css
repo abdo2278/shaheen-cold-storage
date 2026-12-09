@@ -2739,3 +2739,7 @@ input[type='radio'] {
 .row-actions { flex-wrap: wrap; }
 .row-actions .btn { max-width: 100%; white-space: normal; text-align: center; }
 .row-actions .muted { flex-basis: 100%; margin: 0; }
+
+/* Linking a workbook name to a user: the picker and its create button share one row. */
+.keeper-link { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-start: 6px; }
+.keeper-link select { max-width: 100%; }
