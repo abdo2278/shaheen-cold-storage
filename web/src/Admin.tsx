@@ -750,10 +750,6 @@ export function AdminReports() {
   const [dayDate, setDayDate] = useState(today)
   const [daily, setDaily] = useState<DispatchDailyReport | null>(null)
   // A range prints the same sheet for each day that had movements, one page each.
-  // Two directions for the owner to choose between. Off by default, so the screen
-  // he uses today is unchanged until he picks one: ?theme=a or ?theme=b.
-  const themeParam = new URLSearchParams(window.location.search).get('theme')
-  const themeClass = themeParam === 'a' ? ' reports-theme-a' : themeParam === 'b' ? ' reports-theme-b' : ''
   const [dailyMode, setDailyMode] = useState<'day' | 'range'>('day')
   const [fromDate, setFromDate] = useState(today)
   const [toDate, setToDate] = useState(today)
@@ -802,7 +798,7 @@ export function AdminReports() {
   }
 
   return (
-    <div className={`page${themeClass}`}>
+    <div className="page">
       {/* Printed at the top of the sheet and nowhere else. */}
       <div className="print-head">
         <div className="print-brand">{companyName === '' ? t('app.short') : companyName}</div>
@@ -1132,7 +1128,7 @@ export function AdminReports() {
       </section>
 
       <div className="split" style={{ marginBlockStart: 16 }}>
-        <section className="panel">
+        <section className={movementReport === null ? 'panel no-print' : 'panel'}>
           <div className="panel-head">
             <span className="panel-title">{t('admin.reports.movementsTitle')}</span>
             <span className="inline-note">
@@ -1197,7 +1193,7 @@ export function AdminReports() {
           </div>
         </section>
 
-        <section className="panel">
+        <section className={keeperReport === null ? 'panel no-print' : 'panel'}>
           <div className="panel-head">
             <span className="panel-title">{t('admin.reports.storekeeperTitle')}</span>
             <span className="inline-note">
@@ -1350,4 +1346,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-      }
+}
