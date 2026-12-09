@@ -52,6 +52,10 @@ const READ_WRITE = [
   // the list, and its staged rows go with it through the foreign key.
   'opening_counts',
   'opening_count_lines',
+  // 084: the physical count and its lines. A draft is counted and refreshed in
+  // place, so both are read-write; a cancelled draft is removed (DELETABLE).
+  'stock_counts',
+  'stock_count_lines',
 ]
 
 /** Append-only: SELECT and INSERT only. */
@@ -73,6 +77,10 @@ const DELETABLE = [
   'refresh_tokens',
   'user_warehouses',
   'permit_lines',
+  // A count that is cancelled before it closed: its lines go with it through the
+  // cascade. A closed count is never removed.
+  'stock_count_lines',
+  'stock_counts',
   'import_runs',
   'stg_item',
   'stg_batch',
@@ -145,4 +153,4 @@ if (invokedDirectly) {
       logger.error({ err: error }, 'applying grants failed')
       process.exit(1)
     })
-  }
+}
