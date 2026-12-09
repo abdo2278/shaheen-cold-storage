@@ -25,6 +25,7 @@ import {
   type ItemRecord,
   type ShelfLifeVersion,
 } from './api'
+import { CategoryAdd } from './CategoryAdd'
 import { DateField, EmptyState, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatQty, useAsync } from './ui'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
@@ -404,13 +405,19 @@ export function Items({
         {list.loading && <Skeleton rows={5} />}
         {list.error && <ErrorState title={t('items.error')} body={list.error} onRetry={list.reload} />}
 
-        {!list.loading && !list.error && rows.length === 0 && (
+        {!list.loading && !list.error && rows.length === 0 && !creating && (
           <EmptyState title={t('items.empty.title')} body={t('items.empty.body')} />
         )}
 
-        {!list.loading && !list.error && rows.length > 0 && (
+        {!list.loading && !list.error && (rows.length > 0 || creating) && (
           <div className="split split-items">
             <section className="panel">
+              {rows.length === 0 ? (
+                <div className="panel-body">
+                  <EmptyState title={t('items.empty.title')} body={t('items.empty.body')} />
+                </div>
+              ) : (
+              <>
               <div className="desk-only table-scroll">
                 <table className="data-table">
                   <thead>
@@ -493,6 +500,8 @@ export function Items({
                   </li>
                 ))}
               </ul>
+              </>
+              )}
             </section>
 
             <aside className="panel split-aside">
@@ -529,6 +538,15 @@ export function Items({
                       ))}
                     </select>
                   </label>
+                  {(categories.data ?? []).length === 0 && <p className="inline-note">{t('categoryAdd.none')}</p>}
+                  <CategoryAdd
+                    onCreated={async (name) => {
+                      const fresh = await fetchCategories()
+                      categories.reload()
+                      const made = fresh.find((entry) => entry.nameAr === name)
+                      if (made) setNewCategoryId(made.id)
+                    }}
+                  />
                   <div className="field-row">
                     <label className="field">
                       <span>{t('items.shelf.months')}</span>
