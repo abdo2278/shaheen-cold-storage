@@ -105,6 +105,41 @@ describe('storekeeper chamber scope', () => {
     assert.deepEqual(other.data, [], 'asking for another chamber by id must not open it')
   })
 
+  test('a storekeeper sees only the permits that touch their chambers, plus their own drafts', async () => {
+    const otherBatch = await makeBatch(chamberTwo, 5, daysAgo(15))
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permits',
+      headers: authHeader(adminToken),
+      payload: { permitNo: '3001', permitDate: '2026-12-01', direction: 'outflow', receiverName: 'مستلم' },
+    })
+    assert.equal(created.statusCode, 201, created.body)
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    const line = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId: otherBatch, qty: 1, lineDate: '2026-12-01', direction: 'outflow' },
+    })
+    assert.ok([200, 201].includes(line.statusCode), line.body)
+
+    const seen = (await get('/permits', oneToken)).json() as { data: Array<{ permitNo: string }> }
+    assert.deepEqual(seen.data.map((row) => row.permitNo), [], 'a permit whose only line is in another chamber is not theirs')
+
+    const mine = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permits',
+      headers: authHeader(oneToken),
+      payload: { permitNo: '4001', permitDate: '2026-12-02', direction: 'outflow' },
+    })
+    assert.equal(mine.statusCode, 201, mine.body)
+    const after = (await get('/permits', oneToken)).json() as { data: Array<{ permitNo: string }> }
+    assert.deepEqual(after.data.map((row) => row.permitNo), ['4001'])
+
+    const adminSees = (await get('/permits', adminToken)).json() as { data: Array<{ permitNo: string }> }
+    assert.equal(adminSees.data.length, 2, 'the admin is not narrowed')
+  })
+
   test('a storekeeper cannot open a batch at all, and the chamber rule backs that up', async () => {
     // Opening stock is admin work today, so the capability refuses it before the
     // chamber rule is reached. Both layers say no, which is the point.
