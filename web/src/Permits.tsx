@@ -206,17 +206,27 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
         )}
       </PageHeader>
 
-      <div className="items-toolbar">
-        <label className="field items-search">
-          <span>{t('permits.search')}</span>
-          <input
-            dir="ltr"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('permits.searchPlaceholder')}
-          />
-        </label>
-      </div>
+      {/* The search sits in a rail beside the list, the way the reports screen
+          keeps its choices on the side instead of a band across the top. On a
+          phone the rail stacks above the list and reads as before. */}
+      <div className="work">
+        <aside className="work-side no-print">
+          <section className="panel">
+            <div className="panel-body">
+              <div className="side-fields">
+                <label className="field">
+                  <span>{t('permits.search')}</span>
+                  <input
+                    dir="ltr"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={t('permits.searchPlaceholder')}
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+        </aside>
 
       {list.loading && <Skeleton rows={4} />}
       {list.error && <ErrorState title={t('permits.error')} body={list.error} onRetry={list.reload} />}
@@ -493,6 +503,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
           </aside>
         </div>
       )}
+      </div>
     </div>
   )
 }
