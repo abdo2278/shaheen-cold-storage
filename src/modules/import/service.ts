@@ -883,13 +883,28 @@ export async function commit(input: CommitInput): Promise<CommitResult> {
   }
 
   const names = new Set(movements.flatMap((movement) => (movement.storekeeperName === null ? [] : [movement.storekeeperName])))
-  const unmapped = [...names].filter((name) => input.storekeeperMap[name] === undefined)
+
+  // A user whose full name is the name in the workbook IS that storekeeper, so the
+  // link is made here without asking: the admin only has to map the names that
+  // have no user yet. The explicit map from the screen wins when both exist.
+  const storekeeperMap: Record<string, string> = { ...input.storekeeperMap }
+  const usersByName = await query<{ id: string; full_name: string }>(
+    'SELECT id, full_name FROM users WHERE is_active = true',
+  )
+  const byFullName = new Map(usersByName.map((row) => [text(row.full_name), row.id]))
+  for (const name of names) {
+    if (storekeeperMap[name] !== undefined) continue
+    const id = byFullName.get(text(name))
+    if (id !== undefined) storekeeperMap[name] = id
+  }
+
+  const unmapped = [...names].filter((name) => storekeeperMap[name] === undefined)
   if (unmapped.length > 0) {
     throw errors.conflict('STOREKEEPER_UNMAPPED', 'Every storekeeper name in the workbook must be mapped to a user', {
       names: unmapped,
     })
   }
-  const mappedIds = [...new Set(Object.values(input.storekeeperMap))]
+  const mappedIds = [...new Set(Object.values(storekeeperMap))]
   if (mappedIds.length > 0) {
     const found = await query<{ id: string }>('SELECT id FROM users WHERE id = ANY($1::uuid[])', [mappedIds])
     if (found.length !== mappedIds.length) {
@@ -933,7 +948,7 @@ export async function commit(input: CommitInput): Promise<CommitResult> {
         batches: group.batches,
         movements: group.movements,
         itemIds,
-        storekeeperMap: input.storekeeperMap,
+        storekeeperMap,
         actor: input.actor,
       })
     }
@@ -1075,4 +1090,4 @@ export async function negativeBatches(runId: string) {
       ORDER BY w.name_ar, i.name_ar, b.production_date`,
     [runId],
   )
-      }
+}
