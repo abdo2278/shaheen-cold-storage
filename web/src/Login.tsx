@@ -4,6 +4,7 @@
  */
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { LangToggle } from './LangToggle'
 import { login, PasswordChangeRequired, type Me } from './api'
 
 export function Login({
@@ -94,6 +95,9 @@ export function Login({
         <button type="submit" className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'} disabled={busy}>
           {busy ? t('login.busy') : t('login.submit')}
         </button>
+        <div className="login-lang">
+          <LangToggle />
+        </div>
       </form>
     </div>
   )
