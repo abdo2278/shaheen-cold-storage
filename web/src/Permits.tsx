@@ -224,13 +224,19 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
         <div className="work-main">
         {list.loading && <Skeleton rows={4} />}
         {list.error && <ErrorState title={t('permits.error')} body={list.error} onRetry={list.reload} />}
-        {!list.loading && !list.error && rows.length === 0 && (
+        {!list.loading && !list.error && rows.length === 0 && !creating && (
           <EmptyState title={t('permits.empty.title')} body={t('permits.empty.body')} />
         )}
 
-        {!list.loading && !list.error && rows.length > 0 && (
+        {!list.loading && !list.error && (rows.length > 0 || creating) && (
           <div className="split split-items">
             <section className="panel">
+              {rows.length === 0 ? (
+                <div className="panel-body">
+                  <EmptyState title={t('permits.empty.title')} body={t('permits.empty.body')} />
+                </div>
+              ) : (
+              <>
               <div className="desk-only table-scroll">
                 <table className="data-table">
                   <thead>
@@ -297,6 +303,8 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                   </li>
                 ))}
               </ul>
+              </>
+              )}
             </section>
 
             <aside className="panel split-aside">
