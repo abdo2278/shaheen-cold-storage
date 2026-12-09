@@ -13,7 +13,9 @@ export const commitSchema = z.object({
 })
 
 export const listRunsSchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(20),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+  /** Which page of the list, counted from 1. The screen pages at 30. */
+  page: z.coerce.number().int().min(1).default(1),
 })
 
 export const runIdSchema = z.object({
