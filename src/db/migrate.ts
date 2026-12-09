@@ -23,7 +23,7 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import pg from 'pg'
 import { env } from '../config/env.js'
 import { logger } from '../config/logger.js'
@@ -107,7 +107,7 @@ export async function migrate(
 
 // Running the file directly (npm run migrate) executes the migrations; importing
 // it (the tests) only gets the function.
-const invokedDirectly = process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`
+const invokedDirectly = process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
 
 if (invokedDirectly) {
   migrate()
