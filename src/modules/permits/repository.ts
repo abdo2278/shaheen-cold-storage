@@ -98,16 +98,25 @@ const PERMIT_SELECT = `
     ) s ON true
 `
 
-export async function list(input: {
+type ListFilters = {
   status?: PermitStatus
   year?: number
   search?: string
-  limit: number
+  /** Inclusive bounds on the permit's own date. */
+  dateFrom?: string
+  dateTo?: string
+  direction?: Direction
   /** A storekeeper's own id and chambers: their permits, plus any permit that
    *  carries a line in one of their chambers. */
   storekeeperUserId?: string
   scopeWarehouseIds?: string[]
-}): Promise<PermitRow[]> {
+}
+
+/**
+ * The filters, in one place, so the page and its total can never disagree: a
+ * total counted from different conditions is a page counter that lies.
+ */
+function buildWhere(input: ListFilters): { where: string; params: unknown[] } {
   const conditions: string[] = []
   const params: unknown[] = []
 
@@ -118,6 +127,20 @@ export async function list(input: {
   if (input.year !== undefined) {
     params.push(input.year)
     conditions.push(`p.permit_year = $${params.length}`)
+  }
+  if (input.dateFrom !== undefined) {
+    params.push(input.dateFrom)
+    conditions.push(`p.permit_date >= $${params.length}::date`)
+  }
+  if (input.dateTo !== undefined) {
+    params.push(input.dateTo)
+    conditions.push(`p.permit_date <= $${params.length}::date`)
+  }
+  if (input.direction !== undefined) {
+    // The column is the movement_type enum, which has no 'reversal': compare the
+    // text so a filter can never turn into a cast error.
+    params.push(input.direction)
+    conditions.push(`p.direction::text = $${params.length}`)
   }
   if (input.search !== undefined) {
     params.push(`%${input.search}%`)
@@ -139,13 +162,26 @@ export async function list(input: {
     )
   }
 
-  params.push(input.limit)
-  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+  return { where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '', params }
+}
 
+export async function list(input: ListFilters & { limit: number; offset?: number }): Promise<PermitRow[]> {
+  const { where, params } = buildWhere(input)
+  params.push(input.limit)
+  const limit = `$${params.length}`
+  params.push(input.offset ?? 0)
+  const offset = `$${params.length}`
   return query<PermitRow>(
-    `${PERMIT_SELECT} ${where} ORDER BY p.permit_year DESC, p.permit_no DESC LIMIT $${params.length}`,
+    `${PERMIT_SELECT} ${where} ORDER BY p.permit_year DESC, p.permit_no DESC LIMIT ${limit} OFFSET ${offset}`,
     params,
   )
+}
+
+/** How many permits the same filters match, so a page counter can be true. */
+export async function count(input: ListFilters): Promise<number> {
+  const { where, params } = buildWhere(input)
+  const row = await queryOne<{ n: string }>(`SELECT count(*)::text AS n FROM permits p ${where}`, params)
+  return Number(row?.n ?? 0)
 }
 
 export async function findById(id: string): Promise<PermitRow | undefined> {
@@ -385,6 +421,30 @@ export async function nextPosition(permitId: string): Promise<number> {
     [permitId],
   )
   return row?.next ?? 1
+}
+
+/** The batch's balance now. A line is checked against it, not against a guess. */
+export async function batchBalance(batchId: string): Promise<number> {
+  const row = await queryOne<{ qty: string }>(
+    'SELECT COALESCE(qty_on_hand, 0)::text AS qty FROM batch_balances WHERE batch_id = $1',
+    [batchId],
+  )
+  return Number(row?.qty ?? 0)
+}
+
+/**
+ * What this draft has already put on one batch.
+ *
+ * A draft's lines are not stock yet, so the balance does not know about them. A
+ * second line on the same batch has to see the first one, or the form offers the
+ * whole balance twice and the permit posts a batch below zero.
+ */
+export async function sumLinesOnBatch(permitId: string, batchId: string): Promise<number> {
+  const row = await queryOne<{ qty: string }>(
+    'SELECT COALESCE(SUM(qty), 0)::text AS qty FROM permit_lines WHERE permit_id = $1 AND batch_id = $2',
+    [permitId, batchId],
+  )
+  return Number(row?.qty ?? 0)
 }
 
 export async function insertLine(
