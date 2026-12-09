@@ -150,6 +150,27 @@ describe('the hash chain', () => {
     assert.equal(result.firstBrokenId, Number(forged[0]!.id))
   })
 
+  test('a log longer than nine rows still verifies as sound', async () => {
+    // The ids are selected as text, and a lexicographic order puts 10 between 1
+    // and 2: with ten or more rows the check compared rows that are not
+    // neighbours and reported a break in a chain that was never touched. Eleven
+    // writes put the log past that boundary.
+    for (let i = 0; i < 11; i += 1) {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/api/v1/categories',
+        headers: authHeader(adminToken),
+        payload: { nameAr: `صنف ${i}` },
+      })
+      assert.equal(created.statusCode, 201)
+    }
+
+    const rows = await appSql<{ count: string }>('SELECT count(*)::text AS count FROM audit_log')
+    const result = await verify()
+    assert.equal(result.firstBrokenId, null)
+    assert.equal(result.checked, Number(rows[0]!.count))
+  })
+
   test('verifying an empty log is not an error', async () => {
     // Nothing written yet in this test: the log has only the login row, so use a
     // window in the past to make it empty.
