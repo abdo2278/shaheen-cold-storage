@@ -2279,35 +2279,41 @@ input[type='radio'] {
 
 .items-phone,
 .import-phone,
-.audit-phone {
+.audit-phone,
+.movements-phone {
   display: none;
 }
 
 .items-phone li,
-.audit-phone li {
+.audit-phone li,
+.movements-phone li {
   padding: 10px 0;
   border-block-end: 1px solid var(--line);
 }
 
-/* .list-plain lays its rows out as a four-column grid; the audit card is three
-   stacked lines instead, so it opts out of the grid. */
-.audit-phone li {
+/* .list-plain lays its rows out as a four-column grid; these cards are stacked
+   lines instead, so they opt out of the grid. */
+.audit-phone li,
+.movements-phone li {
   display: block;
 }
 
 /* The audit card is three stacked lines: the time, the action on a line of its
    own so a long label never wraps around the date, then who and what. */
-.audit-phone .ap-when {
+.audit-phone .ap-when,
+.movements-phone .ap-when {
   font-size: var(--f-xs);
   color: var(--text-dim);
 }
 
-.audit-phone .ap-action {
+.audit-phone .ap-action,
+.movements-phone .ap-action {
   font-weight: 600;
   margin-block-start: 2px;
 }
 
-.audit-phone .ap-meta {
+.audit-phone .ap-meta,
+.movements-phone .ap-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 2px var(--s3);
@@ -2340,7 +2346,8 @@ input[type='radio'] {
 
   .items-phone,
   .import-phone,
-  .audit-phone {
+  .audit-phone,
+  .movements-phone {
     display: block;
     padding-inline: var(--s4);
   }
