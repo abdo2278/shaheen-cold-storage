@@ -32,6 +32,8 @@ export type ListFilters = {
   warehouseId?: string
   itemId?: string
   hasStock?: boolean
+  /** Exact expiry date, the batch the storekeeper picked off a label. */
+  expiryDate?: string
   expiryBefore?: string
   band?: ExpiryBand
   limit: number
@@ -90,6 +92,20 @@ export function decodeBatchCursor(raw: string): { order: BatchOrder; key: string
   }
 }
 
+/** A page marker for one batch's movements: newest first, by arrival then id. */
+export function encodeMovementCursor(row: { receivedAt: string | Date; id: string }): string {
+  // pg hands back a Date for a timestamptz, and a Date's own toString carries a
+  // timezone name in parentheses that no parser should have to read. ISO is the
+  // one form both ends agree on.
+  const received = row.receivedAt instanceof Date ? row.receivedAt.toISOString() : String(row.receivedAt)
+  return Buffer.from(`${received}|${row.id}`, 'utf8').toString('base64url')
+}
+
+export function decodeMovementCursor(raw: string): { receivedAt: string; id: string } {
+  const [receivedAt, id] = Buffer.from(raw, 'base64url').toString('utf8').split('|')
+  return { receivedAt: receivedAt ?? '', id: id ?? '' }
+}
+
 export async function list(bandExpression: string, filters: ListFilters): Promise<BatchRow[]> {
   const params: unknown[] = []
   const where: string[] = []
@@ -105,9 +121,20 @@ export async function list(bandExpression: string, filters: ListFilters): Promis
   if (filters.hasStock === true) {
     where.push('COALESCE(bal.qty_on_hand, 0) > 0')
   }
+  if (filters.expiryDate !== undefined) {
+    params.push(filters.expiryDate)
+    where.push(`b.expiry_date = $${params.length}::date`)
+  }
   if (filters.expiryBefore !== undefined) {
     params.push(filters.expiryBefore)
     where.push(`b.expiry_date < $${params.length}::date`)
+  }
+  // The band is decided by the same CASE the row reports, and it is filtered in
+  // SQL: filtering a page in JavaScript hides matches that sit past the window,
+  // which is how a storekeeper concludes a batch does not exist.
+  if (filters.band !== undefined) {
+    params.push(filters.band)
+    where.push(`(${bandExpression}) = $${params.length}`)
   }
   const order: BatchOrder = filters.orderBy ?? 'created'
   if (filters.cursor !== undefined && filters.cursor !== null) {
@@ -135,7 +162,7 @@ export async function list(bandExpression: string, filters: ListFilters): Promis
     params,
   )
 
-  return filters.band === undefined ? rows : rows.filter((row) => row.band === filters.band)
+  return rows
 }
 
 export async function findById(id: string, bandExpression: string): Promise<BatchRow | undefined> {
