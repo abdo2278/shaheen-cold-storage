@@ -389,9 +389,17 @@ export async function login(username: string, password: string): Promise<Me> {
   })
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) {
-    // Errors arrive as { error: { code, message, details } }.
-    const code = String((body as { error?: { code?: string } }).error?.code ?? '')
-    throw new Error(code || `login failed: ${response.status}`)
+    /* Errors arrive as { error: { code, message, details } }. They are thrown as
+       an ApiError so the sign-in screen can name what happened: a 500 used to
+       reach it as a bare message and was reported to the owner as a network
+       problem, which sent him chasing his connection (2026-12-09). */
+    const error = (body as { error?: { code?: string; message?: string; details?: Record<string, unknown> } }).error
+    throw new ApiError(
+      response.status,
+      error?.code ?? 'LOGIN_FAILED',
+      error?.message ?? `login failed: ${response.status}`,
+      error?.details ?? {},
+    )
   }
   setAccessToken(String(body.accessToken ?? ''))
   // A temporary password is accepted at sign-in but nothing else is, so /auth/me
@@ -2759,6 +2767,8 @@ export type MovementGroupBy = 'day' | 'item' | 'warehouse' | 'type'
 
 export interface MovementReportRow {
   key: string
+  /** The group as a person reads it: an item name, a chamber code, a date. */
+  keyLabel: string
   inflow: number
   outflow: number
   adjustmentIn: number
@@ -2772,7 +2782,7 @@ export interface MovementReport {
   to: string
   groupBy: MovementGroupBy
   rows: MovementReportRow[]
-  totals: Omit<MovementReportRow, 'key'>
+  totals: Omit<MovementReportRow, 'key' | 'keyLabel'>
 }
 
 export interface StorekeeperReport {
