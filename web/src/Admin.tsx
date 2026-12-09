@@ -53,21 +53,7 @@ import {
   type Reconciliation,
   type SettingRow,
 } from './api'
-import {
-  EmptyState,
-  ErrorState,
-  ForbiddenNotice,
-  PageHeader,
-  Pill,
-  Skeleton,
-  DateField,
-  formatDate,
-  formatDateTime,
-  formatQty,
-  hoursSince,
-  roleName,
-  useAsync,
-} from './ui'
+import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, cairoDaysAgo, cairoToday, formatDate, formatDateTime, formatQty, hoursSince, roleName, useAsync } from './ui'
 
 export function AdminQueue() {
   const { t, i18n } = useTranslation()
@@ -709,8 +695,8 @@ function DailySheetBody({ report }: { report: DispatchDailyReport }) {
 
 export function AdminReports() {
   const { t } = useTranslation()
-  const today = new Date().toISOString().slice(0, 10)
-  const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
+  const today = cairoToday()
+  const monthAgo = cairoDaysAgo(30)
   const loadKpis = useCallback(() => fetchKpis(monthAgo, today), [monthAgo, today])
   const loadAging = useCallback(() => fetchAging(24), [])
   const loadExpiry = useCallback(() => fetchExpiry(today), [today])
@@ -769,8 +755,16 @@ export function AdminReports() {
   const [toDate, setToDate] = useState(today)
   const [dailyRange, setDailyRange] = useState<DispatchDailyRange | null>(null)
 
+  /** من بعد إلى is not a range: say so instead of asking the server for nothing. */
+  function rangeProblem(from: string, to: string): boolean {
+    if (from <= to) return false
+    setReportProblem(t('admin.reports.rangeInverted'))
+    return true
+  }
+
   async function readDaily() {
     setReportProblem(null)
+    if (dailyMode === 'range' && rangeProblem(fromDate, toDate)) return
     try {
       if (dailyMode === 'range') {
         setDailyRange(await fetchDispatchDailyRange(fromDate, toDate))
@@ -789,6 +783,7 @@ export function AdminReports() {
 
   async function readMovementReport() {
     setReportProblem(null)
+    if (rangeProblem(period.from, period.to)) return
     try {
       setMovementReport(await fetchMovementReport({ from: period.from, to: period.to, groupBy }))
     } catch (failure) {
@@ -797,12 +792,29 @@ export function AdminReports() {
     }
   }
 
+  /**
+   * Printing reads the sheet for the range on screen first, then prints.
+   *
+   * It used to call window.print() straight away, so the paper showed whatever
+   * had been read last - the "fixed report" the owner saw - and never the range
+   * he had just picked.
+   */
+  async function printSheet() {
+    await readDaily()
+    if (movementReport !== null) await readMovementReport()
+    if (keeperReport !== null) await readKeeperReport()
+    // Let the state above land in the page before the paper is taken.
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    window.print()
+  }
+
   async function readKeeperReport() {
     if (keeperId === '') {
       setReportProblem(t('admin.reports.pickStorekeeper'))
       return
     }
     setReportProblem(null)
+    if (rangeProblem(period.from, period.to)) return
     try {
       setKeeperReport(await fetchStorekeeperReport(keeperId, period.from, period.to))
     } catch (failure) {
@@ -822,7 +834,7 @@ export function AdminReports() {
         </div>
       </div>
       <PageHeader title={t('admin.reports.title')} sub={t('overview.sub')}>
-        <button type="button" className="btn btn-ghost no-print" onClick={() => window.print()}>
+        <button type="button" className="btn btn-ghost no-print" onClick={() => void printSheet()}>
           {t('admin.reports.print')}
         </button>
       </PageHeader>
@@ -839,7 +851,7 @@ export function AdminReports() {
           </div>
           <div className="stat">
             <span className="stat-label">{t('admin.reports.expired')}</span>
-            <span className="stat-value">{numbers.expiredValueCartons}</span>
+            <span className="stat-value">{formatQty(numbers.expiredValueCartons)}</span>
           </div>
           <div className="stat">
             <span className="stat-label">{t('admin.reports.perDay')}</span>
@@ -1418,8 +1430,8 @@ function auditActionLabel(t: (key: string, options?: Record<string, unknown>) =>
 
 export function AdminAudit() {
   const { t } = useTranslation()
-  const today = new Date().toISOString().slice(0, 10)
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
+  const today = cairoToday()
+  const weekAgo = cairoDaysAgo(7)
   const [from, setFrom] = useState(weekAgo)
   const [to, setTo] = useState(today)
   const [chain, setChain] = useState<AuditVerify | null>(null)
@@ -1535,4 +1547,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-                                }
+            }
