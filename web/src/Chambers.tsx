@@ -598,7 +598,9 @@ export function Chambers({
                       {addProblem !== null && <p className="form-error">{addProblem}</p>}
                       <div className="row-actions">
                         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitAddItem()}>
-                          {t('chambers.addItem.submit')}
+                          {addExisting === ''
+                            ? t('chambers.addItem.submit')
+                            : t('chambers.addItem.submitBatch')}
                         </button>
                         <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
                           {t('common.cancel')}
@@ -740,12 +742,15 @@ export function Chambers({
                             <table className="data-table" style={{ marginBlock: 12 }}>
                               <thead>
                                 <tr>
+                                  {/* The actions come first so a narrow drawer shows them
+                                      without a sideways scroll: he acts on the row he is
+                                      looking at, not on one he has to go find. */}
+                                  <th className="no-print">{t('chambers.col.actions')}</th>
                                   <th>{t('chambers.col.item')}</th>
                                   <th className="num">{t('chambers.col.cartons')}</th>
                                   <th className="num">{t('chambers.col.batches')}</th>
                                   <th>{t('chambers.col.freshness')}</th>
                                   <th>{t('chambers.col.nearest')}</th>
-                                  <th className="no-print">{t('chambers.col.actions')}</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -753,22 +758,6 @@ export function Chambers({
                                   const band = worstBand(item.bands)
                                   return (
                                     <tr key={item.itemId} style={{ cursor: 'default' }}>
-                                      <td style={{ minWidth: 160, whiteSpace: 'normal' }}>
-                                        <div>{item.itemNameAr}</div>
-                                        <div className="inline-note" dir="ltr">
-                                          {item.itemCode}
-                                        </div>
-                                      </td>
-                                      <td className="num">{cartons(item.cartons)}</td>
-                                      <td className="num">{item.batches}</td>
-                                      <td>
-                                        <Pill tone={bandTone(band)}>
-                                          {t(`bandValue.${band}`, { defaultValue: band ?? '' })}
-                                        </Pill>
-                                      </td>
-                                      <td className="num" dir="ltr">
-                                        {item.nearestExpiry ? formatDate(item.nearestExpiry) : '—'}
-                                      </td>
                                       {/* The two actions get their own cell: inside the
                                           item cell they stacked under the name and ran
                                           into the cartons column. */}
@@ -793,6 +782,22 @@ export function Chambers({
                                             )}
                                           </div>
                                         )}
+                                      </td>
+                                      <td style={{ minWidth: 160, whiteSpace: 'normal' }}>
+                                        <div>{item.itemNameAr}</div>
+                                        <div className="inline-note" dir="ltr">
+                                          {item.itemCode}
+                                        </div>
+                                      </td>
+                                      <td className="num">{cartons(item.cartons)}</td>
+                                      <td className="num">{item.batches}</td>
+                                      <td>
+                                        <Pill tone={bandTone(band)}>
+                                          {t(`bandValue.${band}`, { defaultValue: band ?? '' })}
+                                        </Pill>
+                                      </td>
+                                      <td className="num" dir="ltr">
+                                        {item.nearestExpiry ? formatDate(item.nearestExpiry) : '—'}
                                       </td>
                                     </tr>
                                   )
