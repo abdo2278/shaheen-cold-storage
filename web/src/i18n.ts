@@ -2197,12 +2197,21 @@ const arBell = {
       at_or_below_minimum: 'عند الحد الأدنى',
       zero_in_chamber: 'صفر في العنبر',
       expiring: 'قريب الانتهاء',
+      expiring_summary: 'قبل الانتهاء بشهر',
+      expired: 'منتهي الصلاحية',
     },
     detail: {
-      negative: '{{item}} في عنبر {{chamber}}: {{qty}} كرتونة',
-      minimum: '{{item}} في عنبر {{chamber}}: {{qty}} من {{min}}',
-      zero: '{{item}} في عنبر {{chamber}}: لا شيء متبقٍ',
-      expiring: '{{item}} في عنبر {{chamber}}: {{qty}} كرتونة، تنتهي بعد {{days}} يوم',
+      negative: '{{item}} في {{chamber}}: {{qty}} كرتونة',
+      minimum: '{{item}} في {{chamber}}: {{qty}} من {{min}}',
+      zero: '{{item}} في {{chamber}}: لا شيء متبقٍ',
+      expiring: '{{item}} في {{chamber}}: {{qty}} كرتونة، تنتهي بعد {{days}} يوم',
+      expired: '{{item}} في {{chamber}}: {{qty}} كرتونة، انتهت قبل {{days}} يوم',
+      expiringSummary_zero: 'لا دفعات تنتهي خلال {{days}} يومًا',
+      expiringSummary_one: 'دفعة واحدة تنتهي خلال {{days}} يومًا: {{cartons}} كرتونة',
+      expiringSummary_two: 'دفعتان تنتهيان خلال {{days}} يومًا: {{cartons}} كرتونة',
+      expiringSummary_few: '{{count}} دفعات تنتهي خلال {{days}} يومًا: {{cartons}} كرتونة',
+      expiringSummary_many: '{{count}} دفعة تنتهي خلال {{days}} يومًا: {{cartons}} كرتونة',
+      expiringSummary_other: '{{count}} دفعة تنتهي خلال {{days}} يومًا: {{cartons}} كرتونة',
     },
   },
 }
@@ -2217,12 +2226,17 @@ const enBell = {
       at_or_below_minimum: 'At or below the minimum',
       zero_in_chamber: 'None left in the chamber',
       expiring: 'Close to expiry',
+      expiring_summary: 'Expiring within the month',
+      expired: 'Expired',
     },
     detail: {
       negative: '{{item}} in chamber {{chamber}}: {{qty}} cartons',
       minimum: '{{item}} in chamber {{chamber}}: {{qty}} of {{min}}',
       zero: '{{item}} in chamber {{chamber}}: none left',
       expiring: '{{item}} in chamber {{chamber}}: {{qty}} cartons, {{days}} days left',
+      expired: '{{item}} in chamber {{chamber}}: {{qty}} cartons, expired {{days}} days ago',
+      expiringSummary_one: 'One batch expires within {{days}} days: {{cartons}} cartons',
+      expiringSummary_other: '{{count}} batches expire within {{days}} days: {{cartons}} cartons',
     },
   },
 }
@@ -2483,6 +2497,7 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
   settings: {
     items: {
       'expiry__thresholds__red': { label: 'حد النطاق الأحمر (أيام قبل الانتهاء)', hint: '' },
+      'expiry__notifyDays': { label: 'التنبيه قبل الانتهاء (أيام)', hint: 'يظهر في الجرس قبل انتهاء الدفعة بهذا العدد من الأيام' },
       'expiry__thresholds__orange': { label: 'حد النطاق البرتقالي (أيام قبل الانتهاء)', hint: '' },
       'expiry__thresholds__yellow': { label: 'حد النطاق الأصفر (أيام قبل الانتهاء)', hint: '' },
       'approval__cartonThreshold': { label: 'حد الكراتين اللي فوقه الصرف يحتاج اعتماد', hint: '0 يعني كل صرف يحتاج اعتماد.' },
@@ -2518,6 +2533,7 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
   settings: {
     items: {
       'expiry__thresholds__red': { label: 'Red band upper bound, in days before expiry' },
+      'expiry__notifyDays': { label: 'Warn about expiry this many days ahead', hint: 'The bell shows a batch this many days before its expiry date' },
       'expiry__thresholds__orange': { label: 'Orange band upper bound, in days before expiry' },
       'expiry__thresholds__yellow': { label: 'Yellow band upper bound, in days before expiry' },
       'approval__cartonThreshold': { label: 'Outflow above this many cartons needs approval' },
@@ -2785,7 +2801,12 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
     "detail": {
       "importRejected": "{{file}}: {{rows}} سطر مرفوض، افتح الاستيراد لمراجعتها",
       "reconciliation": "{{file}}: {{checks}} مطابقة لم تنجح بين الملف والسجل",
-      "openingMissing": "عنبر {{chamber}}: {{batches}} دفعة بلا جرد افتتاحي"
+      "openingMissing_zero": "{{chamber}}: لا دفعات بلا جرد افتتاحي",
+      "openingMissing_one": "{{chamber}}: دفعة واحدة بلا جرد افتتاحي",
+      "openingMissing_two": "{{chamber}}: دفعتان بلا جرد افتتاحي",
+      "openingMissing_few": "{{chamber}}: {{count}} دفعات بلا جرد افتتاحي",
+      "openingMissing_many": "{{chamber}}: {{count}} دفعة بلا جرد افتتاحي",
+      "openingMissing_other": "{{chamber}}: {{count}} دفعة بلا جرد افتتاحي"
     }
   }
 })
@@ -2799,7 +2820,8 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
     "detail": {
       "importRejected": "{{file}}: {{rows}} rows refused, open the import to review them",
       "reconciliation": "{{file}}: {{checks}} checks did not pass between the workbook and the ledger",
-      "openingMissing": "Chamber {{chamber}}: {{batches}} batches with no opening count"
+      "openingMissing_one": "Chamber {{chamber}}: one batch with no opening count",
+      "openingMissing_other": "Chamber {{chamber}}: {{count}} batches with no opening count"
     }
   }
 })
