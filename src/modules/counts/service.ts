@@ -58,6 +58,24 @@ export async function getForActor(
 }
 
 /**
+ * The blank sheet for one chamber, printed without opening a count first.
+ *
+ * The lines are the ones a count opened now would hold, in the same order, so the
+ * numbers typed back on the screen land on the lines the counter wrote on. A
+ * keeper may print only their own chambers' sheets; anyone else gets the same
+ * "not found" every other out-of-scope read answers.
+ */
+export async function sheetFor(
+  actor: AuthContext,
+  warehouseId: string,
+): Promise<{ warehouse: { id: string; code: string; nameAr: string }; lines: repo.SheetLine[] }> {
+  const chamber = await repo.findChamber(warehouseId)
+  if (chamber === undefined) throw errors.notFound('Chamber')
+  assertReadInChamber(actor, chamber.id)
+  return { warehouse: chamber, lines: await repo.sheetLines(chamber.id, chamberScope(actor)) }
+}
+
+/**
  * Opens a count for a chamber. One draft per chamber: opening a second one while
  * the first is still open would settle the same balance twice, so the screen is
  * told which count is already open instead.
