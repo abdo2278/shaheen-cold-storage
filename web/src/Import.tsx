@@ -161,6 +161,32 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 </div>
               </div>
 
+              {preview.issues.length > 0 && (
+                <>
+                  <h4 className="sub-title">{t('import.issues.title')}</h4>
+                  <ul className="list-plain">
+                    {preview.issues.map((issue) => (
+                      <li key={issue.code}>
+                        <div className="ci-main">
+                          <span>{t(`import.issue.${issue.code}`, { defaultValue: issue.code })}</span>
+                          <span className="num">{issue.count}</span>
+                        </div>
+                        {(issue.code === 'WAREHOUSE_UNKNOWN' || issue.code === 'CHAMBER_NOT_IN_REGISTER') && (
+                          <div className="ci-sub">
+                            <span>{t('import.issues.chamberHint')}</span>
+                          </div>
+                        )}
+                        {issue.examples.length > 0 && (
+                          <div className="ci-sub">
+                            <span>{issue.examples.slice(0, 3).join(' · ')}</span>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
               <h4 className="sub-title">{t('import.checks')}</h4>
               <p className="muted">
                 {t('import.checksResult', {
@@ -172,7 +198,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 {preview.checks.map((check) => (
                   <li key={check.name}>
                     <div className="ci-main">
-                      <span>{t(`import.check.${check.name}`, { defaultValue: check.name })}</span>
+                      <span>{t(`import.checkCode.${check.name}`, { defaultValue: t(`import.check.${check.name}`, { defaultValue: check.name }) })}</span>
                       <Pill tone={check.passed ? 'ok' : 'bad'}>
                         {check.passed ? t('import.pass') : t('import.fail')}
                       </Pill>
@@ -362,7 +388,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                       {runDetail.checks.map((check) => (
                         <li key={check.name}>
                           <div className="ci-main">
-                            <span>{check.name}</span>
+                            <span>{t(`import.checkCode.${check.name}`, { defaultValue: check.name })}</span>
                             <Pill tone={check.passed ? 'ok' : 'bad'}>
                               {check.passed ? t('import.pass') : t('import.fail')}
                             </Pill>
