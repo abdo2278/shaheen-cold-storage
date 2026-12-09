@@ -63,10 +63,25 @@ const TYPE_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {
 export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, canCount, preset }: MovementsProps) {
   const { t } = useTranslation()
 
-  const ledger = useAsync(useCallback(() => fetchMovements(50), []))
   const batches = useAsync(useCallback(() => fetchBatches(), []))
   const chambers = useAsync(useCallback(() => fetchChamberRows(), []))
   const items = useAsync(useCallback(() => fetchItemOptions(), []))
+
+  const [ledgerItem, setLedgerItem] = useState('')
+  const [ledgerExpiry, setLedgerExpiry] = useState('')
+  const ledgerItemName = (items.data ?? []).find((option) => option.id === ledgerItem)?.nameAr
+  const ledger = useAsync(
+    useCallback(
+      () =>
+        fetchMovements({
+          limit: 50,
+          itemId: ledgerItem === '' ? undefined : ledgerItem,
+          itemName: ledgerItemName,
+          expiryDate: ledgerExpiry === '' ? undefined : ledgerExpiry,
+        }),
+      [ledgerItem, ledgerItemName, ledgerExpiry],
+    ),
+  )
 
   const actions = useMemo(() => {
     const list: Action[] = []
@@ -303,6 +318,30 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
         <section className="panel">
           <div className="panel-head">
             <h3>{t('manual.ledger')}</h3>
+            {/* One item with one expiry date is one batch, so these two answer
+                "where did this batch go" without opening the batch screen. */}
+            <div className="ledger-filters">
+              <label className="field">
+                <span>{t('manual.filterItem')}</span>
+                <select value={ledgerItem} onChange={(event) => setLedgerItem(event.target.value)}>
+                  <option value="">{t('manual.allItems')}</option>
+                  {(items.data ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.nameAr}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>{t('manual.filterExpiry')}</span>
+                <input
+                  dir="ltr"
+                  type="date"
+                  value={ledgerExpiry}
+                  onChange={(event) => setLedgerExpiry(event.target.value)}
+                />
+              </label>
+            </div>
           </div>
           {ledger.loading ? (
             <div className="panel-body">
