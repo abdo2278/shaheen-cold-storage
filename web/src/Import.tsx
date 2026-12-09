@@ -59,6 +59,9 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
   // English the same item was written as. Nothing in the import is English-only.
   const arabic = i18n.language === 'ar'
   const fileInput = useRef<HTMLInputElement | null>(null)
+  /** The chosen file's name, shown in the screen's own language: the native
+   *  input prints the browser's "Choose File" and "No file chosen" instead. */
+  const [chosenFile, setChosenFile] = useState<string>('')
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   /** The rows the preview refused, with their sheet and row, so the owner can fix
    *  the workbook. Read from the run, not from the file again. */
@@ -197,6 +200,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
       setNotice(t('import.committed'))
       setPreview(null)
       if (fileInput.current !== null) fileInput.current.value = ''
+      setChosenFile('')
       runs.reload()
     } catch (failure) {
       setProblem(failureText(failure, t))
@@ -277,7 +281,26 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
           <div className="field-row">
             <label className="field items-search">
               <span>{t('import.file')}</span>
-              <input ref={fileInput} type="file" accept=".xlsx" />
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".xlsx"
+                className="file-input-hidden"
+                onChange={(event) => setChosenFile(event.target.files?.[0]?.name ?? '')}
+              />
+              <div className="file-pick">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy || !canRun}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  {t('import.chooseFile')}
+                </button>
+                <span className="file-pick-name" dir="auto">
+                  {chosenFile === '' ? t('import.noFile') : chosenFile}
+                </span>
+              </div>
             </label>
             <button type="button" className="btn btn-primary" disabled={busy || !canRun} onClick={() => void readFile()}>
               {busy ? t('import.reading') : t('import.read')}
@@ -773,4 +796,4 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
       </section>
     </div>
   )
-}
+                        }
