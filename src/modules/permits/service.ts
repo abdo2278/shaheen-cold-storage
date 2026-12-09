@@ -20,6 +20,7 @@ import { readLimit } from '../../lib/pagination.js'
 import type { AuthContext } from '../../types/fastify.js'
 import { chamberScope } from '../../lib/scope.js'
 import * as repo from './repository.js'
+import { renderPermitSheetPdf } from '../../lib/permit-sheet-pdf.js'
 
 export type Direction = repo.Direction
 
@@ -625,4 +626,37 @@ export async function bulkDecide(
   }
 
   return { decided, totalQty, failed }
+}
+
+/**
+ * The permit as a printable document.
+ *
+ * A draft prints too: it has no movements and may have no lines yet, and the
+ * sheet says so rather than refusing. Nothing here reads the ledger, so a line
+ * that never became a movement is still on the paper it was written on.
+ */
+export async function permitSheetPdf(permitId: string): Promise<Buffer> {
+  const { permit, lines } = await get(permitId)
+  return renderPermitSheetPdf({
+    permitNo: permit.permitNo,
+    permitYear: permit.permitYear,
+    permitDate: permit.permitDate,
+    direction: permit.direction,
+    status: permit.status,
+    permitPassNo: permit.permitPassNo,
+    storekeeperName: permit.storekeeperName,
+    receiverName: permit.receiverName,
+    destinationName: permit.destinationName,
+    notes: permit.notes,
+    qtyTotal: permit.qtyTotal,
+    lines: lines.map((line) => ({
+      position: line.position,
+      chamberCode: line.chamberCode,
+      itemCode: line.itemCode,
+      itemNameAr: line.itemNameAr,
+      productionDate: line.productionDate,
+      expiryDate: line.expiryDate,
+      qty: line.qty,
+    })),
+  })
 }
