@@ -16,6 +16,7 @@ import { closePool } from '../../db/pool.js'
 import { cleanBatchRow, cleanMovementRow } from '../../modules/import/clean.js'
 import { commit, preview } from '../../modules/import/service.js'
 import { undoRun } from '../../modules/import/undo.js'
+import { listRuns } from '../../modules/import/service.js'
 
 const ITEM = 'كبده ناشونال'
 const OTHER_ITEM = 'سيارا 1100'
@@ -206,6 +207,14 @@ describe('commit and undo', () => {
     await closePool()
   })
 
+  async function seedRun(name: string): Promise<void> {
+    await appSql(
+      `INSERT INTO import_runs (token, file_name, file_sha256, byte_size, status, created_by, expires_at, summary, reconciliation)
+       VALUES (gen_random_uuid(), $1, repeat('a', 64), 1024, 'preview', $2, now() + interval '1 day', '{}'::jsonb, '{}'::jsonb)`,
+      [name, adminId],
+    )
+  }
+
   async function commitOnce(): Promise<{ runId: string; imported: number }> {
     const previewed = await preview({ fileName: 'synthetic.xlsx', buffer: await buildWorkbook(), actor: actor() })
     const committed = await commit({
@@ -264,5 +273,21 @@ describe('commit and undo', () => {
       assert.match(String(error), /IMPORT_ALREADY_UNDONE|already been undone/)
       return true
     })
+  })
+  test('pages with the true count, and a second page holds different runs', async () => {
+    for (const name of ['one.xlsx', 'two.xlsx', 'three.xlsx']) await seedRun(name)
+
+    const first = await listRuns({ limit: 2, page: 1 })
+    const second = await listRuns({ limit: 2, page: 2 })
+
+    // The count is every run, not just the two on the page.
+    assert.equal(first.page.total, 3)
+    assert.equal(first.page.hasMore, true)
+    assert.equal(first.data.length, 2)
+    assert.equal(second.data.length, 1)
+    assert.equal(second.page.total, 3)
+
+    const firstIds = first.data.map((row) => row.id)
+    for (const row of second.data) assert.ok(!firstIds.includes(row.id))
   })
 })
