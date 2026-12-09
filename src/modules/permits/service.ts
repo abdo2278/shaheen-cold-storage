@@ -333,7 +333,7 @@ export async function create(
 export async function addLine(
   actor: AuthContext,
   permitId: string,
-  input: { batchId: string; qty: number; lineDate: string; direction: Direction },
+  input: { batchId: string; qty: number; lineDate?: string; direction: Direction },
 ): Promise<{ permit: repo.PermitRow; lines: repo.PermitLineRow[] }> {
   const permit = await repo.findById(permitId)
   if (permit === undefined) throw errors.notFound('Permit')
@@ -353,13 +353,12 @@ export async function addLine(
       { headerDirection: permit.direction, lineDirection: input.direction },
     )
   }
-  if (permit.permitDate !== null && input.lineDate < permit.permitDate) {
-    throw errors.conflict(
-      'LINE_BEFORE_HEADER',
-      `A line cannot be dated before the permit (${permit.permitDate})`,
-      { permitDate: permit.permitDate, lineDate: input.lineDate },
-    )
-  }
+  /* A permit has one day (owner, 03:33): "ازاي لازم يكون يوم الإذن منطقيا". The
+     line belongs to the permit's day, so the server derives the date and any
+     lineDate a client still sends is ignored rather than rejected: an older
+     app build cannot put a second day on the document, and nothing that is
+     already in the ledger is rewritten. */
+  const lineDate = permit.permitDate ?? input.lineDate ?? new Date().toISOString().slice(0, 10)
 
   const batch = await repo.batchFacts(input.batchId)
   if (batch === undefined) {
@@ -373,7 +372,7 @@ export async function addLine(
       batchId: batch.id,
       qty: input.qty,
       position,
-      lineDate: input.lineDate,
+      lineDate,
       direction: input.direction,
       chamberCode: batch.chamberCode,
       itemCode: batch.itemCode,
@@ -393,7 +392,7 @@ export async function addLine(
         lineId: line.id,
         batchId: input.batchId,
         qty: input.qty,
-        lineDate: input.lineDate,
+        lineDate,
         direction: input.direction,
       },
       requestId: actor.requestId,
