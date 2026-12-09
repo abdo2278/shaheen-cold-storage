@@ -122,7 +122,7 @@ describe('POST /movements/outflow', () => {
     assert.equal((await integrity()).mismatchedBatches, 0)
   })
 
-  test('more than is available is a 409 with the conflict body', async () => {
+  test('more than is available posts, and the chamber goes negative', async () => {
     const batch = await seedBatch({
       warehouseId,
       itemId,
@@ -138,23 +138,17 @@ describe('POST /movements/outflow', () => {
       payload: { batchId: batch.id, qty: 40, movementDate: today(), permitNo: '1002' },
     })
 
-    assert.equal(response.statusCode, 409)
-    const error = response.json() as {
-      error: { code: string; details: { available: number; requested: number; actions: string[]; batch: { id: string } } }
-    }
-    assert.equal(error.error.code, 'INSUFFICIENT_STOCK')
-    assert.equal(error.error.details.available, 12)
-    assert.equal(error.error.details.requested, 40)
-    assert.deepEqual(error.error.details.actions, ['adjust_quantity', 'cancel', 'send_to_admin'])
-    assert.equal(error.error.details.batch.id, batch.id)
+    assert.equal(response.statusCode, 201, response.body)
 
-    // The losing request leaves no trace.
-    assert.equal(await balanceOf(batch.id), 12)
+    // The dispatch is recorded as it was written, and the chamber is short by
+    // the difference: the owner sees -28 and corrects it with a settlement.
+    assert.equal(await balanceOf(batch.id), -28)
     const rows = await appSql<{ count: number }>(
       'SELECT count(*)::int AS count FROM movements WHERE batch_id = $1 AND type = $2',
       [batch.id, 'outflow'],
     )
-    assert.equal(rows[0]!.count, 0)
+    assert.equal(rows[0]!.count, 1)
+    assert.equal((await integrity()).mismatchedBatches, 0)
   })
 
   test('a duplicate permit is a 409 PERMIT_DUPLICATE naming the existing movement', async () => {
@@ -270,7 +264,7 @@ describe('POST /movements/outflow', () => {
 })
 
 describe('POST /movements/adjustment', () => {
-  test('a negative adjustment below zero is refused, a positive one is recorded', async () => {
+  test('a negative adjustment below zero is recorded, and the balance follows it', async () => {
     const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 5, actorUserId: adminId })
 
     const tooMuch = await app.inject({
@@ -279,8 +273,8 @@ describe('POST /movements/adjustment', () => {
       headers: authHeader(adminToken),
       payload: { batchId: batch.id, qtyDelta: -6, reason: 'broken cartons', movementDate: today() },
     })
-    assert.equal(tooMuch.statusCode, 409)
-    assert.equal((tooMuch.json() as { error: { code: string } }).error.code, 'INSUFFICIENT_STOCK')
+    assert.equal(tooMuch.statusCode, 201, tooMuch.body)
+    assert.equal(await balanceOf(batch.id), -1)
 
     const plus = await app.inject({
       method: 'POST',
@@ -289,7 +283,7 @@ describe('POST /movements/adjustment', () => {
       payload: { batchId: batch.id, qtyDelta: 3, reason: 'found in the back', movementDate: today() },
     })
     assert.equal(plus.statusCode, 201)
-    assert.equal(await balanceOf(batch.id), 8)
+    assert.equal(await balanceOf(batch.id), 2)
 
     const minus = await app.inject({
       method: 'POST',
@@ -298,7 +292,7 @@ describe('POST /movements/adjustment', () => {
       payload: { batchId: batch.id, qtyDelta: -2, reason: 'damaged', movementDate: today() },
     })
     assert.equal(minus.statusCode, 201)
-    assert.equal(await balanceOf(batch.id), 6)
+    assert.equal(await balanceOf(batch.id), 0)
     assert.equal((await integrity()).mismatchedBatches, 0)
   })
 
@@ -370,13 +364,13 @@ describe('the ledger is append-only and cannot go negative', () => {
     )
   })
 
-  test('the database itself refuses a negative balance', async () => {
+  test('the database itself now accepts a negative balance', async () => {
     const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 5, actorUserId: adminId })
 
-    await assert.rejects(
-      () => appSql('UPDATE batch_balances SET qty_on_hand = -1 WHERE batch_id = $1', [batch.id]),
-      /check constraint/i,
-    )
+    // 080 removed the CHECK that used to make this impossible: the app records
+    // an overdraw, so the storage layer must not refuse the arithmetic.
+    await appSql('UPDATE batch_balances SET qty_on_hand = -1 WHERE batch_id = $1', [batch.id])
+    assert.equal(await balanceOf(batch.id), -1)
   })
 })
 
