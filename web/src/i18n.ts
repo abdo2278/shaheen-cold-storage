@@ -64,7 +64,13 @@ export const resources = {
         refresh: 'تحديث الكمية',
         reduce: 'إنقاص إلى المتاح',
         cancel: 'إلغاء الطلب',
-        reasons: { BATCH_CHANGED: 'تغيّر رصيد الدفعة', INSUFFICIENT_STOCK: 'الرصيد لا يكفي', BATCH_EXPIRED: 'الدفعة منتهية' },
+        reasons: {
+          BATCH_CHANGED: 'تغيّر رصيد الدفعة',
+          // The system posts this now and takes the balance negative, so the line
+          // states what will happen instead of claiming a refusal.
+          INSUFFICIENT_STOCK: 'الرصيد سيكون بالسالب',
+          BATCH_EXPIRED: 'الدفعة منتهية',
+        },
       },
       approvals: {
         title: 'في انتظار الموافقة',
@@ -137,7 +143,11 @@ export const resources = {
         refresh: 'Refresh quantity',
         reduce: 'Reduce to available',
         cancel: 'Cancel request',
-        reasons: { BATCH_CHANGED: 'Batch balance changed', INSUFFICIENT_STOCK: 'Not enough stock', BATCH_EXPIRED: 'Batch expired' },
+        reasons: {
+          BATCH_CHANGED: 'Batch balance changed',
+          INSUFFICIENT_STOCK: 'Balance will go negative',
+          BATCH_EXPIRED: 'Batch expired',
+        },
       },
       approvals: {
         title: 'Waiting for approval',
