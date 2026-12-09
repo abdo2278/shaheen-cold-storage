@@ -8,6 +8,7 @@ import {
   lineParamsSchema,
   listCountsQuerySchema,
   openCountBodySchema,
+  sheetQuerySchema,
 } from './schema.js'
 import * as service from './service.js'
 
@@ -32,6 +33,12 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   const { id } = parse(countIdParamsSchema, request.params)
   return reply.status(200).send(await service.getForActor(request.auth!, id))
+}
+
+/** The blank sheet for a chamber, printed without opening a count. */
+export async function sheet(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(sheetQuerySchema, request.query)
+  return reply.status(200).send(await service.sheetFor(request.auth!, query.warehouseId))
 }
 
 export async function open(request: FastifyRequest, reply: FastifyReply) {
