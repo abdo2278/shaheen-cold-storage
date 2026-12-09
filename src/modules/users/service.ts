@@ -63,10 +63,44 @@ async function assertWarehouseAssignment(role: Role, warehouseIds: string[]): Pr
   }
 }
 
-export async function list(
-  input: { role?: Role; active?: boolean; search?: string; limit?: string; cursor?: string },
-): Promise<{ data: repo.UserSummary[]; page: { nextCursor: string | null; hasMore: boolean } }> {
+export async function list(input: {
+  role?: Role
+  active?: boolean
+  search?: string
+  limit?: string
+  cursor?: string
+  page?: string
+}): Promise<{
+  data: repo.UserSummary[]
+  page: { nextCursor: string | null; hasMore: boolean; page?: number; limit?: number; total?: number }
+}> {
   const limit = readLimit(input.limit)
+
+  // A page number needs an offset and a count. The screen pages at 30 and shows
+  // "صفحة 2 من 4 · 96 حسابًا", which is the number his filters match.
+  if (input.page !== undefined) {
+    const page = Number(input.page)
+    if (!Number.isInteger(page) || page < 1) {
+      throw errors.validationFailed([
+        { path: 'page', message: 'page must be a whole number of at least 1' },
+      ])
+    }
+    const rows = await repo.listUsers({
+      role: input.role,
+      active: input.active,
+      search: input.search,
+      limit,
+      cursor: null,
+      offset: (page - 1) * limit,
+    })
+    const total = await repo.countUsers({
+      role: input.role,
+      active: input.active,
+      search: input.search,
+    })
+    return { data: rows, page: { nextCursor: null, hasMore: page * limit < total, page, limit, total } }
+  }
+
   const cursor = decodeCursor(input.cursor)
 
   const rows = await repo.listUsers({
@@ -325,4 +359,4 @@ export async function activity(
 ): Promise<{ movements: number; approvals: number; lastLoginAt: Date | null }> {
   await get(userId) // 404 for an unknown id, before running the counts
   return repo.activityOf(userId)
-}
+  }
