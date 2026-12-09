@@ -6,11 +6,12 @@
 import { useTranslation } from 'react-i18next'
 import { fetchKpis, fetchSummary, Forbidden, type Kpis, type SummaryRow } from './api'
 import { useEffect, useState } from 'react'
+import { cairoDaysAgo, cairoToday } from './ui'
 
 export function Viewer() {
   const { t } = useTranslation()
-  const today = new Date().toISOString().slice(0, 10)
-  const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
+  const today = cairoToday()
+  const monthAgo = cairoDaysAgo(30)
   const [summary, setSummary] = useState<SummaryRow[]>([])
   const [kpis, setKpis] = useState<Kpis | null>(null)
   const [forbidden, setForbidden] = useState(false)
