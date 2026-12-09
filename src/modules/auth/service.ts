@@ -120,6 +120,8 @@ async function issueSession(
     deviceId: input.deviceId,
   })
 
+  await repo.touchLastSeen(tx, user.id)
+
   return {
     accessToken,
     expiresIn: env.ACCESS_TOKEN_TTL_SECONDS,
