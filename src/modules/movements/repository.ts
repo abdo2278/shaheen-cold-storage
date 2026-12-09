@@ -239,6 +239,7 @@ export async function findPermitHolder(
 export type MovementListFilters = {
   warehouseId?: string
   itemId?: string
+  expiryDate?: string
   batchId?: string
   type?: MovementType
   storekeeperId?: string
@@ -260,6 +261,10 @@ export async function list(filters: MovementListFilters): Promise<MovementRow[]>
   if (filters.itemId !== undefined) {
     params.push(filters.itemId)
     where.push(`EXISTS (SELECT 1 FROM batches b WHERE b.id = m.batch_id AND b.item_id = $${params.length})`)
+  }
+  if (filters.expiryDate !== undefined) {
+    params.push(filters.expiryDate)
+    where.push(`EXISTS (SELECT 1 FROM batches b WHERE b.id = m.batch_id AND b.expiry_date = $${params.length}::date)`)
   }
   if (filters.batchId !== undefined) {
     params.push(filters.batchId)
