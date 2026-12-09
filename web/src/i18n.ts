@@ -1314,6 +1314,8 @@ const arPermits = {
     /* سطر الصادر: يختار الصنف أولًا، فيرى العنابر اللي فيها منه والكمية في كل واحد. */
     pickItem: 'الصنف المطلوب',
     pickItemHint: 'اختر صنفًا من الموجود',
+    pickItemHintIn: 'اختر أي صنف — الوارد هو الذي يضيف الرصيد',
+    noChambersForItem: 'هذا الصنف ليس في أي عنبر بعد، فلا توجد دفعة يضاف عليها. أضف دفعة له أولًا ثم يعود هنا.',
     available: 'المتاح',
     removeLine: 'حذف السطر',
     lineRemoved: 'أُزيل السطر.',
@@ -1393,6 +1395,8 @@ const enPermits = {
     pickBatch: 'Pick the batch',
     pickItem: 'The item',
     pickItemHint: 'Pick an item that has stock',
+    pickItemHintIn: 'Pick any item: an inbound permit is what adds stock',
+    noChambersForItem: 'No chamber holds this item yet, so there is no batch to add to. Create a batch for it first, then it appears here.',
     available: 'Available',
     removeLine: 'Remove line',
     lineRemoved: 'Line removed.',
@@ -2506,5 +2510,64 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
   "import": {
     "chooseFile": "Choose a file",
     "noFile": "No file chosen"
+  }
+})
+
+// The bell's import sources: the run with refused rows, the run the reconciliation
+// did not pass, and a chamber holding stock with no counted origin.
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  "bell": {
+    "source": {
+      "import_rejected": "استيراد فيه سطور مرفوضة",
+      "reconciliation_difference": "اختلاف بين الملف والسجل",
+      "opening_missing": "عنبر بدون جرد افتتاحي"
+    },
+    "detail": {
+      "importRejected": "{{file}}: {{rows}} سطر مرفوض، افتح الاستيراد لمراجعتها",
+      "reconciliation": "{{file}}: {{checks}} مطابقة لم تنجح بين الملف والسجل",
+      "openingMissing": "عنبر {{chamber}}: {{batches}} دفعة بلا جرد افتتاحي"
+    }
+  }
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  "bell": {
+    "source": {
+      "import_rejected": "Import with refused rows",
+      "reconciliation_difference": "Workbook and ledger disagree",
+      "opening_missing": "Chamber with no opening count"
+    },
+    "detail": {
+      "importRejected": "{{file}}: {{rows}} rows refused, open the import to review them",
+      "reconciliation": "{{file}}: {{checks}} checks did not pass between the workbook and the ledger",
+      "openingMissing": "Chamber {{chamber}}: {{batches}} batches with no opening count"
+    }
+  }
+})
+
+// The permit register's filters: the date range, the state and the direction.
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  "permits": {
+    "filter": {
+      "status": "الحالة",
+      "anyStatus": "كل الحالات",
+      "direction": "الاتجاه",
+      "anyDirection": "كل الاتجاهات",
+      "from": "من تاريخ",
+      "to": "إلى تاريخ",
+      "clear": "مسح الفلاتر"
+    }
+  }
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  "permits": {
+    "filter": {
+      "status": "Status",
+      "anyStatus": "Any status",
+      "direction": "Direction",
+      "anyDirection": "Any direction",
+      "from": "From date",
+      "to": "To date",
+      "clear": "Clear filters"
+    }
   }
 })
