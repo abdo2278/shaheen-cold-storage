@@ -183,7 +183,12 @@ export async function removeDraft(tx: Tx, countId: string): Promise<void> {
 
 export type CountListRow = CountHeader & { lines: number; counted: number; differences: number }
 
-export async function list(filters: { status?: 'draft' | 'closed'; limit: number; offset: number }): Promise<{
+export async function list(filters: {
+  status?: 'draft' | 'closed'
+  scopeWarehouseIds?: string[]
+  limit: number
+  offset: number
+}): Promise<{
   rows: CountListRow[]
   total: number
 }> {
@@ -192,6 +197,10 @@ export async function list(filters: { status?: 'draft' | 'closed'; limit: number
   if (filters.status !== undefined) {
     params.push(filters.status)
     where.push(`c.status = $${params.length}`)
+  }
+  if (filters.scopeWarehouseIds !== undefined) {
+    params.push(filters.scopeWarehouseIds)
+    where.push(`c.warehouse_id = ANY($${params.length}::uuid[])`)
   }
   const clause = where.length === 0 ? '' : `WHERE ${where.join(' AND ')}`
 
