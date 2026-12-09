@@ -22,6 +22,7 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
     order: query.order,
     limit: query.limit,
     cursor: query.cursor,
+    page: query.page,
   })
 
   return reply.status(200).send(result)
