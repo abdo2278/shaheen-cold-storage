@@ -18,6 +18,8 @@ import {
   createPermit,
   downloadPermitPdf,
   fetchBatches,
+  fetchItemBatches,
+  fetchItems,
   fetchPermit,
   fetchPermits,
   removePermitLine,
@@ -30,6 +32,8 @@ import {
 import { DateField, EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, formatQty, roleName, useAsync } from './ui'
 
 const DIRECTIONS: PermitDirection[] = ['outflow', 'inflow', 'return']
+/** The states a permit can be in, in the order the register reads them. */
+const PERMIT_STATUSES = ['draft', 'pending', 'approved', 'rejected', 'conflict'] as const
 
 function todayIso(): string {
   const now = new Date()
@@ -76,11 +80,45 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
     return () => window.clearTimeout(timer)
   }, [search])
 
+  // The filters the owner asked for: the permit date range, the state of the
+  // document and the direction of the stock. They are sent to the server, so they
+  // narrow the whole register and not the page that happens to be loaded.
+  const [statusFilter, setStatusFilter] = useState('')
+  const [directionFilter, setDirectionFilter] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+  const filtersActive =
+    applied !== '' || statusFilter !== '' || directionFilter !== '' || dateFrom !== '' || dateTo !== ''
+
   const list = useAsync(
-    useCallback(() => fetchPermits({ search: applied === '' ? undefined : applied }), [applied]),
+    useCallback(
+      () =>
+        fetchPermits({
+          search: applied === '' ? undefined : applied,
+          status: statusFilter === '' ? undefined : statusFilter,
+          direction: directionFilter === '' ? undefined : directionFilter,
+          from: dateFrom === '' ? undefined : dateFrom,
+          to: dateTo === '' ? undefined : dateTo,
+        }),
+      [applied, statusFilter, directionFilter, dateFrom, dateTo],
+    ),
   )
   const rows = list.data ?? []
   const batches = useAsync(useCallback(() => fetchBatches(), []))
+  /* The picker follows the paper's direction. وارد is how stock arrives, so it
+     offers every item and then every chamber that holds that item even at zero,
+     because a chamber that has run out is where the next cartons go. صادر keeps
+     the old rule: only what there is to take. */
+  const inbound = lineDirection === 'inflow'
+  const catalogue = useAsync(
+    useCallback(() => (inbound ? fetchItems({ limit: 200 }) : Promise.resolve([])), [inbound]),
+  )
+  const itemChambers = useAsync(
+    useCallback(
+      () => (inbound && itemId !== '' ? fetchItemBatches(itemId) : Promise.resolve([])),
+      [inbound, itemId],
+    ),
+  )
 
   const open = useCallback(async (id: string) => {
     setOpenId(id)
@@ -261,8 +299,15 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
     }
     return list
   }, [])
-  const itemBatches = stockBatches.filter((batch: BatchView) => batch.itemId === itemId)
-  const pickedBatch = stockBatches.find((batch: BatchView) => batch.batchId === batchId)
+  /* Every item, not only the ones that hold stock: an inbound line is how an
+     item that is in no chamber yet gets its first balance. */
+  const itemChoices = inbound
+    ? (catalogue.data ?? []).map((item) => ({ id: item.id, code: item.code, name: item.nameAr }))
+    : stockItems
+  const itemBatches: BatchView[] = inbound
+    ? (itemChambers.data ?? [])
+    : stockBatches.filter((batch: BatchView) => batch.itemId === itemId)
+  const pickedBatch = (inbound ? itemBatches : stockBatches).find((batch: BatchView) => batch.batchId === batchId)
 
   return (
     <div className="page">
@@ -291,6 +336,52 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                     placeholder={t('permits.searchPlaceholder')}
                   />
                 </label>
+                <label className="field">
+                  <span>{t('permits.filter.status')}</span>
+                  <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                    <option value="">{t('permits.filter.anyStatus')}</option>
+                    {PERMIT_STATUSES.map((value) => (
+                      <option key={value} value={value}>
+                        {t(`permits.status.${value}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{t('permits.filter.direction')}</span>
+                  <select value={directionFilter} onChange={(event) => setDirectionFilter(event.target.value)}>
+                    <option value="">{t('permits.filter.anyDirection')}</option>
+                    {DIRECTIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {t(`permits.direction.${value}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{t('permits.filter.from')}</span>
+                  <DateField value={dateFrom} onChange={setDateFrom} />
+                </label>
+                <label className="field">
+                  <span>{t('permits.filter.to')}</span>
+                  <DateField value={dateTo} onChange={setDateTo} />
+                </label>
+                {filtersActive && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => {
+                      setSearch('')
+                      setApplied('')
+                      setStatusFilter('')
+                      setDirectionFilter('')
+                      setDateFrom('')
+                      setDateTo('')
+                    }}
+                  >
+                    {t('permits.filter.clear')}
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -540,7 +631,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                     {canWrite && detail.permit.status === 'draft' && (
                       <>
                         <h4 className="sub-title">{t('permits.addLine')}</h4>
-                        {stockBatches.length > 0 ? (
+                        {inbound || stockBatches.length > 0 ? (
                           <>
                             {/* The item first, then where it sits. A storekeeper who
                                 has to guess a quantity blind is the complaint this
@@ -556,8 +647,8 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                                   setQty('')
                                 }}
                               >
-                                <option value="">{t('permits.pickItemHint')}</option>
-                                {stockItems.map((option) => (
+                                <option value="">{t(inbound ? 'permits.pickItemHintIn' : 'permits.pickItemHint')}</option>
+                                {itemChoices.map((option) => (
                                   <option key={option.id} value={option.id}>
                                     {option.name} — {option.code}
                                   </option>
@@ -565,7 +656,17 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                               </select>
                             </label>
 
-                            {itemId !== '' && (
+                            {itemId !== '' && inbound && itemBatches.length === 0 && (
+                              /* A chamber that never held the item has no batch, so
+                                 it cannot be chosen here: the line needs a batch to
+                                 post against. Say that instead of an empty table. */
+                              <p className="inline-note" role="status">
+                                {itemChambers.error !== null
+                                  ? t('permits.batchesFailed')
+                                  : t('permits.noChambersForItem')}
+                              </p>
+                            )}
+                            {itemId !== '' && itemBatches.length > 0 && (
                               <div className="table-scroll">
                                 <table className="data-table permits-lines pick-batches" style={{ marginBlock: 12 }}>
                                   <thead>
@@ -723,4 +824,4 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       </div>
     </div>
   )
-}
+                                                                                                                        }
