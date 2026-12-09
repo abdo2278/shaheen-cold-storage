@@ -33,7 +33,7 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
 
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   const { id } = parse(batchIdParamsSchema, request.params)
-  return reply.status(200).send(await service.get(id))
+  return reply.status(200).send(await service.getForActor(request.auth!, id))
 }
 
 export async function create(request: FastifyRequest, reply: FastifyReply) {
@@ -49,6 +49,6 @@ export async function movements(
 ) {
   const { id } = parse(batchIdParamsSchema, request.params)
   const { limit, cursor } = parse(movementsQuerySchema, request.query)
-  const page = await service.movements(id, limit, cursor)
+  const page = await service.movements(id, limit, cursor, request.auth!)
   return reply.status(200).send({ data: page.rows, nextCursor: page.nextCursor })
 }
