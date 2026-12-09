@@ -28,6 +28,7 @@ import {
   type ChamberMovement,
   type ChamberRow,
 } from './api'
+import { CategoryAdd } from './CategoryAdd'
 import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync } from './ui'
 
 type Row = ChamberRow & {
@@ -292,6 +293,39 @@ export function Chambers({
 
   if (list.forbidden) return <ForbiddenNotice />
 
+  const addForm = (
+    <div className="panel-body">
+                <h3 className="panel-title">{t('chambers.add')}</h3>
+                <label className="field">
+                  <span>{t('chambers.form.code')}</span>
+                  <input
+                    dir="ltr"
+                    value={draftCode}
+                    onChange={(event) => setDraftCode(event.target.value)}
+                    placeholder="CH-11"
+                  />
+                </label>
+                <label className="field">
+                  <span>{t('chambers.form.name')}</span>
+                  <input value={draftName} onChange={(event) => setDraftName(event.target.value)} />
+                </label>
+                {problem && <p className="form-error">{problem}</p>}
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy || draftCode.trim().length < 2 || draftName.trim().length === 0}
+                    onClick={() => void submitAdd()}
+                  >
+                    {t('chambers.form.save')}
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </div>
+  )
+
   const holding = rows.filter((row) => Number(row.totals?.cartons ?? 0) > 0).length
 
   return (
@@ -309,6 +343,25 @@ export function Chambers({
 
       {list.loading && <Skeleton rows={5} />}
       {list.error && <ErrorState title={t('chambers.error')} body={list.error} onRetry={list.reload} />}
+
+      {!list.loading && !list.error && rows.length === 0 && (
+        <div className="split split-chambers">
+          <section className="panel">
+            <div className="panel-body">
+              <EmptyState title={t('chambers.none.title')} body={t('chambers.none.body')} />
+            </div>
+          </section>
+          <aside className="panel split-aside">
+            {mode === 'add' ? (
+              addForm
+            ) : (
+              <div className="panel-body">
+                <EmptyState title={t('chambers.pick')} />
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
 
       {!list.loading && rows.length > 0 && (
         <div className="split split-chambers">
@@ -368,38 +421,7 @@ export function Chambers({
           </section>
 
           <aside className="panel split-aside">
-            {mode === 'add' && (
-              <div className="panel-body">
-                <h3 className="panel-title">{t('chambers.add')}</h3>
-                <label className="field">
-                  <span>{t('chambers.form.code')}</span>
-                  <input
-                    dir="ltr"
-                    value={draftCode}
-                    onChange={(event) => setDraftCode(event.target.value)}
-                    placeholder="CH-11"
-                  />
-                </label>
-                <label className="field">
-                  <span>{t('chambers.form.name')}</span>
-                  <input value={draftName} onChange={(event) => setDraftName(event.target.value)} />
-                </label>
-                {problem && <p className="form-error">{problem}</p>}
-                <div className="row-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={busy || draftCode.trim().length < 2 || draftName.trim().length === 0}
-                    onClick={() => void submitAdd()}
-                  >
-                    {t('chambers.form.save')}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
-                    {t('common.cancel')}
-                  </button>
-                </div>
-              </div>
-            )}
+            {mode === 'add' && addForm}
 
             {mode !== 'add' && open === null && (
               <div className="panel-body">
@@ -478,6 +500,15 @@ export function Chambers({
                           ))}
                         </select>
                       </label>
+                      {(categories.data ?? []).length === 0 && <p className="inline-note">{t('categoryAdd.none')}</p>}
+                      <CategoryAdd
+                        onCreated={async (name) => {
+                          const fresh = await fetchCategories()
+                          categories.reload()
+                          const made = fresh.find((entry) => entry.nameAr === name)
+                          if (made) setAddCategory(made.id)
+                        }}
+                      />
                       <div className="field-row">
                         <label className="field">
                           <span>{t('items.shelf.months')}</span>
@@ -801,4 +832,4 @@ export function Chambers({
       )}
     </div>
   )
-}
+                                                                                   }
