@@ -35,8 +35,23 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   )
 
   // Public because the access token has expired by definition; the refresh cookie
-  // is the credential.
-  app.post('/auth/refresh', { config: { public: true } }, controller.refresh)
+  // is the credential. It carries a limit of its own because it is the one public
+  // route that takes a long-lived credential: without one, an attacker could try
+  // tokens as fast as the connection allows.
+  app.post(
+    '/auth/refresh',
+    {
+      config: {
+        public: true,
+        rateLimit: {
+          max: env.REFRESH_RATE_LIMIT_MAX,
+          timeWindow: '15 minutes',
+          keyGenerator: (request: FastifyRequest) => `refresh:${request.ip}`,
+        },
+      },
+    },
+    controller.refresh,
+  )
 
   app.post(
     '/auth/logout',
@@ -52,7 +67,19 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.post(
     '/auth/change-password',
-    { config: { capability: 'auth.self', allowDuringPasswordChange: true } },
+    {
+      config: {
+        capability: 'auth.self',
+        allowDuringPasswordChange: true,
+        // This route takes the current password, so it is a guessing surface for
+        // whoever holds a stolen token. The per-account lockout does not cover it.
+        rateLimit: {
+          max: env.CHANGE_PASSWORD_RATE_LIMIT_MAX,
+          timeWindow: '15 minutes',
+          keyGenerator: (request: FastifyRequest) => `change-password:${request.ip}`,
+        },
+      },
+    },
     controller.changePassword,
   )
 
