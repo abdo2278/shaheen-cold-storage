@@ -441,7 +441,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
             </div>
           ) : (
             <>
-            <div className="table-scroll">
+            <div className="desk-only table-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -524,6 +524,85 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 </tbody>
               </table>
             </div>
+            {/* The ledger on a phone: the same rows, stacked, so nothing sits
+                off the right edge behind a sideways scroll. */}
+            <ul className="list-plain ledger-phone">
+              {rows.map((row) => {
+                const batch = batchById.get(row.batchId)
+                const amount = row.type === 'adjustment' ? row.qtyDelta : row.qty
+                return (
+                  <li key={row.id}>
+                    <div className="ci-main">
+                      <span>{batch?.itemName ?? '—'}</span>
+                      <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>
+                        {row.source === 'opening_count'
+                          ? t('manual.type.opening')
+                          : row.type === 'adjustment'
+                            ? t(row.qtyDelta < 0 ? 'manual.type.adjustmentOut' : 'manual.type.adjustmentIn')
+                            : t(`manual.type.${row.type}`)}
+                      </Pill>
+                    </div>
+                    <dl>
+                      <dt>{t('manual.col.date')}</dt>
+                      <dd dir="ltr">{formatDate(row.movementDate)}</dd>
+                      <dt>{t('manual.col.cartons')}</dt>
+                      <dd className="num">{num(amount)}</dd>
+                      {batch?.chamberName ? (
+                        <>
+                          <dt>{t('manual.col.chamber')}</dt>
+                          <dd>{t('manual.chamberShort', { code: batch.chamberName })}</dd>
+                        </>
+                      ) : null}
+                      <dt>{t('manual.col.permit')}</dt>
+                      <dd>
+                        {row.permitNo !== null
+                          ? t('chambers.permit', { no: row.permitNo })
+                          : row.source === 'app' || row.source === 'opening_count'
+                            ? t('manual.noPermit')
+                            : t('manual.permitFromFile')}
+                      </dd>
+                      {row.reason ? (
+                        <>
+                          <dt>{t('manual.col.reason')}</dt>
+                          <dd className="muted">{row.reason}</dd>
+                        </>
+                      ) : null}
+                    </dl>
+                    {(canReverse || canPrint) && (
+                      <div className="row-actions">
+                        {canPrint && row.permitNo !== null && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            disabled={printing === row.id}
+                            onClick={() => void printPermit(row)}
+                          >
+                            {t('manual.printPermit')}
+                          </button>
+                        )}
+                        {canReverse &&
+                          (row.type === 'reversal' ? (
+                            <span className="inline-note">{t('manual.notReversible')}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => {
+                                setAction('reverse')
+                                setReverseTarget(row)
+                                setReverseReason('')
+                                reset()
+                              }}
+                            >
+                              {t('manual.reverseAction')}
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
             <div className="panel-body">
               <Pager
                 state={t('manual.pagerState', { page: ledgerPage, pages: ledgerPages, total: ledgerTotal })}
