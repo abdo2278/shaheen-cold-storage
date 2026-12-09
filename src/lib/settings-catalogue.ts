@@ -55,6 +55,16 @@ export const SETTINGS_CATALOGUE: readonly SettingDefinition[] = [
     description: 'Yellow band upper bound, in days before expiry',
   },
   {
+    // The bell's own lead time, separate from the colour bands: a warning "a
+    // month ahead" should not move when the owner changes what red means.
+    key: 'expiry.notifyDays',
+    type: 'integer',
+    default: 30,
+    min: 1,
+    max: 365,
+    description: 'Days before expiry the bell warns about a batch',
+  },
+  {
     key: 'approval.cartonThreshold',
     type: 'integer',
     default: 25,
