@@ -2343,6 +2343,15 @@ export interface ImportPreview {
   failed: number
   checks: ImportCheck[]
   storekeepers: Array<{ name: string; rows: number }>
+  /** Rejections and warnings grouped by reason, from the server's own summary. */
+  issues: ImportIssue[]
+}
+
+export interface ImportIssue {
+  code: string
+  severity: string
+  count: number
+  examples: string[]
 }
 
 export interface ImportRunRow {
@@ -2390,6 +2399,10 @@ export const previewImport = (file: File): Promise<ImportPreview> => {
         { name: 'أمين المخزن (تجريبي)', rows: 402 },
         { name: 'مستلم ٢ (تجريبي)', rows: 210 },
       ],
+      issues: [
+        { code: 'WAREHOUSE_UNKNOWN', severity: 'blocking', count: 900, examples: ['chamber "عنبر ٧" is not in the register'] },
+        { code: 'QTY_ZERO', severity: 'blocking', count: 12, examples: [] },
+      ],
     })
   }
   const form = new FormData()
@@ -2414,10 +2427,23 @@ export const previewImport = (file: File): Promise<ImportPreview> => {
       counts,
       passed: Number(reconciliation.passed ?? 0),
       failed: Number(reconciliation.failed ?? 0),
+      // The server sends { code, title, pass, expected, actual }. The label comes
+      // from the code (translated on screen); expected and actual are the numbers.
       checks: ((reconciliation.checks ?? []) as Array<Record<string, unknown>>).map((check) => ({
-        name: String(check.name ?? ''),
-        passed: Boolean(check.passed ?? check.ok ?? false),
-        detail: check.detail === undefined ? undefined : String(check.detail),
+        name: String(check.code ?? check.name ?? ''),
+        passed: Boolean(check.pass ?? check.passed ?? check.ok ?? false),
+        detail:
+          check.actual !== undefined
+            ? `${String(check.expected ?? '')} | ${String(check.actual)}`
+            : check.detail === undefined
+              ? undefined
+              : String(check.detail),
+      })),
+      issues: ((summary.issues ?? []) as Array<Record<string, unknown>>).map((row) => ({
+        code: String(row.code ?? ''),
+        severity: String(row.severity ?? ''),
+        count: Number(row.count ?? 0),
+        examples: ((row.examples ?? []) as Array<Record<string, unknown>>).map((example) => String(example.detail ?? '')),
       })),
       storekeepers: ((summary.storekeepers ?? []) as Array<Record<string, unknown>>).map((row) => ({
         name: String(row.name ?? ''),
