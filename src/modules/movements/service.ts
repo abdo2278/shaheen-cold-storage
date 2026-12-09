@@ -20,33 +20,18 @@ import type { AuthContext } from '../../types/fastify.js'
 import * as batchesRepo from '../batches/repository.js'
 import * as repo from './repository.js'
 
-/** What the phone can offer when a dispatch loses the race (plan section 7.3). */
-const CONFLICT_ACTIONS = ['adjust_quantity', 'cancel', 'send_to_admin']
-
-function insufficientStock(
-  batch: repo.BatchContext,
-  available: number,
-  requested: number,
-  rowVersion: number,
-) {
-  return errors.conflict('INSUFFICIENT_STOCK', `Only ${available} cartons remain in this batch`, {
-    batch: {
-      id: batch.id,
-      warehouse: { code: batch.warehouseCode },
-      item: { code: batch.itemCode, nameEn: batch.itemNameEn },
-      productionDate: batch.productionDate,
-      expiryDate: batch.expiryDate,
-    },
-    requested,
-    available,
-    batchVersion: rowVersion,
-    actions: CONFLICT_ACTIONS,
-  })
-}
-
-/** The movement date cannot be in the future (422, plan section 7.11). */
+/**
+ * The movement date cannot be in the future (422, plan section 7.11).
+ *
+ * Compared against the local day, not the UTC one: at 1am in Cairo the UTC date
+ * is still yesterday, and a movement the storekeeper dated today would be
+ * refused as "in the future" for three hours every night.
+ */
 function refuseFutureDate(movementDate: string): void {
-  const today = new Date().toISOString().slice(0, 10)
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate(),
+  ).padStart(2, '0')}`
   if (movementDate > today) {
     throw errors.validationFailed([
       { path: 'movementDate', message: 'A movement cannot be dated in the future' },
@@ -171,10 +156,10 @@ export async function outflow(actor: AuthContext, input: MovementInput): Promise
       })
     }
 
+    // The owner's rule: a movement larger than the chamber holds is recorded,
+    // not refused. The balance goes negative and the app shows it with a
+    // warning so he can correct it himself.
     const available = balance.qtyOnHand
-    if (available < input.qty) {
-      throw insufficientStock(batch, available, input.qty, balance.rowVersion)
-    }
 
     const inserted = await repo.insertMovement(tx, {
       batchId: input.batchId,
@@ -261,10 +246,9 @@ export async function adjustment(
   const id = await withTransaction(async (tx) => {
     const { balance, batch } = await lockOrFail(tx, input.batchId)
 
+    // A settlement may take the balance below zero: it is the correction tool,
+    // so it is the last place that should refuse to write what it was told.
     const next = balance.qtyOnHand + input.qtyDelta
-    if (next < 0) {
-      throw insufficientStock(batch, balance.qtyOnHand, Math.abs(input.qtyDelta), balance.rowVersion)
-    }
 
     const inserted = await repo.insertMovement(tx, {
       batchId: input.batchId,
@@ -327,11 +311,9 @@ export async function reverse(
     // in, an inflow goes out. That is why the delta is the negative of the
     // original rather than a number the caller supplies.
     const delta = -original.qtyDelta
+    // Undoing an inflow whose cartons have already left takes the balance
+    // below zero, and that is a fact about the stock, not a reason to refuse.
     const next = balance.qtyOnHand + delta
-
-    if (next < 0) {
-      throw insufficientStock(batch, balance.qtyOnHand, Math.abs(delta), balance.rowVersion)
-    }
 
     const inserted = await repo.insertMovement(tx, {
       batchId: original.batchId,
