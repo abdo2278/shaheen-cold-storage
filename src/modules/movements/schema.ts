@@ -61,6 +61,21 @@ export const listQuerySchema = z
     expiryDate: isoDate.optional(),
     batchId: z.string().uuid().optional(),
     type: z.enum(['inflow', 'outflow', 'return', 'adjustment', 'reversal']).optional(),
+    /**
+     * The type filter the ledger offers, as a comma-separated list so one
+     * request can ask for صادر and مرتجع together. `adjustmentIn`/`adjustmentOut`
+     * split a تسوية by its direction, and `opening` is the opening balance,
+     * which is an inflow carrying its own source rather than a type of its own.
+     */
+    types: z
+      .string()
+      .transform((value) => value.split(',').map((token) => token.trim()).filter((token) => token !== ''))
+      .pipe(
+        z.array(
+          z.enum(['inflow', 'outflow', 'return', 'adjustment', 'adjustmentIn', 'adjustmentOut', 'reversal', 'opening']),
+        ),
+      )
+      .optional(),
     storekeeperId: z.string().uuid().optional(),
     destinationId: z.string().uuid().optional(),
     from: isoDate.optional(),
