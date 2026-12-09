@@ -339,7 +339,13 @@ export function AdminQueue() {
                     <td>
                       {row.conflictDetail?.code ||
                       (row.kind === 'submission' && row.qtyRequested > row.availableQty) ? (
-                        <Pill tone="bad">
+                        <Pill
+                          tone={
+                            row.conflictDetail?.code === undefined || row.conflictDetail.code === 'INSUFFICIENT_STOCK'
+                              ? 'warn'
+                              : 'bad'
+                          }
+                        >
                           {t(`conflict.reasons.${row.conflictDetail?.code ?? 'INSUFFICIENT_STOCK'}`, {
                             defaultValue: 'INSUFFICIENT_STOCK',
                           })}
@@ -1346,4 +1352,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-}
+          }
