@@ -27,6 +27,21 @@ export async function get(request: FastifyRequest<{ Params: { id: string } }>, r
   return reply.status(200).send(await service.get(request.params.id))
 }
 
+/**
+ * The permit as a document. The file name carries the permit's own number and
+ * year, so ten downloads in a folder still say which إذن is which.
+ */
+export async function pdf(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  const permit = await service.get(request.params.id)
+  const buffer = await service.permitSheetPdf(request.params.id)
+  const name = `permit-${permit.permit.permitYear}-${permit.permit.permitNo}.pdf`
+  return reply
+    .status(200)
+    .header('Content-Type', 'application/pdf')
+    .header('Content-Disposition', `attachment; filename="${name}"`)
+    .send(buffer)
+}
+
 export async function submit(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   return reply.status(200).send(await service.submit(request.auth!, request.params.id))
 }
