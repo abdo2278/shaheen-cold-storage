@@ -19,6 +19,7 @@ import {
   fetchImportRuns,
   createImportChambers,
   previewImport,
+  discardImportRun,
   undoImportRun,
   type ImportPreview,
   type ImportRunRow,
@@ -211,6 +212,27 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     try {
       await undoImportRun(run.id)
       setNotice(t('import.undone'))
+      runs.reload()
+    } catch (failure) {
+      setProblem(failureText(failure, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /**
+   * حذف: removing an attempt that wrote nothing - the early uploads that came
+   * back with errors and stayed in the list. A committed run is refused by the
+   * server and keeps the تراجع action instead.
+   */
+  async function discard(run: ImportRunRow) {
+    if (!window.confirm(t('import.deleteConfirm', { file: run.fileName }))) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      await discardImportRun(run.id)
+      setNotice(t('import.deleted'))
+      if (openRunId === run.id) setOpenRunId(null)
       runs.reload()
     } catch (failure) {
       setProblem(failureText(failure, t))
@@ -559,6 +581,19 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                           {t('import.undo')}
                         </button>
                       )}
+                      {run.status !== 'committed' && run.status !== 'undone' && canRun && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={busy}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            void discard(run)
+                          }}
+                        >
+                          {t('import.delete')}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -588,6 +623,11 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                   {run.status === 'committed' && canRun && (
                     <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void undo(run)}>
                       {t('import.undo')}
+                    </button>
+                  )}
+                  {run.status !== 'committed' && run.status !== 'undone' && canRun && (
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void discard(run)}>
+                      {t('import.delete')}
                     </button>
                   )}
                 </div>
@@ -733,4 +773,4 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
       </section>
     </div>
   )
-                              }
+}
