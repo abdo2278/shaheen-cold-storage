@@ -2289,9 +2289,13 @@ input[type='radio'] {
   border-block-end: 1px solid var(--line);
 }
 
-.audit-phone .ci-main,
+.audit-phone .ci-main {
+  display: block;
+}
+
 .audit-phone .ci-sub {
   flex-wrap: wrap;
+  gap: 2px var(--s3);
 }
 
 .items-phone .ci-main {
