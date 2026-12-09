@@ -693,7 +693,14 @@ function DailySheetBody({ report }: { report: DispatchDailyReport }) {
   )
 }
 
-export function AdminReports() {
+export function AdminReports({
+  onOpenBatch,
+}: {
+  /** Open a batch on the stock screen. The expiry row names an item and an
+   *  expiry date, and one item with one expiry date is one batch, so the two
+   *  fields are enough to land on it. */
+  onOpenBatch?: (target: { itemId: string; expiryDate: string }) => void
+} = {}) {
   const { t } = useTranslation()
   const today = cairoToday()
   const monthAgo = cairoDaysAgo(30)
@@ -1053,10 +1060,20 @@ export function AdminReports() {
           <div className="panel-head">
             <span className="panel-title">{t('admin.reports.expiry')}</span>
           </div>
-          <div className="table-scroll">
+          {/* What the screen is for, in one line: the rows are sorted by expiry, so
+              the first row is the one to dispatch first. A list without that says
+              nothing about what to do with it (owner, 2026-12-09). */}
+          <p className="inline-note" style={{ padding: '10px 16px 0', margin: 0 }}>
+            {t('admin.reports.expiryLead')}
+          </p>
+          <div className="table-scroll desk-only">
             <table className="data-table">
               <thead>
                 <tr>
+                  {/* The chamber and the item come first: they are what a row is,
+                      and at phone width the rest can scroll without them. */}
+                  <th>{t('admin.reports.chamber')}</th>
+                  <th>{t('admin.reports.item')}</th>
                   <th>{t('admin.reports.produced')}</th>
                   <th>{t('admin.reports.expires')}</th>
                   <th className="num">{t('admin.reports.daysLeft')}</th>
@@ -1066,21 +1083,95 @@ export function AdminReports() {
               </thead>
               <tbody>
                 {expiryRows.map((row) => (
-                  <tr key={row.batchId} style={{ cursor: 'default' }}>
+                  <tr
+                    key={row.batchId}
+                    style={onOpenBatch === undefined ? { cursor: 'default' } : { cursor: 'pointer' }}
+                    title={onOpenBatch === undefined ? undefined : t('admin.reports.openBatch')}
+                    onClick={
+                      onOpenBatch === undefined
+                        ? undefined
+                        : () => onOpenBatch({ itemId: row.itemId, expiryDate: row.expiryDate })
+                    }
+                  >
+                    <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                      {row.chamberCode}
+                    </td>
+                    <td style={{ minWidth: 96 }}>
+                      <div>{row.itemNameAr}</div>
+                      <div className="inline-note" dir="ltr">
+                        {row.itemCode}
+                      </div>
+                    </td>
                     <td dir="ltr">{formatDate(row.productionDate)}</td>
                     <td dir="ltr">{formatDate(row.expiryDate)}</td>
-                    <td className="num">{row.daysRemaining}</td>
+                    <td className="num" dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                      {row.daysRemaining < 0
+                        ? t('admin.reports.daysOverdue', { days: Math.abs(row.daysRemaining) })
+                        : row.daysRemaining}
+                    </td>
                     <td>
-                      <Pill tone={row.band === 'green' ? 'ok' : row.band === 'red' ? 'bad' : 'warn'}>
+                      <Pill tone={row.band === 'green' ? 'ok' : row.band === 'red' || row.band === 'expired' ? 'bad' : 'warn'}>
                         {t('bandValue.' + row.band, { defaultValue: row.band })}
                       </Pill>
                     </td>
-                    <td className="num">{row.qty}</td>
+                    <td className="num" dir="ltr">
+                      {formatQty(row.qty)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {/* Seven columns do not fit a 390 phone: the phone gets the same row
+              stacked, with the chamber, the item, the state and the cartons
+              all on the first screen. */}
+          <ul className="list-plain expiry-phone">
+            {expiryRows.map((row) => (
+              <li key={row.batchId}>
+                <div className="ci-main">
+                  <span>{row.itemNameAr}</span>
+                  <span className="num" dir="ltr">
+                    {formatQty(row.qty)}
+                  </span>
+                </div>
+                <div className="ci-sub">
+                  <span dir="ltr">{row.chamberCode}</span>
+                  <span dir="ltr">{row.itemCode}</span>
+                  <Pill
+                    tone={
+                      row.band === 'green' ? 'ok' : row.band === 'red' || row.band === 'expired' ? 'bad' : 'warn'
+                    }
+                  >
+                    {t('bandValue.' + row.band, { defaultValue: row.band })}
+                  </Pill>
+                </div>
+                <div className="ap-meta">
+                  <span>
+                    {t('admin.reports.expires')} <span dir="ltr">{formatDate(row.expiryDate)}</span>
+                  </span>
+                  <span>
+                    {t('admin.reports.daysLeft')}{' '}
+                    <span dir="ltr">
+                      {row.daysRemaining < 0
+                        ? t('admin.reports.daysOverdue', { days: Math.abs(row.daysRemaining) })
+                        : row.daysRemaining}
+                    </span>
+                  </span>
+                </div>
+                {onOpenBatch !== undefined && (
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => onOpenBatch({ itemId: row.itemId, expiryDate: row.expiryDate })}
+                    >
+                      {t('batches.open')}
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         </section>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
