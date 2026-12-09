@@ -10,7 +10,7 @@
  * Nothing here orders by age: the queue is newest first, and age appears only in
  * the aging line at the top, which measures the backlog and never chooses a batch.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   bulkApprove,
@@ -53,7 +53,24 @@ import {
   type Reconciliation,
   type SettingRow,
 } from './api'
-import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, cairoDaysAgo, cairoToday, formatDate, formatDateTime, formatQty, hoursSince, roleName, useAsync } from './ui'
+import {
+  DateField,
+  EmptyState,
+  ErrorState,
+  ForbiddenNotice,
+  PageHeader,
+  Pager,
+  Pill,
+  Skeleton,
+  cairoDaysAgo,
+  cairoToday,
+  formatDate,
+  formatDateTime,
+  formatQty,
+  hoursSince,
+  roleName,
+  useAsync,
+} from './ui'
 
 export function AdminQueue() {
   const { t, i18n } = useTranslation()
@@ -1528,6 +1545,9 @@ const AUDIT_ACTION_KEYS: Record<string, string> = {
   'warehouse.updated': 'audit.action.warehouseUpdated',
 }
 
+/** The audit log pages at 30, the same as every other list. */
+const AUDIT_PAGE = 30
+
 function auditActionLabel(t: (key: string, options?: Record<string, unknown>) => string, action: string): string {
   const key = AUDIT_ACTION_KEYS[action]
   return key === undefined ? action : t(key)
@@ -1555,9 +1575,28 @@ export function AdminAudit() {
       setVerifying(false)
     }
   }
-  const load = useCallback(() => fetchAudit({ from, to, limit: 100 }), [from, to])
+  const [page, setPage] = useState(1)
+  const load = useCallback(() => fetchAudit({ from, to, page, limit: AUDIT_PAGE }), [from, to, page])
   const audit = useAsync(load)
   const rows = (audit.data?.data as AuditRow[] | undefined) ?? []
+  const total = audit.data?.page.total ?? rows.length
+  const pageCount = Math.max(1, Math.ceil(total / AUDIT_PAGE))
+
+  // A new period is a new list, so it starts at its first page.
+  useEffect(() => {
+    setPage(1)
+  }, [from, to])
+
+  // A new page starts at the top of the list, not wherever the last one ended.
+  const listTop = useRef<HTMLDivElement | null>(null)
+  const firstPage = useRef(true)
+  useEffect(() => {
+    if (firstPage.current) {
+      firstPage.current = false
+      return
+    }
+    listTop.current?.scrollIntoView({ block: 'start' })
+  }, [page])
 
   if (audit.forbidden) return <ForbiddenNotice />
 
@@ -1596,7 +1635,7 @@ export function AdminAudit() {
       {audit.error && <ErrorState title={t('admin.audit.title')} body={audit.error} onRetry={audit.reload} />}
 
       {rows.length > 0 && (
-        <>
+        <div ref={listTop}>
           <section className="panel desk-only">
             <div className="table-scroll">
               <table className="data-table">
@@ -1629,6 +1668,15 @@ export function AdminAudit() {
                 </tbody>
               </table>
             </div>
+            <div className="panel-body">
+              <Pager
+                state={t('admin.audit.pagerState', { page, pages: pageCount, total })}
+                page={page}
+                pageCount={pageCount}
+                onPrev={() => setPage((value) => Math.max(1, value - 1))}
+                onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
+              />
+            </div>
           </section>
           <ul className="list-plain audit-phone">
             {rows.map((row) => (
@@ -1648,8 +1696,17 @@ export function AdminAudit() {
               </li>
             ))}
           </ul>
-        </>
+          <div className="pager-phone">
+            <Pager
+              state={t('admin.audit.pagerState', { page, pages: pageCount, total })}
+              page={page}
+              pageCount={pageCount}
+              onPrev={() => setPage((value) => Math.max(1, value - 1))}
+              onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
+            />
+          </div>
+        </div>
       )}
     </div>
   )
-}
+                    }
