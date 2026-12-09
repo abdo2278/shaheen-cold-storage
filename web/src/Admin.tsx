@@ -1206,8 +1206,16 @@ export function AdminReports({
               </thead>
               <tbody>
                 {agingRows.map((bucket) => (
-                  <tr key={bucket.warehouse ?? bucket.storekeeper ?? 'all'} style={{ cursor: 'default' }}>
-                    <td>{bucket.warehouse ?? bucket.storekeeper}</td>
+                  <tr
+                    key={bucket.warehouseId ?? bucket.storekeeper ?? 'all'}
+                    style={{ cursor: 'default' }}
+                  >
+                    <td>
+                      {bucket.warehouseNameAr ?? bucket.warehouseCode ?? bucket.storekeeper}
+                      {bucket.warehouseCode && (
+                        <span className="u-user" dir="ltr"> {bucket.warehouseCode}</span>
+                      )}
+                    </td>
                     <td className="num">{bucket.count}</td>
                     <td className="num">{bucket.oldestHours}</td>
                   </tr>
