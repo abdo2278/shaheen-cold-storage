@@ -140,15 +140,15 @@ describe('POST /submissions', () => {
     assert.equal(await balanceOf(batchId), 10)
   })
 
-  test('asking for more than is there is a conflict, not a negative balance', async () => {
+  test('asking for more than is there posts and leaves the chamber negative', async () => {
     await ownerSql('UPDATE batch_balances SET qty_on_hand = 3 WHERE batch_id = $1', [batchId])
 
     const response = await dispatch({ qty: 5 })
-    const body = response.json() as { submission: { status: string; conflictDetail: { code: string } } }
+    const body = response.json() as { submission: { status: string } }
 
-    assert.equal(body.submission.status, 'conflict')
-    assert.equal(body.submission.conflictDetail.code, 'INSUFFICIENT_STOCK')
-    assert.equal(await balanceOf(batchId), 3)
+    // No refusal: the paper is recorded and the balance carries the shortfall.
+    assert.equal(body.submission.status, 'approved')
+    assert.equal(await balanceOf(batchId), -2)
   })
 
   test('the same client uuid twice creates one submission', async () => {
@@ -272,11 +272,11 @@ describe('approve and reject', () => {
       payload: {},
     })
 
-    assert.equal(approved.statusCode, 409)
-    assert.equal((approved.json() as { error: { code: string } }).error.code, 'INSUFFICIENT_STOCK')
+    assert.equal(approved.statusCode, 200, approved.body)
 
     const row = await appSql<{ status: string }>('SELECT status FROM dispatch_submissions WHERE id = $1', [id])
-    assert.equal(row[0]!.status, 'pending')
+    assert.equal(row[0]!.status, 'approved')
+    assert.ok((await balanceOf(batchId)) < 0, 'the chamber is short, and says so')
   })
 
   test('a storekeeper cannot approve anything (403)', async () => {
