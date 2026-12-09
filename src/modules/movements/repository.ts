@@ -254,6 +254,8 @@ const TYPE_CLAUSES: Record<string, string> = {
 
 export type MovementListFilters = {
   warehouseId?: string
+  /** A storekeeper's own chambers. An empty list matches nothing, by design. */
+  scopeWarehouseIds?: string[]
   itemId?: string
   expiryDate?: string
   batchId?: string
@@ -274,6 +276,12 @@ export async function list(filters: MovementListFilters): Promise<MovementRow[]>
   if (filters.warehouseId !== undefined) {
     params.push(filters.warehouseId)
     where.push(`EXISTS (SELECT 1 FROM batches b WHERE b.id = m.batch_id AND b.warehouse_id = $${params.length})`)
+  }
+  if (filters.scopeWarehouseIds !== undefined) {
+    params.push(filters.scopeWarehouseIds)
+    where.push(
+      `EXISTS (SELECT 1 FROM batches b WHERE b.id = m.batch_id AND b.warehouse_id = ANY($${params.length}::uuid[]))`,
+    )
   }
   if (filters.itemId !== undefined) {
     params.push(filters.itemId)
