@@ -4,7 +4,7 @@
  * so a number can never disagree with the movements that produced it.
  */
 import { query } from '../../db/pool.js'
-import { loadThresholds } from '../../lib/expiry.js'
+import { bandFor, loadThresholds } from '../../lib/expiry.js'
 
 export type Kpis = {
   from: string
@@ -358,7 +358,11 @@ export async function movements(params: {
 export type StockAsOfRow = {
   batchId: string
   warehouseId: string
+  /** The chamber's code, so a row says which chamber without a second lookup. */
+  chamberCode: string
   itemId: string
+  itemCode: string
+  itemNameAr: string
   productionDate: string
   expiryDate: string
   qty: number
@@ -393,15 +397,20 @@ export async function stockAsOf(params: {
   return query<StockAsOfRow>(
     `SELECT b.id AS "batchId",
             b.warehouse_id AS "warehouseId",
+            w.code AS "chamberCode",
             b.item_id AS "itemId",
+            i.code AS "itemCode",
+            i.name_ar AS "itemNameAr",
             b.production_date::text AS "productionDate",
             b.expiry_date::text AS "expiryDate",
             coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::numeric(14,3) AS qty
        FROM batches b
        LEFT JOIN movements m ON m.batch_id = b.id
+       JOIN warehouses w ON w.id = b.warehouse_id
+       JOIN items i ON i.id = b.item_id
       WHERE true
       ${filters.join('\n      ')}
-      GROUP BY b.id
+      GROUP BY b.id, w.code, i.code, i.name_ar
      HAVING coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0) > 0
       ORDER BY b.production_date, b.id`,
     values,
@@ -441,7 +450,16 @@ export async function storekeeperReport(userId: string, from: string, to: string
   return { userId, from, to, ...rows[0]! }
 }
 
-export type ExpiryReportRow = StockAsOfRow & { daysRemaining: number; band: 'red' | 'orange' | 'yellow' | 'green' }
+export type ExpiryReportRow = StockAsOfRow & {
+  daysRemaining: number
+  /**
+   * `expired` is its own state, not the red end of "near expiry": a batch that
+   * went past its date is not close to expiring, it has expired, and calling it
+   * قريب الانتهاء is a wrong label on a screen about what to dispatch first
+   * (owner, 2026-12-09: a batch 99 days past its date still read قريب الانتهاء).
+   */
+  band: 'expired' | 'red' | 'orange' | 'yellow' | 'green'
+}
 
 /**
  * The expiry report (plan table 50), with the bands taken from settings so the
@@ -454,7 +472,7 @@ export type ExpiryReportRow = StockAsOfRow & { daysRemaining: number; band: 'red
 export async function expiryReport(params: {
   asOf: string
   warehouseId?: string
-  band?: 'red' | 'orange' | 'yellow' | 'green'
+  band?: 'expired' | 'red' | 'orange' | 'yellow' | 'green'
   scopeWarehouseIds?: string[]
 }): Promise<ExpiryReportRow[]> {
   const thresholds = await loadThresholds()
@@ -466,14 +484,11 @@ export async function expiryReport(params: {
 
   const withDays = rows.map((row) => {
     const daysRemaining = Math.round((Date.parse(row.expiryDate) - Date.parse(params.asOf)) / 86_400_000)
-    const band: ExpiryReportRow['band'] =
-      daysRemaining <= thresholds.red
-        ? 'red'
-        : daysRemaining <= thresholds.orange
-          ? 'orange'
-          : daysRemaining <= thresholds.yellow
-            ? 'yellow'
-            : 'green'
+    /* The shared rule decides the band, not a copy of it here: this report used
+       to carry its own thresholds and had no expired state, so a batch 99 days
+       past its date read قريب الانتهاء. `ok` keeps the wire name `green`. */
+    const shared = bandFor(daysRemaining, thresholds)
+    const band: ExpiryReportRow['band'] = shared === 'ok' ? 'green' : shared
     return { ...row, daysRemaining, band }
   })
 
@@ -548,4 +563,4 @@ export async function reconciliation(date: string, warehouseId?: string): Promis
   )
 
   return { date, rows, totals }
-    }
+}
