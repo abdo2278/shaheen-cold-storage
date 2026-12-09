@@ -2111,56 +2111,99 @@ export const createBatch = (body: {
   })
 }
 
-export const fetchBatchRecords = (
-  filters: { band?: string; hasStock?: boolean; itemId?: string; limit?: number } = {},
-) => {
+/** One page of batches, with the marker that asks for the next one. */
+export interface BatchPage {
+  rows: BatchRecord[]
+  nextCursor: string | null
+}
+
+function mapBatchRows(body: { data?: Array<Record<string, unknown>> }): BatchRecord[] {
+  return (body.data ?? []).map((row) => ({
+    id: String(row.id ?? ''),
+    warehouseId: String(row.warehouseId ?? ''),
+    warehouseCode: String(row.warehouseCode ?? ''),
+    itemId: String(row.itemId ?? ''),
+    itemCode: String(row.itemCode ?? ''),
+    itemNameAr: String(row.itemNameAr ?? ''),
+    itemNameEn: (row.itemNameEn as string | null) ?? null,
+    productionDate: String(row.productionDate ?? ''),
+    expiryDate: String(row.expiryDate ?? ''),
+    shelfLifeMonths: Number(row.shelfLifeMonths ?? 0),
+    qtyOnHand: Number(row.qtyOnHand ?? 0),
+    band: (row.band as BatchBand) ?? 'ok',
+  }))
+}
+
+/**
+ * A page of batches. The item and the expiry date are sent to the server: one
+ * item with one expiry date is one batch, and filtering a page in the browser
+ * would hide a batch that sits past it.
+ */
+export const fetchBatchPage = (
+  filters: {
+    band?: string
+    hasStock?: boolean
+    itemId?: string
+    expiryDate?: string
+    cursor?: string
+    limit?: number
+  } = {},
+): Promise<BatchPage> => {
   if (isMock()) {
-    return Promise.resolve(
-      MOCK_BATCH_RECORDS.filter(
-        (row) =>
-          (filters.itemId === undefined || row.itemId === filters.itemId) &&
-          (filters.band === undefined || row.band === filters.band) &&
-          (filters.hasStock !== true || row.qtyOnHand > 0),
-      ),
+    const rows = MOCK_BATCH_RECORDS.filter(
+      (row) =>
+        (filters.itemId === undefined || row.itemId === filters.itemId) &&
+        (filters.expiryDate === undefined || row.expiryDate === filters.expiryDate) &&
+        (filters.band === undefined || row.band === filters.band) &&
+        (filters.hasStock !== true || row.qtyOnHand > 0),
     )
+    return Promise.resolve({ rows, nextCursor: null })
   }
-  const params = new URLSearchParams({ limit: String(filters.limit ?? 200) })
+  const params = new URLSearchParams({ limit: String(filters.limit ?? 50) })
   if (filters.band !== undefined) params.set('band', filters.band)
   if (filters.hasStock === true) params.set('hasStock', 'true')
   if (filters.itemId !== undefined) params.set('itemId', filters.itemId)
-  return call<{ data?: Array<Record<string, unknown>> }>(`/batches?${params.toString()}`).then((body) =>
-    (body.data ?? []).map((row) => ({
-      id: String(row.id ?? ''),
-      warehouseId: String(row.warehouseId ?? ''),
-      warehouseCode: String(row.warehouseCode ?? ''),
-      itemId: String(row.itemId ?? ''),
-      itemCode: String(row.itemCode ?? ''),
-      itemNameAr: String(row.itemNameAr ?? ''),
-      itemNameEn: (row.itemNameEn as string | null) ?? null,
-      productionDate: String(row.productionDate ?? ''),
-      expiryDate: String(row.expiryDate ?? ''),
-      shelfLifeMonths: Number(row.shelfLifeMonths ?? 0),
-      qtyOnHand: Number(row.qtyOnHand ?? 0),
-      band: (row.band as BatchBand) ?? 'ok',
-    })),
-  )
+  if (filters.expiryDate !== undefined) params.set('expiryDate', filters.expiryDate)
+  if (filters.cursor !== undefined) params.set('cursor', filters.cursor)
+  return call<{ data?: Array<Record<string, unknown>>; nextCursor?: string | null }>(
+    `/batches?${params.toString()}`,
+  ).then((body) => ({ rows: mapBatchRows(body), nextCursor: body.nextCursor ?? null }))
 }
 
-export const fetchBatchMovements = (batchId: string, limit = 20) => {
-  if (isMock()) return Promise.resolve(MOCK_BATCH_MOVEMENTS)
-  return call<{ data?: Array<Record<string, unknown>> }>(`/batches/${batchId}/movements?limit=${limit}`).then(
-    (body) =>
-      (body.data ?? []).map((row) => ({
-        id: String(row.id ?? ''),
-        type: String(row.type ?? ''),
-        movementDate: String(row.movementDate ?? ''),
-        qty: String(row.qty ?? '0'),
-        permitNo: (row.permitNo as string | null) ?? null,
-        storekeeperName: (row.storekeeperUsername as string | null) ?? (row.storekeeperName as string | null) ?? null,
-        receiverName: (row.receiverName as string | null) ?? null,
-        reason: (row.reason as string | null) ?? null,
-      })),
-  )
+/** Every batch that matches, for the screens that show a list rather than a page. */
+export const fetchBatchRecords = async (
+  filters: { band?: string; hasStock?: boolean; itemId?: string; expiryDate?: string; limit?: number } = {},
+): Promise<BatchRecord[]> => (await fetchBatchPage({ ...filters, limit: filters.limit ?? 200 })).rows
+
+/** One page of a batch's movements, newest first. */
+export interface BatchMovementPage {
+  rows: BatchMovement[]
+  nextCursor: string | null
+}
+
+export const fetchBatchMovements = (
+  batchId: string,
+  limit = 50,
+  cursor?: string,
+): Promise<BatchMovementPage> => {
+  if (isMock()) return Promise.resolve({ rows: MOCK_BATCH_MOVEMENTS, nextCursor: null })
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (cursor !== undefined) params.set('cursor', cursor)
+  return call<{ data?: Array<Record<string, unknown>>; nextCursor?: string | null }>(
+    `/batches/${batchId}/movements?${params.toString()}`,
+  ).then((body) => ({
+    rows: (body.data ?? []).map((row) => ({
+      id: String(row.id ?? ''),
+      type: String(row.type ?? ''),
+      movementDate: String(row.movementDate ?? ''),
+      qty: String(row.qty ?? '0'),
+      permitNo: (row.permitNo as string | null) ?? null,
+      storekeeperName: (row.storekeeperUsername as string | null) ?? (row.storekeeperName as string | null) ?? null,
+      receiverName: (row.receiverName as string | null) ?? null,
+      reason: (row.reason as string | null) ?? null,
+    })),
+    nextCursor: body.nextCursor ?? null,
+  }))
 }
 
 /**
