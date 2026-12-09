@@ -24,7 +24,7 @@ export type SummaryRow = {
 
 export async function summary(
   bandExpression: string,
-  input: { warehouseId?: string },
+  input: { warehouseId?: string; scopeWarehouseIds?: string[] },
 ): Promise<SummaryRow[]> {
   const params: unknown[] = []
   const where: string[] = ['COALESCE(bal.qty_on_hand, 0) > 0']
@@ -32,6 +32,10 @@ export async function summary(
   if (input.warehouseId !== undefined) {
     params.push(input.warehouseId)
     where.push(`b.warehouse_id = $${params.length}`)
+  }
+  if (input.scopeWarehouseIds !== undefined) {
+    params.push(input.scopeWarehouseIds)
+    where.push(`b.warehouse_id = ANY($${params.length}::uuid[])`)
   }
 
   return query<SummaryRow>(
@@ -65,7 +69,14 @@ export type SnapshotRow = {
 }
 
 /** The offline cache the phone downloads for one chamber (plan section 7.10). */
-export async function snapshot(bandExpression: string, warehouseId: string): Promise<SnapshotRow[]> {
+export async function snapshot(
+  bandExpression: string,
+  warehouseId: string,
+  scopeWarehouseIds?: string[],
+): Promise<SnapshotRow[]> {
+  // An empty scope list is a real answer: it matches nothing, which is exactly
+  // what a storekeeper with no chambers may see.
+  if (scopeWarehouseIds !== undefined && !scopeWarehouseIds.includes(warehouseId)) return []
   return query<SnapshotRow>(
     `SELECT b.id,
             b.item_id AS "itemId",
