@@ -261,7 +261,9 @@ export interface BulkApproveResult {
 }
 
 export interface AgingBucket {
-  warehouse: string | null
+  warehouseId: string | null
+  warehouseCode: string | null
+  warehouseNameAr: string | null
   storekeeper: string | null
   count: number
   oldestHours: number
@@ -608,8 +610,22 @@ export interface PermitQueueRow {
 export const fetchAging = (hours = 24) =>
   isMock()
     ? Promise.resolve([
-        { warehouse: 'CH-3', storekeeper: null, count: 1, oldestHours: 30 },
-        { warehouse: 'CH-5', storekeeper: null, count: 1, oldestHours: 51 },
+        {
+          warehouseId: '00000000-0000-4000-8000-000000000003',
+          warehouseCode: 'CH-3',
+          warehouseNameAr: 'عنبر ٣',
+          storekeeper: null,
+          count: 1,
+          oldestHours: 30,
+        },
+        {
+          warehouseId: '00000000-0000-4000-8000-000000000005',
+          warehouseCode: 'CH-5',
+          warehouseNameAr: 'عنبر ٥',
+          storekeeper: null,
+          count: 1,
+          oldestHours: 51,
+        },
       ] as AgingBucket[])
     : call<{ buckets: AgingBucket[] }>(`/submissions/aging?olderThanHours=${hours}`).then((body) => body.buckets)
 
