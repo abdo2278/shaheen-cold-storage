@@ -671,8 +671,25 @@ export interface ExpiryRow {
 
 export interface Reconciliation {
   date: string
-  rows: { batchId: string; opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }[]
-  totals: { opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }
+  rows: {
+    batchId: string
+    opening: number
+    inflow: number
+    outflow: number
+    adjustmentIn: number
+    adjustmentOut: number
+    reversal: number
+    closing: number
+  }[]
+  totals: {
+    opening: number
+    inflow: number
+    outflow: number
+    adjustmentIn: number
+    adjustmentOut: number
+    reversal: number
+    closing: number
+  }
 }
 
 export const fetchExpiry = (asOf: string) =>
@@ -687,8 +704,10 @@ export const fetchReconciliation = (date: string) =>
   isMock()
     ? Promise.resolve({
         date,
-        rows: [{ batchId: 'b1', opening: 100, inflow: 0, outflow: 30, adjustment: 0, reversal: 0, closing: 70 }],
-        totals: { opening: 100, inflow: 0, outflow: 30, adjustment: 0, reversal: 0, closing: 70 },
+        rows: [
+          { batchId: 'b1', opening: 100, inflow: 0, outflow: 30, adjustmentIn: 4, adjustmentOut: 2, reversal: 0, closing: 72 },
+        ],
+        totals: { opening: 100, inflow: 0, outflow: 30, adjustmentIn: 4, adjustmentOut: 2, reversal: 0, closing: 72 },
       } as Reconciliation)
     : call<Reconciliation>(`/reports/reconciliation?date=${date}`)
 
@@ -1127,6 +1146,8 @@ export interface MovementRow {
   receiverName: string | null
   reason: string | null
   reversesMovementId: string | null
+  /** The app itself, or the owner's workbook. */
+  source: 'app' | 'excel_import'
   storekeeperUsername: string
   receivedAt: string
 }
@@ -1140,6 +1161,51 @@ export interface ItemOption {
 
 const MOCK_MOVEMENTS: MovementRow[] = [
   {
+    id: 'mv-5',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000001',
+    type: 'adjustment',
+    qty: 6,
+    qtyDelta: 6,
+    movementDate: '2026-12-08',
+    permitNo: null,
+    receiverName: null,
+    reason: 'جرد زائد',
+    reversesMovementId: null,
+    source: 'app',
+    storekeeperUsername: 'admin',
+    receivedAt: '2026-12-08T08:10:00Z',
+  },
+  {
+    id: 'mv-6',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000001',
+    type: 'adjustment',
+    qty: 4,
+    qtyDelta: -4,
+    movementDate: '2026-12-08',
+    permitNo: null,
+    receiverName: null,
+    reason: 'جرد ناقص',
+    reversesMovementId: null,
+    source: 'app',
+    storekeeperUsername: 'admin',
+    receivedAt: '2026-12-08T08:05:00Z',
+  },
+  {
+    id: 'mv-7',
+    batchId: '9f1c1c7e-0000-4000-8000-000000000001',
+    type: 'inflow',
+    qty: 40,
+    qtyDelta: 40,
+    movementDate: '2026-12-08',
+    permitNo: null,
+    receiverName: null,
+    reason: 'تسويه',
+    reversesMovementId: null,
+    source: 'excel_import',
+    storekeeperUsername: 'admin',
+    receivedAt: '2026-12-08T08:00:00Z',
+  },
+  {
     id: 'mv-1',
     batchId: '9f1c1c7e-0000-4000-8000-000000000001',
     type: 'outflow',
@@ -1151,6 +1217,7 @@ const MOCK_MOVEMENTS: MovementRow[] = [
     reason: null,
     reversesMovementId: null,
     storekeeperUsername: 'storekeeper',
+    source: 'app',
     receivedAt: '2026-12-07T09:12:00Z',
   },
   {
@@ -1165,6 +1232,7 @@ const MOCK_MOVEMENTS: MovementRow[] = [
     reason: null,
     reversesMovementId: null,
     storekeeperUsername: 'admin',
+    source: 'app',
     receivedAt: '2026-12-05T08:02:00Z',
   },
   {
@@ -1179,6 +1247,7 @@ const MOCK_MOVEMENTS: MovementRow[] = [
     reason: 'كسر أثناء النقل',
     reversesMovementId: null,
     storekeeperUsername: 'admin',
+    source: 'app',
     receivedAt: '2026-12-03T11:40:00Z',
   },
   {
@@ -1193,6 +1262,7 @@ const MOCK_MOVEMENTS: MovementRow[] = [
     reason: 'مرتجع من العميل',
     reversesMovementId: null,
     storekeeperUsername: 'storekeeper',
+    source: 'app',
     receivedAt: '2026-12-01T14:20:00Z',
   },
 ]
@@ -2222,7 +2292,8 @@ export interface MovementReportRow {
   key: string
   inflow: number
   outflow: number
-  adjustment: number
+  adjustmentIn: number
+  adjustmentOut: number
   reversal: number
   net: number
 }
@@ -2250,11 +2321,11 @@ const MOCK_MOVEMENT_REPORT: MovementReport = {
   to: '2026-12-08',
   groupBy: 'day',
   rows: [
-    { key: '2026-12-07', inflow: 0, outflow: 30, adjustment: 0, reversal: 0, net: -30 },
-    { key: '2026-12-05', inflow: 120, outflow: 0, adjustment: 0, reversal: 0, net: 120 },
-    { key: '2026-12-03', inflow: 0, outflow: 0, adjustment: -4, reversal: 0, net: -4 },
+    { key: '2026-12-07', inflow: 0, outflow: 30, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: -30 },
+    { key: '2026-12-05', inflow: 120, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: 120 },
+    { key: '2026-12-03', inflow: 0, outflow: 0, adjustmentIn: 9, adjustmentOut: 4, reversal: 0, net: 5 },
   ],
-  totals: { inflow: 120, outflow: 30, adjustment: -4, reversal: 0, net: 86 },
+  totals: { inflow: 120, outflow: 30, adjustmentIn: 9, adjustmentOut: 4, reversal: 0, net: 95 },
 }
 
 const MOCK_STOREKEEPER_REPORT: StorekeeperReport = {
@@ -2277,4 +2348,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+    }
