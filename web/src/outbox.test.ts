@@ -113,6 +113,22 @@ test('a refusal that names a code keeps the code, so the screen can say why', as
   assert.equal(pending[0].lastCode, 'WAREHOUSE_NOT_ASSIGNED')
 })
 
+test('a 401 keeps the item queued and stops, so it sends after signing in again', async () => {
+  const store = memoryStore()
+  const outbox = createOutbox(store, clock())
+  await outbox.enqueue(body('P-1'))
+  const first = await outbox.flush(async () => ({ status: 401, body: { error: { code: 'UNAUTHENTICATED' } } }))
+  assert.deepEqual(first, { sent: 0, stopped: true })
+  const pending = await outbox.pending()
+  assert.equal(pending[0].status, 'queued')
+  assert.equal(pending[0].lastError, 'UNAUTHENTICATED')
+
+  // He signs in again and the same item goes out, once.
+  const second = await outbox.flush(async () => ({ status: 201, body: { ok: true } }))
+  assert.deepEqual(second, { sent: 1, stopped: false })
+  assert.equal(await outbox.count(), 0)
+})
+
 test('a 422 is marked failed rather than retried forever', async () => {
   const outbox = createOutbox(memoryStore(), clock())
   await outbox.enqueue(body('P-1'))
