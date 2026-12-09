@@ -2108,3 +2108,29 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
     },
   },
 })
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  import: {
+    keeper: {
+      rows: '{{n}} صف',
+      link: 'اربط الاسم بمستخدم',
+      pick: 'اختر مستخدمًا',
+      create: 'أنشئ مستخدم أمين مخزن',
+      created:
+        'أُنشئ المستخدم {{username}} بكلمة مرور مؤقتة: {{password}}. سلّمها له، ولن تظهر مرة أخرى. أعطه عنابره من شاشة المستخدمين.',
+      blocked: 'لن ينفَّذ الاستيراد قبل ربط كل الأسماء أو إنشاء مستخدم لكل واحد.',
+    },
+  },
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  import: {
+    keeper: {
+      rows: '{{n}} rows',
+      link: 'Link the name to a user',
+      pick: 'Pick a user',
+      create: 'Create a storekeeper user',
+      created:
+        'User {{username}} created with the temporary password: {{password}}. Hand it over; it is not shown again. Assign their chambers from the users screen.',
+      blocked: 'The import cannot run until every name is linked or has a user created for it.',
+    },
+  },
+})
