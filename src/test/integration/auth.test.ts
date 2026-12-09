@@ -534,7 +534,7 @@ async function withLimits(
 }
 
 describe('the limits on the routes off the login page', () => {
-  test('login answers 429 on the sixth wrong password, and says so in the usual envelope', async () => {
+  test('a locked account answers 423, and the limiter does not speak over it', async () => {
     await createUser({ username: 'store1', role: 'storekeeper' })
 
     await withLimits({ LOGIN_RATE_LIMIT_MAX: 5 }, async (limited) => {
@@ -547,24 +547,46 @@ describe('the limits on the routes off the login page', () => {
         assert.equal(refused.statusCode, 401, `attempt ${attempt} is a refusal, not a block`)
       }
 
-      // The fifth failure locks the account, which is the other protection on
-      // this route and is keyed on the account rather than the caller.
+      // The fifth failure locks the account. From here the lock is the answer,
+      // even though the limiter's own count has reached its maximum.
       const fifth = await limited.inject({
         method: 'POST',
         url: '/api/v1/auth/login',
         payload: { username: 'store1', password: 'wrong-password-x' },
       })
       assert.equal(fifth.statusCode, 423)
+      assert.equal(fifth.json().error.code, 'ACCOUNT_LOCKED')
 
-      // The sixth is blocked even though the password is right: the point of the
-      // limit is that a guesser cannot keep going by getting one right.
-      const sixth = await limited.inject({
+      for (const password of ['wrong-password-x', TEST_PASSWORD]) {
+        const locked = await limited.inject({
+          method: 'POST',
+          url: '/api/v1/auth/login',
+          payload: { username: 'store1', password },
+        })
+        assert.equal(locked.statusCode, 423, 'the lock answers, not the limiter')
+        assert.equal(locked.json().error.code, 'ACCOUNT_LOCKED')
+      }
+    })
+  })
+
+  test('the limiter answers 429 for a username with no account to lock', async () => {
+    await withLimits({ LOGIN_RATE_LIMIT_MAX: 5 }, async (limited) => {
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        const refused = await limited.inject({
+          method: 'POST',
+          url: '/api/v1/auth/login',
+          payload: { username: 'nobody-here', password: 'wrong-password-x' },
+        })
+        assert.equal(refused.statusCode, 401, `attempt ${attempt} is a refusal, not a block`)
+      }
+
+      const blocked = await limited.inject({
         method: 'POST',
         url: '/api/v1/auth/login',
-        payload: { username: 'store1', password: TEST_PASSWORD },
+        payload: { username: 'nobody-here', password: 'wrong-password-x' },
       })
-      assert.equal(sixth.statusCode, 429)
-      assert.equal(sixth.json().error.code, 'RATE_LIMITED')
+      assert.equal(blocked.statusCode, 429)
+      assert.equal(blocked.json().error.code, 'RATE_LIMITED')
     })
   })
 
