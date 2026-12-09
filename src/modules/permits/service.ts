@@ -412,6 +412,65 @@ export async function addLine(
   return { permit: fresh, lines: await repo.listLines(permitId) }
 }
 
+/**
+ * Taking a line off a draft.
+ *
+ * A draft line has not reached the ledger, so removing it is a delete and the
+ * document is one line shorter. A line that already became a movement is not
+ * erased: that stock exists, so the answer is to reverse the movement instead.
+ */
+export async function removeLine(
+  actor: AuthContext,
+  permitId: string,
+  lineId: string,
+): Promise<{ permit: repo.PermitRow; lines: repo.PermitLineRow[] }> {
+  const permit = await repo.findById(permitId)
+  if (permit === undefined) throw errors.notFound('Permit')
+
+  if (permit.status !== 'draft') {
+    throw errors.conflict('PERMIT_NOT_DRAFT', 'Only a draft permit loses a line', {
+      status: permit.status,
+    })
+  }
+
+  const line = await repo.findLine(permitId, lineId)
+  if (line === undefined) throw errors.notFound('Permit line')
+  if (line.movementId !== null) {
+    throw errors.conflict(
+      'LINE_ALREADY_MOVED',
+      'That line already became a movement; reverse the movement instead',
+      { movementId: line.movementId },
+    )
+  }
+
+  await withTransaction(async (tx) => {
+    await repo.deleteLine(tx, permitId, lineId)
+    await repo.bumpVersion(tx, permitId)
+
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'permit.line_removed',
+      entity: 'permit',
+      entityId: permitId,
+      before: {
+        lineId,
+        position: line.position,
+        batchId: line.batchId,
+        qty: line.qty,
+        itemCode: line.itemCode,
+        chamberCode: line.chamberCode,
+      },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+  })
+
+  const fresh = await repo.findById(permitId)
+  if (fresh === undefined) throw errors.notFound('Permit')
+  return { permit: fresh, lines: await repo.listLines(permitId) }
+}
+
 export type DispatchInput = {
   clientUuid: string
   permitNo: string
