@@ -564,6 +564,16 @@ const arPhase5 = {
       create: 'إنشاء الحساب',
       save: 'حفظ التعديلات',
     },
+    resetDialog: {
+      title: 'كلمة مرور جديدة لـ {{username}}',
+      body: 'ستُلغى كل جلساته المفتوحة الآن، وسيُطلب منه تغيير كلمة المرور عند أول دخول.',
+      how: 'كيف نضع كلمة المرور؟',
+      generate: 'أنشئ واحدة',
+      typed: 'أكتبها أنا',
+      password: 'كلمة المرور التي ستسلّمها له',
+      hint: 'عشرة أحرف على الأقل، ولا تكون اسم المستخدم ولا من الكلمات الشائعة.',
+      confirm: 'تعيين كلمة المرور',
+    },
     temp: {
       title: 'كلمة مرور مؤقتة',
       body: 'تُعرض مرة واحدة فقط. سلّمها له واطلب منه تغييرها عند أول دخول.',
@@ -733,6 +743,16 @@ const enPhase5 = {
       chambersHint: 'Chambers apply to a storekeeper only; an admin and a viewer see every chamber.',
       create: 'Create the account',
       save: 'Save changes',
+    },
+    resetDialog: {
+      title: 'New password for {{username}}',
+      body: 'Every session it has open ends now, and it will be asked to choose its own on the next sign-in.',
+      how: 'How should the password be set?',
+      generate: 'Generate one',
+      typed: 'I will type it',
+      password: 'The password you will hand over',
+      hint: 'At least ten characters, not the username, not one of the common ones.',
+      confirm: 'Set the password',
     },
     temp: {
       title: 'Temporary password',
