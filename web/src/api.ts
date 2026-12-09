@@ -904,6 +904,7 @@ export interface UserRow {
 export interface UserActivity {
   movements: number
   approvals: number
+  lastSeenAt: string | null
   lastLoginAt: string | null
 }
 
@@ -1044,7 +1045,12 @@ export const reactivateUser = (id: string) =>
 
 export const fetchUserActivity = (id: string) =>
   isMock()
-    ? Promise.resolve({ movements: 41, approvals: 3, lastLoginAt: new Date(Date.now() - 3_600_000).toISOString() })
+    ? Promise.resolve({
+        movements: 41,
+        approvals: 3,
+        lastSeenAt: new Date(Date.now() - 600_000).toISOString(),
+        lastLoginAt: new Date(Date.now() - 3_600_000).toISOString(),
+      })
     : call<UserActivity>(`/users/${id}/activity`)
 
 export const fetchChambers = () =>
