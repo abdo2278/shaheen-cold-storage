@@ -1214,6 +1214,8 @@ h1.danger {
 .login {
   min-height: 100vh;
   display: grid;
+  /* minmax(0, ...) keeps the card inside a narrow phone instead of its own width. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: var(--s5) var(--s4);
 }
@@ -2660,4 +2662,56 @@ input[type='radio'] {
     opacity: 1;
     transform: none;
   }
+}
+
+/* Forced change-password screen and the notice on the sign-in card. */
+.login-notice {
+  margin: 0;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  background: var(--surface-2, var(--surface));
+  color: var(--ok);
+  font-size: var(--f-sm);
+}
+
+.pw-rules {
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  padding: var(--s3);
+  font-size: var(--f-sm);
+}
+
+.pw-rules-title {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.pw-rules ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.pw-rule {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+}
+
+.pw-rule.is-ok {
+  color: var(--ok);
+}
+
+.pw-rule.is-bad {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.pw-rule-mark {
+  width: 1.2em;
+  text-align: center;
 }
