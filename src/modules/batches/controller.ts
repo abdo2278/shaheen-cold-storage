@@ -14,11 +14,21 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
     expiryBefore: query.expiryBefore,
     hasStock: query.hasStock === undefined ? undefined : query.hasStock === 'true',
     cursor: query.cursor ?? null,
+    offset: (query.page - 1) * query.limit,
     orderBy: query.orderBy,
     limit: query.limit,
   }, request.auth!)
 
-  return reply.status(200).send({ data: page.rows, nextCursor: page.nextCursor })
+  return reply.status(200).send({
+    data: page.rows,
+    nextCursor: page.nextCursor,
+    page: {
+      page: query.page,
+      limit: query.limit,
+      total: page.total,
+      hasMore: query.page * query.limit < page.total,
+    },
+  })
 }
 
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
