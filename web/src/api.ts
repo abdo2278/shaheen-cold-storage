@@ -2706,6 +2706,16 @@ export const undoImportRun = (runId: string) => {
 }
 
 /**
+ * حذف an attempt that never wrote anything: an upload that came back with errors
+ * and stayed in the list. The server deletes its record and its staged rows and
+ * refuses on anything that committed.
+ */
+export const discardImportRun = (runId: string) => {
+  if (isMock()) return Promise.resolve({ deleted: true })
+  return call<Record<string, unknown>>(`/import/runs/${runId}`, { method: 'DELETE' })
+}
+
+/**
  * تقارير الحركات وأمين المخزن.
  *
  * The movement report groups one way at a time over a date range, and always
