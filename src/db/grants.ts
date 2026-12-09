@@ -34,6 +34,9 @@ const READ_WRITE = [
   // place, which is why it is here and not in APPEND_ONLY.
   'batches',
   'batch_balances',
+  // 085: the register of database copies. The app writes a row when a copy runs
+  // and updates it when the copy finishes; nothing deletes a row.
+  'backups',
   'permits',
   // 077: the lines of a permit that is still being built. A line is updated in
   // place (its conflict code) and can be removed while the permit is a draft, so
