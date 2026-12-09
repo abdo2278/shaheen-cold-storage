@@ -242,6 +242,40 @@ describe('GET /users', () => {
     }
   })
 
+  test('pages by page number with the true count', async () => {
+    for (const name of ['puser1', 'puser2', 'puser3']) {
+      await createUser({ username: name, role: 'viewer' })
+    }
+
+    const first = await app.inject({
+      method: 'GET',
+      url: '/api/v1/users?limit=2&page=1',
+      headers: authHeader(adminToken),
+    })
+    const second = await app.inject({
+      method: 'GET',
+      url: '/api/v1/users?limit=2&page=2',
+      headers: authHeader(adminToken),
+    })
+
+    const firstBody = first.json() as {
+      data: Array<{ username: string }>
+      page: { total: number; hasMore: boolean; page: number }
+    }
+    const secondBody = second.json() as { data: Array<{ username: string }>; page: { total: number } }
+
+    assert.equal(first.statusCode, 200)
+    // Four accounts: admin1 plus the three viewers.
+    assert.equal(firstBody.page.total, 4)
+    assert.equal(firstBody.page.page, 1)
+    assert.equal(firstBody.page.hasMore, true)
+    assert.equal(firstBody.data.length, 2)
+    assert.equal(secondBody.page.total, 4)
+
+    const firstNames = firstBody.data.map((row) => row.username)
+    for (const row of secondBody.data) assert.ok(!firstNames.includes(row.username))
+  })
+
   test('an unknown query parameter is a 422, not a silently ignored typo', async () => {
     const response = await app.inject({
       method: 'GET',
