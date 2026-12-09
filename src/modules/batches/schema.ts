@@ -19,6 +19,8 @@ export const listBatchesQuerySchema = z
     warehouseId: z.string().uuid().optional(),
     itemId: z.string().uuid().optional(),
     band: z.enum(['expired', 'red', 'orange', 'yellow', 'ok']).optional(),
+    /** Exact expiry date: one item with one expiry date is one batch. */
+    expiryDate: isoDate.optional(),
     expiryBefore: isoDate.optional(),
     hasStock: z.enum(['true', 'false']).optional(),
     cursor: z.string().max(200).optional(),
@@ -32,5 +34,9 @@ export const listBatchesQuerySchema = z
 export const batchIdParamsSchema = z.object({ id: z.string().uuid() })
 
 export const movementsQuerySchema = z
-  .object({ limit: z.coerce.number().int().min(1).max(200).default(50) })
+  .object({
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    /** Keyset page marker from a previous answer, so "all its movements" is reachable. */
+    cursor: z.string().max(300).optional(),
+  })
   .strict()
