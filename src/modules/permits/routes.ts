@@ -9,6 +9,8 @@ import * as controller from './controller.js'
 export async function permitRoutes(app: FastifyInstance): Promise<void> {
   app.get('/permits', { config: { capability: 'masterdata.read' } }, controller.list)
   app.get('/permits/:id', { config: { capability: 'masterdata.read' } }, controller.get)
+  // The printed permit: the whole إذن as a PDF the server renders, not the page.
+  app.get('/permits/:id/pdf', { config: { capability: 'masterdata.read' } }, controller.pdf)
   app.post('/permits', { config: { capability: 'submission.create' } }, controller.create)
   app.post('/permits/:id/submit', { config: { capability: 'submission.create' } }, controller.submit)
   app.post('/permits/:id/approve', { config: { capability: 'approval.decide' } }, controller.approve)
