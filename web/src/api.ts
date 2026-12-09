@@ -18,6 +18,9 @@ export const isMock = () => new URLSearchParams(window.location.search).has('moc
 
 export interface BatchView {
   batchId: string
+  /** The item this batch holds, so a screen can ask "where does this item sit?". */
+  itemId: string
+  itemCode: string
   itemName: string
   itemNameEn: string
   chamberName: string
@@ -31,6 +34,8 @@ export interface BatchView {
 const MOCK_BATCHES: BatchView[] = [
   {
     batchId: '9f1c1c7e-0000-4000-8000-000000000001',
+    itemId: 'it-1',
+    itemCode: 'CHK-01',
     itemName: 'دجاج مجمد',
     itemNameEn: 'Frozen chicken',
     chamberName: '3',
@@ -41,6 +46,8 @@ const MOCK_BATCHES: BatchView[] = [
   },
   {
     batchId: '9f1c1c7e-0000-4000-8000-000000000002',
+    itemId: 'it-1',
+    itemCode: 'CHK-01',
     itemName: 'دجاج مجمد',
     itemNameEn: 'Frozen chicken',
     chamberName: '3',
@@ -70,6 +77,8 @@ export async function fetchBatches(): Promise<BatchView[]> {
   const body = await call<{ data?: Array<Record<string, unknown>> }>('/batches?hasStock=true')
   return (body.data ?? []).map((row) => ({
     batchId: String(row.id ?? ''),
+    itemId: String(row.itemId ?? ''),
+    itemCode: String(row.itemCode ?? ''),
     itemName: String(row.itemNameAr ?? ''),
     itemNameEn: String(row.itemNameEn ?? row.itemNameAr ?? ''),
     chamberName: String(row.warehouseCode ?? ''),
@@ -1628,6 +1637,8 @@ export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
           (record) => record.itemId === itemId && record.warehouseId === warehouseId && record.qtyOnHand > 0,
         ).map((record) => ({
           batchId: record.id,
+          itemId: record.itemId,
+          itemCode: record.itemCode,
           itemName: record.itemNameAr,
           itemNameEn: record.itemNameEn ?? record.itemNameAr,
           chamberName: record.warehouseCode,
@@ -1642,6 +1653,8 @@ export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
       ).then((body) =>
         (body.data ?? []).map((row) => ({
           batchId: String(row.id ?? ''),
+          itemId: String(row.itemId ?? ''),
+          itemCode: String(row.itemCode ?? ''),
           itemName: String(row.itemNameAr ?? ''),
           itemNameEn: String(row.itemNameEn ?? row.itemNameAr ?? ''),
           chamberName: String(row.warehouseCode ?? ''),
@@ -2172,6 +2185,45 @@ export const addPermitLine = (
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     },
+  ).then((result) => ({ permit: toPermit(result.permit), lines: [] }))
+}
+
+/**
+ * Sending a draft to the approver.
+ *
+ * The lines are already saved the moment each one is added, so this is the one
+ * step that takes the document out of مسودة and into the approval queue.
+ */
+export const submitPermit = (permitId: string) => {
+  if (isMock()) {
+    const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
+    permit.status = 'pending'
+    return Promise.resolve({ permit })
+  }
+  return call<{ permit: Record<string, unknown> }>(`/permits/${permitId}/submit`, { method: 'POST' }).then(
+    (result) => ({ permit: toPermit(result.permit) }),
+  )
+}
+
+/**
+ * Taking a line off a draft permit.
+ *
+ * A draft line has not reached the ledger, so the row is deleted and the caller
+ * reads the document again. A decided permit, or a line that already became a
+ * movement, is refused by the server with a code the screen can translate.
+ */
+export const removePermitLine = (permitId: string, lineId: string) => {
+  if (isMock()) {
+    const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
+    const lines = (MOCK_PERMIT_LINES[permitId] ?? []).filter((row) => row.id !== lineId)
+    MOCK_PERMIT_LINES[permitId] = lines
+    permit.lineCount = lines.length
+    permit.qtyTotal = lines.reduce((sum, row) => sum + Number(row.qty), 0).toFixed(3)
+    return Promise.resolve({ permit, lines })
+  }
+  return call<{ permit: Record<string, unknown>; lines?: Array<Record<string, unknown>> }>(
+    `/permits/${permitId}/lines/${lineId}`,
+    { method: 'DELETE' },
   ).then((result) => ({ permit: toPermit(result.permit), lines: [] }))
 }
 
