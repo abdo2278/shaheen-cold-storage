@@ -134,8 +134,9 @@ export const fetchImportRun = (runId: string): Promise<ImportRunDetail> => {
             },
       checks: checks.map((check) => ({
         name: String(check.name ?? check.code ?? check.check ?? ''),
-        passed: check.passed === true,
-        detail: (check.detail as string | null) ?? null,
+        passed: (check.pass ?? check.passed) === true,
+        detail:
+          check.actual !== undefined ? `${String(check.expected ?? '')} | ${String(check.actual)}` : ((check.detail as string | null) ?? null),
       })),
       rejected: ((body.rejected ?? []) as Array<Record<string, unknown>>).map((row) => ({
         kind: String(row.kind ?? ''),
