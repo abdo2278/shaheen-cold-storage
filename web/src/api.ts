@@ -2331,6 +2331,8 @@ export interface ImportCheck {
   name: string
   passed: boolean
   detail?: string
+  /** The same check in Arabic; the screen shows it when the app is Arabic. */
+  ar?: { title: string; expected: string; actual: string; rows: string[]; note?: string }
 }
 
 export interface ImportPreview {
@@ -2357,6 +2359,8 @@ export interface ImportIssue {
   severity: string
   count: number
   examples: string[]
+  /** The same examples in Arabic, one per example. */
+  examplesAr: string[]
 }
 
 export interface ImportRunRow {
@@ -2405,8 +2409,14 @@ export const previewImport = (file: File): Promise<ImportPreview> => {
         { name: 'مستلم ٢ (تجريبي)', rows: 210 },
       ],
       issues: [
-        { code: 'WAREHOUSE_UNKNOWN', severity: 'blocking', count: 900, examples: ['chamber "عنبر ٧" is not in the register'] },
-        { code: 'QTY_ZERO', severity: 'blocking', count: 12, examples: [] },
+        {
+          code: 'WAREHOUSE_UNKNOWN',
+          severity: 'blocking',
+          count: 900,
+          examples: ['chamber "عنبر ٧" is not in the register'],
+          examplesAr: ['العنبر "عنبر ٧" غير موجود في السجل'],
+        },
+        { code: 'QTY_ZERO', severity: 'blocking', count: 12, examples: [], examplesAr: [] },
       ],
       chambers: {
         missing: [
@@ -2450,12 +2460,26 @@ export const previewImport = (file: File): Promise<ImportPreview> => {
             : check.detail === undefined
               ? undefined
               : String(check.detail),
+        ar: (() => {
+          const ar = check.ar as Record<string, unknown> | undefined
+          if (ar === undefined || ar === null) return undefined
+          return {
+            title: String(ar.title ?? ''),
+            expected: String(ar.expected ?? ''),
+            actual: String(ar.actual ?? ''),
+            rows: ((ar.rows ?? []) as unknown[]).map((row) => String(row)),
+            note: ar.note === undefined ? undefined : String(ar.note),
+          }
+        })(),
       })),
       issues: ((summary.issues ?? []) as Array<Record<string, unknown>>).map((row) => ({
         code: String(row.code ?? ''),
         severity: String(row.severity ?? ''),
         count: Number(row.count ?? 0),
         examples: ((row.examples ?? []) as Array<Record<string, unknown>>).map((example) => String(example.detail ?? '')),
+        examplesAr: ((row.examples ?? []) as Array<Record<string, unknown>>).map((example) =>
+          String(example.detailAr ?? example.detail ?? ''),
+        ),
       })),
       storekeepers: ((summary.storekeepers ?? []) as Array<Record<string, unknown>>).map((row) => ({
         name: String(row.name ?? ''),
