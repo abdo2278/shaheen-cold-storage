@@ -414,11 +414,23 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                                 <div className="inline-note" dir="ltr">
                                   {line.itemCode}
                                 </div>
+                                <div className="inline-note">
+                                  {t('permits.lineProduced', { date: line.productionDate ?? '—' })}
+                                  {' · '}
+                                  {t('permits.lineExpires', { date: line.expiryDate ?? '—' })}
+                                </div>
                               </td>
                               <td className="num" dir="ltr">
                                 {formatQty(line.qty)}
                               </td>
-                              <td dir="ltr">{line.lineDate === null ? '—' : formatDate(line.lineDate)}</td>
+                              <td dir="ltr">
+                                {line.lineDate === null ? '—' : formatDate(line.lineDate)}
+                                {line.storekeeperName ? (
+                                  <div className="inline-note" dir="rtl">
+                                    {t('permits.lineBy', { name: roleName(t, line.storekeeperName) })}
+                                  </div>
+                                ) : null}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
