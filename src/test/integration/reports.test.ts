@@ -274,6 +274,31 @@ describe('GET /reports/expiry and /reports/reconciliation', () => {
     assert.deepEqual((filtered.json() as { data: unknown[] }).data, [])
   })
 
+  test('a batch past its expiry is its own band, and the row names its chamber and item', async () => {
+    await approveDispatch(30, '1')
+    // A second batch of the same item that expired before today.
+    await seedBatch({ warehouseId, itemId, productionDate: '2024-11-01', months: 12, qty: 5, actorUserId: (await createUser({ username: 'admin2', role: 'admin' })).id })
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/expiry?asOf=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as {
+      data: { band: string; daysRemaining: number; chamberCode: string; itemCode: string; itemNameAr: string }[]
+    }
+    const expired = body.data.filter((row) => row.band === 'expired')
+    assert.equal(expired.length, 1, JSON.stringify(body.data))
+    assert.ok(expired[0]!.daysRemaining < 0)
+    // A row says what it is, so it can be acted on without another lookup.
+    assert.equal(expired[0]!.chamberCode, 'CH-1')
+    assert.equal(expired[0]!.itemCode, 'REP-01')
+    assert.ok(expired[0]!.itemNameAr.length > 0)
+    // And nothing expired is labelled as merely near expiry.
+    assert.ok(body.data.every((row) => row.daysRemaining >= 0 || row.band === 'expired'))
+  })
+
   test('the daily reconciliation adds up: opening + inflow - outflow + adjustmentIn - adjustmentOut + reversal = closing', async () => {
     await approveDispatch(30, '1')
 
