@@ -493,6 +493,44 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
   return (await response.json()) as T
 }
 
+/**
+ * The permit as the server draws it: a real PDF of the إذن, every line on it,
+ * not the browser's print of the page. A draft prints too, which is the point:
+ * the storekeeper signs the paper before the stock moves.
+ */
+export async function downloadPermitPdf(permitId: string): Promise<void> {
+  const response = await fetch(`${API}/permits/${encodeURIComponent(permitId)}/pdf`, {
+    credentials: 'include',
+    headers: authHeaders(),
+  })
+  if (!response.ok) {
+    const raw = await response.text()
+    let message = raw
+    let code = 'PDF_FAILED'
+    try {
+      const body = JSON.parse(raw) as { error?: { code?: string; message?: string } }
+      if (body.error?.code !== undefined) {
+        code = body.error.code
+        message = body.error.message ?? code
+      }
+    } catch {
+      /* not our error shape: keep the plain body */
+    }
+    throw new ApiError(response.status, code, message)
+  }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `permit-${permitId}.pdf`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  // Chrome keeps the blob alive for the download it just started; a longer wait
+  // would only leak it.
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
 export const fetchQueue = () => (isMock() ? Promise.resolve(mockQueue()) : loadQueue())
 
 /**
