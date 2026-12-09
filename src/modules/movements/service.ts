@@ -352,7 +352,10 @@ export async function reverse(
   return (await repo.findById(id))!
 }
 
-export async function list(filters: repo.MovementListFilters, actor: AuthContext): Promise<repo.MovementRow[]> {
+export async function list(
+  filters: repo.MovementListFilters,
+  actor: AuthContext,
+): Promise<{ rows: repo.MovementRow[]; total: number }> {
   return repo.list({ ...filters, scopeWarehouseIds: chamberScope(actor) })
 }
 
