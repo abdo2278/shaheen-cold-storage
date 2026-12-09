@@ -14,6 +14,8 @@ import { useTranslation } from 'react-i18next'
 import {
   ApiError,
   commitImport,
+  createUser,
+  fetchUsers,
   fetchImportRuns,
   createImportChambers,
   previewImport,
@@ -60,6 +62,11 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
   /** The rows the preview refused, with their sheet and row, so the owner can fix
    *  the workbook. Read from the run, not from the file again. */
   const [rejectedRows, setRejectedRows] = useState<ImportRunDetail['rejected']>([])
+  /** Workbook storekeeper name -> user id. The commit refuses without it. */
+  const [keeperMap, setKeeperMap] = useState<Record<string, string>>({})
+  const [keeperUsers, setKeeperUsers] = useState<Array<{ id: string; username: string; fullName: string }>>([])
+  /** A user created from this screen: its temporary password is shown once. */
+  const [newKeeper, setNewKeeper] = useState<{ username: string; password: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -108,6 +115,9 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
       const result = await previewImport(file)
       setPreview(result)
       setRejectedRows([])
+      setKeeperMap({})
+      setNewKeeper(null)
+      if (result.storekeepers.length > 0) await loadKeepers(result.storekeepers.map((keeper) => keeper.name))
       if (result.counts.rejectedMovements + result.counts.rejectedBatches > 0) {
         try {
           setRejectedRows((await fetchImportRun(result.runId)).rejected)
@@ -115,6 +125,43 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
           /* the run detail is a convenience: without it the counts still show */
         }
       }
+    } catch (failure) {
+      setProblem(failureText(failure, t))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /**
+   * The users a workbook name can be linked to, with the link made already for a
+   * name that matches a user's full name: that user IS that storekeeper.
+   */
+  async function loadKeepers(names: string[]) {
+    try {
+      const result = await fetchUsers({ active: true })
+      const rows = result.data.map((row) => ({ id: row.id, username: row.username, fullName: row.fullName }))
+      setKeeperUsers(rows)
+      const linked: Record<string, string> = {}
+      for (const name of names) {
+        const match = rows.find((row) => row.fullName.trim() === name.trim())
+        if (match !== undefined) linked[name] = match.id
+      }
+      setKeeperMap(linked)
+    } catch {
+      setKeeperUsers([])
+    }
+  }
+
+  /** A storekeeper from the file who has no user yet: one press, named as the file names him. */
+  async function createKeeper(name: string) {
+    setBusy(true)
+    setProblem(null)
+    try {
+      const username = `keeper-${Math.random().toString(36).slice(2, 8)}`
+      const made = await createUser({ username, fullName: name, role: 'storekeeper', warehouseIds: [] })
+      setKeeperUsers((previous) => [...previous, { id: made.user.id, username: made.user.username, fullName: name }])
+      setKeeperMap((previous) => ({ ...previous, [name]: made.user.id }))
+      if (made.temporaryPassword !== undefined) setNewKeeper({ username: made.user.username, password: made.temporaryPassword })
     } catch (failure) {
       setProblem(failureText(failure, t))
     } finally {
@@ -145,7 +192,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     setBusy(true)
     setProblem(null)
     try {
-      await commitImport(preview.token, partial)
+      await commitImport(preview.token, partial, keeperMap)
       setNotice(t('import.committed'))
       setPreview(null)
       if (fileInput.current !== null) fileInput.current.value = ''
@@ -340,16 +387,50 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 <>
                   <h4 className="sub-title">{t('import.storekeepers')}</h4>
                   <p className="muted">{t('import.storekeepersHelp')}</p>
-                  <ul className="list-plain">
+                  <ul className="list-plain stacked">
                     {preview.storekeepers.map((keeper) => (
                       <li key={keeper.name}>
                         <div className="ci-main">
                           <span>{keeper.name}</span>
-                          <span className="num">{keeper.rows}</span>
+                          <span className="num">{t('import.keeper.rows', { n: keeper.rows })}</span>
+                        </div>
+                        <div className="keeper-link">
+                          <select
+                            aria-label={t('import.keeper.link')}
+                            value={keeperMap[keeper.name] ?? ''}
+                            onChange={(event) =>
+                              setKeeperMap((previous) => ({ ...previous, [keeper.name]: event.target.value }))
+                            }
+                          >
+                            <option value="">{t('import.keeper.pick')}</option>
+                            {keeperUsers.map((user) => (
+                              <option key={user.id} value={user.id}>
+                                {user.fullName} · {user.username}
+                              </option>
+                            ))}
+                          </select>
+                          {keeperMap[keeper.name] === undefined && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={busy}
+                              onClick={() => void createKeeper(keeper.name)}
+                            >
+                              {t('import.keeper.create')}
+                            </button>
+                          )}
                         </div>
                       </li>
                     ))}
                   </ul>
+                  {newKeeper !== null && (
+                    <p className="muted">
+                      {t('import.keeper.created', { username: newKeeper.username, password: newKeeper.password })}
+                    </p>
+                  )}
+                  {preview.storekeepers.some((keeper) => keeperMap[keeper.name] === undefined) && (
+                    <p className="muted">{t('import.keeper.blocked')}</p>
+                  )}
                 </>
               )}
 
@@ -391,7 +472,12 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 {preview.counts.rejectedMovements + preview.counts.rejectedBatches > 0 ? (
                   <>
                     <p className="muted">{t('import.partial.note', { n: preview.counts.rejectedMovements + preview.counts.rejectedBatches })}</p>
-                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void commit(true)}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={busy || preview.storekeepers.some((keeper) => keeperMap[keeper.name] === undefined)}
+                      onClick={() => void commit(true)}
+                    >
                       {t('import.partial.commit', {
                         vm: preview.counts.validMovements,
                         vb: preview.counts.validBatches,
@@ -400,7 +486,12 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                     </button>
                   </>
                 ) : (
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void commit(false)}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy || preview.storekeepers.some((keeper) => keeperMap[keeper.name] === undefined)}
+                    onClick={() => void commit(false)}
+                  >
                     {t('import.commit')}
                   </button>
                 )}
@@ -642,4 +733,4 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
       </section>
     </div>
   )
-}
+                              }
