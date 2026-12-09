@@ -50,10 +50,12 @@
   /* State */
   --ok: #1f6b4a;
   --ok-bg: #e7f2ec;
+  --ok-line: #d3e6db;
   --warn: #9a4f0a;
   --warn-bg: #fdf0e3;
   --bad: #a3231b;
   --bad-bg: #fbe9e7;
+  --bad-line: #f0d2ce;
   /* Kept for the phone's own tokens, which still reference these names. */
   --ok-ink: #ffffff;
   --danger: #a3231b;
@@ -190,7 +192,7 @@ body {
   display: none;
 }
 
-@media (max-width: 460px) {
+@media screen and (max-width: 460px) {
   .app-name-full,
   .app-sub {
     display: none;
@@ -217,7 +219,7 @@ body {
 
 /* The sample-data badge is a development aid; the phone bar keeps the brand,
    the connection state and the way out. */
-@media (max-width: 460px) {
+@media screen and (max-width: 460px) {
   .topbar .demo-pill {
     display: none;
   }
@@ -469,7 +471,7 @@ h1.danger {
 .tap-danger {
   background: transparent;
   color: var(--danger);
-  border-color: #e6c3bf;
+  border-color: var(--bad-line);
 }
 
 .tap-stepper {
@@ -580,13 +582,13 @@ h1.danger {
 .pill-ok {
   background: var(--ok-bg);
   color: var(--ok);
-  border-color: #d3e6db;
+  border-color: var(--ok-line);
 }
 
 .pill-off {
   background: var(--bad-bg);
   color: var(--bad);
-  border-color: #f0d2ce;
+  border-color: var(--bad-line);
 }
 
 .pill-queued {
@@ -690,7 +692,7 @@ h1.danger {
 
 .error-state {
   border-style: solid;
-  border-color: #f0d2ce;
+  border-color: var(--bad-line);
   background: var(--bad-bg);
 }
 
@@ -710,7 +712,7 @@ h1.danger {
   gap: 6px;
   background: var(--ok-bg);
   color: var(--ok);
-  border: 1px solid #d3e6db;
+  border: 1px solid var(--ok-line);
   border-radius: var(--r-1);
   padding: 4px 10px;
   font-size: var(--f-xs);
@@ -720,7 +722,7 @@ h1.danger {
 .banner-red {
   background: var(--bad-bg);
   color: var(--bad);
-  border: 1px solid #f0d2ce;
+  border: 1px solid var(--bad-line);
   padding: 10px 14px;
   border-radius: var(--r-2);
   font-weight: 600;
@@ -1032,7 +1034,7 @@ h1.danger {
   gap: var(--s3);
 }
 
-@media (max-width: 720px) {
+@media screen and (max-width: 720px) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1462,7 +1464,7 @@ h1.danger {
 /* A phone up to 430 wide is the narrow case: tighten the frame so the stepper,
    the decimal field and the chips are all above the pinned button without a
    scroll. Nothing is hidden; the paddings just give back what the labels need. */
-@media (max-width: 430px) {
+@media screen and (max-width: 430px) {
   .topbar-in {
     padding: 10px 12px;
   }
@@ -1569,7 +1571,7 @@ h1.danger {
 /* Below the desk breakpoint a split is one column: the list first, the panel
    under it. Two columns here squeezed the list to zero width and pushed the
    page wider than the phone. */
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   .split,
   .split-wide,
   .split-chambers {
@@ -1726,7 +1728,7 @@ h1.danger {
 
 /* On a phone the form comes before the ledger: the action is what he came to
    do, and the ledger is what he checks afterwards. */
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   .mv-form {
     order: -1;
   }
@@ -1912,168 +1914,153 @@ h1.danger {
   margin-block-start: 4px;
 }
 
-/* Two directions for the reports screen, chosen by the owner. Both are opt-in
-   through ?theme=a / ?theme=b so the live screen keeps its current look until he
-   picks one. Every rule is scoped, and every label stays the owner's own word. */
+/* One design language, two skins. The structure (floating panels, sticky table
+   head, heavy numerals) is shared; the skin only swaps the colours, so the same
+   layout is light or dark and nothing reflows when it changes. */
 
-.reports-theme-a {
-  background: #fdfcf9;
+:root {
+  --panel-radius: 14px;
+  --panel-shadow: 0 1px 2px rgba(16, 15, 12, 0.04), 0 8px 24px rgba(16, 15, 12, 0.06);
 }
 
-.reports-theme-a .stats {
-  gap: 48px;
-  padding-block: 30px;
-  border-block: 1px solid var(--line);
-  background: none;
+[data-skin='dark'] {
+  --bg: #14161a;
+  --surface: #1c1f25;
+  --surface-2: #191c21;
+  --surface-3: #23262c;
+  --text: #eceae6;
+  --text-dim: #a7a29b;
+  --line: #2c313a;
+  --line-2: #262a31;
+  --accent-soft: #2a2118;
+  --accent-line: #4a3a28;
+  --text-mute: #8f8a83;
+  --line-strong: #3a4049;
+  /* State keeps its meaning and its tint, lifted so it reads on the dark
+     surface: green stays green, the expired band stays red. */
+  --ok: #6fd1a4;
+  --ok-bg: #16281f;
+  --ok-line: #24463a;
+  --warn: #f0a866;
+  --warn-bg: #2b2118;
+  --bad: #f28b82;
+  --bad-bg: #2b1a19;
+  --bad-line: #4a2b28;
+  --danger: #f28b82;
+  --panel-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
 }
 
-.reports-theme-a .stat {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 10px;
-  padding: 0;
-  background: none;
-  border: 0;
+[data-skin='dark'] .role-admin {
+  background: #262b31;
+  color: #cfd6dd;
+  border-color: #333a42;
 }
 
-.reports-theme-a .stat-value {
-  font-size: 46px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--text);
+[data-skin='dark'] .role-storekeeper {
+  color: #f3b98a;
 }
 
-.reports-theme-a .stat-label {
-  font-size: 12px;
-  color: var(--text-dim);
+[data-skin='dark'] .role-viewer {
+  color: #b9b3ab;
 }
 
-.reports-theme-a .panel {
-  background: transparent;
-  border: 0;
-  border-block-start: 1px solid var(--line);
-  border-radius: 0;
-  box-shadow: none;
+.panel {
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
 }
 
-.reports-theme-a .panel-head {
-  padding: 20px 0 8px;
+.stat {
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
 }
 
-.reports-theme-a .panel-title {
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-}
-
-.reports-theme-a .panel-body {
-  padding-inline: 0;
-}
-
-.reports-theme-a .data-table th {
-  font-weight: 500;
-  color: var(--text-dim);
-  background: #fdfcf9;
-  border-block-end: 1px solid var(--line);
-}
-
-.reports-theme-a .data-table td {
-  padding-block: 15px;
-  border-block-end: 1px solid #f1efeb;
-}
-
-.reports-theme-a .reports-side .panel {
-  border-block-start: 0;
-  border-inline-start: 1px solid var(--line);
-  padding-inline-start: 20px;
-}
-
-.reports-theme-a .btn-primary {
-  border-radius: 2px;
-}
-
-.reports-theme-b {
-  background: #14161a;
-  color: #eceae6;
-}
-
-.reports-theme-b .stats {
-  gap: 14px;
-}
-
-.reports-theme-b .stat,
-.reports-theme-b .panel {
-  background: #1c1f25;
-  border: 1px solid #262a31;
-  border-radius: 14px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-}
-
-.reports-theme-b .stat {
-  padding: 18px 20px;
-}
-
-.reports-theme-b .stat-value {
-  color: #ffffff;
+.stat-value {
   font-weight: 700;
-  font-size: 34px;
   letter-spacing: -0.01em;
 }
 
-.reports-theme-b .stat-label,
-.reports-theme-b .muted,
-.reports-theme-b .inline-note {
-  color: #a7a29b;
+.skin-toggle {
+  min-width: 34px;
+  padding-inline: 8px;
+  font-size: 15px;
+  line-height: 1;
 }
 
-.reports-theme-b .panel-title {
-  color: #eceae6;
+/* On the phone the toggle is still thumb-sized without crowding the header. */
+@media screen and (max-width: 899px) {
+  .skin-toggle {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 17px;
+  }
 }
 
-.reports-theme-b .data-table th {
-  color: #a7a29b;
-  background: #1c1f25;
-  border-block-end: 1px solid #2c313a;
-}
-
-.reports-theme-b .data-table tbody tr:hover {
-  background: #23262c;
-}
-
-.reports-theme-b .data-table td {
-  color: #eceae6;
-  border-block-end: 1px solid #23262c;
-}
-
-.reports-theme-b .btn-ghost {
-  background: transparent;
-  color: #eceae6;
-  border-color: #343941;
-}
-
-.reports-theme-b .btn-primary {
-  box-shadow: 0 6px 16px rgba(238, 130, 54, 0.28);
-}
-
+/* The daily report gets printed: on paper both skins are the same white sheet
+   with black ink, whatever is on screen. */
 @media print {
-  .reports-theme-b,
-  .reports-theme-b .panel,
-  .reports-theme-b .stat {
-    background: #ffffff !important;
-    color: #000000 !important;
-    border-color: #bbbbbb !important;
-    box-shadow: none !important;
+  :root,
+  [data-skin='dark'] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --surface-3: #ffffff;
+    --text: #000000;
+    --text-dim: #333333;
+    --text-mute: #555555;
+    --line: #bbbbbb;
+    --line-2: #cccccc;
+    --line-strong: #bbbbbb;
+    --panel-shadow: none;
+    /* The state tints print as ink on paper, not as the dark skin's blocks. */
+    --ok: #1f6b4a;
+    --ok-bg: #e7f2ec;
+    --ok-line: #d3e6db;
+    --warn: #9a4f0a;
+    --warn-bg: #fdf0e3;
+    --bad: #a3231b;
+    --bad-bg: #fbe9e7;
+    --bad-line: #f0d2ce;
+    --danger: #a3231b;
+    --accent-soft: #fff3e8;
+    --accent-line: #f6dfc9;
   }
 
-  .reports-theme-b .stat-value,
-  .reports-theme-b .stat-label,
-  .reports-theme-b .data-table td,
-  .reports-theme-b .data-table th,
-  .reports-theme-b .panel-title,
-  .reports-theme-b .muted,
-  .reports-theme-b .inline-note {
-    color: #000000 !important;
+  /* A sheet is read at arm's length on a desk, so print keeps the desk scale
+     whatever the phone breakpoint would do on screen. */
+  :root {
+    --f-xs: 12px;
+    --f-sm: 13px;
+    --f-md: 14px;
+    --f-lg: 16px;
+    --f-xl: 22px;
+    --f-2xl: 26px;
+    --s5: 20px;
+    --s6: 24px;
+    --s7: 28px;
+  }
+
+  html,
+  body {
+    font-size: 14px;
+  }
+
+  /* The screen keeps room for the phone's pinned bar; paper does not need it,
+     and the leftover padding is what pushes a blank second sheet. */
+  body {
+    padding-bottom: 0;
+  }
+
+  /* The side column is a screen control (it carries no-print), so the grid
+     that holds it would print as an empty 240px gutter. On paper the report
+     runs the full width of the sheet. */
+  .page .reports-layout {
+    display: block;
+  }
+
+  .panel,
+  .stat {
+    box-shadow: none !important;
+    border-color: #bbbbbb !important;
   }
 }
 
@@ -2103,7 +2090,7 @@ h1.danger {
   width: 100%;
 }
 
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   .reports-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2174,7 +2161,7 @@ h1.danger {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   .daily-desk {
     display: none;
   }
@@ -2211,7 +2198,7 @@ h1.danger {
   margin-block-start: 4px;
 }
 
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   .split-items {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2313,7 +2300,7 @@ h1.danger {
   margin-block-start: 4px;
 }
 
-@media (max-width: 899px) {
+@media screen and (max-width: 899px) {
   .queue-desk {
     display: none;
   }
