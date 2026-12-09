@@ -29,7 +29,19 @@ import {
   type PermitLine,
   type PermitRecord,
 } from './api'
-import { DateField, EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDate, formatQty, roleName, useAsync } from './ui'
+import {
+  DateField,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Pager,
+  Pill,
+  Skeleton,
+  formatDate,
+  formatQty,
+  roleName,
+  useAsync,
+} from './ui'
 
 const DIRECTIONS: PermitDirection[] = ['outflow', 'inflow', 'return']
 /** The states a permit can be in, in the order the register reads them. */
@@ -55,35 +67,6 @@ function statusTone(status: string) {
  * It sits between the desk table and the phone list so both widths get the same
  * control, and it is one row at 360 so it never widens the page.
  */
-function Pager({
-  page,
-  pageCount,
-  total,
-  onPrev,
-  onNext,
-}: {
-  page: number
-  pageCount: number
-  total: number
-  onPrev: () => void
-  onNext: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className="pager" role="navigation" aria-label={t('permits.pager.label')}>
-      <button type="button" className="btn btn-ghost" disabled={page <= 1} onClick={onPrev}>
-        {t('permits.pager.prev')}
-      </button>
-      <span className="pager-state">
-        {t('permits.pager.state', { page, pages: pageCount, total })}
-      </span>
-      <button type="button" className="btn btn-ghost" disabled={page >= pageCount} onClick={onNext}>
-        {t('permits.pager.next')}
-      </button>
-    </div>
-  )
-}
-
 export function Permits({ canWrite = false }: { canWrite?: boolean }) {
   const { t } = useTranslation()
 
@@ -519,9 +502,9 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
 
               <div className="desk-only">
                 <Pager
+                  state={t('permits.pager.state', { page, pages: pageCount, total })}
                   page={page}
                   pageCount={pageCount}
-                  total={total}
                   onPrev={() => setPage((value) => Math.max(1, value - 1))}
                   onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
                 />
@@ -559,9 +542,9 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                   control belongs under the list it pages, not above it. */}
               <div className="pager-phone">
                 <Pager
+                  state={t('permits.pager.state', { page, pages: pageCount, total })}
                   page={page}
                   pageCount={pageCount}
-                  total={total}
                   onPrev={() => setPage((value) => Math.max(1, value - 1))}
                   onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
                 />
