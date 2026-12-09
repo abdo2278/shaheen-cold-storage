@@ -9,6 +9,7 @@ import { buildApp } from './app.js'
 import { env } from './config/env.js'
 import { logger } from './config/logger.js'
 import { checkDatabase, closePool } from './db/pool.js'
+import { startNightly, stopNightly } from './modules/backups/service.js'
 
 async function main(): Promise<void> {
   const app = await buildApp()
@@ -22,11 +23,17 @@ async function main(): Promise<void> {
 
   await app.listen({ host: env.HOST, port: env.PORT })
 
+  // The nightly database copy. It checks every fifteen minutes and takes one a
+  // day at or after BACKUP_HOUR, so a machine that was off at that hour still
+  // takes its copy when it comes back.
+  startNightly()
+
   // A Windows service stop sends SIGTERM through NSSM; Ctrl+C sends SIGINT.
   // Closing the server first stops accepting connections, then the pool drains.
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.on(signal, () => {
       logger.info({ signal }, 'shutting down')
+      stopNightly()
       app
         .close()
         .then(() => closePool())
