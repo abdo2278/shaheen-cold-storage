@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import {
   commitImport,
   fetchImportRuns,
+  createImportChambers,
   previewImport,
   undoImportRun,
   type ImportPreview,
@@ -77,6 +78,24 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     setPreview(null)
     try {
       setPreview(await previewImport(file))
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function addChambers() {
+    if (preview === null) return
+    setBusy(true)
+    setProblem(null)
+    try {
+      const made = await createImportChambers(preview.runId)
+      setNotice(t('import.chambers.added', { count: made.created.length }))
+      // The rows were cleaned against the old register: read the same file again.
+      const file = fileInput.current?.files?.[0]
+      if (file !== undefined) setPreview(await previewImport(file))
+      else setPreview(null)
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -161,10 +180,53 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 </div>
               </div>
 
+              {(preview.chambers.missing.length > 0 || preview.chambers.nearMisses.length > 0) && (
+                <div className="chamber-find">
+                  {preview.chambers.missing.length > 0 && (
+                    <>
+                      <h4 className="sub-title">{t('import.chambers.missingTitle')}</h4>
+                      <p className="muted">{t('import.chambers.missingHint')}</p>
+                      <ul className="list-plain stacked">
+                        {preview.chambers.missing.map((chamber) => (
+                          <li key={chamber.name}>
+                            <div className="ci-main">
+                              <span>{chamber.name}</span>
+                              <span className="num">{t('import.chambers.rows', { count: chamber.rows })}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void addChambers()}>
+                        {t('import.chambers.addAll', { count: preview.chambers.missing.length })}
+                      </button>
+                    </>
+                  )}
+                  {preview.chambers.nearMisses.length > 0 && (
+                    <>
+                      <h4 className="sub-title">{t('import.chambers.nearTitle')}</h4>
+                      <p className="muted">{t('import.chambers.nearHint')}</p>
+                      <ul className="list-plain stacked">
+                        {preview.chambers.nearMisses.map((chamber) => (
+                          <li key={chamber.name}>
+                            <div className="ci-main">
+                              <span>{chamber.name}</span>
+                              <span className="num">{t('import.chambers.rows', { count: chamber.rows })}</span>
+                            </div>
+                            <div className="ci-sub">
+                              <span>{t('import.chambers.looksLike', { name: chamber.existingName, code: chamber.existingCode })}</span>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              )}
+
               {preview.issues.length > 0 && (
                 <>
                   <h4 className="sub-title">{t('import.issues.title')}</h4>
-                  <ul className="list-plain">
+                  <ul className="list-plain stacked">
                     {preview.issues.map((issue) => (
                       <li key={issue.code}>
                         <div className="ci-main">
