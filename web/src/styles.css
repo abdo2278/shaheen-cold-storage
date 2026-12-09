@@ -2833,3 +2833,29 @@ input[type='radio'] {
   gap: 6px;
   justify-content: flex-end;
 }
+
+/* The line's removal sits under its date, inside the same cell. */
+.permits-lines .line-drop {
+  display: block;
+  margin-block-start: 6px;
+}
+
+/* The batch picker's cells hold a chamber code and two dates: never break them. */
+.pick-batches th,
+.pick-batches td {
+  white-space: nowrap;
+}
+
+/* The drawer's rule that lets the item cell wrap was catching the batch picker's
+   production date too; in that table the second cell is a date, so it stays whole. */
+.pick-batches td:nth-child(2) {
+  white-space: nowrap;
+}
+
+/* On a phone the production date is the one column the picker can lose: the
+   chamber, the expiry and المتاح are what he is choosing between. */
+@media (max-width: 560px) {
+  .pick-batches .col-production {
+    display: none;
+  }
+}
