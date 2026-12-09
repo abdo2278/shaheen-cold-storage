@@ -419,3 +419,110 @@ describe('the permit PDF', () => {
     assert.equal(response.statusCode, 404, response.body)
   })
 })
+
+/**
+ * The register's filters: the permit's own date range, its state and the
+ * direction of the stock. They narrow the register on the server, so a filter
+ * answers for every permit and not for the page that happens to be loaded.
+ */
+describe('the permit register filters', () => {
+  async function seedThree(): Promise<void> {
+    await createPermit({ permitNo: '1043', permitDate: '2026-12-01', direction: 'outflow' })
+    const second = await createPermit({ permitNo: '1044', permitDate: '2026-11-15', direction: 'inflow' })
+    const secondId = (second.json() as { permit: { id: string } }).permit.id
+    await appSql(`UPDATE permits SET status = 'approved' WHERE id = $1`, [secondId])
+    await createPermit({ permitNo: '1045', permitDate: '2026-10-05', direction: 'outflow' })
+  }
+
+  async function listWith(query: string): Promise<string[]> {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits${query}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body.slice(0, 300))
+    return (response.json() as { data: Array<{ permitNo: string }> }).data.map((row) => row.permitNo)
+  }
+
+  test('from and to bound the permit date, both ends included', async () => {
+    await seedThree()
+    // The register reads newest number first, so the expected order is descending.
+    assert.deepEqual(await listWith('?from=2026-11-15&to=2026-12-01'), ['1044', '1043'])
+    assert.deepEqual(await listWith('?from=2026-12-01'), ['1043'])
+    assert.deepEqual(await listWith('?to=2026-11-15'), ['1045', '1044'])
+  })
+
+  test('the status filter names the state the document is in', async () => {
+    await seedThree()
+    assert.deepEqual(await listWith('?status=approved'), ['1044'])
+    assert.deepEqual(await listWith('?status=draft'), ['1045', '1043'])
+  })
+
+  test('the direction filter follows the stock, not the paper', async () => {
+    await seedThree()
+    assert.deepEqual(await listWith('?direction=inflow'), ['1044'])
+    assert.deepEqual(await listWith('?direction=outflow'), ['1045', '1043'])
+  })
+
+  test('the filters combine, and the search still works beside them', async () => {
+    await seedThree()
+    assert.deepEqual(await listWith('?direction=outflow&from=2026-11-01'), ['1043'])
+    assert.deepEqual(await listWith('?direction=outflow&search=1045'), ['1045'])
+    assert.deepEqual(await listWith('?direction=inflow&search=1043'), [])
+  })
+})
+
+/**
+ * The direction of the paper is the direction the balance moves. An inbound
+ * permit is how stock gets added, so its line adds; an outbound line takes.
+ * Posting an inbound permit used to subtract, while its movement row recorded
+ * +qty, so the balance and the ledger disagreed (fixed 2026-12-09).
+ */
+describe('posting a permit moves the balance the way its direction says', () => {
+  async function balanceOf(id: string): Promise<number> {
+    const rows = await appSql<{ q: string }>('SELECT qty_on_hand::text AS q FROM batch_balances WHERE batch_id = $1', [id])
+    return Number(rows[0]!.q)
+  }
+
+  async function postPermit(permitNo: string, direction: 'inflow' | 'outflow', lineQty: number) {
+    const created = await createPermit({ permitNo, permitDate: '2026-12-01', direction })
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    const line = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: lineQty, direction },
+    })
+    assert.equal(line.statusCode, 201)
+    // Under the carton threshold, so submitting posts it in the same request.
+    const posted = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/submit`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(posted.statusCode, 200)
+    return posted.json() as { status: string; movementIds: string[] }
+  }
+
+  test('an inbound line adds to the balance, and its movement says the same', async () => {
+    const before = await balanceOf(batchId)
+    const posted = await postPermit('1047', 'inflow', 10)
+    assert.equal(posted.status, 'approved')
+    assert.equal(await balanceOf(batchId), before + 10)
+    const movement = await appSql<{ d: string }>('SELECT qty_delta::text AS d FROM movements WHERE id = $1', [
+      posted.movementIds[0]!,
+    ])
+    assert.equal(Number(movement[0]!.d), 10)
+  })
+
+  test('an outbound line takes from the balance, and its movement says the same', async () => {
+    const before = await balanceOf(batchId)
+    const posted = await postPermit('1048', 'outflow', 10)
+    assert.equal(posted.status, 'approved')
+    assert.equal(await balanceOf(batchId), before - 10)
+    const movement = await appSql<{ d: string }>('SELECT qty_delta::text AS d FROM movements WHERE id = $1', [
+      posted.movementIds[0]!,
+    ])
+    assert.equal(Number(movement[0]!.d), -10)
+  })
+})
