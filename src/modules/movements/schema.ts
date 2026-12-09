@@ -81,6 +81,8 @@ export const listQuerySchema = z
     from: isoDate.optional(),
     to: isoDate.optional(),
     permitNo: z.string().trim().max(40).optional(),
-    limit: z.coerce.number().int().min(1).max(200).default(50),
+    limit: z.coerce.number().int().min(1).max(200).default(30),
+    /** Which page of the list, counted from 1. The screens page at 30. */
+    page: z.coerce.number().int().min(1).default(1),
   })
   .strict()
