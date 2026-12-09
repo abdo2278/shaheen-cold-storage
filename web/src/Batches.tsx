@@ -34,12 +34,20 @@ function bandTone(band: BatchBand) {
   return 'warn' as const
 }
 
-export function Batches() {
+export function Batches({
+  focus,
+  onFocusConsumed,
+}: {
+  /** A batch another screen asked to open, named by its item and expiry date:
+   *  one item with one expiry date is one batch. */
+  focus?: { itemId: string; expiryDate: string } | null
+  onFocusConsumed?: () => void
+} = {}) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
   const [band, setBand] = useState('')
-  const [itemId, setItemId] = useState('')
-  const [expiryDate, setExpiryDate] = useState('')
+  const [itemId, setItemId] = useState(focus?.itemId ?? '')
+  const [expiryDate, setExpiryDate] = useState(focus?.expiryDate ?? '')
 
   const [rows, setRows] = useState<BatchRecord[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
@@ -111,6 +119,26 @@ export function Batches() {
   })
 
   const open = rows.find((row) => row.id === openId) ?? null
+
+  // Another screen asked for one batch: narrow the list to it, so the page the
+  // server returns holds it, then open it. The filters stay, so the reader can
+  // clear them and go back to the whole list.
+  useEffect(() => {
+    if (focus === null || focus === undefined) return
+    setSearch('')
+    setBand('')
+    setItemId(focus.itemId)
+    setExpiryDate(focus.expiryDate)
+  }, [focus])
+
+  useEffect(() => {
+    if (focus === null || focus === undefined || rows.length === 0) return
+    const hit =
+      rows.find((row) => row.itemId === focus.itemId && row.expiryDate === focus.expiryDate) ?? rows[0]
+    if (hit === undefined) return
+    setOpenId(hit.id)
+    onFocusConsumed?.()
+  }, [focus, rows, onFocusConsumed])
 
   const loadMovements = useCallback(async (batchId: string) => {
     setMovementProblem(null)
