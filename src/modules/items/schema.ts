@@ -59,5 +59,7 @@ export const listItemsQuerySchema = z
     order: z.enum(['asc', 'desc']).optional(),
     limit: z.string().optional(),
     cursor: z.string().optional(),
+    /** Which page of the list, counted from 1. The screen pages at 30. */
+    page: z.string().optional(),
   })
   .strict()
