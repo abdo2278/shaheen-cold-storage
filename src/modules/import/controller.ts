@@ -12,6 +12,7 @@ import {
 } from './schema.js'
 import * as service from './service.js'
 import { undoRun } from './undo.js'
+import { discardRun } from './discard.js'
 import * as opening from './opening.js'
 import { createMissingChambers } from './chambers.js'
 
@@ -74,6 +75,17 @@ export async function negativeBatches(request: FastifyRequest, reply: FastifyRep
 export async function undo(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const { id } = runIdSchema.parse(request.params)
   const result = await undoRun(id, actorOf(request))
+  reply.status(200).send(result)
+}
+
+/**
+ * Removing an attempt that never wrote anything: its record and its staged rows
+ * go, no stock history is touched. A committed run is refused here and keeps the
+ * تراجع action instead.
+ */
+export async function discard(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const { id } = runIdSchema.parse(request.params)
+  const result = await discardRun(id, actorOf(request))
   reply.status(200).send(result)
 }
 
