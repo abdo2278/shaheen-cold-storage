@@ -236,12 +236,29 @@ export async function findPermitHolder(
   return result.rows[0]
 }
 
+/**
+ * What the ledger's type filter means, one SQL clause per token. A تسوية is two
+ * things to the office, وارد and صادر, so the direction comes from the sign of
+ * the change; the opening balance is an inflow whose source says so.
+ */
+const TYPE_CLAUSES: Record<string, string> = {
+  inflow: "(m.type = 'inflow' AND m.source <> 'opening_count')",
+  opening: "(m.type = 'inflow' AND m.source = 'opening_count')",
+  outflow: "m.type = 'outflow'",
+  return: "m.type = 'return'",
+  adjustment: "m.type = 'adjustment'",
+  adjustmentIn: "(m.type = 'adjustment' AND m.qty_delta > 0)",
+  adjustmentOut: "(m.type = 'adjustment' AND m.qty_delta < 0)",
+  reversal: "m.type = 'reversal'",
+}
+
 export type MovementListFilters = {
   warehouseId?: string
   itemId?: string
   expiryDate?: string
   batchId?: string
   type?: MovementType
+  types?: string[]
   storekeeperId?: string
   destinationId?: string
   from?: string
@@ -270,9 +287,13 @@ export async function list(filters: MovementListFilters): Promise<MovementRow[]>
     params.push(filters.batchId)
     where.push(`m.batch_id = $${params.length}`)
   }
-  if (filters.type !== undefined) {
-    params.push(filters.type)
-    where.push(`m.type = $${params.length}`)
+  if (filters.types !== undefined && filters.types.length > 0) {
+    const clauses = filters.types
+      .map((token) => TYPE_CLAUSES[token])
+      .filter((clause): clause is string => clause !== undefined)
+    if (clauses.length > 0) where.push(`(${clauses.join(' OR ')})`)
+  } else if (filters.type !== undefined) {
+    where.push(TYPE_CLAUSES[filters.type] ?? `m.type = '${filters.type}'`)
   }
   if (filters.storekeeperId !== undefined) {
     params.push(filters.storekeeperId)
