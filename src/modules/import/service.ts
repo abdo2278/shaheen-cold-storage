@@ -1033,15 +1033,35 @@ export type RunRow = {
   reconciliation: ReconcileResult | null
 }
 
-export async function listRuns(limit: number): Promise<Omit<RunRow, 'summary' | 'reconciliation'>[]> {
-  return query(
+/**
+ * One page of the import runs, newest first.
+ *
+ * The list used to answer a bare array capped at 20 with no cursor, so the
+ * twenty-first run was simply not on the screen and there was no way to reach
+ * it. It now pages by number and says how many runs there are.
+ */
+export async function listRuns(input: { limit: number; page: number }): Promise<{
+  data: Array<Omit<RunRow, 'summary' | 'reconciliation'>>
+  page: { page: number; limit: number; total: number; hasMore: boolean }
+}> {
+  const offset = (input.page - 1) * input.limit
+
+  const rows = await query<Omit<RunRow, 'summary' | 'reconciliation'>>(
     `SELECT id, status, file_name AS "fileName", file_sha256 AS "fileSha256", byte_size AS "byteSize",
             created_at AS "createdAt", committed_at AS "committedAt"
        FROM import_runs
-      ORDER BY created_at DESC
-      LIMIT $1`,
-    [limit],
+      ORDER BY created_at DESC, id DESC
+      LIMIT $1 OFFSET $2`,
+    [input.limit, offset],
   )
+
+  const counted = await query<{ total: number }>('SELECT count(*)::int AS total FROM import_runs')
+  const total = counted[0]?.total ?? 0
+
+  return {
+    data: rows,
+    page: { page: input.page, limit: input.limit, total, hasMore: offset + rows.length < total },
+  }
 }
 
 export async function getRun(id: string): Promise<RunRow & { rejected: unknown[]; issues: unknown[] }> {
