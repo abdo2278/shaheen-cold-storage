@@ -20,6 +20,27 @@ export function formatDate(iso?: string | null): string {
   return `\u2066${day}-${month}-${year}\u2069`
 }
 
+/**
+ * Today in Cairo, as YYYY-MM-DD.
+ *
+ * `new Date().toISOString().slice(0, 10)` is the UTC day, which is still
+ * yesterday for the two hours after Cairo midnight: a report opened then asked
+ * the server for the wrong day without saying so.
+ */
+export function cairoToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now)
+}
+
+/** A Cairo calendar date this many days before today. */
+export function cairoDaysAgo(days: number): string {
+  return cairoToday(new Date(Date.now() - days * 86_400_000))
+}
+
 export function formatDateTime(iso?: string | null): string {
   if (!iso) return ''
   const when = new Date(iso)
