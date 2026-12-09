@@ -1799,6 +1799,10 @@ export type PermitStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'conf
 export interface PermitRecord {
   id: string
   permitNo: string
+  /** The pass number written beside the permit number, when the paper has one. */
+  permitPassNo?: string | null
+  /** Which number a search matched, when this row came back from a search. */
+  matchedOn?: 'permit' | 'pass' | null
   permitYear: number
   permitDate: string | null
   direction: PermitDirection | null
@@ -1840,7 +1844,7 @@ const MOCK_PERMITS: PermitRecord[] = [
     lastLineDate: '2026-12-08', directions: ['outflow'], storekeepers: [],
   },
   {
-    id: 'pm-1', permitNo: '1043', permitYear: 2026, permitDate: '2026-12-01', direction: 'outflow',
+    id: 'pm-1', permitNo: '1043', permitPassNo: '55117', permitYear: 2026, permitDate: '2026-12-01', direction: 'outflow',
     status: 'draft', receiverName: 'مستلم تجريبي', destinationName: null, storekeeperName: 'admin',
     notes: null, version: 3, lineCount: 3, qtyTotal: '72.500', firstLineDate: '2026-12-01',
     lastLineDate: '2026-12-03', directions: ['outflow'], storekeepers: ['admin'],
@@ -1873,6 +1877,8 @@ function toPermit(row: Record<string, unknown>): PermitRecord {
   return {
     id: String(row.id ?? ''),
     permitNo: String(row.permitNo ?? ''),
+    permitPassNo: (row.permitPassNo as string | null) ?? null,
+    matchedOn: (row.matchedOn as 'permit' | 'pass' | null) ?? null,
     permitYear: Number(row.permitYear ?? 0),
     permitDate: (row.permitDate as string | null) ?? null,
     direction: (row.direction as PermitDirection | null) ?? null,
@@ -1895,7 +1901,12 @@ export const fetchPermits = (query: { search?: string; status?: string; year?: n
   if (isMock()) {
     const needle = (query.search ?? '').trim()
     return Promise.resolve(
-      MOCK_PERMITS.filter((row) => needle === '' || row.permitNo.includes(needle)),
+      MOCK_PERMITS.filter(
+        (row) => needle === '' || row.permitNo.includes(needle) || (row.permitPassNo ?? '').includes(needle),
+      ).map((row) => ({
+        ...row,
+        matchedOn: needle === '' ? null : row.permitNo.includes(needle) ? ('permit' as const) : ('pass' as const),
+      })),
     )
   }
   const params = new URLSearchParams()
@@ -2348,4 +2359,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-    }
+                        }
