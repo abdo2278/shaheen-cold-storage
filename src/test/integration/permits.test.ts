@@ -169,6 +169,44 @@ describe('permits', () => {
     assert.equal(body.lines[0]!.lineDate, '2026-12-01')
   })
 
+  test('one search box matches the permit number or the pass number and says which', async () => {
+    const created = await createPermit({ permitNo: '1043' })
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    // A pass number arrives on the paper and with the import, not from the app form.
+    await appSql(`UPDATE permits SET permit_pass_no = 'P-77' WHERE id = $1`, [permitId])
+
+    const byPermit = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits?search=1043',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(byPermit.statusCode, 200)
+    const permitHits = byPermit.json() as { data: Array<{ permitNo: string; matchedOn: string | null }> }
+    assert.equal(permitHits.data.length, 1)
+    assert.equal(permitHits.data[0]!.permitNo, '1043')
+    assert.equal(permitHits.data[0]!.matchedOn, 'permit')
+
+    const byPass = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits?search=P-77',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(byPass.statusCode, 200)
+    const passHits = byPass.json() as { data: Array<{ permitNo: string; permitPassNo: string | null; matchedOn: string | null }> }
+    assert.equal(passHits.data.length, 1)
+    assert.equal(passHits.data[0]!.permitNo, '1043')
+    assert.equal(passHits.data[0]!.permitPassNo, 'P-77')
+    assert.equal(passHits.data[0]!.matchedOn, 'pass')
+
+    const none = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits?search=999999',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(none.statusCode, 200)
+    assert.equal((none.json() as { data: unknown[] }).data.length, 0)
+  })
+
   test('a line posted without a date takes the permit date', async () => {
     const created = await createPermit()
     const permitId = (created.json() as { permit: { id: string } }).permit.id
