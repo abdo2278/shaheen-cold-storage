@@ -808,6 +808,8 @@ const arPhase6 = {
     reverseAction: 'عكس',
     printPermit: 'طباعة الإذن',
     printFailed: 'تعذر تجهيز ملف الإذن. جرّب مرة أخرى.',
+    printNoBrowser: 'الطباعة تحتاج متصفح Chrome أو Edge على الجهاز اللي شغّال عليه النظام. ثبّته، أو حدّد مساره في ملف .env باسم CHROME_BIN.',
+    printRenderFailed: 'المتصفح موجود لكن الإذن ما خرجش. جرّب تاني، ولو كرر ابعت لنا آخر سطر في نافذة الأوامر.',
     notReversible: 'لا يُعكس',
     opening: {
       chamber: 'العنبر',
@@ -983,6 +985,8 @@ const enPhase6 = {
     reverseAction: 'Reverse',
     printPermit: 'Print permit',
     printFailed: 'The permit file could not be prepared. Try again.',
+    printNoBrowser: 'Printing needs Chrome or Edge on the machine running the system. Install one, or point CHROME_BIN in .env at it.',
+    printRenderFailed: 'The browser is there but the permit did not come out. Try again, and send us the last line in the command window if it repeats.',
     notReversible: 'Not reversible',
     opening: {
       chamber: 'Chamber',
