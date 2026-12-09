@@ -970,6 +970,18 @@ function ConflictScreen({ item, onReduce, onCancel }: { item: OutboxItem; onRedu
   )
 }
 
+/** Why the server refused a dispatch, in the language on screen. */
+function refusalText(
+  item: OutboxItem,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  if (item.lastCode !== undefined) {
+    const known = t(`err.${item.lastCode}`, { defaultValue: '' })
+    if (known !== '') return known
+  }
+  return t('err.generic')
+}
+
 function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[]; online: boolean; onFlush: () => Promise<void>; onDrop: (id: string) => Promise<void> }) {
   const { t, i18n } = useTranslation()
   return (
@@ -1001,6 +1013,7 @@ function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[];
               </span>
             </div>
             <div className="muted">{formatStamp(item.createdAt)}</div>
+            {item.status === 'failed' && <p className="muted">{refusalText(item, t)}</p>}
             <button type="button" className="tap tap-secondary" onClick={() => void onDrop(item.clientUuid)}>
               {t('conflict.cancel')}
             </button>
