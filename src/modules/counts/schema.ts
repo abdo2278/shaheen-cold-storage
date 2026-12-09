@@ -2,6 +2,13 @@
 import { z } from 'zod'
 import { quantitySchema } from '../../lib/quantities.js'
 
+/** The chamber whose blank sheet is printed. */
+export const sheetQuerySchema = z
+  .object({
+    warehouseId: z.string().uuid(),
+  })
+  .strict()
+
 export const openCountBodySchema = z
   .object({
     warehouseId: z.string().uuid(),
