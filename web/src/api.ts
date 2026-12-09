@@ -66,16 +66,8 @@ const MOCK_BATCHES: BatchView[] = [
  * ranks them. The list arrives in creation order (the API default) and the dates
  * are shown so the choice is his, not the system's.
  */
-export async function fetchBatches(): Promise<BatchView[]> {
-  // ?empty=1 is the same sort of screenshot affordance as ?mock=1: the screen the
-  // storekeeper sees on a day when nothing has a balance.
-  if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
-  if (isMock()) return MOCK_BATCHES
-  // Through call(): this used to fetch without the bearer token, so every
-  // request came back 401 and the permit draft's batch picker stayed empty
-  // however much stock the chambers held.
-  const body = await call<{ data?: Array<Record<string, unknown>> }>('/batches?hasStock=true')
-  return (body.data ?? []).map((row) => ({
+function toBatchView(row: Record<string, unknown>): BatchView {
+  return {
     batchId: String(row.id ?? ''),
     itemId: String(row.itemId ?? ''),
     itemCode: String(row.itemCode ?? ''),
@@ -86,8 +78,35 @@ export async function fetchBatches(): Promise<BatchView[]> {
     productionDate: String(row.productionDate ?? ''),
     expiryDate: String(row.expiryDate ?? ''),
     availableQty: Number(row.qtyOnHand ?? 0),
-  }))
+  }
 }
+
+export async function fetchBatches(): Promise<BatchView[]> {
+  // ?empty=1 is the same sort of screenshot affordance as ?mock=1: the screen the
+  // storekeeper sees on a day when nothing has a balance.
+  if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
+  if (isMock()) return MOCK_BATCHES
+  // Through call(): this used to fetch without the bearer token, so every
+  // request came back 401 and the permit draft's batch picker stayed empty
+  // however much stock the chambers held.
+  const body = await call<{ data?: Array<Record<string, unknown>> }>('/batches?hasStock=true')
+  return (body.data ?? []).map(toBatchView)
+}
+
+/**
+ * Every batch of one item, zero balances included.
+ *
+ * An inbound permit is how stock arrives, so the chamber that holds the item and
+ * has run out is exactly where the next cartons go. `hasStock=true` hides those,
+ * which is right for a dispatch and wrong for a receipt, so this asks for the
+ * item's batches and lets the screen show المتاح as 0.
+ */
+export const fetchItemBatches = (itemId: string): Promise<BatchView[]> =>
+  isMock()
+    ? Promise.resolve(MOCK_BATCHES.filter((batch) => batch.itemId === itemId))
+    : call<{ data?: Array<Record<string, unknown>> }>(`/batches?itemId=${itemId}&limit=200`).then((body) =>
+        (body.data ?? []).map(toBatchView),
+      )
 
 export interface SendResult {
   status: number
@@ -2111,7 +2130,17 @@ function toPermit(row: Record<string, unknown>): PermitRecord {
   }
 }
 
-export const fetchPermits = (query: { search?: string; status?: string; year?: number } = {}) => {
+export const fetchPermits = (
+  query: {
+    search?: string
+    status?: string
+    year?: number
+    /** The permit date range, inclusive, and the direction of the stock. */
+    from?: string
+    to?: string
+    direction?: string
+  } = {},
+) => {
   if (isMock()) {
     const needle = (query.search ?? '').trim()
     return Promise.resolve(
@@ -2127,6 +2156,9 @@ export const fetchPermits = (query: { search?: string; status?: string; year?: n
   if (query.search !== undefined && query.search.trim() !== '') params.set('search', query.search.trim())
   if (query.status !== undefined) params.set('status', query.status)
   if (query.year !== undefined) params.set('year', String(query.year))
+  if (query.from !== undefined && query.from !== '') params.set('from', query.from)
+  if (query.to !== undefined && query.to !== '') params.set('to', query.to)
+  if (query.direction !== undefined && query.direction !== '') params.set('direction', query.direction)
   const qs = params.toString()
   return call<{ data?: Array<Record<string, unknown>> }>(`/permits${qs === '' ? '' : `?${qs}`}`).then((body) =>
     (body.data ?? []).map(toPermit),
@@ -2802,6 +2834,9 @@ export type NotificationSource =
   | 'permit_pending'
   | 'permit_rejected'
   | 'account_locked'
+  | 'import_rejected'
+  | 'reconciliation_difference'
+  | 'opening_missing'
 
 export interface NotificationView {
   key: string
@@ -2824,6 +2859,15 @@ export interface NotificationView {
   /** The account source carries who and until when. */
   username: string | null
   lockedUntil: string | null
+  /** The import sources carry the run they are about. */
+  runId?: string | null
+  fileName?: string | null
+  rejectedRows?: number | null
+  reconcileFailed?: number | null
+  /** A chamber holding stock with no opening count. */
+  batches?: number | null
+  /** Where the notice belongs: the server decides, the shell follows. */
+  href?: string
 }
 
 const MOCK_NOTIFICATIONS: NotificationView[] = [
