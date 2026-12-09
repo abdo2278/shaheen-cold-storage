@@ -17,6 +17,8 @@ export type PermitRow = {
   permitDate: string | null
   direction: Direction | null
   status: PermitStatus
+  /** The pass number written beside the permit number, when the paper has one. */
+  permitPassNo: string | null
   receiverName: string | null
   destinationName: string | null
   storekeeperName: string | null
@@ -52,6 +54,7 @@ export type PermitLineRow = {
 const PERMIT_SELECT = `
   SELECT p.id,
          p.permit_no AS "permitNo",
+         p.permit_pass_no AS "permitPassNo",
          p.permit_year AS "permitYear",
          p.permit_date::text AS "permitDate",
          p.direction,
@@ -111,7 +114,9 @@ export async function list(input: {
   }
   if (input.search !== undefined) {
     params.push(`%${input.search}%`)
-    conditions.push(`p.permit_no ILIKE $${params.length}`)
+    // One box searches both numbers he may be reading off the paper: the permit's
+    // own number and the pass number written beside it.
+    conditions.push(`(p.permit_no ILIKE $${params.length} OR p.permit_pass_no ILIKE $${params.length})`)
   }
 
   params.push(input.limit)
