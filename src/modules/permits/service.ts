@@ -24,6 +24,9 @@ import { renderPermitSheetPdf } from '../../lib/permit-sheet-pdf.js'
 
 export type Direction = repo.Direction
 
+/** The permits register reads 30 to a page (owner, 2026-12-09). */
+export const PERMIT_PAGE_SIZE = 30
+
 export type PermitDecision = {
   permit: repo.PermitRow
   status: repo.PermitStatus
@@ -254,30 +257,42 @@ export async function list(
     to?: string
     direction?: repo.Direction
     limit?: string
+    page?: string
   },
   actor: AuthContext,
-): Promise<{ data: repo.PermitRow[] }> {
+): Promise<{ data: repo.PermitRow[]; total: number; page: number; pageSize: number }> {
   const scope = chamberScope(actor)
-  const rows = await repo.list({
+  const filters = {
     status: input.status,
     year: input.year === undefined ? undefined : Number(input.year),
     search: input.search,
     dateFrom: input.from,
     dateTo: input.to,
     direction: input.direction,
-    limit: readLimit(input.limit),
     storekeeperUserId: scope === undefined ? undefined : actor.userId,
     scopeWarehouseIds: scope,
-  })
+  }
+  /* The owner reads the register 30 to a page ("خليها اول 30 و اعرف اتنقل بين
+     الصفحات"). The total comes from the same filters as the page, so the counter
+     cannot promise a page that is not there. */
+  const pageSize = readLimit(input.limit, PERMIT_PAGE_SIZE)
+  const page = Math.max(1, Number(input.page ?? '1'))
+  const [rows, total] = await Promise.all([
+    repo.list({ ...filters, limit: pageSize, offset: (page - 1) * pageSize }),
+    repo.count(filters),
+  ])
   // Which number the row was found by, so the screen can say whether he matched a
   // permit number or a pass number rather than leaving him to guess.
   const needle = input.search?.trim().toLowerCase() ?? ''
-  if (needle === '') return { data: rows.map((row) => ({ ...row, matchedOn: null })) }
+  if (needle === '') return { data: rows.map((row) => ({ ...row, matchedOn: null })), total, page, pageSize }
   return {
     data: rows.map((row) => ({
       ...row,
       matchedOn: row.permitNo.toLowerCase().includes(needle) ? ('permit' as const) : ('pass' as const),
     })),
+    total,
+    page,
+    pageSize,
   }
 }
 
@@ -382,6 +397,25 @@ export async function addLine(
   const batch = await repo.batchFacts(input.batchId)
   if (batch === undefined) {
     throw errors.validationFailed([{ path: 'batchId', message: 'no batch has that id' }])
+  }
+
+  /* A line may not take more than the batch holds once this draft's own lines on
+     that batch are counted. The form shows the same remaining figure; this is the
+     check that still holds when the form is bypassed. An inbound line adds stock,
+     so nothing caps it. */
+  if (input.direction === 'outflow') {
+    const balance = await repo.batchBalance(batch.id)
+    const committed = await repo.sumLinesOnBatch(permitId, batch.id)
+    if (committed + input.qty > balance) {
+      throw errors.conflict('LINE_EXCEEDS_BALANCE', 'This draft already takes what the batch holds', {
+        batchId: batch.id,
+        chamberCode: batch.chamberCode,
+        available: balance,
+        committed,
+        remaining: balance - committed,
+        requested: input.qty,
+      })
+    }
   }
 
   await withTransaction(async (tx) => {
