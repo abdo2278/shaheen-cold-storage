@@ -43,6 +43,8 @@ export async function listUsers(input: {
   search?: string
   limit: number
   cursor: { value: string | number | null; id: string } | null
+  /** Rows to skip, when the screen asks by page instead of by cursor. */
+  offset?: number
 }): Promise<UserSummary[]> {
   const conditions: string[] = []
   const params: unknown[] = []
@@ -70,16 +72,51 @@ export async function listUsers(input: {
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
-  params.push(input.limit + 1)
+  const offset = input.offset ?? 0
+  params.push(input.offset === undefined ? input.limit + 1 : input.limit, offset)
 
   return query<UserSummary>(
     `${USER_SUMMARY_SELECT}
      ${where}
      GROUP BY u.id
      ORDER BY u.username ASC, u.id ASC
-     LIMIT $${params.length}`,
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   )
+}
+
+/**
+ * How many accounts the same filters match, for the page line on the screen.
+ *
+ * count(DISTINCT u.id), because the summary select joins the warehouses and one
+ * account with three chambers would otherwise count three times.
+ */
+export async function countUsers(input: {
+  role?: Role
+  active?: boolean
+  search?: string
+}): Promise<number> {
+  const conditions: string[] = []
+  const params: unknown[] = []
+
+  if (input.role !== undefined) {
+    params.push(input.role)
+    conditions.push(`u.role = $${params.length}`)
+  }
+  if (input.active !== undefined) {
+    params.push(input.active)
+    conditions.push(`u.is_active = $${params.length}`)
+  }
+  if (input.search !== undefined) {
+    params.push(`%${input.search}%`)
+    conditions.push(`(u.username ILIKE $${params.length} OR u.full_name ILIKE $${params.length})`)
+  }
+
+  const rows = await query<{ total: number }>(
+    `SELECT count(DISTINCT u.id)::int AS total FROM users u ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}`,
+    params,
+  )
+  return rows[0]?.total ?? 0
 }
 
 export async function findUserSummary(userId: string): Promise<UserSummary | undefined> {
