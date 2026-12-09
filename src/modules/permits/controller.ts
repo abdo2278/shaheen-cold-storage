@@ -10,7 +10,12 @@ import {
   permitDecisionBodySchema,
   permitRejectBodySchema,
 } from './schema.js'
-import { addPermitLineBodySchema, createPermitBodySchema, listPermitsQuerySchema } from './schema.js'
+import {
+  addPermitLineBodySchema,
+  createPermitBodySchema,
+  listPermitsQuerySchema,
+  permitLineParamsSchema,
+} from './schema.js'
 import * as service from './service.js'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
@@ -48,6 +53,15 @@ export async function addLine(
 ) {
   const body = parse(addPermitLineBodySchema, request.body)
   return reply.status(201).send(await service.addLine(request.auth!, request.params.id, body))
+}
+
+/** Taking a line off a draft: the storekeeper's own correction, before the document moves. */
+export async function removeLine(
+  request: FastifyRequest<{ Params: { id: string; lineId: string } }>,
+  reply: FastifyReply,
+) {
+  const params = parse(permitLineParamsSchema, request.params)
+  return reply.status(200).send(await service.removeLine(request.auth!, params.id, params.lineId))
 }
 
 /**
