@@ -2371,7 +2371,9 @@ input[type='radio'] {
 .expiry-phone,
 .users-phone,
 .ledger-phone,
-.overview-phone {
+.overview-phone,
+.counts-phone,
+.counts-lines-phone {
   display: none;
 }
 
@@ -2380,7 +2382,10 @@ input[type='radio'] {
 .movements-phone li,
 .expiry-phone li,
 .users-phone li,
-.ledger-phone li {
+.ledger-phone li,
+.overview-phone li,
+.counts-phone li,
+.counts-lines-phone li {
   padding: 10px 0;
   border-block-end: 1px solid var(--line);
 }
@@ -2391,7 +2396,10 @@ input[type='radio'] {
 .movements-phone li,
 .expiry-phone li,
 .users-phone li,
-.ledger-phone li {
+.ledger-phone li,
+.overview-phone li,
+.counts-phone li,
+.counts-lines-phone li {
   display: block;
 }
 
@@ -2479,7 +2487,9 @@ input[type='radio'] {
   .expiry-phone,
   .users-phone,
   .ledger-phone,
-  .overview-phone {
+  .overview-phone,
+  .counts-phone,
+  .counts-lines-phone {
     display: block;
     padding-inline: var(--s4);
   }
@@ -3021,4 +3031,37 @@ input[type='radio'] {
     display: block;
     padding-inline: var(--s4);
   }
+}
+
+/* The counted box: a number typed with one thumb, wide enough for a carton and a
+   half and never smaller than a finger. */
+.count-input {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  width: 84px;
+  min-height: 34px;
+  padding: 4px 8px;
+  text-align: center;
+  border-radius: var(--r-1);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.counts-lines-phone .count-line-input {
+  margin-block-start: 6px;
+}
+
+.counts-lines-phone .count-line-input label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+}
+
+.counts-lines-phone .count-input {
+  width: 110px;
+  min-height: 40px;
+  font-size: 16px;
 }
