@@ -1318,6 +1318,12 @@ const arPermits = {
     addLine: 'إضافة سطر',
     pickBatch: 'اختر الدفعة',
     /* سطر الصادر: يختار الصنف أولًا، فيرى العنابر اللي فيها منه والكمية في كل واحد. */
+    pager: {
+      label: 'التنقل بين الصفحات',
+      prev: 'السابق',
+      next: 'التالي',
+      state: 'صفحة {{page}} من {{pages}} · {{total}} إذن',
+    },
     pickItem: 'الصنف المطلوب',
     pickItemHint: 'اختر صنفًا من الموجود',
     pickItemHintIn: 'اختر أي صنف — الوارد هو الذي يضيف الرصيد',
@@ -1400,6 +1406,12 @@ const enPermits = {
     form: { date: 'Permit date', receiver: 'Receiver', create: 'Create the permit', addLine: 'Add the line' },
     addLine: 'Add a line',
     pickBatch: 'Pick the batch',
+    pager: {
+      label: 'Pages',
+      prev: 'Previous',
+      next: 'Next',
+      state: 'Page {{page}} of {{pages}} · {{total}} permits',
+    },
     pickItem: 'The item',
     pickItemHint: 'Pick an item that has stock',
     pickItemHintIn: 'Pick any item: an inbound permit is what adds stock',
