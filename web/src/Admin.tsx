@@ -1353,37 +1353,62 @@ export function AdminAudit() {
       {audit.error && <ErrorState title={t('admin.audit.title')} body={audit.error} onRetry={audit.reload} />}
 
       {rows.length > 0 && (
-        <section className="panel">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{t('admin.audit.when')}</th>
-                <th>{t('admin.audit.who')}</th>
-                <th>{t('admin.audit.action')}</th>
-                <th>{t('admin.audit.entity')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} style={{ cursor: 'default' }}>
-                  <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+        <>
+          <section className="panel desk-only">
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('admin.audit.when')}</th>
+                    <th>{t('admin.audit.who')}</th>
+                    <th>{t('admin.audit.action')}</th>
+                    <th>{t('admin.audit.entity')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.id} style={{ cursor: 'default' }}>
+                      <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                        {formatDateTime(row.occurredAt)}
+                      </td>
+                      <td>
+                        {row.actorName ?? '—'} <span className="inline-note">({roleName(t, row.roleAtTime)})</span>
+                      </td>
+                      <td>{auditActionLabel(t, row.action)}</td>
+                      <td>
+                        {t(`audit.entity.${row.entity}`, { defaultValue: row.entity })}{' '}
+                        <span className="inline-note" dir="ltr">
+                          {row.entityId?.slice(0, 8)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <ul className="list-plain audit-phone">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <div className="ci-main">
+                  <span>{auditActionLabel(t, row.action)}</span>
+                  <span className="inline-note" dir="ltr">
                     {formatDateTime(row.occurredAt)}
-                  </td>
-                  <td>
-                    {row.actorName ?? '—'} <span className="inline-note">({roleName(t, row.roleAtTime)})</span>
-                  </td>
-                  <td>{auditActionLabel(t, row.action)}</td>
-                  <td>
+                  </span>
+                </div>
+                <div className="ci-sub">
+                  <span>
+                    {row.actorName ?? '—'} ({roleName(t, row.roleAtTime)})
+                  </span>
+                  <span>
                     {t(`audit.entity.${row.entity}`, { defaultValue: row.entity })}{' '}
-                    <span className="inline-note" dir="ltr">
-                      {row.entityId?.slice(0, 8)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+                    <span dir="ltr">{row.entityId?.slice(0, 8)}</span>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   )
