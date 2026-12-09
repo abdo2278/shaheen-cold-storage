@@ -11,6 +11,7 @@ import { closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
 import { createCategory, createItem, createUser, createWarehouse } from '../helpers/factories.js'
 import { closePool } from '../../db/pool.js'
 import { assertChamberAllowed } from '../../lib/scope.js'
+import type { AuthContext } from '../../types/fastify.js'
 
 let app: FastifyInstance
 let adminToken: string
@@ -115,7 +116,7 @@ describe('storekeeper chamber scope', () => {
     })
     assert.equal(response.statusCode, 403)
 
-    const keeper = { userId: 'x', role: 'storekeeper' as const, warehouseIds: [chamberOne] }
+    const keeper = { userId: 'x', role: 'storekeeper', warehouseIds: [chamberOne] } as unknown as AuthContext
     assert.throws(
       () => assertChamberAllowed(keeper, chamberTwo),
       (failure: unknown) => (failure as { code: string }).code === 'WAREHOUSE_NOT_ASSIGNED',
