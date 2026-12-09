@@ -1188,6 +1188,8 @@ export default function App() {
   // ?tab= lets a screenshot (or a bookmark the office keeps) open on one screen.
   // Set when the chamber detail asks for one item to open on the items screen.
   const [editItemId, setEditItemId] = useState<string | null>(null)
+  /** The batch an expiry row asked to open, handed to the stock screen. */
+  const [batchFocus, setBatchFocus] = useState<{ itemId: string; expiryDate: string } | null>(null)
 
   const [tab, setTab] = useState<Tab>(() => {
     const asked = new URLSearchParams(window.location.search).get('tab')
@@ -1293,10 +1295,13 @@ export default function App() {
             {isMock() && <span className="pill demo-pill">{t('shell.demo')}</span>}
             <Bell
               onGo={(notice) => {
-                // A notice about a batch belongs on the batches screen; a notice
-                // about an item's level belongs on the items screen.
-                const target: Tab =
+                // The server says which screen a notice belongs to; the shell
+                // follows it and falls back to the older rule if the link is
+                // missing or names a screen this role cannot open.
+                const linked = new URLSearchParams((notice.href ?? '').split('?')[1] ?? '').get('tab')
+                const fallback: Tab =
                   notice.source === 'expiring' || notice.source === 'negative_balance' ? 'batches' : 'items'
+                const target = (linked !== null ? linked : fallback) as Tab
                 setTab(reachable.has(target) ? target : activeTab)
               }}
             />
@@ -1362,7 +1367,12 @@ export default function App() {
         ) : activeTab === 'queue' ? (
           <AdminQueue />
         ) : activeTab === 'reports' ? (
-          <AdminReports />
+          <AdminReports
+            onOpenBatch={(target) => {
+              setBatchFocus(target)
+              setTab('batches')
+            }}
+          />
         ) : activeTab === 'audit' ? (
           <AdminAudit />
         ) : activeTab === 'chambers' ? (
@@ -1384,7 +1394,7 @@ export default function App() {
         ) : activeTab === 'permits' ? (
           <Permits canWrite={session.capabilities.includes('submission.create')} />
         ) : activeTab === 'batches' ? (
-          <Batches />
+          <Batches focus={batchFocus} onFocusConsumed={() => setBatchFocus(null)} />
         ) : activeTab === 'import' ? (
           <Import canRun={session.capabilities.includes('import.run')} />
         ) : activeTab === 'movements' ? (
