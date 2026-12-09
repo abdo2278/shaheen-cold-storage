@@ -9,9 +9,11 @@
  * it to PDF. Nothing is fetched from the network: the HTML is self-contained.
  */
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { errors } from './errors.js'
 
 export type PermitData = {
   movementId: string
@@ -88,9 +90,40 @@ export function renderPermitHtml(data: PermitData): string {
 </html>`
 }
 
-/** Where Chrome lives. Overridable for a machine that keeps it elsewhere. */
+/**
+ * Where a Chromium browser lives.
+ *
+ * CHROME_BIN wins. Without it the usual install paths are tried per platform:
+ * on Windows `google-chrome` is not a command at all, Chrome lives under
+ * Program Files (or Edge, which is Chromium and prints the same way), and that
+ * is why a permit printed on a Linux server and failed on the office PC.
+ */
 function chromeBinary(): string {
-  return process.env.CHROME_BIN ?? 'google-chrome'
+  const configured = process.env.CHROME_BIN
+  if (configured !== undefined && configured !== '') return configured
+
+  const candidates: string[] = []
+  if (process.platform === 'win32') {
+    const roots = [process.env['PROGRAMFILES'], process.env['PROGRAMFILES(X86)'], process.env['LOCALAPPDATA']]
+    for (const root of roots) {
+      if (root === undefined || root === '') continue
+      candidates.push(join(root, 'Google', 'Chrome', 'Application', 'chrome.exe'))
+      candidates.push(join(root, 'Microsoft', 'Edge', 'Application', 'msedge.exe'))
+    }
+  } else if (process.platform === 'darwin') {
+    candidates.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+    candidates.push('/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge')
+  } else {
+    candidates.push('/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser')
+  }
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate
+  }
+  // A Linux or macOS machine may keep it on the PATH under another name: let the
+  // spawn try, and turn its ENOENT into the same clear refusal below.
+  if (process.platform === 'win32') throw errors.pdfNoBrowser()
+  return 'google-chrome'
 }
 
 /**
@@ -123,10 +156,14 @@ export async function renderPdf(html: string): Promise<Buffer> {
       child.stderr.on('data', (chunk) => {
         stderr += String(chunk)
       })
-      child.on('error', reject)
+      child.on('error', (error) => {
+        // ENOENT is "there is no such program", which is a missing browser and
+        // not a broken permit: say which one it is.
+        reject((error as NodeJS.ErrnoException).code === 'ENOENT' ? errors.pdfNoBrowser() : error)
+      })
       child.on('close', (code) => {
         if (code === 0) resolve()
-        else reject(new Error(`chrome exited with ${code}: ${stderr.slice(-500)}`))
+        else reject(errors.pdfRenderFailed(`chrome exited with ${code}: ${stderr.slice(-400)}`))
       })
     })
     const pdf = await readFile(pdfPath)
