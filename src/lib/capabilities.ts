@@ -67,7 +67,9 @@ export const CAPABILITIES: Record<Capability, readonly Role[]> = {
   'adjustment.post': ADMIN,
   'movement.reverse': ADMIN,
   'override.post': ADMIN,
-  'count.post': ADMIN,
+  // The keeper counts his own chambers; the routes and the service narrow every
+  // by-id call to them, so this capability alone opens no other chamber.
+  'count.post': ADMIN_AND_STOREKEEPER,
   'destination.manage': ADMIN,
   'export.all': ['admin', 'viewer'],
   'export.own': ADMIN_AND_STOREKEEPER,
