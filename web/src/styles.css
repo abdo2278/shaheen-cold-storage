@@ -2931,6 +2931,11 @@ input[type='radio'] {
 
 /* The page control for a list that pages on the server. One row, so it never
    widens the page at 360. */
+/* On a phone the permits list pages under the cards it pages. */
+.pager-phone {
+  display: none;
+}
+
 .pager {
   display: flex;
   align-items: center;
@@ -2943,4 +2948,13 @@ input[type='radio'] {
   font-size: 13px;
   color: var(--muted, #6b7280);
   white-space: nowrap;
+}
+
+/* The permits pager sits under the cards on a phone. It has to come after the
+   base `.pager-phone` rule: both are one class, so the later one wins. */
+@media screen and (max-width: 899px) {
+  .pager-phone {
+    display: block;
+    padding-inline: var(--s4);
+  }
 }
