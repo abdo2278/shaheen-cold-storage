@@ -49,6 +49,9 @@ export type PermitLineRow = {
   expiryDate: string | null
   conflictCode: string | null
   movementId: string | null
+  /** Who recorded the movement this line became, and where it came from. */
+  storekeeperName: string | null
+  movementSource: 'app' | 'excel_import' | null
 }
 
 const PERMIT_SELECT = `
@@ -145,9 +148,13 @@ const LINES_SELECT = `
          pl.production_date::text AS "productionDate",
          pl.expiry_date::text AS "expiryDate",
          pl.conflict_code AS "conflictCode",
-         pl.movement_id AS "movementId"
+         pl.movement_id AS "movementId",
+         u.username AS "storekeeperName",
+         m.source AS "movementSource"
     FROM permit_lines pl
     JOIN permits p ON p.id = pl.permit_id
+    LEFT JOIN movements m ON m.id = pl.movement_id
+    LEFT JOIN users u ON u.id = m.storekeeper_user_id
    WHERE pl.permit_id = $1
    ORDER BY pl.position
 `
