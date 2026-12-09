@@ -223,6 +223,49 @@ body {
   .topbar .demo-pill {
     display: none;
   }
+
+  /* At this width the bar carries the bell, the language switch, the skin
+     switch, the connection state, the queue count and the way out. With the
+     normal gaps the queue count pushed the bar 25px past the screen edge and
+     the whole page scrolled sideways, so the gaps tighten and the pills give
+     way before the bar does. */
+  .topbar-in {
+    gap: 8px;
+  }
+
+  .topbar-end {
+    gap: 4px;
+  }
+
+  .statusbar {
+    min-width: 0;
+  }
+
+  .statusbar .pill {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The outbox tab already carries the queue count, so the bar's copy of it is
+     the first thing to give way when the row is tight. */
+  .statusbar .pill-queued {
+    display: none;
+  }
+
+  /* "English" next to the bell, the skin switch, the connection state and the way
+     out is more word than the row can carry. On a phone the bar keeps the logo
+     mark, the bell, the language switch, the connection state and the way out:
+     the app name is on the sign-in screen and in the page title, and the skin
+     follows the phone's own dark or light setting until someone chooses one on
+     the desk. */
+  .brand .app-name-full,
+  .brand .app-name-short,
+  .brand .app-sub,
+  .topbar .skin-toggle {
+    display: none;
+  }
 }
 
 .statusbar {
