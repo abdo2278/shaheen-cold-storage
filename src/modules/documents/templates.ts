@@ -102,11 +102,20 @@ export type DailyReportData = {
     opening: number
     inflow: number
     outflow: number
-    adjustment: number
+    adjustmentIn: number
+    adjustmentOut: number
     reversal: number
     closing: number
   }[]
-  totals: { opening: number; inflow: number; outflow: number; adjustment: number; reversal: number; closing: number }
+  totals: {
+    opening: number
+    inflow: number
+    outflow: number
+    adjustmentIn: number
+    adjustmentOut: number
+    reversal: number
+    closing: number
+  }
   pendingApprovals: number
   oldestPendingHours: number
   expiredCartons: number
@@ -129,7 +138,8 @@ export function renderDailyReport(data: DailyReportData, templateVersion: string
         <th>${escapeHtml(S.daily.opening)}</th>
         <th>${escapeHtml(S.daily.inflow)}</th>
         <th>${escapeHtml(S.daily.outflow)}</th>
-        <th>${escapeHtml(S.daily.adjustment)}</th>
+        <th>${escapeHtml(S.daily.adjustmentIn)}</th>
+        <th>${escapeHtml(S.daily.adjustmentOut)}</th>
         <th>${escapeHtml(S.daily.reversal)}</th>
         <th>${escapeHtml(S.daily.closing)}</th>
       </tr>
@@ -142,7 +152,8 @@ export function renderDailyReport(data: DailyReportData, templateVersion: string
         <td class="num" dir="ltr">${row.opening}</td>
         <td class="num" dir="ltr">${row.inflow}</td>
         <td class="num" dir="ltr">${row.outflow}</td>
-        <td class="num" dir="ltr">${row.adjustment}</td>
+        <td class="num" dir="ltr">${row.adjustmentIn}</td>
+        <td class="num" dir="ltr">${row.adjustmentOut}</td>
         <td class="num" dir="ltr">${row.reversal}</td>
         <td class="num" dir="ltr">${row.closing}</td>
       </tr>`,
@@ -155,7 +166,8 @@ export function renderDailyReport(data: DailyReportData, templateVersion: string
         <td class="num" dir="ltr">${data.totals.opening}</td>
         <td class="num" dir="ltr">${data.totals.inflow}</td>
         <td class="num" dir="ltr">${data.totals.outflow}</td>
-        <td class="num" dir="ltr">${data.totals.adjustment}</td>
+        <td class="num" dir="ltr">${data.totals.adjustmentIn}</td>
+        <td class="num" dir="ltr">${data.totals.adjustmentOut}</td>
         <td class="num" dir="ltr">${data.totals.reversal}</td>
         <td class="num" dir="ltr">${data.totals.closing}</td>
       </tr>
