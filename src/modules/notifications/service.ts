@@ -23,6 +23,9 @@ export type NotificationSource =
   | 'permit_pending'
   | 'permit_rejected'
   | 'account_locked'
+  | 'import_rejected'
+  | 'reconciliation_difference'
+  | 'opening_missing'
 
 export type NotificationSeverity = 'critical' | 'warning' | 'info'
 
@@ -50,9 +53,61 @@ export type NotificationItem = {
   /** Set for a locked account. */
   username: string | null
   lockedUntil: string | null
+  /** Set for an import source: the run the notice is about. */
+  runId?: string | null
+  fileName?: string | null
+  rejectedRows?: number | null
+  reconcileFailed?: number | null
+  /** Set for a chamber with stock and no opening count. */
+  batches?: number | null
+  /** Where tapping the notice goes: the screen the thing is on, and the row. */
+  href: string
 }
 
 const SEVERITY_ORDER: Record<NotificationSeverity, number> = { critical: 0, warning: 1, info: 2 }
+
+/**
+ * The order the sources are grouped in: what can hurt the stock first, then the
+ * queue, then the paperwork.
+ */
+const SOURCE_ORDER: Record<NotificationSource, number> = {
+  negative_balance: 0,
+  reconciliation_difference: 1,
+  at_or_below_minimum: 2,
+  zero_in_chamber: 3,
+  expiring: 4,
+  opening_missing: 5,
+  permit_pending: 6,
+  permit_rejected: 7,
+  import_rejected: 8,
+  account_locked: 9,
+}
+
+/**
+ * Where a notice sends the person who taps it: the screen the thing is on, with
+ * the row it is about, so a tap lands on the record and not on a list to search.
+ */
+function hrefOf(item: Omit<NotificationItem, 'href'>): string {
+  const id = item.key.slice(item.key.indexOf(':') + 1)
+  switch (item.source) {
+    case 'negative_balance':
+    case 'expiring':
+      return `/?tab=batches&batch=${encodeURIComponent(id)}`
+    case 'at_or_below_minimum':
+    case 'zero_in_chamber':
+      return `/?tab=items&item=${encodeURIComponent(item.itemId)}`
+    case 'permit_pending':
+    case 'permit_rejected':
+      return `/?tab=permits&permit=${encodeURIComponent(id)}`
+    case 'account_locked':
+      return '/?tab=users'
+    case 'import_rejected':
+    case 'reconciliation_difference':
+      return `/?tab=import&run=${encodeURIComponent(item.runId ?? id)}`
+    case 'opening_missing':
+      return `/?tab=import&chamber=${encodeURIComponent(item.warehouseId)}`
+  }
+}
 
 /** A storekeeper is narrowed to their chambers; everyone else sees the shop. */
 function scopeOf(auth: AuthContext): string[] | null {
@@ -79,7 +134,7 @@ export async function list(auth: AuthContext): Promise<{ count: number; items: N
     repo.dismissedKeys(auth.userId),
   ])
 
-  const items: NotificationItem[] = [
+  const items: Array<Omit<NotificationItem, 'href'>> = [
     ...negative.map((row) => ({
       key: `negative_balance:${row.batch_id}`,
       source: 'negative_balance' as const,
@@ -239,15 +294,77 @@ export async function list(auth: AuthContext): Promise<{ count: number; items: N
     )
   }
 
+  // The import's own work: a run that came back with refused rows, a run whose
+  // reconciliation did not pass, and a chamber holding stock with no opening
+  // count. All three are the admin's, like the rest of the import.
+  if (auth.role === 'admin') {
+    const [runs, missing] = await Promise.all([
+      repo.importRunsWithProblems(),
+      repo.chambersWithoutOpeningCount(scope),
+    ])
+    const blank = {
+      warehouseId: '',
+      warehouseNameAr: '',
+      itemId: '',
+      itemNameAr: '',
+      qty: null,
+      minQty: null,
+      expiryDate: null,
+      daysRemaining: null,
+      permitNo: null,
+      waitingDays: null,
+      lineCount: null,
+      decidedAt: null,
+      reason: null,
+      username: null,
+      lockedUntil: null,
+    }
+    items.push(
+      ...runs
+        .filter((row) => row.rejected_rows > 0)
+        .map((row) => ({
+          ...blank,
+          key: `import_rejected:${row.run_id}`,
+          source: 'import_rejected' as const,
+          severity: 'warning' as const,
+          runId: row.run_id,
+          fileName: row.file_name,
+          rejectedRows: row.rejected_rows,
+        })),
+      ...runs
+        .filter((row) => row.reconcile_failed > 0)
+        .map((row) => ({
+          ...blank,
+          key: `reconciliation_difference:${row.run_id}`,
+          source: 'reconciliation_difference' as const,
+          severity: 'critical' as const,
+          runId: row.run_id,
+          fileName: row.file_name,
+          reconcileFailed: row.reconcile_failed,
+        })),
+      ...missing.map((row) => ({
+        ...blank,
+        key: `opening_missing:${row.warehouse_id}`,
+        source: 'opening_missing' as const,
+        severity: 'info' as const,
+        warehouseId: row.warehouse_id,
+        warehouseNameAr: row.warehouse_name_ar,
+        batches: row.batches,
+      })),
+    )
+  }
+
   const kept = items.filter((item) => !dismissed.has(item.key))
-  kept.sort(
+  const withLinks: NotificationItem[] = kept.map((item) => ({ ...item, href: hrefOf(item) }))
+  withLinks.sort(
     (a, b) =>
       SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
+      SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source] ||
       (a.daysRemaining ?? 0) - (b.daysRemaining ?? 0) ||
       a.itemNameAr.localeCompare(b.itemNameAr, 'ar'),
   )
 
-  return { count: kept.length, items: kept }
+  return { count: withLinks.length, items: withLinks }
 }
 
 export async function dismiss(auth: AuthContext, key: string): Promise<void> {
