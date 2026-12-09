@@ -16,6 +16,9 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
   app.post('/import/runs/:id/create-chambers', { config: { capability: 'import.run' } }, controller.createChambers)
   // Undo is admin work like the rest of the import: it removes a run's own rows.
   app.post('/import/runs/:id/undo', { config: { capability: 'import.run' } }, controller.undo)
+  // An attempt that never wrote anything: its record and its staged rows go, and
+  // no stock history is touched. A committed run is refused here.
+  app.delete('/import/runs/:id', { config: { capability: 'import.run' } }, controller.discard)
   // The opening count is its own flow: it posts stock, so it needs the count
   // capability rather than the import one (plan 11.6.1).
   app.post('/opening-inventory', { config: { capability: 'count.post' } }, controller.openingInventory)
