@@ -141,7 +141,14 @@ export async function permitGaps(warehouseId: string, year: number): Promise<Per
 }
 
 export type MovementReportRow = {
+  /** The group itself: a date, an item id, a chamber id or a movement type. */
   key: string
+  /**
+   * The same group as something a person reads. A raw id in a table cell is not
+   * a label: the report grouped by صنف printed item UUIDs under a column headed
+   * المدة (owner, 2026-12-09: "ايه ده").
+   */
+  keyLabel: string
   inflow: number
   outflow: number
   /**
@@ -161,7 +168,7 @@ export type MovementReport = {
   to: string
   groupBy: 'day' | 'item' | 'warehouse' | 'type'
   rows: MovementReportRow[]
-  totals: Omit<MovementReportRow, 'key'>
+  totals: Omit<MovementReportRow, 'key' | 'keyLabel'>
 }
 
 /**
@@ -281,6 +288,15 @@ export async function movements(params: {
     type: 'm.type',
   }[params.groupBy]
 
+  /* What the row is called on screen. The key stays for grouping and for the
+     client's own formatting; the label is what a person reads. */
+  const labelExpression = {
+    day: `to_char(m.movement_date, 'YYYY-MM-DD')`,
+    item: `i.code || ' — ' || i.name_ar`,
+    warehouse: 'w.code',
+    type: 'm.type',
+  }[params.groupBy]
+
   const filters: string[] = []
   const values: unknown[] = [params.from, params.to]
   if (params.warehouseId !== undefined) {
@@ -306,6 +322,7 @@ export async function movements(params: {
 
   const rows = await query<MovementReportRow>(
     `SELECT ${groupExpression} AS key,
+            min(${labelExpression}) AS "keyLabel",
             coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS inflow,
             coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS outflow,
             coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta > 0 THEN m.qty_delta ELSE 0 END), 0)::numeric(14,3) AS "adjustmentIn",
@@ -314,6 +331,8 @@ export async function movements(params: {
             coalesce(sum(m.qty_delta), 0)::numeric(14,3) AS net
        FROM movements m
        JOIN batches b ON b.id = m.batch_id
+       LEFT JOIN items i ON i.id = b.item_id
+       LEFT JOIN warehouses w ON w.id = b.warehouse_id
       WHERE m.movement_date BETWEEN $1::date AND $2::date
       ${filters.join('\n      ')}
       GROUP BY 1
@@ -529,4 +548,4 @@ export async function reconciliation(date: string, warehouseId?: string): Promis
   )
 
   return { date, rows, totals }
-}
+    }
