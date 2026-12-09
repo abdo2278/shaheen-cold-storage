@@ -959,9 +959,24 @@ const MOCK_USERS: UserRow[] = [
   },
 ]
 
-export const fetchUsers = (params: { role?: Role; active?: boolean; search?: string } = {}) => {
+/**
+ * One page of the users list, with the count his filters match.
+ *
+ * The list used to ask for 100 in one go, so the hundred-and-first account
+ * would have vanished with nothing on screen saying so. The screen pages at 30.
+ */
+export const fetchUsers = (
+  params: {
+    role?: Role
+    active?: boolean
+    search?: string
+    limit?: number
+    /** Which page of the list, counted from 1. The screen pages at 30. */
+    page?: number
+  } = {},
+): Promise<{ data: UserRow[]; page: { total: number } }> => {
   if (isMock()) {
-    const rows = MOCK_USERS.filter(
+    const matching = MOCK_USERS.filter(
       (row) =>
         (params.role === undefined || row.role === params.role) &&
         (params.active === undefined || row.isActive === params.active) &&
@@ -969,15 +984,22 @@ export const fetchUsers = (params: { role?: Role; active?: boolean; search?: str
           row.fullName.includes(params.search) ||
           row.username.includes(params.search.toLowerCase())),
     )
-    return Promise.resolve({ data: rows, page: { nextCursor: null, hasMore: false } })
+    const limit = params.limit ?? 30
+    const page = params.page ?? 1
+    return Promise.resolve({
+      data: matching.slice((page - 1) * limit, page * limit),
+      page: { total: matching.length },
+    })
   }
-  const search = new URLSearchParams()
+  const search = new URLSearchParams({
+    limit: String(params.limit ?? 30),
+    page: String(params.page ?? 1),
+  })
   if (params.role) search.set('role', params.role)
   if (params.active !== undefined) search.set('active', String(params.active))
   if (params.search) search.set('search', params.search)
-  search.set('limit', '100')
-  return call<{ data: UserRow[]; page: { nextCursor: string | null; hasMore: boolean } }>(
-    `/users?${search.toString()}`,
+  return call<{ data: UserRow[]; page?: { total?: number } }>(`/users?${search.toString()}`).then(
+    (body) => ({ data: body.data, page: { total: body.page?.total ?? 0 } }),
   )
 }
 
