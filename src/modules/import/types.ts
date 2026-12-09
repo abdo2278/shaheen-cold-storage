@@ -131,7 +131,7 @@ export type IssueReport = {
   severity: 'warning' | 'blocking'
   message: string
   count: number
-  examples: { sheet: string; rowNo: number; detail: string }[]
+  examples: { sheet: string; rowNo: number; detail: string; detailAr?: string }[]
 }
 
 /** The preview summary, stored on the run and returned to the browser. */
