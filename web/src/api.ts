@@ -1272,10 +1272,31 @@ const MOCK_ITEMS: ItemOption[] = [
   { id: 'it-2', code: 'BEEF-02', nameAr: 'لحم بقري', categoryNameAr: 'لحوم' },
 ]
 
-export const fetchMovements = (limit = 50) =>
-  isMock()
-    ? Promise.resolve(MOCK_MOVEMENTS.slice(0, limit))
-    : call<{ data: MovementRow[] }>(`/movements?limit=${limit}`).then((body) => body.data)
+export type MovementFilters = {
+  limit?: number
+  itemId?: string
+  /** The mock has no item ids on its batches, so it matches the name it shows. */
+  itemName?: string
+  expiryDate?: string
+}
+
+export const fetchMovements = (filters: number | MovementFilters = 50) => {
+  const asked: MovementFilters = typeof filters === 'number' ? { limit: filters } : filters
+  const limit = asked.limit ?? 50
+  if (isMock()) {
+    const rows = MOCK_MOVEMENTS.filter((row) => {
+      const batch = MOCK_BATCHES.find((candidate) => candidate.batchId === row.batchId)
+      if (asked.itemName !== undefined && batch?.itemName !== asked.itemName) return false
+      if (asked.expiryDate !== undefined && batch?.expiryDate !== asked.expiryDate) return false
+      return true
+    })
+    return Promise.resolve(rows.slice(0, limit))
+  }
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (asked.itemId !== undefined) params.set('itemId', asked.itemId)
+  if (asked.expiryDate !== undefined) params.set('expiryDate', asked.expiryDate)
+  return call<{ data: MovementRow[] }>(`/movements?${params.toString()}`).then((body) => body.data)
+}
 
 export type DispatchDailyRow = {
   itemCode: string
