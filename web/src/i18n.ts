@@ -1928,3 +1928,53 @@ const enBellMore = {
 }
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBellMore)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBellMore)
+
+// The forced change-password screen, shown when the account still has the temporary password.
+const arForce = {
+  forcePw: {
+    title: 'اختر كلمة مرور جديدة',
+    sub: 'هذه كلمة مرور مؤقتة. اختر كلمة مرور خاصة بك قبل المتابعة.',
+    current: 'كلمة المرور الحالية (المؤقتة)',
+    next: 'كلمة المرور الجديدة',
+    confirm: 'أعد كتابة كلمة المرور الجديدة',
+    rulesTitle: 'يجب أن تكون كلمة المرور',
+    ruleLength: 'عشرة أحرف على الأقل',
+    ruleUsername: 'مختلفة عن اسم المستخدم',
+    ruleCommon: 'ليست من كلمات المرور الشائعة',
+    ruleSame: 'مختلفة عن كلمة المرور المؤقتة',
+    submit: 'حفظ ومتابعة',
+    busy: 'جارٍ الحفظ…',
+    cancel: 'رجوع لشاشة الدخول',
+    errorTitle: 'لم تُحفظ كلمة المرور',
+    mismatch: 'كلمتا المرور الجديدتان غير متطابقتين.',
+    wrongCurrent: 'كلمة المرور الحالية غير صحيحة.',
+    weak: 'كلمة المرور الجديدة لا تحقق الشروط المذكورة أعلاه.',
+    network: 'لم يصل الطلب. تحقق من الشبكة ثم أعد المحاولة.',
+    done: 'تم تغيير كلمة المرور. ادخل بكلمة المرور الجديدة.',
+  },
+}
+const enForce = {
+  forcePw: {
+    title: 'Choose a new password',
+    sub: 'This is a temporary password. Choose your own before you continue.',
+    current: 'Current (temporary) password',
+    next: 'New password',
+    confirm: 'Type the new password again',
+    rulesTitle: 'The password must be',
+    ruleLength: 'at least ten characters',
+    ruleUsername: 'different from the username',
+    ruleCommon: 'not a common password',
+    ruleSame: 'different from the temporary password',
+    submit: 'Save and continue',
+    busy: 'Saving…',
+    cancel: 'Back to sign in',
+    errorTitle: 'The password was not saved',
+    mismatch: 'The two new passwords do not match.',
+    wrongCurrent: 'The current password is not right.',
+    weak: 'The new password does not meet the rules above.',
+    network: 'The request did not arrive. Check the network and try again.',
+    done: 'Password changed. Sign in with the new password.',
+  },
+}
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arForce)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enForce)
