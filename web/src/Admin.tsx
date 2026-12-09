@@ -1393,6 +1393,7 @@ const AUDIT_ACTION_KEYS: Record<string, string> = {
   'opening_count.posted': 'audit.action.openingPosted',
   'import.committed': 'audit.action.importCommitted',
   'import.undone': 'audit.action.importUndone',
+  'import.discarded': 'audit.action.importDiscarded',
   'import.negative_batch_resolved': 'audit.action.importNegativeResolved',
   'import.negative_batch_absent_from_sheet': 'audit.action.importNegativeAbsent',
   'item.created': 'audit.action.itemCreated',
