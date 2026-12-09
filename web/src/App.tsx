@@ -38,6 +38,7 @@ import {
   type BatchView,
   type Me,
   type PendingApproval,
+  PasswordChangeRequired,
 } from './api'
 import { demoConflict, demoOutbox } from './demo'
 import { AdminAudit, AdminQueue, AdminReports } from './Admin'
@@ -46,6 +47,7 @@ import { Overview } from './Overview'
 import { Settings } from './Settings'
 import { Users } from './Users'
 import { Login } from './Login'
+import { ChangePassword } from './ChangePassword'
 import { Bell } from './Bell'
 import { Chambers } from './Chambers'
 import { Items } from './Items'
@@ -1127,6 +1129,13 @@ export default function App() {
   const [skin, toggleSkin] = useSkin()
   const [session, setSession] = useState<Me | null>(null)
   const [booting, setBooting] = useState(true)
+  // Set while the account still has its temporary password. The username is only
+  // known when this tab signed in; after a reload it is null and the screen
+  // sends the user back to sign in once the password is changed.
+  const [forced, setForced] = useState<{ username: string | null; current: string } | null>(() =>
+    new URLSearchParams(window.location.search).has('forced') ? { username: 'demo', current: '' } : null,
+  )
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     let live = true
@@ -1134,16 +1143,22 @@ export default function App() {
       try {
         if (isMock()) {
           const demo = await me()
-          if (live) setSession(demo)
+          if (live && !new URLSearchParams(window.location.search).has('forced')) setSession(demo)
           return
         }
-        const refreshed = await refreshSession().catch(() => null)
+        const refreshed = await refreshSession().catch((problem) => {
+          if (problem instanceof PasswordChangeRequired && live) setForced({ username: null, current: '' })
+          return null
+        })
         if (refreshed) {
           if (live) setSession(refreshed)
           return
         }
         if (getAccessToken()) {
-          const current = await me().catch(() => null)
+          const current = await me().catch((problem) => {
+            if (problem instanceof PasswordChangeRequired && live) setForced({ username: null, current: '' })
+            return null
+          })
           if (live) setSession(current)
         }
       } finally {
@@ -1218,7 +1233,31 @@ export default function App() {
     )
   }
 
-  if (!session) return <Login onSignedIn={setSession} />
+  if (!session && forced) {
+    return (
+      <ChangePassword
+        username={forced.username}
+        initialCurrent={forced.current}
+        onSignedIn={(next) => {
+          setForced(null)
+          setSession(next)
+        }}
+        onBack={(changed) => {
+          setForced(null)
+          setNotice(changed ? t('forcePw.done') : '')
+        }}
+      />
+    )
+  }
+  if (!session) {
+    return (
+      <Login
+        onSignedIn={setSession}
+        onMustChange={(username, current) => setForced({ username, current })}
+        notice={notice}
+      />
+    )
+  }
 
   const allowed = DESK_TABS.filter((entry) => session.capabilities.includes(entry.capability))
   const reachable = new Set<Tab>([...PHONE_TABS, ...allowed.map((entry) => entry.id)])
@@ -1370,4 +1409,4 @@ export default function App() {
       </nav>
     </div>
   )
-            }
+                }
