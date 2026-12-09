@@ -244,6 +244,42 @@ describe('items', () => {
     assert.equal(body.data[0]!.code, 'PEA-1')
   })
 
+  test('pages with the true count, and a second page holds different items', async () => {
+    const category = await createCategory({ nameAr: 'معلبات' })
+    for (const code of ['CAN-01', 'CAN-02', 'CAN-03', 'CAN-04', 'CAN-05']) {
+      await createItem({ code, categoryId: category.id })
+    }
+
+    const first = await app.inject({
+      method: 'GET',
+      url: '/api/v1/items?limit=2&page=1',
+      headers: authHeader(adminToken),
+    })
+    const second = await app.inject({
+      method: 'GET',
+      url: '/api/v1/items?limit=2&page=2',
+      headers: authHeader(adminToken),
+    })
+
+    const firstBody = first.json() as {
+      data: Array<{ id: string }>
+      page: { total: number; hasMore: boolean; page: number }
+    }
+    const secondBody = second.json() as { data: Array<{ id: string }>; page: { total: number } }
+
+    assert.equal(first.statusCode, 200)
+    // The count is every item the filter matches, not just the two on the page.
+    assert.equal(firstBody.page.total, 5)
+    assert.equal(firstBody.page.page, 1)
+    assert.equal(firstBody.page.hasMore, true)
+    assert.equal(firstBody.data.length, 2)
+    assert.equal(secondBody.data.length, 2)
+    assert.equal(secondBody.page.total, 5)
+
+    const firstIds = firstBody.data.map((row) => row.id)
+    for (const row of secondBody.data) assert.ok(!firstIds.includes(row.id))
+  })
+
   test('an item with stock in a chamber cannot be switched off', async () => {
     const category = await createCategory()
     const item = await createItem({ code: 'MILK-02', categoryId: category.id, effectiveFrom: '2025-01-01' })
