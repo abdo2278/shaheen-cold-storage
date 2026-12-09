@@ -4,9 +4,18 @@
  */
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { login, type Me } from './api'
+import { login, PasswordChangeRequired, type Me } from './api'
 
-export function Login({ onSignedIn }: { onSignedIn: (session: Me) => void }) {
+export function Login({
+  onSignedIn,
+  onMustChange,
+  notice,
+}: {
+  onSignedIn: (session: Me) => void
+  /** The account has a temporary password: the caller shows the change screen. */
+  onMustChange: (username: string, currentPassword: string) => void
+  notice?: string
+}) {
   const { t } = useTranslation()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -21,9 +30,13 @@ export function Login({ onSignedIn }: { onSignedIn: (session: Me) => void }) {
     try {
       onSignedIn(await login(username.trim(), password))
     } catch (problem) {
+      if (problem instanceof PasswordChangeRequired) {
+        onMustChange(username.trim(), password)
+        return
+      }
       const code = problem instanceof Error ? problem.message.toUpperCase() : ''
       if (code.includes('INVALID') || code.includes('UNAUTHENTICATED')) setError('invalid')
-      else if (code.includes('LOCK')) setError('locked')
+      else if (code.includes('LOCK') || code.includes('RATE')) setError('locked')
       else setError('network')
     } finally {
       setBusy(false)
@@ -64,6 +77,12 @@ export function Login({ onSignedIn }: { onSignedIn: (session: Me) => void }) {
             required
           />
         </label>
+
+        {notice && !error && (
+          <p className="login-notice" role="status">
+            {notice}
+          </p>
+        )}
 
         {error && (
           <div className="error-state" role="alert">
