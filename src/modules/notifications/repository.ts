@@ -97,7 +97,23 @@ export type ExpiringRow = {
   qty: number
 }
 
-/** Stock that is still on hand and inside the red band of the expiry thresholds. */
+/** How many days ahead the bell warns about expiry (its own setting). */
+export async function notifyDays(): Promise<number> {
+  const rows = await query<{ value: number | string }>(
+    `SELECT value_json AS "value" FROM settings WHERE key = 'expiry.notifyDays'`,
+  )
+  const value = Number(rows[0]?.value)
+  return Number.isFinite(value) && value > 0 ? value : 30
+}
+
+/**
+ * Stock still on hand that expires within the warning window, today or later.
+ *
+ * The lower bound is the point: a batch that expired last week is not "close to
+ * expiring", it has expired, and it is a different notice with a different word
+ * (owner's rule: منتهي, never قريب الانتهاء). Without the bound both states came
+ * through this one query under one label.
+ */
 export async function expiring(warehouseIds: string[] | null, withinDays: number): Promise<ExpiringRow[]> {
   const params: unknown[] = [withinDays]
   return query<ExpiringRow>(
@@ -110,12 +126,57 @@ export async function expiring(warehouseIds: string[] | null, withinDays: number
        JOIN items i ON i.id = b.item_id
        JOIN warehouses w ON w.id = b.warehouse_id
       WHERE bb.qty_on_hand > 0
+        AND b.expiry_date >= CURRENT_DATE
         AND b.expiry_date <= CURRENT_DATE + $1::int${scope('b.warehouse_id', warehouseIds, params)}
       GROUP BY b.id, b.warehouse_id, w.name_ar, i.id, i.name_ar, b.expiry_date
       ORDER BY b.expiry_date ASC
       LIMIT 50`,
     params,
   )
+}
+
+/** Stock still on hand whose expiry date has already passed. */
+export async function expired(warehouseIds: string[] | null): Promise<ExpiringRow[]> {
+  const params: unknown[] = []
+  return query<ExpiringRow>(
+    `SELECT b.id AS batch_id, b.warehouse_id, w.name_ar AS warehouse_name_ar,
+            i.id AS item_id, i.name_ar AS item_name_ar,
+            to_char(b.expiry_date, 'YYYY-MM-DD') AS expiry_date,
+            sum(bb.qty_on_hand)::int AS qty
+       FROM batch_balances bb
+       JOIN batches b ON b.id = bb.batch_id
+       JOIN items i ON i.id = b.item_id
+       JOIN warehouses w ON w.id = b.warehouse_id
+      WHERE bb.qty_on_hand > 0
+        AND b.expiry_date < CURRENT_DATE${scope('b.warehouse_id', warehouseIds, params)}
+      GROUP BY b.id, b.warehouse_id, w.name_ar, i.id, i.name_ar, b.expiry_date
+      ORDER BY b.expiry_date ASC
+      LIMIT 50`,
+    params,
+  )
+}
+
+/**
+ * The month ahead in one line: how many batches, how many cartons, in how many
+ * chambers. The per-batch list is capped at 50, so without this the bell would
+ * quietly drop the rest of a chamber that is all close to expiry.
+ */
+export async function expiringSummary(
+  warehouseIds: string[] | null,
+  withinDays: number,
+): Promise<{ batches: number; cartons: number }> {
+  const params: unknown[] = [withinDays]
+  const rows = await query<{ batches: number; cartons: number }>(
+    `SELECT count(*)::int AS batches,
+            coalesce(sum(bb.qty_on_hand), 0)::int AS cartons
+       FROM batch_balances bb
+       JOIN batches b ON b.id = bb.batch_id
+      WHERE bb.qty_on_hand > 0
+        AND b.expiry_date >= CURRENT_DATE
+        AND b.expiry_date <= CURRENT_DATE + $1::int${scope('b.warehouse_id', warehouseIds, params)}`,
+    params,
+  )
+  return rows[0] ?? { batches: 0, cartons: 0 }
 }
 
 /** The keys this user has already dismissed. */
