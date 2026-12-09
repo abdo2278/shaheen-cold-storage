@@ -472,6 +472,59 @@ describe('POST /users/:id/reset-password', () => {
     assert.equal(newLogin.statusCode, 200)
     assert.equal((newLogin.json() as { mustChangePassword: boolean }).mustChangePassword, true)
   })
+
+  test('the admin can type the password, and the open session ends at once', async () => {
+    const user = await createUser({ username: 'store1', role: 'storekeeper' })
+    const session = await loginAs(app, 'store1')
+
+    // The session works before the reset.
+    const before = await app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/me',
+      headers: authHeader(session.accessToken),
+    })
+    assert.equal(before.statusCode, 200)
+
+    const typed = 'Anbar-2026-Shift'
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/users/${user.id}/reset-password`,
+      headers: authHeader(adminToken),
+      payload: { temporaryPassword: typed },
+    })
+    assert.equal(response.statusCode, 200)
+    // The server hands back exactly what the admin typed: nothing is rewritten.
+    assert.equal((response.json() as { temporaryPassword: string }).temporaryPassword, typed)
+
+    // The access token already issued is refused on its very next request, and
+    // the typed password is the one that now works and must be changed.
+    const after = await app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/me',
+      headers: authHeader(session.accessToken),
+    })
+    assert.equal(after.statusCode, 401)
+
+    const login = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: 'store1', password: typed },
+    })
+    assert.equal(login.statusCode, 200)
+    assert.equal((login.json() as { mustChangePassword: boolean }).mustChangePassword, true)
+  })
+
+  test('a typed password still has to pass the rules', async () => {
+    const user = await createUser({ username: 'store1', role: 'storekeeper' })
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/users/${user.id}/reset-password`,
+      headers: authHeader(adminToken),
+      payload: { temporaryPassword: 'store1' },
+    })
+    assert.equal(response.statusCode, 422)
+    assert.equal((response.json() as { error: { code: string } }).error.code, 'WEAK_PASSWORD')
+  })
 })
 
 describe('GET /users/:id/activity', () => {
