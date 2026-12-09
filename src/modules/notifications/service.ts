@@ -12,7 +12,6 @@
  * a viewer's job is to look.
  */
 import type { AuthContext } from '../../types/fastify.js'
-import { loadThresholds } from '../../lib/expiry.js'
 import * as repo from './repository.js'
 
 export type NotificationSource =
@@ -20,6 +19,8 @@ export type NotificationSource =
   | 'at_or_below_minimum'
   | 'zero_in_chamber'
   | 'expiring'
+  | 'expiring_summary'
+  | 'expired'
   | 'permit_pending'
   | 'permit_rejected'
   | 'account_locked'
@@ -60,6 +61,10 @@ export type NotificationItem = {
   reconcileFailed?: number | null
   /** Set for a chamber with stock and no opening count. */
   batches?: number | null
+  /** Set for the month-ahead summary: how many cartons are inside the window. */
+  cartons?: number | null
+  /** Set for the month-ahead summary: the window it counted, in days. */
+  withinDays?: number | null
   /** Where tapping the notice goes: the screen the thing is on, and the row. */
   href: string
 }
@@ -73,14 +78,16 @@ const SEVERITY_ORDER: Record<NotificationSeverity, number> = { critical: 0, warn
 const SOURCE_ORDER: Record<NotificationSource, number> = {
   negative_balance: 0,
   reconciliation_difference: 1,
-  at_or_below_minimum: 2,
-  zero_in_chamber: 3,
-  expiring: 4,
-  opening_missing: 5,
-  permit_pending: 6,
-  permit_rejected: 7,
-  import_rejected: 8,
-  account_locked: 9,
+  expired: 2,
+  at_or_below_minimum: 3,
+  zero_in_chamber: 4,
+  expiring_summary: 5,
+  expiring: 6,
+  opening_missing: 7,
+  permit_pending: 8,
+  permit_rejected: 9,
+  import_rejected: 10,
+  account_locked: 11,
 }
 
 /**
@@ -92,7 +99,11 @@ function hrefOf(item: Omit<NotificationItem, 'href'>): string {
   switch (item.source) {
     case 'negative_balance':
     case 'expiring':
+    case 'expired':
       return `/?tab=batches&batch=${encodeURIComponent(id)}`
+    case 'expiring_summary':
+      // The whole picture is the expiry report, not one batch.
+      return '/?tab=reports&panel=expiry'
     case 'at_or_below_minimum':
     case 'zero_in_chamber':
       return `/?tab=items&item=${encodeURIComponent(item.itemId)}`
@@ -114,6 +125,15 @@ function scopeOf(auth: AuthContext): string[] | null {
   return auth.role === 'storekeeper' ? auth.warehouseIds : null
 }
 
+/**
+ * How many days ahead the bell warns about expiry. Its own setting rather than
+ * the red band: the owner changes what red means for the screens, and the warning
+ * a month ahead should not move with it.
+ */
+async function loadNotifyDays(): Promise<number> {
+  return await repo.notifyDays()
+}
+
 function daysUntil(date: string): number {
   const oneDay = 86_400_000
   const today = new Date()
@@ -125,12 +145,14 @@ export async function list(auth: AuthContext): Promise<{ count: number; items: N
   const scope = scopeOf(auth)
   // The same thresholds the expiry report uses, so the bell and the report never
   // disagree about what "close to expiry" means.
-  const redDays = (await loadThresholds()).red
-  const [negative, belowMinimum, zero, expiring, dismissed] = await Promise.all([
+  const notifyDays = await loadNotifyDays()
+  const [negative, belowMinimum, zero, expiring, expired, expiringTotals, dismissed] = await Promise.all([
     repo.negativeBalances(scope),
     repo.atOrBelowMinimum(scope),
     repo.zeroInChamber(scope),
-    repo.expiring(scope, redDays),
+    repo.expiring(scope, notifyDays),
+    repo.expired(scope),
+    repo.expiringSummary(scope, notifyDays),
     repo.dismissedKeys(auth.userId),
   ])
 
@@ -195,7 +217,58 @@ export async function list(auth: AuthContext): Promise<{ count: number; items: N
       username: null,
       lockedUntil: null,
     })),
-    ...expiring.map((row) => ({
+    // The month ahead in one line, so a chamber that is all close to expiry does
+    // not read as fifty separate notices with the rest silently dropped.
+    ...(expiringTotals.batches > 0
+      ? [
+          {
+            key: `expiring_summary:${notifyDays}`,
+            source: 'expiring_summary' as const,
+            severity: 'info' as const,
+            warehouseId: '',
+            warehouseNameAr: '',
+            itemId: '',
+            itemNameAr: '',
+            qty: null,
+            minQty: null,
+            expiryDate: null,
+            daysRemaining: null,
+            permitNo: null,
+            waitingDays: null,
+            lineCount: null,
+            decidedAt: null,
+            reason: null,
+            username: null,
+            lockedUntil: null,
+            batches: expiringTotals.batches,
+            cartons: expiringTotals.cartons,
+            withinDays: notifyDays,
+          },
+        ]
+      : []),
+    ...expired.map((row) => ({
+      key: `expired:${row.batch_id}`,
+      source: 'expired' as const,
+      severity: 'critical' as const,
+      warehouseId: row.warehouse_id,
+      warehouseNameAr: row.warehouse_name_ar,
+      itemId: row.item_id,
+      itemNameAr: row.item_name_ar,
+      qty: row.qty,
+      minQty: null,
+      expiryDate: row.expiry_date,
+      daysRemaining: daysUntil(row.expiry_date),
+      permitNo: null,
+      waitingDays: null,
+      lineCount: null,
+      decidedAt: null,
+      reason: null,
+      username: null,
+      lockedUntil: null,
+    })),
+    // One batch is worth naming; from two up the summary above is the whole line,
+    // so the same batch never arrives twice in the same panel.
+    ...(expiringTotals.batches === 1 ? expiring : []).map((row) => ({
       key: `expiring:${row.batch_id}`,
       source: 'expiring' as const,
       severity: 'warning' as const,
