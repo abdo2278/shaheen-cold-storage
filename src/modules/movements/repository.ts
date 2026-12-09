@@ -30,6 +30,21 @@ export type BatchContext = {
 export type MovementRow = {
   id: string
   batchId: string
+  /**
+   * The item and the chamber the movement belongs to, read with the row.
+   *
+   * The screen used to look these up in a separate list of batches, so any
+   * movement whose batch was not in that list showed a dash where the item name
+   * belongs. The ledger has to be able to name every row it shows.
+   */
+  itemId: string
+  itemCode: string
+  itemNameAr: string
+  warehouseId: string
+  warehouseCode: string
+  warehouseNameAr: string
+  productionDate: string
+  expiryDate: string
   type: MovementType
   qty: number
   qtyDelta: number
@@ -138,6 +153,14 @@ export async function insertMovement(tx: Tx, input: InsertMovementInput): Promis
 const MOVEMENT_SELECT = `
   SELECT m.id,
          m.batch_id AS "batchId",
+         b.item_id AS "itemId",
+         i.code AS "itemCode",
+         i.name_ar AS "itemNameAr",
+         b.warehouse_id AS "warehouseId",
+         w.code AS "warehouseCode",
+         w.name_ar AS "warehouseNameAr",
+         b.production_date::text AS "productionDate",
+         b.expiry_date::text AS "expiryDate",
          m.type,
          m.qty,
          m.qty_delta AS "qtyDelta",
@@ -155,6 +178,9 @@ const MOVEMENT_SELECT = `
          m.reverses_movement_id AS "reversesMovementId",
          m.received_at AS "receivedAt"
     FROM movements m
+    JOIN batches b ON b.id = m.batch_id
+    JOIN items i ON i.id = b.item_id
+    JOIN warehouses w ON w.id = b.warehouse_id
     LEFT JOIN permits p ON p.id = m.permit_id
     LEFT JOIN destinations d ON d.id = m.destination_id
     JOIN users u ON u.id = m.storekeeper_user_id
