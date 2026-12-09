@@ -798,6 +798,7 @@ const enPhase5 = {
 const arPhase6 = {
   manual: {
     title: 'الحركات اليدوية',
+    pagerState: 'صفحة {{page}} من {{pages}} · {{total}} حركة',
     sub: 'رصيد افتتاحي، مرتجع، تسوية، وعكس حركة',
     action: { opening: 'رصيد افتتاحي', return: 'مرتجع', adjustment: 'تسوية', reverse: 'عكس حركة' },
     ledger: 'آخر الحركات',
@@ -976,6 +977,7 @@ const arPhase6 = {
 const enPhase6 = {
   manual: {
     title: 'Manual movements',
+    pagerState: 'Page {{page}} of {{pages}} · {{total}} movements',
     sub: 'Opening balance, return, adjustment, and reversing a wrong movement',
     action: { opening: 'Opening balance', return: 'Return', adjustment: 'Adjustment', reverse: 'Reverse a movement' },
     ledger: 'Recent movements',
