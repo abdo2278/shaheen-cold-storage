@@ -488,7 +488,7 @@ const MOCK_AUDIT: AuditRow[] = [
     occurredAt: '2026-12-08T07:12:00Z',
     actorName: 'مدير النظام (تجريبي)',
     roleAtTime: 'admin',
-    action: 'submission.approve',
+    action: 'submission.approved',
     entity: 'movement',
     entityId: '9f2c1b40-7a11-4d3e-9a55-1c0d84b7f210',
   },
@@ -497,7 +497,7 @@ const MOCK_AUDIT: AuditRow[] = [
     occurredAt: '2026-12-08T06:40:00Z',
     actorName: 'أمين المخزن (تجريبي)',
     roleAtTime: 'storekeeper',
-    action: 'submission.create',
+    action: 'submission.created',
     entity: 'movement',
     entityId: '3b71e0c9-5d42-4a86-b3f7-0e6d2c9a4f18',
   },
@@ -506,7 +506,7 @@ const MOCK_AUDIT: AuditRow[] = [
     occurredAt: '2026-12-07T13:05:00Z',
     actorName: 'مدير النظام (تجريبي)',
     roleAtTime: 'admin',
-    action: 'user.reset_password',
+    action: 'user.password_reset',
     entity: 'user',
     entityId: 'c4a8d2f6-1e93-4b07-8f52-6a1d9e3c5b74',
   },
@@ -515,8 +515,8 @@ const MOCK_AUDIT: AuditRow[] = [
     occurredAt: '2026-12-07T09:31:00Z',
     actorName: 'مدير النظام (تجريبي)',
     roleAtTime: 'admin',
-    action: 'setting.update',
-    entity: 'setting',
+    action: 'import.negative_batch_resolved',
+    entity: 'import_run',
     entityId: '7d0e5a13-8c64-42f9-a1b8-5f3c2e9d60ab',
   },
 ]
@@ -2456,4 +2456,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-}
+         }
