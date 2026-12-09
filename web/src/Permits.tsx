@@ -396,7 +396,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
 
                   {detail.lines.length > 0 && (
                     <div className="table-scroll">
-                      <table className="data-table" style={{ marginBlock: 12 }}>
+                      <table className="data-table permits-lines" style={{ marginBlock: 12 }}>
                         <thead>
                           <tr>
                             <th>{t('permits.col.chamber')}</th>
