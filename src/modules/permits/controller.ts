@@ -24,7 +24,7 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
 }
 
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-  return reply.status(200).send(await service.get(request.params.id))
+  return reply.status(200).send(await service.getForActor(request.auth!, request.params.id))
 }
 
 /**
@@ -32,7 +32,7 @@ export async function get(request: FastifyRequest<{ Params: { id: string } }>, r
  * year, so ten downloads in a folder still say which إذن is which.
  */
 export async function pdf(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-  const permit = await service.get(request.params.id)
+  const permit = await service.getForActor(request.auth!, request.params.id)
   const buffer = await service.permitSheetPdf(request.params.id)
   const name = `permit-${permit.permit.permitYear}-${permit.permit.permitNo}.pdf`
   return reply
