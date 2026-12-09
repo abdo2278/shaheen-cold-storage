@@ -2657,3 +2657,13 @@ export async function dismissNotification(key: string): Promise<void> {
     body: JSON.stringify({ key }),
   })
   }
+
+/** Adds a category. A fresh install has none, and items cannot be made without one. */
+export const createCategory = (nameAr: string) =>
+  isMock()
+    ? Promise.resolve({})
+    : call<unknown>('/categories', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ nameAr }),
+      })
