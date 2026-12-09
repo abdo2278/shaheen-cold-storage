@@ -2478,3 +2478,86 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
 }
+
+/**
+ * The bell (plan section 8).
+ *
+ * Nothing is stored about a notification except a dismissal: the server derives
+ * every one of them from the ledger when this is called, so the bell cannot
+ * disagree with the data it is about.
+ */
+export type NotificationSource =
+  | 'negative_balance'
+  | 'at_or_below_minimum'
+  | 'zero_in_chamber'
+  | 'expiring'
+
+export interface NotificationView {
+  key: string
+  source: NotificationSource
+  severity: 'critical' | 'warning' | 'info'
+  warehouseId: string
+  warehouseNameAr: string
+  itemId: string
+  itemNameAr: string
+  qty: number | null
+  minQty: number | null
+  expiryDate: string | null
+  daysRemaining: number | null
+}
+
+const MOCK_NOTIFICATIONS: NotificationView[] = [
+  {
+    key: 'negative_balance:mock-1',
+    source: 'negative_balance',
+    severity: 'critical',
+    warehouseId: 'w1',
+    warehouseNameAr: '1',
+    itemId: 'i1',
+    itemNameAr: 'دجاج مجمد',
+    qty: -3,
+    minQty: null,
+    expiryDate: null,
+    daysRemaining: null,
+  },
+  {
+    key: 'at_or_below_minimum:w1:i2',
+    source: 'at_or_below_minimum',
+    severity: 'warning',
+    warehouseId: 'w1',
+    warehouseNameAr: '1',
+    itemId: 'i2',
+    itemNameAr: 'لحم بقري',
+    qty: 4,
+    minQty: 10,
+    expiryDate: null,
+    daysRemaining: null,
+  },
+  {
+    key: 'expiring:mock-3',
+    source: 'expiring',
+    severity: 'warning',
+    warehouseId: 'w2',
+    warehouseNameAr: '3',
+    itemId: 'i3',
+    itemNameAr: 'سمك فيليه',
+    qty: 40,
+    minQty: null,
+    expiryDate: '2026-12-19',
+    daysRemaining: 10,
+  },
+]
+
+export async function fetchNotifications(): Promise<{ count: number; items: NotificationView[] }> {
+  if (isMock()) return { count: MOCK_NOTIFICATIONS.length, items: MOCK_NOTIFICATIONS }
+  return call('/notifications')
+}
+
+export async function dismissNotification(key: string): Promise<void> {
+  if (isMock()) return
+  await call('/notifications/dismiss', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ key }),
+  })
+}
