@@ -2579,6 +2579,21 @@ const MOCK_NOTIFICATIONS: NotificationView[] = [
     username: null,
     lockedUntil: null,
   },
+  {
+    key: 'permit_pending:mock-p1', source: 'permit_pending', severity: 'warning',
+    warehouseId: '', warehouseNameAr: '', itemId: '', itemNameAr: '', qty: null, minQty: null, expiryDate: null, daysRemaining: null,
+    permitNo: '1042', waitingDays: 3, lineCount: 4, decidedAt: null, reason: null, username: null, lockedUntil: null,
+  },
+  {
+    key: 'permit_rejected:mock-p2', source: 'permit_rejected', severity: 'warning',
+    warehouseId: '', warehouseNameAr: '', itemId: '', itemNameAr: '', qty: null, minQty: null, expiryDate: null, daysRemaining: null,
+    permitNo: '1038', waitingDays: null, lineCount: 2, decidedAt: '2026-12-08T09:00:00Z', reason: 'الكمية أكبر من المتاح', username: null, lockedUntil: null,
+  },
+  {
+    key: 'account_locked:mock-u1', source: 'account_locked', severity: 'critical',
+    warehouseId: '', warehouseNameAr: '', itemId: '', itemNameAr: '', qty: null, minQty: null, expiryDate: null, daysRemaining: null,
+    permitNo: null, waitingDays: null, lineCount: null, decidedAt: null, reason: null, username: 'store_demo', lockedUntil: '2026-12-09T10:30:00Z',
+  }
 ]
 
 export async function fetchNotifications(): Promise<{ count: number; items: NotificationView[] }> {
