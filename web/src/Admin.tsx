@@ -750,6 +750,10 @@ export function AdminReports() {
   const [dayDate, setDayDate] = useState(today)
   const [daily, setDaily] = useState<DispatchDailyReport | null>(null)
   // A range prints the same sheet for each day that had movements, one page each.
+  // Two directions for the owner to choose between. Off by default, so the screen
+  // he uses today is unchanged until he picks one: ?theme=a or ?theme=b.
+  const themeParam = new URLSearchParams(window.location.search).get('theme')
+  const themeClass = themeParam === 'a' ? ' reports-theme-a' : themeParam === 'b' ? ' reports-theme-b' : ''
   const [dailyMode, setDailyMode] = useState<'day' | 'range'>('day')
   const [fromDate, setFromDate] = useState(today)
   const [toDate, setToDate] = useState(today)
@@ -798,7 +802,7 @@ export function AdminReports() {
   }
 
   return (
-    <div className="page">
+    <div className={`page${themeClass}`}>
       {/* Printed at the top of the sheet and nowhere else. */}
       <div className="print-head">
         <div className="print-brand">{companyName === '' ? t('app.short') : companyName}</div>
@@ -834,6 +838,98 @@ export function AdminReports() {
         </div>
       )}
 
+      <div className="reports-layout">
+        <aside className="reports-side no-print">
+          <section className="panel">
+            <div className="panel-head">
+              <span className="panel-title">{t('admin.reports.daily.title')}</span>
+            </div>
+            <div className="panel-body">
+              <div className="side-fields">
+                <label className="field">
+                  <span className="label">{t('admin.reports.daily.mode')}</span>
+                  <select
+                    className="input"
+                    value={dailyMode}
+                    onChange={(event) => setDailyMode(event.target.value === 'range' ? 'range' : 'day')}
+                  >
+                    <option value="day">{t('admin.reports.daily.modeDay')}</option>
+                    <option value="range">{t('admin.reports.daily.modeRange')}</option>
+                  </select>
+                </label>
+                {dailyMode === 'day' ? (
+                  <label className="field">
+                    <span className="label">{t('admin.reports.daily.day')}</span>
+                    <DateField value={dayDate} onChange={setDayDate} />
+                  </label>
+                ) : (
+                  <>
+                    <label className="field">
+                      <span className="label">{t('admin.reports.daily.from')}</span>
+                      <DateField value={fromDate} onChange={setFromDate} />
+                    </label>
+                    <label className="field">
+                      <span className="label">{t('admin.reports.daily.to')}</span>
+                      <DateField value={toDate} onChange={setToDate} />
+                    </label>
+                  </>
+                )}
+                <button type="button" className="btn btn-primary" onClick={() => void readDaily()}>
+                  {t('admin.reports.daily.read')}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-head">
+              <span className="panel-title">{t('admin.reports.movementsTitle')}</span>
+            </div>
+            <div className="panel-body">
+              <div className="side-fields">
+                <label className="field">
+                  <span>{t('admin.reports.groupBy')}</span>
+                  <select value={groupBy} onChange={(event) => setGroupBy(event.target.value as MovementGroupBy)}>
+                    {(['day', 'item', 'warehouse', 'type'] as MovementGroupBy[]).map((value) => (
+                      <option key={value} value={value}>
+                        {t(`admin.reports.group.${value}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className="btn btn-ghost" onClick={() => void readMovementReport()}>
+                  {t('admin.reports.read')}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-head">
+              <span className="panel-title">{t('admin.reports.storekeeperTitle')}</span>
+            </div>
+            <div className="panel-body">
+              <div className="side-fields">
+                <label className="field">
+                  <span>{t('admin.reports.pickStorekeeper')}</span>
+                  <select value={keeperId} onChange={(event) => setKeeperId(event.target.value)}>
+                    <option value="">{t('admin.reports.pickStorekeeper')}</option>
+                    {((people.data?.data ?? []) as Array<{ id: string; fullName: string; username: string }>).map((person) => (
+                      <option key={person.id} value={person.id}>
+                        {person.fullName} ({person.username})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className="btn btn-ghost" onClick={() => void readKeeperReport()}>
+                  {t('admin.reports.read')}
+                </button>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <div className="reports-main">
       <section
         className={
           (daily === null || daily.rows.length === 0) && (dailyRange === null || dailyRange.days.length === 0)
@@ -845,39 +941,6 @@ export function AdminReports() {
           <span className="panel-title">{t('admin.reports.daily.title')}</span>
         </div>
         <div className="panel-body">
-          <div className="field-row no-print">
-            <label className="field">
-              <span className="label">{t('admin.reports.daily.mode')}</span>
-              <select
-                className="input"
-                value={dailyMode}
-                onChange={(event) => setDailyMode(event.target.value === 'range' ? 'range' : 'day')}
-              >
-                <option value="day">{t('admin.reports.daily.modeDay')}</option>
-                <option value="range">{t('admin.reports.daily.modeRange')}</option>
-              </select>
-            </label>
-            {dailyMode === 'day' ? (
-              <label className="field">
-                <span className="label">{t('admin.reports.daily.day')}</span>
-                <DateField value={dayDate} onChange={setDayDate} />
-              </label>
-            ) : (
-              <>
-                <label className="field">
-                  <span className="label">{t('admin.reports.daily.from')}</span>
-                  <DateField value={fromDate} onChange={setFromDate} />
-                </label>
-                <label className="field">
-                  <span className="label">{t('admin.reports.daily.to')}</span>
-                  <DateField value={toDate} onChange={setToDate} />
-                </label>
-              </>
-            )}
-            <button type="button" className="btn btn-primary" onClick={() => void readDaily()}>
-              {t('admin.reports.daily.read')}
-            </button>
-          </div>
           {daily === null && dailyRange === null ? (
             <p className="muted">{t('admin.reports.daily.hint')}</p>
           ) : daily !== null && daily.rows.length === 0 ? (
@@ -1077,21 +1140,6 @@ export function AdminReports() {
             </span>
           </div>
           <div className="panel-body">
-            <div className="field-row">
-              <label className="field">
-                <span>{t('admin.reports.groupBy')}</span>
-                <select value={groupBy} onChange={(event) => setGroupBy(event.target.value as MovementGroupBy)}>
-                  {(['day', 'item', 'warehouse', 'type'] as MovementGroupBy[]).map((value) => (
-                    <option key={value} value={value}>
-                      {t(`admin.reports.group.${value}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="button" className="btn btn-ghost" onClick={() => void readMovementReport()}>
-                {t('admin.reports.read')}
-              </button>
-            </div>
             {reportProblem !== null && <p className="form-error">{reportProblem}</p>}
             {movementReport !== null && (
               <div className="table-scroll">
@@ -1157,22 +1205,6 @@ export function AdminReports() {
             </span>
           </div>
           <div className="panel-body">
-            <div className="field-row">
-              <label className="field">
-                <span>{t('admin.reports.storekeeperTitle')}</span>
-                <select value={keeperId} onChange={(event) => setKeeperId(event.target.value)}>
-                  <option value="">{t('admin.reports.pickStorekeeper')}</option>
-                  {((people.data?.data ?? []) as Array<{ id: string; fullName: string; username: string }>).map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.fullName} ({person.username})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="button" className="btn btn-ghost" onClick={() => void readKeeperReport()}>
-                {t('admin.reports.read')}
-              </button>
-            </div>
             {keeperReport !== null && (
               <div className="stats" style={{ marginBlockStart: 12 }}>
                 <div className="stat">
@@ -1195,6 +1227,8 @@ export function AdminReports() {
             )}
           </div>
         </section>
+      </div>
+        </div>
       </div>
     </div>
   )
@@ -1316,4 +1350,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-}
+      }
