@@ -2,6 +2,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
 import { asOfQuerySchema, dailyQuerySchema, dispatchNoteQuerySchema, listQuerySchema } from './schema.js'
+import { chamberScope } from '../../lib/scope.js'
 import * as service from './service.js'
 import { DOCUMENT_STRINGS, TEMPLATE_VERSIONS } from './strings.js'
 
@@ -25,13 +26,13 @@ export async function daily(request: FastifyRequest, reply: FastifyReply) {
 
 export async function stock(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(asOfQuerySchema, request.query)
-  const document = await service.stockReport(query.asOf, request.auth!.userId)
+  const document = await service.stockReport(query.asOf, request.auth!.userId, chamberScope(request.auth!))
   return sendPdf(reply, document, `stock-${query.asOf}.pdf`)
 }
 
 export async function expiry(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(asOfQuerySchema, request.query)
-  const document = await service.expiryReport(query.asOf, request.auth!.userId)
+  const document = await service.expiryReport(query.asOf, request.auth!.userId, chamberScope(request.auth!))
   return sendPdf(reply, document, `expiry-${query.asOf}.pdf`)
 }
 
