@@ -30,6 +30,17 @@ function detailOf(item: NotificationView, t: (key: string, options?: Record<stri
   if (item.source === 'expiring') {
     return t('bell.detail.expiring', { ...shared, qty: item.qty ?? 0, days: item.daysRemaining ?? 0 })
   }
+  if (item.source === 'expired') {
+    // منتهي, not قريب الانتهاء: the batch is past its date, and the notice says so.
+    return t('bell.detail.expired', { ...shared, qty: item.qty ?? 0, days: Math.abs(item.daysRemaining ?? 0) })
+  }
+  if (item.source === 'expiring_summary') {
+    return t('bell.detail.expiringSummary', {
+      count: item.batches ?? 0,
+      cartons: item.cartons ?? 0,
+      days: item.withinDays ?? 0,
+    })
+  }
   if (item.source === 'permit_pending') {
     return t('bell.detail.permitPending', {
       no: item.permitNo ?? '',
@@ -42,6 +53,18 @@ function detailOf(item: NotificationView, t: (key: string, options?: Record<stri
   }
   if (item.source === 'account_locked') {
     return t('bell.detail.accountLocked', { username: item.username ?? '', until: clockOf(item.lockedUntil) })
+  }
+  if (item.source === 'import_rejected') {
+    return t('bell.detail.importRejected', { file: item.fileName ?? '', rows: item.rejectedRows ?? 0 })
+  }
+  if (item.source === 'reconciliation_difference') {
+    return t('bell.detail.reconciliation', { file: item.fileName ?? '', checks: item.reconcileFailed ?? 0 })
+  }
+  if (item.source === 'opening_missing') {
+    return t('bell.detail.openingMissing', {
+      chamber: item.warehouseNameAr,
+      count: item.batches ?? 0,
+    })
   }
   return t('bell.detail.negative', { ...shared, qty: item.qty ?? 0 })
 }
@@ -65,6 +88,15 @@ export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
       alive = false
     }
   }, [])
+
+  // The server sends the sources in a fixed order, so the panel keeps that order
+  // and puts one heading per source: a long list reads as groups, not a pile.
+  const groups: Array<{ source: string; items: NotificationView[] }> = []
+  for (const item of items) {
+    const last = groups[groups.length - 1]
+    if (last !== undefined && last.source === item.source) last.items.push(item)
+    else groups.push({ source: item.source, items: [item] })
+  }
 
   async function dismiss(key: string) {
     setItems((current) => current.filter((entry) => entry.key !== key))
@@ -98,27 +130,36 @@ export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
             <p className="muted bell-empty">{t('bell.empty')}</p>
           ) : (
             <ul className="bell-list">
-              {items.map((item) => (
-                <li key={item.key} className={`bell-item bell-${item.severity}`}>
-                  <button
-                    type="button"
-                    className="bell-text"
-                    onClick={() => {
-                      setOpen(false)
-                      onGo(item)
-                    }}
-                  >
-                    <span className="bell-line">{t(`bell.source.${item.source}`)}</span>
-                    <span className="bell-detail">{detailOf(item, t)}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="bell-dismiss"
-                    aria-label={t('bell.dismiss')}
-                    onClick={() => void dismiss(item.key)}
-                  >
-                    {'\u00d7'}
-                  </button>
+              {groups.map((group) => (
+                <li key={group.source} className="bell-group">
+                  <div className="bell-group-head">
+                    <span>{t(`bell.source.${group.source}`, { defaultValue: group.source })}</span>
+                    <span className="bell-group-count">{group.items.length}</span>
+                  </div>
+                  <ul className="bell-group-list">
+                    {group.items.map((item) => (
+                      <li key={item.key} className={`bell-item bell-${item.severity}`}>
+                        <button
+                          type="button"
+                          className="bell-text"
+                          onClick={() => {
+                            setOpen(false)
+                            onGo(item)
+                          }}
+                        >
+                          <span className="bell-detail">{detailOf(item, t)}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="bell-dismiss"
+                          aria-label={t('bell.dismiss')}
+                          onClick={() => void dismiss(item.key)}
+                        >
+                          {'\u00d7'}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </li>
               ))}
             </ul>
