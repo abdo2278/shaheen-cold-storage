@@ -76,7 +76,7 @@ export function renderPermitHtml(data: PermitData): string {
     ${row('الصنف', data.itemName)}
     ${row('الدفعة', data.batchCode)}
     ${row('عدد الكراتين', String(data.qty))}
-    ${row('الغرفة', data.warehouseName)}
+    ${row('العنبر', data.warehouseName)}
     ${row('الوجهة', data.destinationName ?? '-')}
     ${row('المستلم', data.receiverName ?? '-')}
     ${row('أمين المخزن', data.storekeeperName)}
