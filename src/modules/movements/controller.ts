@@ -12,8 +12,12 @@ import {
 import * as service from './service.js'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
-  const query = parse(listQuerySchema, request.query)
-  return reply.status(200).send({ data: await service.list(query, request.auth!) })
+  const { page = 1, ...query } = parse(listQuerySchema, request.query)
+  const result = await service.list({ ...query, offset: (page - 1) * query.limit }, request.auth!)
+  return reply.status(200).send({
+    data: result.rows,
+    page: { page, limit: query.limit, total: result.total, hasMore: page * query.limit < result.total },
+  })
 }
 
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
