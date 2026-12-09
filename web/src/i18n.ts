@@ -1583,6 +1583,7 @@ const arReports2 = {
       totals: 'الإجمالي',
       rangeNote: 'من {{from}} إلى {{to}}',
       pickStorekeeper: 'اختر أمين المخزن',
+      rangeInverted: 'تاريخ البداية بعد تاريخ النهاية. اختر مدى صحيحًا.',
       group: { day: 'باليوم', item: 'بالصنف', warehouse: 'بالعنبر', type: 'بالنوع' },
       movementCol: {
         key: 'المدة',
@@ -1608,6 +1609,7 @@ const enReports2 = {
       totals: 'Total',
       rangeNote: '{{from}} to {{to}}',
       pickStorekeeper: 'Pick a storekeeper',
+      rangeInverted: 'The start date is after the end date. Pick a valid range.',
       group: { day: 'By day', item: 'By item', warehouse: 'By chamber', type: 'By type' },
       movementCol: {
         key: 'Period',
