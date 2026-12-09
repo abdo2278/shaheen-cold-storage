@@ -137,7 +137,12 @@ async function decideInTx(
       }
     }
 
-    stock.set(line.batchId, (stock.get(line.batchId) ?? balance!.qtyOnHand) - Number(line.qty))
+    /* The balance moves the way the movement does. An inbound permit is how
+       stock gets added, so its line adds; an outbound line takes. Writing
+       "balance - qty" for both directions is what made an inbound permit lower
+       the balance while its movement row recorded +qty (fixed 2026-12-09). */
+    const delta = direction === 'inflow' ? Number(line.qty) : -Number(line.qty)
+    stock.set(line.batchId, (stock.get(line.batchId) ?? balance!.qtyOnHand) + delta)
   }
 
   const movementIds: string[] = []
@@ -245,6 +250,9 @@ export async function list(
     status?: repo.PermitStatus
     year?: string
     search?: string
+    from?: string
+    to?: string
+    direction?: repo.Direction
     limit?: string
   },
   actor: AuthContext,
@@ -254,6 +262,9 @@ export async function list(
     status: input.status,
     year: input.year === undefined ? undefined : Number(input.year),
     search: input.search,
+    dateFrom: input.from,
+    dateTo: input.to,
+    direction: input.direction,
     limit: readLimit(input.limit),
     storekeeperUserId: scope === undefined ? undefined : actor.userId,
     scopeWarehouseIds: scope,
