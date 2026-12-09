@@ -1747,6 +1747,11 @@ const arPolish = {
       submit: 'إضافة الصنف',
       missing: 'املأ الكود والاسم والتصنيف والكمية.',
       itemOnly: 'أُنشئ الصنف {{code}}، لكن الكمية لم تُسجَّل: {{error}}',
+      searchItems: 'ابحث في الأصناف',
+      pickItem: 'الصنف',
+      newItem: 'صنف جديد (اكتب بياناته)',
+      existingNote: 'الدفعة الجديدة تُحسب صلاحيتها من مدة صلاحية الصنف، وتُسجَّل كحركة وارد في هذا العنبر.',
+      existingMissing: 'اختر الصنف واكتب الكمية.',
     },
   },
 }
@@ -1824,6 +1829,11 @@ const enPolish = {
       submit: 'Add item',
       missing: 'Fill in the code, the name, the category and the quantity.',
       itemOnly: 'Item {{code}} was created, but the quantity was not recorded: {{error}}',
+      searchItems: 'Search the items',
+      pickItem: 'The item',
+      newItem: 'A new item (type its details)',
+      existingNote: 'The new batch takes its expiry from the item own shelf life, and is recorded as an inbound movement in this chamber.',
+      existingMissing: 'Pick the item and enter the quantity.',
     },
   },
 }
