@@ -103,6 +103,10 @@ export async function list(input: {
   year?: number
   search?: string
   limit: number
+  /** A storekeeper's own id and chambers: their permits, plus any permit that
+   *  carries a line in one of their chambers. */
+  storekeeperUserId?: string
+  scopeWarehouseIds?: string[]
 }): Promise<PermitRow[]> {
   const conditions: string[] = []
   const params: unknown[] = []
@@ -120,6 +124,19 @@ export async function list(input: {
     // One box searches both numbers he may be reading off the paper: the permit's
     // own number and the pass number written beside it.
     conditions.push(`(p.permit_no ILIKE $${params.length} OR p.permit_pass_no ILIKE $${params.length})`)
+  }
+
+  if (input.scopeWarehouseIds !== undefined) {
+    params.push(input.storekeeperUserId ?? null)
+    const owner = `$${params.length}`
+    params.push(input.scopeWarehouseIds)
+    const chambers = `$${params.length}`
+    // A permit is attributed to a chamber through its lines, never through a
+    // column on the permit. A draft with no lines is still theirs to see, which is
+    // why the owner is checked alongside the lines.
+    conditions.push(
+      `(p.storekeeper_user_id = ${owner}::uuid OR EXISTS (SELECT 1 FROM permit_lines pl JOIN batches b ON b.id = pl.batch_id WHERE pl.permit_id = p.id AND b.warehouse_id = ANY(${chambers}::uuid[])))`,
+    )
   }
 
   params.push(input.limit)
