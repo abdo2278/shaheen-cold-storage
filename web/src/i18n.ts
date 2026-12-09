@@ -1467,6 +1467,7 @@ const arBatches = {
   nav: { batches: 'الدفعات' },
   batches: {
     title: 'الدفعات',
+    pagerState: 'صفحة {{page}} من {{pages}} · {{total}} دفعة',
     sub_zero: 'لا دفعات بعد',
     sub_one: 'دفعة واحدة',
     sub_two: 'دفعتان',
@@ -1508,6 +1509,7 @@ const enBatches = {
   nav: { batches: 'Batches' },
   batches: {
     title: 'Batches',
+    pagerState: 'Page {{page}} of {{pages}} · {{total}} batches',
     sub_one: '{{count}} batch',
     sub_other: '{{count}} batches',
     search: 'Search',
