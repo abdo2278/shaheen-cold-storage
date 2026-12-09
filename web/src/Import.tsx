@@ -12,6 +12,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  ApiError,
   commitImport,
   fetchImportRuns,
   createImportChambers,
@@ -26,6 +27,15 @@ import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDateTime, use
 function kilobytes(bytes: number): string {
   if (bytes <= 0) return '—'
   return `${Math.round(bytes / 1024)} KB`
+}
+
+/** A refusal in the reader's language: the server's code, never its raw body. */
+function failureText(failure: unknown, t: (key: string, options?: Record<string, unknown>) => string): string {
+  if (failure instanceof ApiError) {
+    const known = t(`import.err.${failure.code}`, { ...failure.details, defaultValue: '' })
+    return known === '' ? t('import.err.generic') : known
+  }
+  return failure instanceof Error ? failure.message : String(failure)
 }
 
 /** The check's one-line comparison in the language on screen. */
@@ -47,6 +57,9 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
   const arabic = i18n.language === 'ar'
   const fileInput = useRef<HTMLInputElement | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
+  /** The rows the preview refused, with their sheet and row, so the owner can fix
+   *  the workbook. Read from the run, not from the file again. */
+  const [rejectedRows, setRejectedRows] = useState<ImportRunDetail['rejected']>([])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -92,9 +105,18 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     setNotice(null)
     setPreview(null)
     try {
-      setPreview(await previewImport(file))
+      const result = await previewImport(file)
+      setPreview(result)
+      setRejectedRows([])
+      if (result.counts.rejectedMovements + result.counts.rejectedBatches > 0) {
+        try {
+          setRejectedRows((await fetchImportRun(result.runId)).rejected)
+        } catch {
+          /* the run detail is a convenience: without it the counts still show */
+        }
+      }
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(failureText(failure, t))
     } finally {
       setBusy(false)
     }
@@ -112,24 +134,24 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
       if (file !== undefined) setPreview(await previewImport(file))
       else setPreview(null)
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(failureText(failure, t))
     } finally {
       setBusy(false)
     }
   }
 
-  async function commit() {
+  async function commit(partial: boolean) {
     if (preview === null) return
     setBusy(true)
     setProblem(null)
     try {
-      await commitImport(preview.token)
+      await commitImport(preview.token, partial)
       setNotice(t('import.committed'))
       setPreview(null)
       if (fileInput.current !== null) fileInput.current.value = ''
       runs.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(failureText(failure, t))
     } finally {
       setBusy(false)
     }
@@ -144,10 +166,31 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
       setNotice(t('import.undone'))
       runs.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(failureText(failure, t))
     } finally {
       setBusy(false)
     }
+  }
+
+  /** The refused rows as a file he can open in Excel, with the row numbers. */
+  function downloadRejected() {
+    const header = [t('import.detail.kind'), t('import.detail.sheet'), t('import.detail.row'), t('import.detail.reason')]
+    const lines = rejectedRows.map((row) => [
+      t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind }),
+      row.sheet,
+      String(row.rowNo),
+      (arabic ? (row.reasonAr ?? row.reason) : row.reason) ?? '',
+    ])
+    const csv = [header, ...lines]
+      .map((cells) => cells.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\r\n')
+    // A byte-order mark, so Excel opens the Arabic as Arabic and not as boxes.
+    const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `rejected-${preview?.fileName ?? 'import'}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
   }
 
   return (
@@ -271,7 +314,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                   failedText: t('import.checks', { count: preview.failed }),
                 })}
               </p>
-              <ul className="list-plain">
+              <ul className="list-plain stacked">
                 {preview.checks.map((check) => (
                   <li key={check.name}>
                     <div className="ci-main">
@@ -310,10 +353,57 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 </>
               )}
 
+              {rejectedRows.length > 0 && (
+                <>
+                  <h4 className="sub-title">{t('import.rejected.title', { n: rejectedRows.length })}</h4>
+                  <p className="muted">{t('import.rejected.help')}</p>
+                  <div className="table-scroll">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>{t('import.detail.kind')}</th>
+                          <th>{t('import.detail.sheet')}</th>
+                          <th className="num">{t('import.detail.row')}</th>
+                          <th>{t('import.detail.reason')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rejectedRows.slice(0, 50).map((row, index) => (
+                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} style={{ cursor: 'default' }}>
+                            <td>{t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind })}</td>
+                            <td>{row.sheet}</td>
+                            <td className="num" dir="ltr">{row.rowNo}</td>
+                            <td>{(arabic ? (row.reasonAr ?? row.reason) : row.reason) ?? '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="row-actions">
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={downloadRejected}>
+                      {t('import.rejected.download')}
+                    </button>
+                  </div>
+                </>
+              )}
+
               <div className="row-actions">
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void commit()}>
-                  {t('import.commit')}
-                </button>
+                {preview.counts.rejectedMovements + preview.counts.rejectedBatches > 0 ? (
+                  <>
+                    <p className="muted">{t('import.partial.note', { n: preview.counts.rejectedMovements + preview.counts.rejectedBatches })}</p>
+                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void commit(true)}>
+                      {t('import.partial.commit', {
+                        vm: preview.counts.validMovements,
+                        vb: preview.counts.validBatches,
+                        rejected: preview.counts.rejectedMovements + preview.counts.rejectedBatches,
+                      })}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void commit(false)}>
+                    {t('import.commit')}
+                  </button>
+                )}
                 <button type="button" className="btn btn-ghost" onClick={() => setPreview(null)}>
                   {t('common.cancel')}
                 </button>
@@ -465,7 +555,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 {runDetail.checks.length > 0 && (
                   <>
                     <h4 className="sub-title">{t('import.detail.checks')}</h4>
-                    <ul className="list-plain">
+                    <ul className="list-plain stacked">
                       {runDetail.checks.map((check) => (
                         <li key={check.name}>
                           <div className="ci-main">
