@@ -2113,6 +2113,21 @@ h1.danger {
   }
 }
 
+/* A permit's lines sit in a narrow drawer: the chamber and the date must not
+   break mid-figure, while the item cell is allowed to wrap. */
+.permits-lines th,
+.permits-lines td {
+  white-space: nowrap;
+}
+
+.permits-lines td:nth-child(2) {
+  white-space: normal;
+}
+
+.permits-lines .inline-note {
+  white-space: normal;
+}
+
 .permits-phone li {
   display: block;
 }
