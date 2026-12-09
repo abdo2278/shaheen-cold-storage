@@ -267,9 +267,18 @@ export type MovementListFilters = {
   to?: string
   permitNo?: string
   limit: number
+  /** Rows to skip. The screens ask by page and the service turns it into this. */
+  offset?: number
 }
 
-export async function list(filters: MovementListFilters): Promise<MovementRow[]> {
+/**
+ * One page of movements, and how many there are in all.
+ *
+ * The list used to take only a limit, so a screen could show the newest fifty
+ * and say nothing about the rest. The count runs the same filters over the same
+ * joins, so "صفحة 2 من 9 · 264 حركة" is the number the rows add up to.
+ */
+export async function list(filters: MovementListFilters): Promise<{ rows: MovementRow[]; total: number }> {
   const params: unknown[] = []
   const where: string[] = []
 
@@ -324,15 +333,27 @@ export async function list(filters: MovementListFilters): Promise<MovementRow[]>
     where.push(`p.permit_no = $${params.length}`)
   }
 
-  params.push(filters.limit)
-
-  return query<MovementRow>(
-    `${MOVEMENT_SELECT}
-     ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
-     ORDER BY m.movement_date DESC, m.received_at DESC, m.id DESC
-     LIMIT $${params.length}`,
+  const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+  const totalRows = await query<{ total: number }>(
+    `SELECT count(*)::int AS total
+       FROM movements m
+       LEFT JOIN permits p ON p.id = m.permit_id
+       JOIN users u ON u.id = m.storekeeper_user_id
+       ${clause}`,
     params,
   )
+
+  params.push(filters.limit, filters.offset ?? 0)
+
+  const rows = await query<MovementRow>(
+    `${MOVEMENT_SELECT}
+     ${clause}
+     ORDER BY m.movement_date DESC, m.received_at DESC, m.id DESC
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
+    params,
+  )
+
+  return { rows, total: totalRows[0]?.total ?? 0 }
 }
 
 export async function forBatch(
