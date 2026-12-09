@@ -447,6 +447,7 @@ const arPhase5 = {
     role: { admin: 'مدير النظام', storekeeper: 'أمين المخزن', viewer: 'مشاهد' },
     logout: 'خروج',
     demo: 'بيانات تجريبية',
+    skin: { switch: 'تبديل المظهر' },
   },
   common: {
     negativeQty: 'بالسالب',
@@ -616,6 +617,7 @@ const enPhase5 = {
     role: { admin: 'Admin', storekeeper: 'Storekeeper', viewer: 'Viewer' },
     logout: 'Sign out',
     demo: 'Sample data',
+    skin: { switch: 'Switch theme' },
   },
   common: {
     negativeQty: 'negative',
