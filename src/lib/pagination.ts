@@ -6,8 +6,11 @@
  * keeps the query an index scan and, unlike OFFSET, does not skip or repeat
  * rows when someone inserts while the admin is paging.
  *
- * Offset paging is allowed only on the audit list (section 7.1), where the
- * admin needs page numbers; that endpoint uses ?page= instead.
+ * Lists the office reads with page numbers use offset paging with a count
+ * instead: the owner asked for "خليها اول 30 و اعرف اتنقل بين الصفحات", and a
+ * page number needs a total, which a cursor cannot give. That is the audit log,
+ * the permits list, the movements ledger, the batches list, the items list and
+ * the lists that follow them; each answers ?page= and returns the count.
  */
 import { errors } from './errors.js'
 
