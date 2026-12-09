@@ -339,7 +339,9 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                         <td dir="ltr">{formatDate(row.movementDate)}</td>
                         <td>
                           <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>
-                            {t(`manual.type.${row.type}`)}
+                            {row.type === 'adjustment'
+                              ? t(row.qtyDelta < 0 ? 'manual.type.adjustmentOut' : 'manual.type.adjustmentIn')
+                              : t(`manual.type.${row.type}`)}
                           </Pill>
                         </td>
                         <td>
@@ -350,7 +352,11 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                         </td>
                         <td className="num">{num(amount)}</td>
                         <td style={{ whiteSpace: 'nowrap' }}>
-                          {row.permitNo === null ? t('manual.noPermit') : t('chambers.permit', { no: row.permitNo })}
+                          {row.permitNo !== null
+                            ? t('chambers.permit', { no: row.permitNo })
+                            : row.source === 'app'
+                              ? t('manual.noPermit')
+                              : t('manual.permitFromFile')}
                         </td>
                         <td className="muted">{row.reason ?? '—'}</td>
                         {(canReverse || canPrint) && (
