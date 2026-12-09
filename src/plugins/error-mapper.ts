@@ -121,6 +121,15 @@ export function registerErrorMapper(app: FastifyInstance): void {
       return
     }
 
+    // A limit that tripped. @fastify/rate-limit raises a plain error carrying
+    // statusCode 429 and no code of ours, so without this branch the phone was
+    // told the server had broken instead of being told to slow down - and a
+    // client that retries a 500 does exactly what the limit exists to stop.
+    if (error.statusCode === 429) {
+      send(429, 'RATE_LIMITED', 'Too many attempts. Wait a few minutes and try again.', null)
+      return
+    }
+
     // Anything else is a bug. Log it with the request id and tell the client
     // only that id: the message may contain a query or a path we do not want to
     // hand out.
