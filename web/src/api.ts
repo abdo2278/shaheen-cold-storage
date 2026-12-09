@@ -826,11 +826,16 @@ const mockQueue = () => [
 export interface ExpiryRow {
   batchId: string
   warehouseId: string
+  /** The chamber and the item, so a row says what it is without a second call. */
+  chamberCode: string
   itemId: string
+  itemCode: string
+  itemNameAr: string
   productionDate: string
   expiryDate: string
   qty: number
   daysRemaining: number
+  /** `expired` is its own state, not the red end of near-expiry. */
   band: string
 }
 
@@ -860,8 +865,8 @@ export interface Reconciliation {
 export const fetchExpiry = (asOf: string) =>
   isMock()
     ? Promise.resolve([
-        { batchId: 'b1', warehouseId: 'w1', itemId: 'i1', productionDate: '2026-11-01', expiryDate: '2027-03-14', qty: 240, daysRemaining: 96, band: 'green' },
-        { batchId: 'b2', warehouseId: 'w1', itemId: 'i1', productionDate: '2026-09-12', expiryDate: '2026-12-20', qty: 12, daysRemaining: 12, band: 'orange' },
+        { batchId: 'b1', warehouseId: 'w1', chamberCode: 'CH-3', itemId: 'i1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-01', expiryDate: '2027-03-14', qty: 240, daysRemaining: 96, band: 'green' },
+        { batchId: 'b2', warehouseId: 'w1', chamberCode: 'CH-5', itemId: 'i1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-09-12', expiryDate: '2026-12-20', qty: 12, daysRemaining: 12, band: 'orange' },
       ] as ExpiryRow[])
     : call<{ data: ExpiryRow[] }>(`/reports/expiry?asOf=${asOf}`).then((body) => body.data)
 
@@ -2818,9 +2823,36 @@ const MOCK_MOVEMENT_REPORT: MovementReport = {
   to: '2026-12-08',
   groupBy: 'day',
   rows: [
-    { key: '2026-12-07', inflow: 0, outflow: 30, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: -30 },
-    { key: '2026-12-05', inflow: 120, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: 120 },
-    { key: '2026-12-03', inflow: 0, outflow: 0, adjustmentIn: 9, adjustmentOut: 4, reversal: 0, net: 5 },
+    {
+      key: '2026-12-07',
+      keyLabel: '2026-12-07',
+      inflow: 0,
+      outflow: 30,
+      adjustmentIn: 0,
+      adjustmentOut: 0,
+      reversal: 0,
+      net: -30,
+    },
+    {
+      key: '2026-12-05',
+      keyLabel: '2026-12-05',
+      inflow: 120,
+      outflow: 0,
+      adjustmentIn: 0,
+      adjustmentOut: 0,
+      reversal: 0,
+      net: 120,
+    },
+    {
+      key: '2026-12-03',
+      keyLabel: '2026-12-03',
+      inflow: 0,
+      outflow: 0,
+      adjustmentIn: 9,
+      adjustmentOut: 4,
+      reversal: 0,
+      net: 5,
+    },
   ],
   totals: { inflow: 120, outflow: 30, adjustmentIn: 9, adjustmentOut: 4, reversal: 0, net: 95 },
 }
