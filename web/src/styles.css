@@ -1912,6 +1912,35 @@ h1.danger {
   margin-block-start: 4px;
 }
 
+.permits-phone li {
+  display: block;
+}
+
+.permits-phone dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--s3);
+  margin: 6px 0 0;
+  font-size: var(--f-xs);
+}
+
+.permits-phone dt {
+  color: var(--text-dim);
+}
+
+.permits-phone dd {
+  margin: 0;
+  text-align: end;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.permits-phone .inline-note {
+  display: block;
+  margin-block-start: 3px;
+  overflow-wrap: anywhere;
+}
+
 .daily-phone dl {
   display: grid;
   grid-template-columns: 1fr auto;
