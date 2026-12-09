@@ -2493,3 +2493,18 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
     }
   }
 })
+
+// The file picker speaks the screen's language: the native input's own two
+// strings are the browser's, not ours.
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  "import": {
+    "chooseFile": "اختيار ملف",
+    "noFile": "لم يتم اختيار ملف"
+  }
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  "import": {
+    "chooseFile": "Choose a file",
+    "noFile": "No file chosen"
+  }
+})
