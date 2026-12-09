@@ -1340,6 +1340,15 @@ export type MovementType = 'inflow' | 'outflow' | 'return' | 'adjustment' | 'rev
 export interface MovementRow {
   id: string
   batchId: string
+  /** The item and chamber names come with the row, so no screen has to look them up. */
+  itemId?: string
+  itemCode?: string
+  itemNameAr?: string
+  warehouseId?: string
+  warehouseCode?: string
+  warehouseNameAr?: string
+  productionDate?: string
+  expiryDate?: string
   type: MovementType
   qty: number
   qtyDelta: number
