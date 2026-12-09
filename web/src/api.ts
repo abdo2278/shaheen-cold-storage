@@ -1098,6 +1098,29 @@ export const fetchCount = (id: string) =>
     ? Promise.resolve({ count: MOCK_COUNT, lines: MOCK_COUNT_LINES })
     : call<CountDetail>(`/counts/${id}`)
 
+/**
+ * The blank count sheet for one chamber: the lines a count opened now would
+ * hold, in the same order, and no quantities at all.
+ *
+ * The paper the counter carries is blind. Leaving the book numbers out of this
+ * answer, not only off the paper, means they cannot be read from the page.
+ */
+export interface CountSheetLine {
+  batchId: string
+  itemCode: string
+  itemNameAr: string
+  productionDate: string
+  expiryDate: string
+}
+
+export interface CountSheet {
+  warehouse: { id: string; code: string; nameAr: string }
+  lines: CountSheetLine[]
+}
+
+export const fetchCountSheet = (warehouseId: string) =>
+  call<CountSheet>(`/counts/sheet?warehouseId=${encodeURIComponent(warehouseId)}`)
+
 export const openStockCount = (warehouseId: string, note?: string) =>
   call<CountDetail>('/counts', {
     method: 'POST',
