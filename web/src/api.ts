@@ -1042,11 +1042,11 @@ export const updateUser = (
     body: JSON.stringify(input),
   })
 
-export const resetUserPassword = (id: string) =>
+export const resetUserPassword = (id: string, temporaryPassword?: string) =>
   call<{ temporaryPassword: string }>(`/users/${id}/reset-password`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({}),
+    body: JSON.stringify(temporaryPassword === undefined ? {} : { temporaryPassword }),
   })
 
 export const deactivateUser = (id: string, reason: string) =>
