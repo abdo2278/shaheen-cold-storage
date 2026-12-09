@@ -26,6 +26,7 @@ import { auditRoutes } from './modules/audit/routes.js'
 import { batchRoutes } from './modules/batches/routes.js'
 import { documentRoutes } from './modules/documents/routes.js'
 import { exportRoutes } from './modules/exports/routes.js'
+import { backupRoutes } from './modules/backups/routes.js'
 import { importRoutes } from './modules/import/routes.js'
 import { inventoryRoutes } from './modules/inventory/routes.js'
 import { reportRoutes } from './modules/reports/routes.js'
@@ -111,6 +112,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       await api.register(reportRoutes)
       await api.register(documentRoutes)
       await api.register(exportRoutes)
+      await api.register(backupRoutes)
       await api.register(importRoutes)
       await api.register(movementRoutes)
       await api.register(permitRoutes)
