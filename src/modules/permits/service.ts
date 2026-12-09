@@ -250,7 +250,16 @@ export async function list(input: {
     search: input.search,
     limit: readLimit(input.limit),
   })
-  return { data: rows }
+  // Which number the row was found by, so the screen can say whether he matched a
+  // permit number or a pass number rather than leaving him to guess.
+  const needle = input.search?.trim().toLowerCase() ?? ''
+  if (needle === '') return { data: rows.map((row) => ({ ...row, matchedOn: null })) }
+  return {
+    data: rows.map((row) => ({
+      ...row,
+      matchedOn: row.permitNo.toLowerCase().includes(needle) ? ('permit' as const) : ('pass' as const),
+    })),
+  }
 }
 
 export async function get(
