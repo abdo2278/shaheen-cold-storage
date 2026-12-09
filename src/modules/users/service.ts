@@ -356,7 +356,7 @@ export async function reactivate(actor: AuthContext, userId: string): Promise<re
 
 export async function activity(
   userId: string,
-): Promise<{ movements: number; approvals: number; lastLoginAt: Date | null }> {
+): Promise<{ movements: number; approvals: number; lastSeenAt: Date | null; lastLoginAt: Date | null }> {
   await get(userId) // 404 for an unknown id, before running the counts
   return repo.activityOf(userId)
-  }
+}
