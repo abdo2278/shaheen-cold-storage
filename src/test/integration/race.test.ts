@@ -74,7 +74,7 @@ after(async () => {
 })
 
 describe('two dispatches for the same last cartons', () => {
-  test('exactly one wins and the other gets INSUFFICIENT_STOCK', async () => {
+  test('both post, and neither write is lost', async () => {
     const batch = await seedBatch({
       warehouseId,
       itemId,
@@ -86,24 +86,21 @@ describe('two dispatches for the same last cartons', () => {
     const [first, second] = await Promise.all([outflow(batch.id, 8, 'R-1'), outflow(batch.id, 8, 'R-2')])
     const statuses = [first.statusCode, second.statusCode].sort()
 
-    assert.deepEqual(statuses, [201, 409])
+    assert.deepEqual(statuses, [201, 201], 'neither dispatch is refused for being over the holding')
 
-    const loser = first.statusCode === 409 ? first : second
-    const error = loser.json() as { error: { code: string; details: { available: number } } }
-    assert.equal(error.error.code, 'INSUFFICIENT_STOCK')
-    assert.equal(error.error.details.available, 2)
-
-    assert.equal(await balanceOf(batch.id), 2)
+    // The point of the lock is still the same: the two writes serialize, so the
+    // balance is 10 - 8 - 8 rather than one overwriting the other.
+    assert.equal(await balanceOf(batch.id), -6)
     assert.equal((await integrity()).mismatchedBatches, 0)
 
     const outflows = await appSql<{ count: number }>(
       `SELECT count(*)::int AS count FROM movements WHERE batch_id = $1 AND type = 'outflow'`,
       [batch.id],
     )
-    assert.equal(outflows[0]!.count, 1)
+    assert.equal(outflows[0]!.count, 2)
   })
 
-  test('four requests for one carton each against three cartons: three win', async () => {
+  test('four requests for one carton each against three cartons: all four post', async () => {
     const batch = await seedBatch({
       warehouseId,
       itemId,
@@ -120,11 +117,9 @@ describe('two dispatches for the same last cartons', () => {
     ])
 
     const created = responses.filter((response) => response.statusCode === 201).length
-    const conflicts = responses.filter((response) => response.statusCode === 409).length
 
-    assert.equal(created, 3)
-    assert.equal(conflicts, 1)
-    assert.equal(await balanceOf(batch.id), 0)
+    assert.equal(created, 4)
+    assert.equal(await balanceOf(batch.id), -1)
     assert.equal((await integrity()).mismatchedBatches, 0)
   })
 
