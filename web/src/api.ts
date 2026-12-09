@@ -269,6 +269,23 @@ export interface AuditRow {
 export class Forbidden extends Error {}
 
 /**
+ * A refusal from the server, as the server wrote it: a code the screen can
+ * translate, the sentence it sent, and the details (counts, names). The screen
+ * never shows the raw body: an Arabic screen shows Arabic.
+ */
+export class ApiError extends Error {
+  readonly code: string
+  readonly status: number
+  readonly details: Record<string, unknown>
+  constructor(status: number, code: string, message: string, details: Record<string, unknown> = {}) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+/**
  * The account still has its temporary password. It is not a network fault and
  * not a missing right: the only thing the server will take is a new password.
  */
@@ -436,7 +453,19 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
     if (body.error?.code === 'PASSWORD_CHANGE_REQUIRED') throw new PasswordChangeRequired()
     throw new Forbidden('forbidden')
   }
-  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
+  if (!response.ok) {
+    const raw = await response.text()
+    try {
+      const body = JSON.parse(raw) as { error?: { code?: string; message?: string; details?: Record<string, unknown> } }
+      if (body.error?.code !== undefined) {
+        throw new ApiError(response.status, body.error.code, body.error.message ?? body.error.code, body.error.details ?? {})
+      }
+    } catch (failure) {
+      if (failure instanceof ApiError) throw failure
+      /* not our error shape: fall through to the plain failure below */
+    }
+    throw new ApiError(response.status, 'UNKNOWN', raw)
+  }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }
