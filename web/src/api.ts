@@ -1147,7 +1147,8 @@ export interface MovementRow {
   reason: string | null
   reversesMovementId: string | null
   /** The app itself, or the owner's workbook. */
-  source: 'app' | 'excel_import'
+  /** The movement_source enum: how the row reached the ledger. */
+  source: 'app' | 'excel_import' | 'opening_count' | 'excel' | 'import' | 'count'
   storekeeperUsername: string
   receivedAt: string
 }
@@ -1278,16 +1279,32 @@ export type MovementFilters = {
   /** The mock has no item ids on its batches, so it matches the name it shows. */
   itemName?: string
   expiryDate?: string
+  /**
+   * The type filter: any of `inflow`, `outflow`, `return`, `adjustmentIn`,
+   * `adjustmentOut`, `reversal`, `opening`. Empty or missing means every type.
+   */
+  types?: string[]
 }
 
 export const fetchMovements = (filters: number | MovementFilters = 50) => {
   const asked: MovementFilters = typeof filters === 'number' ? { limit: filters } : filters
   const limit = asked.limit ?? 50
   if (isMock()) {
+    const types = asked.types ?? []
+    const matchesType = (row: MovementRow): boolean =>
+      types.length === 0 ||
+      types.some((token) => {
+        if (token === 'opening') return row.source === 'opening_count'
+        if (token === 'inflow') return row.type === 'inflow' && row.source !== 'opening_count'
+        if (token === 'adjustmentIn') return row.type === 'adjustment' && Number(row.qtyDelta) > 0
+        if (token === 'adjustmentOut') return row.type === 'adjustment' && Number(row.qtyDelta) < 0
+        return row.type === token
+      })
     const rows = MOCK_MOVEMENTS.filter((row) => {
       const batch = MOCK_BATCHES.find((candidate) => candidate.batchId === row.batchId)
       if (asked.itemName !== undefined && batch?.itemName !== asked.itemName) return false
       if (asked.expiryDate !== undefined && batch?.expiryDate !== asked.expiryDate) return false
+      if (!matchesType(row)) return false
       return true
     })
     return Promise.resolve(rows.slice(0, limit))
@@ -1295,6 +1312,7 @@ export const fetchMovements = (filters: number | MovementFilters = 50) => {
   const params = new URLSearchParams({ limit: String(limit) })
   if (asked.itemId !== undefined) params.set('itemId', asked.itemId)
   if (asked.expiryDate !== undefined) params.set('expiryDate', asked.expiryDate)
+  if (asked.types !== undefined && asked.types.length > 0) params.set('types', asked.types.join(','))
   return call<{ data: MovementRow[] }>(`/movements?${params.toString()}`).then((body) => body.data)
 }
 
