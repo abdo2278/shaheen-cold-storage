@@ -2037,3 +2037,34 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImp)
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, { users: { noChambers: 'لا عنبر مُسند' } })
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, { users: { noChambers: 'No chamber assigned' } })
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  import: {
+    chambers: {
+      missingTitle: 'عنابر في الملف وليست في النظام',
+      missingHint: 'هذه الأسماء كما هي في الملف. لن يُنشأ شيء إلا بعد الضغط على الزر.',
+      nearTitle: 'أسماء تشبه عنبرًا موجودًا',
+      nearHint: 'لم تُعرض كعنابر جديدة. صحّح الاسم في الملف ليطابق العنبر الموجود، أو غيّر اسم العنبر في النظام.',
+      rows: '{{count}} صف',
+      addAll: 'إضافة كل العنابر ({{count}})',
+      added: 'أُضيفت العنابر. قُرئ الملف من جديد.',
+      looksLike: 'يشبه: {{name}} ({{code}})',
+    },
+  },
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  import: {
+    chambers: {
+      missingTitle: 'Chambers in the file that are not in the system',
+      missingHint: 'Names exactly as in the file. Nothing is created until you press the button.',
+      nearTitle: 'Names that look like an existing chamber',
+      nearHint: 'Not offered as new. Fix the name in the file to match the existing chamber, or rename the chamber here.',
+      rows: '{{count}} rows',
+      addAll: 'Add all chambers ({{count}})',
+      added: 'Chambers added. The file was read again.',
+      looksLike: 'Looks like: {{name}} ({{code}})',
+    },
+  },
+})
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  import: { issues: { chamberHint: 'العنبر غير موجود في النظام. استخدم زر إضافة العنابر أعلاه، أو صحّح الاسم في الملف.' } },
+})
