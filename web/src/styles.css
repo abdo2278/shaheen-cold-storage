@@ -2733,3 +2733,9 @@ input[type='radio'] {
 .list-plain.stacked .ci-sub { color: var(--muted); font-size: var(--f-sm); overflow-wrap: anywhere; }
 .login-lang { display: flex; justify-content: center; margin-block-start: 12px; }
 .lang-toggle { white-space: nowrap; }
+
+/* A long action ("import the valid rows only …") wraps inside the panel instead of
+   widening the page: on a 360 phone the row would otherwise scroll sideways. */
+.row-actions { flex-wrap: wrap; }
+.row-actions .btn { max-width: 100%; white-space: normal; text-align: center; }
+.row-actions .muted { flex-basis: 100%; margin: 0; }
