@@ -16,6 +16,7 @@ let storeToken: string
 let warehouseId: string
 let storekeeperId: string
 let batchId: string
+let itemId: string
 
 /**
  * The server stamps an approved movement with its own local date, not the date
@@ -55,7 +56,7 @@ beforeEach(async () => {
   adminToken = (await loginAs(app, 'admin1')).accessToken
   warehouseId = (await createWarehouse({ code: 'CH-1' })).id
   const category = await createCategory()
-  const itemId = (await createItem({ code: 'REP-01', categoryId: category.id, effectiveFrom: '2025-01-01' })).id
+  itemId = (await createItem({ code: 'REP-01', categoryId: category.id, effectiveFrom: '2025-01-01' })).id
   batchId = (await seedBatch({ warehouseId, itemId, productionDate: '2026-11-01', qty: 100, actorUserId: admin.id })).id
   storekeeperId = (await createUser({ username: 'store1', role: 'storekeeper', warehouseIds: [warehouseId] })).id
   storeToken = (await loginAs(app, 'store1')).accessToken
@@ -168,6 +169,32 @@ describe('GET /reports/movements', () => {
     assert.equal(body.rows[0]!.outflow, 60)
     assert.equal(body.rows[0]!.net, 40)
     assert.deepEqual(body.totals, { inflow: 100, outflow: 60, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: 40 })
+  })
+
+  test('names the group it grouped by, so no raw id reaches a table cell', async () => {
+    await approveDispatch(30, '1')
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/movements?from=${today()}&to=${today()}&groupBy=item`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as { rows: { key: string; keyLabel: string }[] }
+    assert.equal(body.rows.length, 1)
+    // The key stays an id; the label is what the screen prints.
+    assert.equal(body.rows[0]!.key, itemId)
+    assert.match(body.rows[0]!.keyLabel, /REP-01/)
+    assert.doesNotMatch(body.rows[0]!.keyLabel, /^[0-9a-f-]{36}$/)
+
+    const byChamber = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/movements?from=${today()}&to=${today()}&groupBy=warehouse`,
+      headers: authHeader(adminToken),
+    })
+    const chambers = byChamber.json() as { rows: { key: string; keyLabel: string }[] }
+    assert.equal(chambers.rows.length, 1)
+    assert.doesNotMatch(chambers.rows[0]!.keyLabel, /^[0-9a-f-]{36}$/)
   })
 
   test('refuses a range longer than a year', async () => {
