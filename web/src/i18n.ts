@@ -502,11 +502,11 @@ const arPhase5 = {
   },
   users: {
     title: 'المستخدمون والصلاحيات',
-    sub_one: 'حساب واحد · واحد موقوف',
-    sub_two: 'حسابان · واحد موقوف',
-    sub_few: '{{count}} حسابات · واحد موقوف',
-    sub_many: '{{count}} حساباً · واحد موقوف',
-    sub_other: '{{count}} حساب · واحد موقوف',
+    sub_one: 'حساب واحد',
+    sub_two: 'حسابان',
+    sub_few: '{{count}} حسابات',
+    sub_many: '{{count}} حساباً',
+    sub_other: '{{count}} حساب',
     subZero: 'لا حسابات بعد',
     search: 'بحث بالاسم أو اسم المستخدم',
     filterAll: 'كل الأدوار',
@@ -672,8 +672,8 @@ const enPhase5 = {
   },
   users: {
     title: 'Users and permissions',
-    sub_one: '{{count}} account · one deactivated',
-    sub_other: '{{count}} accounts · one deactivated',
+    sub_one: '{{count}} account',
+    sub_other: '{{count}} accounts',
     subZero: 'No accounts yet',
     search: 'Search by name or username',
     filterAll: 'All roles',
@@ -847,6 +847,8 @@ const arPhase6 = {
   nav: { chambers: 'العنابر', movements: 'الحركات اليدوية' },
   chambers: {
     title: 'العنابر',
+    sub_zero: 'لا عنابر بعد',
+    none: { title: 'لا توجد عنابر بعد', body: 'أضف أول عنبر بالزر «إضافة عنبر» ثم أضف الأصناف.' },
     sub_one: 'عنبر واحد · {{holding}} فيها مخزون',
     sub_two: 'عنبران · {{holding}} فيها مخزون',
     sub_few: '{{count}} عنابر · {{holding}} فيها مخزون',
@@ -1020,6 +1022,8 @@ const enPhase6 = {
   nav: { chambers: 'Chambers', movements: 'Manual movements' },
   chambers: {
     title: 'Chambers',
+    sub_zero: 'No chambers yet',
+    none: { title: 'No chambers yet', body: 'Add the first chamber with the Add chamber button, then add items.' },
     sub_one: '{{count}} chamber · {{holding}} holding stock',
     sub_other: '{{count}} chambers · {{holding}} holding stock',
     add: 'Add chamber',
@@ -1146,7 +1150,7 @@ const arItems = {
     createTitle: 'صنف جديد',
     pick: 'اختر صنفاً من القائمة لتعديله.',
     readOnly: 'عرض فقط: التعديل يحتاج صلاحية إدارة البيانات الأساسية.',
-    empty: { title: 'لا أصناف مطابقة', body: 'جرّب اسماً آخر أو تصنيفاً آخر.' },
+    empty: { title: 'لا أصناف', body: 'أضف صنفاً بالزر «صنف جديد»، أو غيّر البحث والتصنيف.' },
     error: 'تعذّر تحميل الأصناف.',
     form: {
       code: 'الكود',
@@ -1251,7 +1255,7 @@ const arPermits = {
       matchedPermit: 'طابق رقم الإذن',
       matchedPass: 'طابق رقم إذن العبور: {{no}}',
     error: 'تعذّر تحميل الأذون.',
-    empty: { title: 'لا أذون مطابقة', body: 'جرّب رقماً آخر.' },
+    empty: { title: 'لا أذون', body: 'أنشئ أول إذن بالزر «إذن جديد»، أو جرّب رقماً آخر.' },
     pick: 'اختر إذناً من القائمة لعرض سطوره.',
     col: {
       number: 'رقم الإذن',
@@ -1370,6 +1374,7 @@ const arBatches = {
   nav: { batches: 'الدفعات' },
   batches: {
     title: 'الدفعات',
+    sub_zero: 'لا دفعات بعد',
     sub_one: 'دفعة واحدة',
     sub_two: 'دفعتان',
     sub_few: '{{count}} دفعات',
@@ -1386,7 +1391,7 @@ const arBatches = {
     loadingMore: 'جارٍ التحميل…',
     movementsMore: 'المزيد من الحركات',
     error: 'تعذّر تحميل الدفعات.',
-    empty: { title: 'لا دفعات مطابقة', body: 'جرّب صنفاً آخر أو صلاحية أخرى.' },
+    empty: { title: 'لا دفعات', body: 'تُنشأ الدفعة بأول رصيد افتتاحي أو وارد. أو جرّب صنفاً أو صلاحية أخرى.' },
     pick: 'اختر دفعة من القائمة لعرض حركاتها.',
     open: 'عرض',
     shelfLife: 'الصلاحية عند الإنشاء',
@@ -1978,3 +1983,8 @@ const enForce = {
 }
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arForce)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enForce)
+
+const arCat = { categoryAdd: { label: 'تصنيف جديد', placeholder: 'مثل: دواجن', action: 'إضافة تصنيف', none: 'لا توجد تصنيفات بعد. أضف أول تصنيف أدناه.' } }
+const enCat = { categoryAdd: { label: 'New category', placeholder: 'For example: Poultry', action: 'Add category', none: 'No categories yet. Add the first one below.' } }
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arCat)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enCat)
