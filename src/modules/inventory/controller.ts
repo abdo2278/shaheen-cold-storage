@@ -12,7 +12,7 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
     band: query.band,
     hasStock: query.hasStock === undefined ? undefined : query.hasStock === 'true',
     limit: query.limit,
-  })
+  }, request.auth!)
 
   return reply.status(200).send({ data: rows })
 }
@@ -20,16 +20,16 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
 export async function expiry(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(expiryQuerySchema, request.query)
   return reply.status(200).send({
-    data: await service.expiry({ warehouseId: query.warehouseId, band: query.band, limit: query.limit }),
+    data: await service.expiry({ warehouseId: query.warehouseId, band: query.band, limit: query.limit }, request.auth!),
   })
 }
 
 export async function summary(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(summaryQuerySchema, request.query)
-  return reply.status(200).send({ data: await service.summary({ warehouseId: query.warehouseId }) })
+  return reply.status(200).send({ data: await service.summary({ warehouseId: query.warehouseId }, request.auth!) })
 }
 
 export async function snapshot(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(snapshotQuerySchema, request.query)
-  return reply.status(200).header('Cache-Control', 'private, max-age=300').send(await service.snapshot(query.warehouseId))
+  return reply.status(200).header('Cache-Control', 'private, max-age=300').send(await service.snapshot(query.warehouseId, request.auth!))
 }
