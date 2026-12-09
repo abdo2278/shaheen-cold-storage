@@ -1825,6 +1825,10 @@ const arReports2 = {
     reports: {
       movementsTitle: 'حركات حسب المدة',
       storekeeperTitle: 'أمين المخزن',
+      /* تنزيل إكسل: the same rows as a workbook, over the range chosen here. */
+      excel: 'إكسل',
+      excelStock: 'إكسل — المخزون',
+      excelExpiry: 'إكسل — الصلاحية',
       groupBy: 'التجميع',
       read: 'اعرض',
       totals: 'الإجمالي',
@@ -1857,6 +1861,9 @@ const enReports2 = {
     reports: {
       movementsTitle: 'Movements by period',
       storekeeperTitle: 'Storekeeper',
+      excel: 'Excel',
+      excelStock: 'Excel — stock',
+      excelExpiry: 'Excel — expiry',
       groupBy: 'Group by',
       read: 'Show',
       totals: 'Total',
