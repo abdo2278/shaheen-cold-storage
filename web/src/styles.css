@@ -2824,3 +2824,12 @@ input[type='radio'] {
   gap: 8px;
   min-width: 0;
 }
+
+/* A chamber item's two actions sit in their own cell, side by side and right
+   aligned, instead of stacking under the item name and running into the cartons. */
+.chamber-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
