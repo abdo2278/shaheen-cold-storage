@@ -2467,6 +2467,8 @@ export const createBatch = (body: {
 export interface BatchPage {
   rows: BatchRecord[]
   nextCursor: string | null
+  /** How many batches the same filters match, for the page line. */
+  total: number
 }
 
 function mapBatchRows(body: { data?: Array<Record<string, unknown>> }): BatchRecord[] {
@@ -2499,6 +2501,8 @@ export const fetchBatchPage = (
     expiryDate?: string
     cursor?: string
     limit?: number
+    /** Which page of the list, counted from 1. The screen pages at 30. */
+    page?: number
   } = {},
 ): Promise<BatchPage> => {
   if (isMock()) {
@@ -2509,17 +2513,25 @@ export const fetchBatchPage = (
         (filters.band === undefined || row.band === filters.band) &&
         (filters.hasStock !== true || row.qtyOnHand > 0),
     )
-    return Promise.resolve({ rows, nextCursor: null })
+    return Promise.resolve({ rows, nextCursor: null, total: rows.length })
   }
-  const params = new URLSearchParams({ limit: String(filters.limit ?? 50) })
+  const params = new URLSearchParams({
+    limit: String(filters.limit ?? 30),
+    page: String(filters.page ?? 1),
+  })
   if (filters.band !== undefined) params.set('band', filters.band)
   if (filters.hasStock === true) params.set('hasStock', 'true')
   if (filters.itemId !== undefined) params.set('itemId', filters.itemId)
   if (filters.expiryDate !== undefined) params.set('expiryDate', filters.expiryDate)
   if (filters.cursor !== undefined) params.set('cursor', filters.cursor)
-  return call<{ data?: Array<Record<string, unknown>>; nextCursor?: string | null }>(
-    `/batches?${params.toString()}`,
-  ).then((body) => ({ rows: mapBatchRows(body), nextCursor: body.nextCursor ?? null }))
+  return call<{
+    data?: Array<Record<string, unknown>>
+    nextCursor?: string | null
+    page?: { total?: number }
+  }>(`/batches?${params.toString()}`).then((body) => {
+    const rows = mapBatchRows(body)
+    return { rows, nextCursor: body.nextCursor ?? null, total: body.page?.total ?? rows.length }
+  })
 }
 
 /** Every batch that matches, for the screens that show a list rather than a page. */
