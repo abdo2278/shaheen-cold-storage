@@ -486,10 +486,19 @@ describe('GET /users/:id/activity', () => {
     })
 
     assert.equal(response.statusCode, 200)
-    const body = response.json() as { movements: number; approvals: number; lastLoginAt: string | null }
+    const body = response.json() as {
+      movements: number
+      approvals: number
+      lastSeenAt: string | null
+      lastLoginAt: string | null
+    }
     assert.equal(body.movements, 0)
     assert.equal(body.approvals, 0)
     assert.ok(body.lastLoginAt !== null)
+    // آخر نشاط comes from the account row, written at sign-in, so a brand new
+    // session already has it.
+    assert.ok(body.lastSeenAt !== null)
+    assert.ok(Date.now() - new Date(body.lastSeenAt!).getTime() < 120_000)
   })
 
   test('an unknown user id is a 404', async () => {
