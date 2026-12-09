@@ -211,6 +211,7 @@ export function Users() {
             </div>
           )}
           {rows.length > 0 && (
+            <div className="desk-only table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
@@ -328,7 +329,91 @@ export function Users() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
+          {rows.length > 0 && (
+            <ul className="list-plain users-phone">
+              {rows.map(({ row, activity }) => (
+                <li key={row.id} aria-selected={row.id === selectedId}>
+                  <div className="ci-main">
+                    <span>{row.fullName}</span>
+                    <Pill tone={row.isActive ? 'ok' : 'bad'}>
+                      {row.isActive ? t('users.active') : t('users.inactive')}
+                    </Pill>
+                  </div>
+                  <div className="ci-sub">
+                    <span dir="ltr">{row.username}</span>
+                    <span className={`pill-role role-${row.role}`}>{t(`shell.role.${row.role}`)}</span>
+                  </div>
+                  <dl>
+                    <dt>{t('users.col.chambers')}</dt>
+                    <dd>
+                      {row.warehouses.length === 0
+                        ? row.role === 'storekeeper'
+                          ? t('users.noChambers')
+                          : t('users.allChambers')
+                        : row.warehouses.map((chamber) => chamber.code).join(' · ')}
+                    </dd>
+                    <dt>{t('users.col.activity')}</dt>
+                    <dd>
+                      {activity?.lastLoginAt ? (
+                        <span className="num" dir="ltr">
+                          {formatDateTime(activity.lastLoginAt)}
+                        </span>
+                      ) : (
+                        <span className="inline-note">{t('users.never')}</span>
+                      )}
+                    </dd>
+                  </dl>
+                  <div className="row-actions">
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => pick(row.id)}>
+                      {t('users.edit')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        pick(row.id)
+                        void run(async () => {
+                          const result = await resetUserPassword(row.id)
+                          setTemporary({ username: row.username, password: result.temporaryPassword })
+                        })
+                      }}
+                    >
+                      {t('users.reset')}
+                    </button>
+                    {row.isActive ? (
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => {
+                          pick(row.id)
+                          setConfirmOff(true)
+                        }}
+                      >
+                        {t('users.deactivate')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          pick(row.id)
+                          void run(async () => {
+                            await reactivateUser(row.id)
+                            void load()
+                          })
+                        }}
+                      >
+                        {t('users.reactivate')}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
           {loadProblem === null && total > 0 && (
             <Pager
               state={t('users.pagerState', { page, pages: pageCount, total })}
@@ -663,4 +748,4 @@ function UserForm({
       </form>
     </>
   )
-}
+  }
