@@ -6,10 +6,11 @@ import * as service from './service.js'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(listBatchesQuerySchema, request.query)
-  const rows = await service.list({
+  const page = await service.listPage({
     warehouseId: query.warehouseId,
     itemId: query.itemId,
     band: query.band,
+    expiryDate: query.expiryDate,
     expiryBefore: query.expiryBefore,
     hasStock: query.hasStock === undefined ? undefined : query.hasStock === 'true',
     cursor: query.cursor ?? null,
@@ -17,7 +18,7 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
     limit: query.limit,
   })
 
-  return reply.status(200).send({ data: rows })
+  return reply.status(200).send({ data: page.rows, nextCursor: page.nextCursor })
 }
 
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
@@ -37,6 +38,7 @@ export async function movements(
   reply: FastifyReply,
 ) {
   const { id } = parse(batchIdParamsSchema, request.params)
-  const { limit } = parse(movementsQuerySchema, request.query)
-  return reply.status(200).send({ data: await service.movements(id, limit) })
+  const { limit, cursor } = parse(movementsQuerySchema, request.query)
+  const page = await service.movements(id, limit, cursor)
+  return reply.status(200).send({ data: page.rows, nextCursor: page.nextCursor })
 }
