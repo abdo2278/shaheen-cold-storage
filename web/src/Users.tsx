@@ -47,6 +47,16 @@ import {
 type Mode = 'matrix' | 'detail' | 'create' | 'edit'
 type Row = { row: UserRow; activity: UserActivity | null }
 
+/**
+ * آخر نشاط: when the account was last active, which the server writes on login
+ * and on every token refresh. Falls back to the audit log's last sign-in for a
+ * row the backfill could not reach, so an account that has signed in never
+ * reads "لم يدخل بعد".
+ */
+function seenAt(activity: UserActivity | null | undefined): string | null {
+  return activity?.lastSeenAt ?? activity?.lastLoginAt ?? null
+}
+
 const ROLES: Role[] = ['admin', 'storekeeper', 'viewer']
 /** How many accounts one page of the list holds. */
 const USERS_PAGE = 30
@@ -261,9 +271,9 @@ export function Users() {
                       </Pill>
                     </td>
                     <td>
-                      {activity?.lastLoginAt ? (
+                      {seenAt(activity) ? (
                         <span className="num" dir="ltr" style={{ display: 'inline-block', fontSize: 12 }}>
-                          {formatDateTime(activity.lastLoginAt)}
+                          {formatDateTime(seenAt(activity)!)}
                         </span>
                       ) : (
                         <span className="inline-note">{t('users.never')}</span>
@@ -356,9 +366,9 @@ export function Users() {
                     </dd>
                     <dt>{t('users.col.activity')}</dt>
                     <dd>
-                      {activity?.lastLoginAt ? (
+                      {seenAt(activity) ? (
                         <span className="num" dir="ltr">
-                          {formatDateTime(activity.lastLoginAt)}
+                          {formatDateTime(seenAt(activity)!)}
                         </span>
                       ) : (
                         <span className="inline-note">{t('users.never')}</span>
@@ -460,7 +470,7 @@ export function Users() {
                       : selected.row.warehouses.map((chamber) => chamber.code).join(' · ')}
                   </dd>
                   <dt>{t('users.activity.lastLogin')}</dt>
-                  <dd dir="ltr">{selected.activity?.lastLoginAt ? formatDateTime(selected.activity.lastLoginAt) : t('users.never')}</dd>
+                  <dd dir="ltr">{seenAt(selected.activity) ? formatDateTime(seenAt(selected.activity)!) : t('users.never')}</dd>
                   <dt>{t('users.activity.movements')}</dt>
                   <dd>{selected.activity?.movements ?? '—'}</dd>
                   <dt>{t('users.activity.approvals')}</dt>
@@ -748,4 +758,4 @@ function UserForm({
       </form>
     </>
   )
-  }
+                                             }
