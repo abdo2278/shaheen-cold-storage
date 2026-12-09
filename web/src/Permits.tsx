@@ -16,6 +16,7 @@ import {
   addPermitLine,
   ApiError,
   createPermit,
+  downloadPermitPdf,
   fetchBatches,
   fetchPermit,
   fetchPermits,
@@ -66,6 +67,8 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
 
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  /** The print button asks the server for the PDF, so it has a busy state of its own. */
+  const [printing, setPrinting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -682,7 +685,20 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                         </span>
                       </div>
                       <div className="row-actions">
-                        <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          disabled={printing}
+                          onClick={() => {
+                            setPrinting(true)
+                            setProblem(null)
+                            void downloadPermitPdf(detail.permit.id)
+                              .catch((error: unknown) => {
+                                setProblem(error instanceof Error ? error.message : String(error))
+                              })
+                              .finally(() => setPrinting(false))
+                          }}
+                        >
                           {t('permits.print')}
                         </button>
                         {canWrite && detail.permit.status === 'draft' && (
