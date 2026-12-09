@@ -30,8 +30,8 @@ export interface ImportRunDetail {
     destinations: number
     storekeepers: number
   } | null
-  checks: Array<{ name: string; passed: boolean; detail: string | null }>
-  rejected: Array<{ kind: string; sheet: string; rowNo: number; reason: string | null }>
+  checks: Array<{ name: string; passed: boolean; detail: string | null; detailAr?: string | null; titleAr?: string | null }>
+  rejected: Array<{ kind: string; sheet: string; rowNo: number; reason: string | null; reasonAr?: string | null }>
   issues: Array<{ sheet: string; rowNo: number; severity: string; code: string; message: string }>
 }
 
@@ -132,17 +132,24 @@ export const fetchImportRun = (runId: string): Promise<ImportRunDetail> => {
               destinations: Number(counts.distinctDestinations ?? 0),
               storekeepers: Number(counts.distinctStorekeepers ?? 0),
             },
-      checks: checks.map((check) => ({
-        name: String(check.name ?? check.code ?? check.check ?? ''),
-        passed: (check.pass ?? check.passed) === true,
-        detail:
-          check.actual !== undefined ? `${String(check.expected ?? '')} | ${String(check.actual)}` : ((check.detail as string | null) ?? null),
-      })),
+      checks: checks.map((check) => {
+        const ar = check.ar as Record<string, unknown> | undefined
+        return {
+          name: String(check.name ?? check.code ?? check.check ?? ''),
+          passed: (check.pass ?? check.passed) === true,
+          detail:
+            check.actual !== undefined ? `${String(check.expected ?? '')} | ${String(check.actual)}` : ((check.detail as string | null) ?? null),
+          detailAr:
+            ar === undefined || ar === null ? null : `${String(ar.expected ?? '')} | ${String(ar.actual ?? '')}`,
+          titleAr: ar === undefined || ar === null ? null : String(ar.title ?? ''),
+        }
+      }),
       rejected: ((body.rejected ?? []) as Array<Record<string, unknown>>).map((row) => ({
         kind: String(row.kind ?? ''),
         sheet: String(row.sheet ?? ''),
         rowNo: Number(row.rowNo ?? 0),
         reason: (row.reason as string | null) ?? null,
+        reasonAr: (row.reasonAr as string | null) ?? null,
       })),
       issues: ((body.issues ?? []) as Array<Record<string, unknown>>).map((row) => ({
         sheet: String(row.sheet ?? ''),
