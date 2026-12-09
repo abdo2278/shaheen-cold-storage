@@ -44,6 +44,8 @@ export type MovementRow = {
   storekeeperUsername: string
   reason: string | null
   reversesMovementId: string | null
+  /** The app itself, or the owner's workbook: the ledger reads differently for each. */
+  source: 'app' | 'excel_import'
   receivedAt: string
 }
 
@@ -149,6 +151,7 @@ const MOVEMENT_SELECT = `
          m.storekeeper_user_id AS "storekeeperUserId",
          u.username AS "storekeeperUsername",
          m.reason,
+         m.source,
          m.reverses_movement_id AS "reversesMovementId",
          m.received_at AS "receivedAt"
     FROM movements m
