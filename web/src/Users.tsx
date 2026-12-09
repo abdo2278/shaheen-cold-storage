@@ -203,7 +203,9 @@ export function Users() {
                     </td>
                     <td>
                       {row.warehouses.length === 0 ? (
-                        <span className="chip chip-all">{t('users.allChambers')}</span>
+                        <span className={row.role === 'storekeeper' ? 'chip chip-none' : 'chip chip-all'}>
+                          {row.role === 'storekeeper' ? t('users.noChambers') : t('users.allChambers')}
+                        </span>
                       ) : (
                         <span className="chips-inline">
                           {row.warehouses.map((chamber) => (
@@ -314,7 +316,9 @@ export function Users() {
                   <dt>{t('users.col.chambers')}</dt>
                   <dd>
                     {selected.row.warehouses.length === 0
-                      ? t('users.allChambers')
+                      ? selected.row.role === 'storekeeper'
+                        ? t('users.noChambers')
+                        : t('users.allChambers')
                       : selected.row.warehouses.map((chamber) => chamber.code).join(' · ')}
                   </dd>
                   <dt>{t('users.activity.lastLogin')}</dt>
