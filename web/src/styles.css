@@ -3439,3 +3439,71 @@ input[type='radio'] {
     min-width: 0;
   }
 }
+
+/*
+ * The phone preview of the count sheet. A 210mm table cannot be shown honestly
+ * on a 390px screen, so each line stacks as a card with the column name beside
+ * the value, and the writing line for the count is a box. The paper keeps the
+ * table: these cards only exist on a screen narrower than the desk.
+ */
+.sheet-cards {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media screen and (max-width: 720px) {
+  .sheet-scroll .count-sheet {
+    min-width: 0;
+  }
+
+  .sheet-table {
+    display: none;
+  }
+
+  .sheet-cards {
+    display: block;
+  }
+
+  .sheet-cards > li {
+    padding: 10px 12px;
+    border: 1px solid var(--line, #d8dbe0);
+    border-radius: 10px;
+    margin-block-end: 8px;
+  }
+
+  .sheet-card-head {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-weight: 700;
+    margin-block-end: 6px;
+  }
+
+  .sheet-card-no {
+    min-width: 22px;
+    color: var(--text-dim, #6b6b66);
+    font-weight: 400;
+  }
+
+  .sheet-card-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 3px;
+    font-size: 0.95em;
+  }
+
+  .sheet-card-row > span:first-child {
+    color: var(--text-dim, #6b6b66);
+  }
+
+  .sheet-card-box {
+    flex: 1 1 auto;
+    max-width: 140px;
+    min-height: 30px;
+    border: 1px solid var(--line-strong, #9aa0a6);
+    border-radius: 6px;
+  }
+}
