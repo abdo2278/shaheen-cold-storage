@@ -360,153 +360,25 @@ export function Items({
         )}
       </PageHeader>
 
-      <div className="items-toolbar">
-        <label className="field items-search">
-          <span>{t('items.search')}</span>
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('items.searchPlaceholder')}
-          />
-        </label>
-        <label className="field">
-          <span>{t('items.category')}</span>
-          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
-            <option value="">{t('items.allCategories')}</option>
-            {(categories.data ?? []).map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.nameAr}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field" style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />
-          <span>{t('items.showInactive')}</span>
-        </label>
-      </div>
-
-      {list.loading && <Skeleton rows={5} />}
-      {list.error && <ErrorState title={t('items.error')} body={list.error} onRetry={list.reload} />}
-
-      {!list.loading && !list.error && rows.length === 0 && (
-        <EmptyState title={t('items.empty.title')} body={t('items.empty.body')} />
-      )}
-
-      {!list.loading && !list.error && rows.length > 0 && (
-        <div className="split split-items">
+      {/* The same rail as الأذون and التقارير: the choices sit beside the list on
+          a desk and stack above it on a phone. */}
+      <div className="work">
+        <aside className="work-side no-print">
           <section className="panel">
-            <div className="desk-only table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('items.col.item')}</th>
-                    <th>{t('items.col.category')}</th>
-                    <th>{t('items.col.shelfLife')}</th>
-                    <th>{t('items.col.state')}</th>
-                    {canManage && <th>{t('items.col.action')}</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      aria-selected={row.id === selected?.id}
-                      onClick={canManage ? () => void openEdit(row) : undefined}
-                      style={canManage ? undefined : { cursor: 'default' }}
-                    >
-                      <td>
-                        <div>{row.nameAr}</div>
-                        <div className="inline-note" dir="ltr">
-                          {row.code}
-                        </div>
-                      </td>
-                      <td>{row.categoryNameAr}</td>
-                      <td>{shelfLifeLabel(row)}</td>
-                      <td>
-                        {row.isActive ? (
-                          <Pill tone="ok">{t('items.state.active')}</Pill>
-                        ) : (
-                          <Pill tone="bad">{t('items.state.stopped')}</Pill>
-                        )}
-                      </td>
-                      {canManage && (
-                        <td>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              void openEdit(row)
-                            }}
-                          >
-                            {t('items.edit')}
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <ul className="list-plain items-phone">
-              {rows.map((row) => (
-                <li key={row.id}>
-                  <div className="ci-main">
-                    <span>{row.nameAr}</span>
-                    <span className="inline-note" dir="ltr">
-                      {row.code}
-                    </span>
-                  </div>
-                  <div className="ci-sub">
-                    <span>{row.categoryNameAr}</span>
-                    <span>{shelfLifeLabel(row)}</span>
-                    {row.isActive ? (
-                      <Pill tone="ok">{t('items.state.active')}</Pill>
-                    ) : (
-                      <Pill tone="bad">{t('items.state.stopped')}</Pill>
-                    )}
-                  </div>
-                  {canManage && (
-                    <div className="row-actions">
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openEdit(row)}>
-                        {t('items.edit')}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <aside className="panel split-aside">
-            {notice !== null && <div className="notice notice-ok">{notice}</div>}
-
-            {creating && (
-              <div className="panel-body">
-                <h3 className="panel-title">{t('items.createTitle')}</h3>
+            <div className="panel-body">
+              <div className="side-fields">
                 <label className="field">
-                  <span>{t('items.form.code')}</span>
+                  <span>{t('items.search')}</span>
                   <input
-                    dir="ltr"
-                    value={newCode}
-                    onChange={(event) => setNewCode(event.target.value.toUpperCase())}
-                    placeholder="CHK-07"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={t('items.searchPlaceholder')}
                   />
                 </label>
-                <p className="inline-note">{t('items.form.codeHelp')}</p>
                 <label className="field">
-                  <span>{t('items.form.nameAr')}</span>
-                  <input value={newNameAr} onChange={(event) => setNewNameAr(event.target.value)} />
-                </label>
-                <label className="field">
-                  <span>{t('items.form.nameEn')}</span>
-                  <input dir="ltr" value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} />
-                </label>
-                <label className="field">
-                  <span>{t('items.form.category')}</span>
-                  <select value={newCategoryId} onChange={(event) => setNewCategoryId(event.target.value)}>
+                  <span>{t('items.category')}</span>
+                  <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+                    <option value="">{t('items.allCategories')}</option>
                     {(categories.data ?? []).map((category) => (
                       <option key={category.id} value={category.id}>
                         {category.nameAr}
@@ -514,247 +386,392 @@ export function Items({
                     ))}
                   </select>
                 </label>
-                <div className="field-row">
+                <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={showInactive}
+                    onChange={(event) => setShowInactive(event.target.checked)}
+                  />
+                  <span>{t('items.showInactive')}</span>
+                </label>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <div className="work-main">
+
+        {list.loading && <Skeleton rows={5} />}
+        {list.error && <ErrorState title={t('items.error')} body={list.error} onRetry={list.reload} />}
+
+        {!list.loading && !list.error && rows.length === 0 && (
+          <EmptyState title={t('items.empty.title')} body={t('items.empty.body')} />
+        )}
+
+        {!list.loading && !list.error && rows.length > 0 && (
+          <div className="split split-items">
+            <section className="panel">
+              <div className="desk-only table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{t('items.col.item')}</th>
+                      <th>{t('items.col.category')}</th>
+                      <th>{t('items.col.shelfLife')}</th>
+                      <th>{t('items.col.state')}</th>
+                      {canManage && <th>{t('items.col.action')}</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <tr
+                        key={row.id}
+                        aria-selected={row.id === selected?.id}
+                        onClick={canManage ? () => void openEdit(row) : undefined}
+                        style={canManage ? undefined : { cursor: 'default' }}
+                      >
+                        <td>
+                          <div>{row.nameAr}</div>
+                          <div className="inline-note" dir="ltr">
+                            {row.code}
+                          </div>
+                        </td>
+                        <td>{row.categoryNameAr}</td>
+                        <td>{shelfLifeLabel(row)}</td>
+                        <td>
+                          {row.isActive ? (
+                            <Pill tone="ok">{t('items.state.active')}</Pill>
+                          ) : (
+                            <Pill tone="bad">{t('items.state.stopped')}</Pill>
+                          )}
+                        </td>
+                        {canManage && (
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                void openEdit(row)
+                              }}
+                            >
+                              {t('items.edit')}
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <ul className="list-plain items-phone">
+                {rows.map((row) => (
+                  <li key={row.id}>
+                    <div className="ci-main">
+                      <span>{row.nameAr}</span>
+                      <span className="inline-note" dir="ltr">
+                        {row.code}
+                      </span>
+                    </div>
+                    <div className="ci-sub">
+                      <span>{row.categoryNameAr}</span>
+                      <span>{shelfLifeLabel(row)}</span>
+                      {row.isActive ? (
+                        <Pill tone="ok">{t('items.state.active')}</Pill>
+                      ) : (
+                        <Pill tone="bad">{t('items.state.stopped')}</Pill>
+                      )}
+                    </div>
+                    {canManage && (
+                      <div className="row-actions">
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openEdit(row)}>
+                          {t('items.edit')}
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <aside className="panel split-aside">
+              {notice !== null && <div className="notice notice-ok">{notice}</div>}
+
+              {creating && (
+                <div className="panel-body">
+                  <h3 className="panel-title">{t('items.createTitle')}</h3>
                   <label className="field">
-                    <span>{t('items.shelf.months')}</span>
+                    <span>{t('items.form.code')}</span>
                     <input
                       dir="ltr"
-                      type="number"
-                      min={1}
-                      max={60}
-                      value={newMonths}
-                      onChange={(event) => setNewMonths(event.target.value)}
+                      value={newCode}
+                      onChange={(event) => setNewCode(event.target.value.toUpperCase())}
+                      placeholder="CHK-07"
                     />
                   </label>
+                  <p className="inline-note">{t('items.form.codeHelp')}</p>
                   <label className="field">
-                    <span>{t('items.shelf.effectiveFrom')}</span>
-                    <DateField value={newFrom} onChange={setNewFrom} />
+                    <span>{t('items.form.nameAr')}</span>
+                    <input value={newNameAr} onChange={(event) => setNewNameAr(event.target.value)} />
                   </label>
-                </div>
-                {problem !== null && <p className="form-error">{problem}</p>}
-                <div className="row-actions">
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitCreate()}>
-                    {t('items.form.create')}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setCreating(false)}>
-                    {t('common.cancel')}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {!creating && selected === null && (
-              <div className="panel-body">
-                <EmptyState title={canManage ? t('items.pick') : t('items.readOnly')} />
-              </div>
-            )}
-
-            {!creating && selected !== null && (
-              <>
-                <div className="panel-head">
-                  <span className="panel-title" dir="ltr">
-                    {selected.code}
-                  </span>
-                  <span className="inline-note">{selected.nameAr}</span>
-                </div>
-                <div className="panel-body">
-                  {canManage ? (
-                    <>
-                      <label className="field">
-                        <span>{t('items.form.nameAr')}</span>
-                        <input value={nameAr} onChange={(event) => setNameAr(event.target.value)} />
-                      </label>
-                      <label className="field">
-                        <span>{t('items.form.nameEn')}</span>
-                        <input dir="ltr" value={nameEn} onChange={(event) => setNameEn(event.target.value)} />
-                      </label>
-                      <label className="field">
-                        <span>{t('items.form.category')}</span>
-                        <select value={editCategoryId} onChange={(event) => setEditCategoryId(event.target.value)}>
-                          {(categories.data ?? []).map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {category.nameAr}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-
-                      <h4 className="sub-title">{t('items.shelf.title')}</h4>
-                      <p className="muted">
-                        {selected.shelfLifeMonths === null || selected.shelfLifeEffectiveFrom === null
-                          ? t('items.shelf.none')
-                          : t('items.shelf.current', {
-                              months: t('items.months', { count: selected.shelfLifeMonths }),
-                              from: formatDate(selected.shelfLifeEffectiveFrom),
-                            })}
-                      </p>
-                      <div className="field-row">
-                        <label className="field">
-                          <span>{t('items.shelf.months')}</span>
-                          <input
-                            dir="ltr"
-                            type="number"
-                            min={1}
-                            max={60}
-                            value={months}
-                            onChange={(event) => setMonths(event.target.value)}
-                          />
-                        </label>
-                        <label className="field">
-                          <span>{t('items.shelf.effectiveFrom')}</span>
-                          <DateField value={from} onChange={setFrom} />
-                        </label>
-                      </div>
-                      <label className="field">
-                        <span>{t('items.shelf.reason')}</span>
-                        <input value={reason} onChange={(event) => setReason(event.target.value)} />
-                      </label>
-                      <p className="inline-note">{t('items.shelf.help')}</p>
-
-                      {versions.length > 0 && (
-                        <>
-                          <h4 className="sub-title">{t('items.shelf.history')}</h4>
-                          <ul className="list-plain">
-                            {versions.slice(0, 4).map((version) => (
-                              <li key={version.id}>
-                                <div className="ci-main">
-                                  <span>{t('items.months', { count: version.months })}</span>
-                                  <span className="inline-note" dir="ltr">
-                                    {formatDate(version.effectiveFrom)}
-                                  </span>
-                                </div>
-                                <div className="ci-sub">
-                                  <span>{version.reason}</span>
-                                </div>
-                              </li>
-                            ))}
-                          </ul>
-                        </>
-                      )}
-
-                      {problem !== null && <p className="form-error">{problem}</p>}
-                      <div className="row-actions">
-                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitEdit()}>
-                          {t('items.form.save')}
-                        </button>
-                        <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>
-                          {t('common.cancel')}
-                        </button>
-                        {canManage && selected.isActive && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-danger-text"
-                            onClick={() => {
-                              setOffProblem(null)
-                              setConfirmOff(true)
-                            }}
-                          >
-                            {t('items.off.action')}
-                          </button>
-                        )}
-                        {canManage && !selected.isActive && (
-                          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void restoreItem()}>
-                            {t('items.off.restore')}
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <dl className="kv">
-                        <div>
-                          <dt>{t('items.col.category')}</dt>
-                          <dd>{selected.categoryNameAr}</dd>
-                        </div>
-                        <div>
-                          <dt>{t('items.col.shelfLife')}</dt>
-                          <dd>{shelfLifeLabel(selected)}</dd>
-                        </div>
-                      </dl>
-                      <p className="muted">{t('items.readOnly')}</p>
-                    </>
-                  )}
-                </div>
-
-                <div className="panel-body" style={{ paddingBlockStart: 0 }}>
-                  <h4 className="sub-title">{t('items.where.title')}</h4>
-                  {holdings.length === 0 ? (
-                    <p className="muted">{t('items.where.empty')}</p>
-                  ) : (
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>{t('items.where.chamber')}</th>
-                          <th className="num">{t('items.where.qty')}</th>
-                          <th className="num">{t('items.where.batches')}</th>
-                          <th>{t('items.where.nearest')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {holdings.map((row) => (
-                          <tr key={row.warehouseId} style={{ cursor: 'default' }}>
-                            <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                              {row.warehouseCode}
-                            </td>
-                            <td className="num" dir="ltr">
-                              <Qty value={row.qty} />
-                            </td>
-                            <td className="num">{row.batches}</td>
-                            <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                              {row.nearestExpiry === null ? '—' : formatDate(row.nearestExpiry)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-
-                  <h4 className="sub-title">{t('items.ledger.title')}</h4>
-                  {ledger.length === 0 ? (
-                    <p className="muted">{t('items.ledger.empty')}</p>
-                  ) : (
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>{t('items.ledger.date')}</th>
-                          <th>{t('items.ledger.type')}</th>
-                          <th className="num">{t('items.ledger.qty')}</th>
-                          <th>{t('items.ledger.permit')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {ledger.map((row) => (
-                          <tr key={row.id} style={{ cursor: 'default' }}>
-                            <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                              {formatDate(row.movementDate)}
-                            </td>
-                            <td>{t(`manual.type.${row.type}`, { defaultValue: row.type })}</td>
-                            <td className="num" dir="ltr">
-                              {formatQty(row.qty)}
-                            </td>
-                            <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
-                              {row.permitNo ?? '—'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                  {ledger.length > 0 && ledger.length >= ledgerLimit && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost"
-                      onClick={() => setLedgerLimit((current) => current + 50)}
-                    >
-                      {t('items.ledger.more')}
+                  <label className="field">
+                    <span>{t('items.form.nameEn')}</span>
+                    <input dir="ltr" value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} />
+                  </label>
+                  <label className="field">
+                    <span>{t('items.form.category')}</span>
+                    <select value={newCategoryId} onChange={(event) => setNewCategoryId(event.target.value)}>
+                      {(categories.data ?? []).map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="field-row">
+                    <label className="field">
+                      <span>{t('items.shelf.months')}</span>
+                      <input
+                        dir="ltr"
+                        type="number"
+                        min={1}
+                        max={60}
+                        value={newMonths}
+                        onChange={(event) => setNewMonths(event.target.value)}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>{t('items.shelf.effectiveFrom')}</span>
+                      <DateField value={newFrom} onChange={setNewFrom} />
+                    </label>
+                  </div>
+                  {problem !== null && <p className="form-error">{problem}</p>}
+                  <div className="row-actions">
+                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitCreate()}>
+                      {t('items.form.create')}
                     </button>
-                  )}
+                    <button type="button" className="btn btn-ghost" onClick={() => setCreating(false)}>
+                      {t('common.cancel')}
+                    </button>
+                  </div>
                 </div>
-              </>
-            )}
-          </aside>
+              )}
+
+              {!creating && selected === null && (
+                <div className="panel-body">
+                  <EmptyState title={canManage ? t('items.pick') : t('items.readOnly')} />
+                </div>
+              )}
+
+              {!creating && selected !== null && (
+                <>
+                  <div className="panel-head">
+                    <span className="panel-title" dir="ltr">
+                      {selected.code}
+                    </span>
+                    <span className="inline-note">{selected.nameAr}</span>
+                  </div>
+                  <div className="panel-body">
+                    {canManage ? (
+                      <>
+                        <label className="field">
+                          <span>{t('items.form.nameAr')}</span>
+                          <input value={nameAr} onChange={(event) => setNameAr(event.target.value)} />
+                        </label>
+                        <label className="field">
+                          <span>{t('items.form.nameEn')}</span>
+                          <input dir="ltr" value={nameEn} onChange={(event) => setNameEn(event.target.value)} />
+                        </label>
+                        <label className="field">
+                          <span>{t('items.form.category')}</span>
+                          <select value={editCategoryId} onChange={(event) => setEditCategoryId(event.target.value)}>
+                            {(categories.data ?? []).map((category) => (
+                              <option key={category.id} value={category.id}>
+                                {category.nameAr}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+
+                        <h4 className="sub-title">{t('items.shelf.title')}</h4>
+                        <p className="muted">
+                          {selected.shelfLifeMonths === null || selected.shelfLifeEffectiveFrom === null
+                            ? t('items.shelf.none')
+                            : t('items.shelf.current', {
+                                months: t('items.months', { count: selected.shelfLifeMonths }),
+                                from: formatDate(selected.shelfLifeEffectiveFrom),
+                              })}
+                        </p>
+                        <div className="field-row">
+                          <label className="field">
+                            <span>{t('items.shelf.months')}</span>
+                            <input
+                              dir="ltr"
+                              type="number"
+                              min={1}
+                              max={60}
+                              value={months}
+                              onChange={(event) => setMonths(event.target.value)}
+                            />
+                          </label>
+                          <label className="field">
+                            <span>{t('items.shelf.effectiveFrom')}</span>
+                            <DateField value={from} onChange={setFrom} />
+                          </label>
+                        </div>
+                        <label className="field">
+                          <span>{t('items.shelf.reason')}</span>
+                          <input value={reason} onChange={(event) => setReason(event.target.value)} />
+                        </label>
+                        <p className="inline-note">{t('items.shelf.help')}</p>
+
+                        {versions.length > 0 && (
+                          <>
+                            <h4 className="sub-title">{t('items.shelf.history')}</h4>
+                            <ul className="list-plain">
+                              {versions.slice(0, 4).map((version) => (
+                                <li key={version.id}>
+                                  <div className="ci-main">
+                                    <span>{t('items.months', { count: version.months })}</span>
+                                    <span className="inline-note" dir="ltr">
+                                      {formatDate(version.effectiveFrom)}
+                                    </span>
+                                  </div>
+                                  <div className="ci-sub">
+                                    <span>{version.reason}</span>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+
+                        {problem !== null && <p className="form-error">{problem}</p>}
+                        <div className="row-actions">
+                          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitEdit()}>
+                            {t('items.form.save')}
+                          </button>
+                          <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>
+                            {t('common.cancel')}
+                          </button>
+                          {canManage && selected.isActive && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-danger-text"
+                              onClick={() => {
+                                setOffProblem(null)
+                                setConfirmOff(true)
+                              }}
+                            >
+                              {t('items.off.action')}
+                            </button>
+                          )}
+                          {canManage && !selected.isActive && (
+                            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void restoreItem()}>
+                              {t('items.off.restore')}
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <dl className="kv">
+                          <div>
+                            <dt>{t('items.col.category')}</dt>
+                            <dd>{selected.categoryNameAr}</dd>
+                          </div>
+                          <div>
+                            <dt>{t('items.col.shelfLife')}</dt>
+                            <dd>{shelfLifeLabel(selected)}</dd>
+                          </div>
+                        </dl>
+                        <p className="muted">{t('items.readOnly')}</p>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="panel-body" style={{ paddingBlockStart: 0 }}>
+                    <h4 className="sub-title">{t('items.where.title')}</h4>
+                    {holdings.length === 0 ? (
+                      <p className="muted">{t('items.where.empty')}</p>
+                    ) : (
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>{t('items.where.chamber')}</th>
+                            <th className="num">{t('items.where.qty')}</th>
+                            <th className="num">{t('items.where.batches')}</th>
+                            <th>{t('items.where.nearest')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {holdings.map((row) => (
+                            <tr key={row.warehouseId} style={{ cursor: 'default' }}>
+                              <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                                {row.warehouseCode}
+                              </td>
+                              <td className="num" dir="ltr">
+                                <Qty value={row.qty} />
+                              </td>
+                              <td className="num">{row.batches}</td>
+                              <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                                {row.nearestExpiry === null ? '—' : formatDate(row.nearestExpiry)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+
+                    <h4 className="sub-title">{t('items.ledger.title')}</h4>
+                    {ledger.length === 0 ? (
+                      <p className="muted">{t('items.ledger.empty')}</p>
+                    ) : (
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>{t('items.ledger.date')}</th>
+                            <th>{t('items.ledger.type')}</th>
+                            <th className="num">{t('items.ledger.qty')}</th>
+                            <th>{t('items.ledger.permit')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {ledger.map((row) => (
+                            <tr key={row.id} style={{ cursor: 'default' }}>
+                              <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                                {formatDate(row.movementDate)}
+                              </td>
+                              <td>{t(`manual.type.${row.type}`, { defaultValue: row.type })}</td>
+                              <td className="num" dir="ltr">
+                                {formatQty(row.qty)}
+                              </td>
+                              <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                                {row.permitNo ?? '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                    {ledger.length > 0 && ledger.length >= ledgerLimit && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost"
+                        onClick={() => setLedgerLimit((current) => current + 50)}
+                      >
+                        {t('items.ledger.more')}
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </aside>
+          </div>
+        )}
         </div>
-      )}
+      </div>
 
       {confirmOff && selected && (
         <div className="dialog" role="dialog" aria-modal="true">
@@ -781,4 +798,4 @@ export function Items({
       )}
     </div>
   )
-                        }
+}
