@@ -319,6 +319,10 @@ export async function logout(presentedToken: string | undefined, context: Reques
 
   await withTransaction(async (tx) => {
     await repo.revokeTokenFamily(tx, tokenRow.family_id)
+    // The refresh token is not the only way in: the access token from the same
+    // session would keep working for up to fifteen minutes, so the epoch goes up
+    // and that token dies at its next request.
+    await repo.bumpTokenEpoch(tx, tokenRow.user_id)
 
     await appendAudit(tx, {
       actorUserId: tokenRow.user_id,
@@ -338,6 +342,9 @@ export async function logoutAll(userId: string, context: RequestContext): Promis
 
   await withTransaction(async (tx) => {
     const revoked = await repo.revokeAllRefreshTokens(tx, userId)
+    // Same reason as a single logout: ending the refresh tokens alone would
+    // leave an access token alive for its remaining minutes.
+    await repo.bumpTokenEpoch(tx, userId)
 
     await appendAudit(tx, {
       actorUserId: userId,
