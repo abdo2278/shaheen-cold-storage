@@ -1752,6 +1752,7 @@ const arPolish = {
       newItem: 'صنف جديد (اكتب بياناته)',
       existingNote: 'الدفعة الجديدة تُحسب صلاحيتها من مدة صلاحية الصنف، وتُسجَّل كحركة وارد في هذا العنبر.',
       existingMissing: 'اختر الصنف واكتب الكمية.',
+      submitBatch: 'إضافة الدفعة',
     },
   },
 }
@@ -1834,6 +1835,7 @@ const enPolish = {
       newItem: 'A new item (type its details)',
       existingNote: 'The new batch takes its expiry from the item own shelf life, and is recorded as an inbound movement in this chamber.',
       existingMissing: 'Pick the item and enter the quantity.',
+      submitBatch: 'Add the batch',
     },
   },
 }
