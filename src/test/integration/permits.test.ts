@@ -275,4 +275,83 @@ describe('permits', () => {
     })
     assert.equal(read.statusCode, 200)
   })
+
+  test('a line comes off a draft and the header counts what is left', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    const first = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 10, direction: 'outflow' },
+    })
+    const second = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId: otherBatchId, qty: 4, direction: 'outflow' },
+    })
+    const drop = (first.json() as { lines: Array<{ id: string }> }).lines[0]!.id
+    const keep = (second.json() as { lines: Array<{ id: string }> }).lines[1]!.id
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/permits/${permitId}/lines/${drop}`,
+      headers: authHeader(adminToken),
+    })
+
+    assert.equal(removed.statusCode, 200)
+    const body = removed.json() as {
+      permit: { lineCount: number; qtyTotal: string }
+      lines: Array<{ id: string }>
+    }
+    assert.equal(body.lines.length, 1)
+    assert.equal(body.lines[0]!.id, keep)
+    assert.equal(body.permit.lineCount, 1)
+    assert.equal(Number(body.permit.qtyTotal), 4)
+  })
+
+  test('a decided permit loses no lines', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    const added = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 5, direction: 'outflow' },
+    })
+    const lineId = (added.json() as { lines: Array<{ id: string }> }).lines[0]!.id
+    await appSql(`UPDATE permits SET status = 'approved' WHERE id = $1`, [permitId])
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/permits/${permitId}/lines/${lineId}`,
+      headers: authHeader(adminToken),
+    })
+
+    assert.equal(removed.statusCode, 409)
+    assert.equal((removed.json() as { error: { code: string } }).error.code, 'PERMIT_NOT_DRAFT')
+  })
+
+  test('a line is only found inside its own permit', async () => {
+    const mine = await createPermit()
+    const mineId = (mine.json() as { permit: { id: string } }).permit.id
+    const theirs = await createPermit({ permitNo: '1044' })
+    const theirsId = (theirs.json() as { permit: { id: string } }).permit.id
+    const added = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${theirsId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 5, direction: 'outflow' },
+    })
+    const foreignLine = (added.json() as { lines: Array<{ id: string }> }).lines[0]!.id
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/permits/${mineId}/lines/${foreignLine}`,
+      headers: authHeader(adminToken),
+    })
+
+    assert.equal(removed.statusCode, 404)
+  })
 })
