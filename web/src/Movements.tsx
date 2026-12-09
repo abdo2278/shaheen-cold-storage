@@ -26,8 +26,20 @@ import {
   type ChamberRow,
   type ItemOption,
   type MovementRow,
+  fetchMovementPage,
 } from './api'
-import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Skeleton, formatDate, useAsync } from './ui'
+import {
+  DateField,
+  EmptyState,
+  ErrorState,
+  ForbiddenNotice,
+  PageHeader,
+  Pager,
+  Pill,
+  Skeleton,
+  formatDate,
+  useAsync,
+} from './ui'
 
 type Action = 'opening' | 'return' | 'adjustment' | 'reverse'
 
@@ -36,6 +48,9 @@ type Action = 'opening' | 'return' | 'adjustment' | 'reverse'
  * it is two choices; رصيد افتتاحي is an inflow that came from a count, and the
  * server tells it apart by the movement's source.
  */
+/** The ledger pages at 30, the same as every other list. */
+const LEDGER_PAGE = 30
+
 const TYPE_TOKENS = ['inflow', 'outflow', 'return', 'adjustmentIn', 'adjustmentOut', 'reversal', 'opening'] as const
 
 export interface MovementsProps {
@@ -79,19 +94,28 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   const [ledgerExpiry, setLedgerExpiry] = useState('')
   const [ledgerTypes, setLedgerTypes] = useState<string[]>([])
   const ledgerItemName = (items.data ?? []).find((option) => option.id === ledgerItem)?.nameAr
+  // The ledger pages at 30, like every other list: the server sends one page and
+  // the true count, so "صفحة 2 من 9 · 264 حركة" is the number the rows add up to.
+  const [ledgerPage, setLedgerPage] = useState(1)
   const ledger = useAsync(
     useCallback(
       () =>
-        fetchMovements({
-          limit: 50,
+        fetchMovementPage({
+          limit: LEDGER_PAGE,
+          page: ledgerPage,
           itemId: ledgerItem === '' ? undefined : ledgerItem,
           itemName: ledgerItemName,
           expiryDate: ledgerExpiry === '' ? undefined : ledgerExpiry,
           types: ledgerTypes,
         }),
-      [ledgerItem, ledgerItemName, ledgerExpiry, ledgerTypes],
+      [ledgerItem, ledgerItemName, ledgerExpiry, ledgerTypes, ledgerPage],
     ),
   )
+
+  // A new filter is a new list, so it starts at its first page.
+  useEffect(() => {
+    setLedgerPage(1)
+  }, [ledgerItem, ledgerExpiry, ledgerTypes])
 
   const actions = useMemo(() => {
     const list: Action[] = []
@@ -301,7 +325,9 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   if (ledger.forbidden) return <ForbiddenNotice />
   if (actions.length === 0) return <ForbiddenNotice />
 
-  const rows = ledger.data ?? []
+  const rows = ledger.data?.rows ?? []
+  const ledgerTotal = ledger.data?.total ?? rows.length
+  const ledgerPages = Math.max(1, Math.ceil(ledgerTotal / LEDGER_PAGE))
 
   return (
     <div className="page">
@@ -414,6 +440,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
               <EmptyState title={t('manual.ledgerEmpty')} />
             </div>
           ) : (
+            <>
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
@@ -497,6 +524,16 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 </tbody>
               </table>
             </div>
+            <div className="panel-body">
+              <Pager
+                state={t('manual.pagerState', { page: ledgerPage, pages: ledgerPages, total: ledgerTotal })}
+                page={ledgerPage}
+                pageCount={ledgerPages}
+                onPrev={() => setLedgerPage((value) => Math.max(1, value - 1))}
+                onNext={() => setLedgerPage((value) => Math.min(ledgerPages, value + 1))}
+              />
+            </div>
+            </>
           )}
         </section>
 
@@ -715,4 +752,4 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
       </div>
     </div>
   )
-    }
+}
