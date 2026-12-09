@@ -59,6 +59,11 @@ export const addPermitLineBodySchema = z
   })
   .strict()
 
+/** A line is named inside its permit, so both ids are checked as uuids. */
+export const permitLineParamsSchema = z
+  .object({ id: z.string().uuid(), lineId: z.string().uuid() })
+  .strict()
+
 export const dispatchBodySchema = z
   .object({
     /** The phone's idempotency key: the same uuid never posts the same dispatch twice. */
