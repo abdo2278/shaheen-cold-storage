@@ -5,8 +5,21 @@
  */
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchAging, fetchKpis, fetchQueue } from './api'
+import { fetchAging, fetchKpis, fetchQueue, type AgingBucket } from './api'
 import { EmptyState, ErrorState, ForbiddenNotice, PageHeader, Skeleton, cairoDaysAgo, cairoToday, useAsync } from './ui'
+
+/**
+ * One row per chamber, so the backlog reads as chambers: the Arabic name the
+ * office uses, with the code beside it. A storekeeper grouping has no chamber
+ * name, so it falls back to the username it was grouped by.
+ */
+function bucketName(bucket: AgingBucket): string {
+  return bucket.warehouseNameAr ?? bucket.warehouseCode ?? bucket.storekeeper ?? '—'
+}
+
+function bucketKey(bucket: AgingBucket): string {
+  return bucket.warehouseId ?? bucket.storekeeper ?? 'all'
+}
 
 export function Overview() {
   const { t } = useTranslation()
@@ -77,24 +90,49 @@ export function Overview() {
           </div>
         )}
         {aging.data && aging.data.length > 0 && (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{t('overview.chamber')}</th>
-                <th className="num">{t('overview.count')}</th>
-                <th className="num">{t('overview.oldest')}</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="table-scroll desk-only">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('overview.chamber')}</th>
+                    <th className="num">{t('overview.count')}</th>
+                    <th className="num">{t('overview.oldest')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aging.data.map((bucket) => (
+                    <tr key={bucketKey(bucket)} style={{ cursor: 'default' }}>
+                      <td>
+                        {bucketName(bucket)}
+                        {bucket.warehouseCode && (
+                          <span className="u-user" dir="ltr"> {bucket.warehouseCode}</span>
+                        )}
+                      </td>
+                      <td className="num">{bucket.count}</td>
+                      <td className="num">{bucket.oldestHours}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="list-plain overview-phone">
               {aging.data.map((bucket) => (
-                <tr key={bucket.warehouse ?? bucket.storekeeper ?? 'all'} style={{ cursor: 'default' }}>
-                  <td>{bucket.warehouse ?? bucket.storekeeper}</td>
-                  <td className="num">{bucket.count}</td>
-                  <td className="num">{bucket.oldestHours}</td>
-                </tr>
+                <li key={bucketKey(bucket)}>
+                  <div className="ci-main">
+                    <span>{bucketName(bucket)}</span>
+                    <span className="num">{bucket.count}</span>
+                  </div>
+                  <div className="ci-sub">
+                    {bucket.warehouseCode && <span dir="ltr">{bucket.warehouseCode}</span>}
+                    <span>
+                      {t('overview.oldest')}: {bucket.oldestHours}
+                    </span>
+                  </div>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </>
         )}
       </section>
     </div>
