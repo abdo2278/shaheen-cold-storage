@@ -426,6 +426,47 @@ export async function insertLine(
   return result.rows[0]!
 }
 
+/** One line as it stands, read before it is deleted so the audit keeps what went. */
+export async function findLine(
+  permitId: string,
+  lineId: string,
+): Promise<
+  | {
+      id: string
+      position: number
+      batchId: string
+      qty: string
+      itemCode: string
+      chamberCode: string
+      movementId: string | null
+    }
+  | undefined
+> {
+  return queryOne(
+    `SELECT id,
+            position,
+            batch_id AS "batchId",
+            qty::text AS qty,
+            item_code AS "itemCode",
+            chamber_code AS "chamberCode",
+            movement_id AS "movementId"
+       FROM permit_lines
+      WHERE id = $1 AND permit_id = $2`,
+    [lineId, permitId],
+  )
+}
+
+/**
+ * A draft line goes away for real.
+ *
+ * Nothing downstream has seen it yet: a line becomes stock only when the permit
+ * is decided, so the row is deleted rather than flagged. A line that already
+ * carries a movement is refused by the service and never reaches here.
+ */
+export async function deleteLine(tx: Tx, permitId: string, lineId: string): Promise<void> {
+  await tx.query(`DELETE FROM permit_lines WHERE id = $1 AND permit_id = $2`, [lineId, permitId])
+}
+
 /** Every line added while the permit is open bumps its version (migration 077). */
 export async function bumpVersion(tx: Tx, permitId: string): Promise<void> {
   await tx.query(`UPDATE permits SET version = version + 1 WHERE id = $1`, [permitId])
