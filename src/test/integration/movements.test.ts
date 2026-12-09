@@ -510,3 +510,38 @@ describe('one item sitting in two chambers', () => {
     assert.ok(here.nearest! < there.nearest!)
   })
 })
+
+describe('GET /movements by item and expiry date', () => {
+  test('returns exactly the movements of the one batch that pair names', async () => {
+    const first = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), actorUserId: adminId })
+    const second = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(40), actorUserId: adminId })
+    assert.notEqual(first.expiryDate, second.expiryDate)
+
+    for (const batch of [first, second]) {
+      const posted = await app.inject({
+        method: 'POST',
+        url: '/api/v1/movements/inflow',
+        headers: authHeader(adminToken),
+        payload: { batchId: batch.id, qty: 10, movementDate: today() },
+      })
+      assert.equal(posted.statusCode, 201)
+    }
+
+    const both = await app.inject({
+      method: 'GET',
+      url: `/api/v1/movements?itemId=${itemId}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal((both.json() as { data: unknown[] }).data.length, 2)
+
+    const one = await app.inject({
+      method: 'GET',
+      url: `/api/v1/movements?itemId=${itemId}&expiryDate=${first.expiryDate}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(one.statusCode, 200)
+    const rows = (one.json() as { data: Array<{ batchId: string }> }).data
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0]!.batchId, first.id)
+  })
+})
