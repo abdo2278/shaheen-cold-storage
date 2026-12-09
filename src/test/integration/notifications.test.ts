@@ -28,6 +28,9 @@ type Bell = {
     minQty: number | null
     expiryDate: string | null
     daysRemaining: number | null
+    batches?: number | null
+    cartons?: number | null
+    withinDays?: number | null
   }>
 }
 
@@ -263,6 +266,76 @@ describe('the bell', () => {
     assert.ok(notice, 'the batch expiring in ten days is in the bell')
     assert.equal(notice.daysRemaining, 10)
     assert.equal(result.items.some((entry) => entry.key === `expiring:${far}`), false)
+  })
+
+  test('a batch past its date is منتهي, not قريب الانتهاء, and the two do not share a notice', async () => {
+    const admin = await createUser({ username: 'admin3', role: 'admin' })
+    const chamber = await createWarehouse({ code: 'CH02' })
+    const category = await createCategory()
+    const item = await createItem({ code: 'IT-2', categoryId: category.id })
+    const gone = await seedBatch({
+      warehouseId: chamber.id,
+      itemId: item.id,
+      adminId: admin.id,
+      qty: 4,
+      expiryInDays: -9,
+    })
+    const soon = await seedBatch({
+      warehouseId: chamber.id,
+      itemId: item.id,
+      adminId: admin.id,
+      qty: 6,
+      expiryInDays: 12,
+      productionDaysAgo: 45,
+    })
+
+    const result = await bell(adminToken)
+    const expired = result.items.find((entry) => entry.key === `expired:${gone}`)
+    assert.ok(expired, 'the batch that expired nine days ago is a notice of its own')
+    assert.equal(expired.severity, 'critical')
+    assert.equal(expired.daysRemaining, -9)
+    assert.equal(
+      result.items.some((entry) => entry.key === `expiring:${gone}`),
+      false,
+      'an expired batch must never also be reported as close to expiry',
+    )
+    const near = result.items.find((entry) => entry.key === `expiring:${soon}`)
+    assert.ok(near, 'the batch expiring in twelve days is still قريب الانتهاء')
+    assert.equal(near.severity, 'warning')
+  })
+
+  test('the month ahead is one line with its counts, and the window is its own setting', async () => {
+    const admin = await createUser({ username: 'admin4', role: 'admin' })
+    const chamber = await createWarehouse({ code: 'CH03' })
+    const category = await createCategory()
+    const item = await createItem({ code: 'IT-3', categoryId: category.id })
+    await seedBatch({ warehouseId: chamber.id, itemId: item.id, adminId: admin.id, qty: 5, expiryInDays: 20 })
+    await seedBatch({
+      warehouseId: chamber.id,
+      itemId: item.id,
+      adminId: admin.id,
+      qty: 7,
+      expiryInDays: 25,
+      productionDaysAgo: 50,
+    })
+
+    const before = await bell(adminToken)
+    const summary = before.items.find((entry) => entry.source === 'expiring_summary')
+    assert.ok(summary, 'the bell says how much is expiring inside the window')
+    assert.equal(summary.batches, 2)
+    assert.equal(summary.cartons, 12)
+    assert.equal(summary.withinDays, 30)
+
+    // The warning window is its own setting: narrowing it hides the batch that is
+    // twenty days out, without touching what the screens call red.
+    await appSql(`UPDATE settings SET value_json = '5'::jsonb WHERE key = 'expiry.notifyDays'`)
+    const after = await bell(adminToken)
+    assert.equal(
+      after.items.some((entry) => entry.source === 'expiring_summary'),
+      false,
+      'nothing is inside a five-day window',
+    )
+    assert.equal(after.items.some((entry) => entry.source === 'expiring'), false)
   })
 
   test('a permit waiting more than a day is the approver\'s notice, and a fresh one is not', async () => {
