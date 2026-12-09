@@ -453,17 +453,27 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                     {canWrite && detail.permit.status === 'draft' && (
                       <>
                         <h4 className="sub-title">{t('permits.addLine')}</h4>
-                        <label className="field">
-                          <span>{t('permits.col.batch')}</span>
-                          <select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
-                            <option value="">{t('permits.pickBatch')}</option>
-                            {stockBatches.map((batch) => (
-                              <option key={batch.batchId} value={batch.batchId}>
-                                {batch.itemName} — {batch.chamberName} — {batch.availableQty}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                        {stockBatches.length > 0 ? (
+                          <label className="field">
+                            <span>{t('permits.col.batch')}</span>
+                            <select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
+                              <option value="">{t('permits.pickBatch')}</option>
+                              {stockBatches.map((batch) => (
+                                <option key={batch.batchId} value={batch.batchId}>
+                                  {batch.itemName} — {batch.chamberName} — {batch.availableQty}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ) : (
+                          /* An empty dropdown says nothing. The batch list only
+                             carries batches that still hold stock, so a chamber
+                             whose stock has not been imported yet looks the same
+                             as a broken screen: say which it is. */
+                          <p className="inline-note" role="status">
+                            {batches.error !== null ? t('permits.batchesFailed') : t('permits.noBatches')}
+                          </p>
+                        )}
                         <div className="field-row">
                           <label className="field">
                             <span>{t('permits.col.qty')}</span>
