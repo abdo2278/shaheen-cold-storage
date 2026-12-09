@@ -9,6 +9,7 @@ import { withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
 import { bandSql, loadThresholds, type ExpiryBand, type ExpiryThresholds } from '../../lib/expiry.js'
+import { assertChamberAllowed, chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as movementsRepo from '../movements/repository.js'
 import * as repo from './repository.js'
@@ -17,9 +18,9 @@ function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-export async function list(filters: repo.ListFilters): Promise<repo.BatchRow[]> {
+export async function list(filters: repo.ListFilters, actor: AuthContext): Promise<repo.BatchRow[]> {
   const thresholds = await loadThresholds()
-  return repo.list(bandSql('b.expiry_date', thresholds), filters)
+  return repo.list(bandSql('b.expiry_date', thresholds), { ...filters, scopeWarehouseIds: chamberScope(actor) })
 }
 
 export type BatchPage = { rows: repo.BatchRow[]; nextCursor: string | null }
@@ -32,11 +33,12 @@ export type BatchPage = { rows: repo.BatchRow[]; nextCursor: string | null }
  * between two pages is lost. Without this the list silently stopped at its page
  * size, which is how a batch that exists looks missing.
  */
-export async function listPage(filters: repo.ListFilters): Promise<BatchPage> {
+export async function listPage(filters: repo.ListFilters, actor: AuthContext): Promise<BatchPage> {
   const thresholds = await loadThresholds()
   const order = filters.orderBy ?? 'created'
   const fetched = await repo.list(bandSql('b.expiry_date', thresholds), {
     ...filters,
+    scopeWarehouseIds: chamberScope(actor),
     limit: filters.limit + 1,
   })
   const rows = fetched.slice(0, filters.limit)
@@ -65,6 +67,8 @@ export type CreateBatchInput = {
 }
 
 export async function create(actor: AuthContext, input: CreateBatchInput): Promise<repo.BatchRow> {
+  // A storekeeper opens stock only in a chamber that is theirs.
+  assertChamberAllowed(actor, input.warehouseId)
   if (input.productionDate > today()) {
     throw errors.validationFailed([
       { path: 'productionDate', message: 'A production date cannot be in the future' },
