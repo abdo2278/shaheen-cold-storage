@@ -206,9 +206,21 @@ describe('the queue and the aging list', () => {
       headers: authHeader(adminToken),
     })
     assert.equal(response.statusCode, 200, response.body)
-    const body = response.json() as { buckets: { warehouse: string | null; count: number; oldestHours: number }[] }
+    const body = response.json() as {
+      buckets: {
+        warehouseId: string | null
+        warehouseCode: string | null
+        warehouseNameAr: string | null
+        count: number
+        oldestHours: number
+      }[]
+    }
     assert.equal(body.buckets.length, 1)
-    assert.equal(body.buckets[0]!.warehouse, 'CH-1')
+    // One row per chamber, and the chamber comes with its name: the overview
+    // shows the name, not the code.
+    assert.equal(body.buckets[0]!.warehouseCode, 'CH-1')
+    assert.equal(body.buckets[0]!.warehouseId, warehouseId)
+    assert.ok((body.buckets[0]!.warehouseNameAr ?? '').length > 0)
     assert.equal(body.buckets[0]!.count, 1)
     assert.ok(body.buckets[0]!.oldestHours >= 30, `oldestHours was ${body.buckets[0]!.oldestHours}`)
 
