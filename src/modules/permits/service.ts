@@ -18,6 +18,7 @@ import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
 import { readLimit } from '../../lib/pagination.js'
 import type { AuthContext } from '../../types/fastify.js'
+import { chamberScope } from '../../lib/scope.js'
 import * as repo from './repository.js'
 
 export type Direction = repo.Direction
@@ -238,17 +239,23 @@ export async function reject(
   return { permit: fresh, status: 'rejected', movementIds: [] }
 }
 
-export async function list(input: {
-  status?: repo.PermitStatus
-  year?: string
-  search?: string
-  limit?: string
-}): Promise<{ data: repo.PermitRow[] }> {
+export async function list(
+  input: {
+    status?: repo.PermitStatus
+    year?: string
+    search?: string
+    limit?: string
+  },
+  actor: AuthContext,
+): Promise<{ data: repo.PermitRow[] }> {
+  const scope = chamberScope(actor)
   const rows = await repo.list({
     status: input.status,
     year: input.year === undefined ? undefined : Number(input.year),
     search: input.search,
     limit: readLimit(input.limit),
+    storekeeperUserId: scope === undefined ? undefined : actor.userId,
+    scopeWarehouseIds: scope,
   })
   // Which number the row was found by, so the screen can say whether he matched a
   // permit number or a pass number rather than leaving him to guess.
