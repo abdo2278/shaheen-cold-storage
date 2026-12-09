@@ -3228,6 +3228,8 @@ export type NotificationSource =
   | 'at_or_below_minimum'
   | 'zero_in_chamber'
   | 'expiring'
+  | 'expiring_summary'
+  | 'expired'
   | 'permit_pending'
   | 'permit_rejected'
   | 'account_locked'
@@ -3263,6 +3265,9 @@ export interface NotificationView {
   reconcileFailed?: number | null
   /** A chamber holding stock with no opening count. */
   batches?: number | null
+  /** The month-ahead summary: how many cartons are inside the window. */
+  cartons?: number | null
+  withinDays?: number | null
   /** Where the notice belongs: the server decides, the shell follows. */
   href?: string
 }
