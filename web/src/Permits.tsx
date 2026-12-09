@@ -487,7 +487,6 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                               <th>{t('permits.col.item')}</th>
                               <th className="num">{t('permits.col.qty')}</th>
                               <th>{t('permits.col.date')}</th>
-                              {canWrite && detail.permit.status === 'draft' && <th className="no-print">{t('permits.col.remove')}</th>}
                             </tr>
                           </thead>
                           <tbody>
@@ -515,19 +514,19 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                                       {t('permits.lineBy', { name: roleName(t, line.storekeeperName) })}
                                     </div>
                                   ) : null}
-                                </td>
-                                {canWrite && detail.permit.status === 'draft' && (
-                                  <td className="no-print">
+                                  {/* The removal sits in the line's own last cell: a
+                                      column of its own made the narrow drawer scroll. */}
+                                  {canWrite && detail.permit.status === 'draft' && (
                                     <button
                                       type="button"
-                                      className="btn btn-ghost btn-sm"
+                                      className="btn btn-ghost btn-sm line-drop no-print"
                                       disabled={busy}
                                       onClick={() => void dropLine(line.id)}
                                     >
                                       {t('permits.removeLine')}
                                     </button>
-                                  </td>
-                                )}
+                                  )}
+                                </td>
                               </tr>
                             ))}
                           </tbody>
@@ -565,11 +564,11 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
 
                             {itemId !== '' && (
                               <div className="table-scroll">
-                                <table className="data-table permits-lines" style={{ marginBlock: 12 }}>
+                                <table className="data-table permits-lines pick-batches" style={{ marginBlock: 12 }}>
                                   <thead>
                                     <tr>
                                       <th>{t('permits.col.chamber')}</th>
-                                      <th>{t('permits.col.production')}</th>
+                                      <th className="col-production">{t('permits.col.production')}</th>
                                       <th>{t('permits.col.expiry')}</th>
                                       <th className="num">{t('permits.available')}</th>
                                     </tr>
@@ -599,7 +598,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                                             <span dir="ltr">{batch.chamberName}</span>
                                           </label>
                                         </td>
-                                        <td dir="ltr">
+                                        <td className="col-production" dir="ltr">
                                           {batch.productionDate === '' ? '—' : formatDate(batch.productionDate)}
                                         </td>
                                         <td dir="ltr">
