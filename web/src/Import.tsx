@@ -25,7 +25,7 @@ import {
   type ImportRunRow,
 } from './api'
 import { fetchImportRun, type ImportRunDetail } from './api-import-runs'
-import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+import { EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync } from './ui'
 
 function kilobytes(bytes: number): string {
   if (bytes <= 0) return '—'
@@ -75,7 +75,12 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
   const [problem, setProblem] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const runs = useAsync(useCallback(() => fetchImportRuns(), []))
+  const [runsPage, setRunsPage] = useState(1)
+  const RUNS_PAGE = 30
+  const runs = useAsync(useCallback(() => fetchImportRuns({ page: runsPage }), [runsPage]))
+  const runRows = runs.data?.rows ?? []
+  const runTotal = runs.data?.total ?? 0
+  const runsPageCount = Math.max(1, Math.ceil(runTotal / RUNS_PAGE))
 
   // سجل الاستيراد: a run you can open. The list says which files came in; this
   // says what one of them did, so a rejected row can be traced to its sheet and
@@ -559,12 +564,12 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
             <ErrorState title={t('import.runsError')} body={runs.error} onRetry={runs.reload} />
           </div>
         )}
-        {!runs.loading && !runs.error && (runs.data ?? []).length === 0 && (
+        {!runs.loading && !runs.error && runRows.length === 0 && (
           <div className="panel-body">
             <EmptyState title={t('import.runsEmpty')} />
           </div>
         )}
-        {!runs.loading && !runs.error && (runs.data ?? []).length > 0 && (
+        {!runs.loading && !runs.error && runRows.length > 0 && (
           <div className="desk-only table-scroll">
             <table className="data-table">
               <thead>
@@ -577,7 +582,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 </tr>
               </thead>
               <tbody>
-                {(runs.data ?? []).map((run) => (
+                {runRows.map((run) => (
                   <tr key={run.id} aria-selected={run.id === openRunId} onClick={() => void openRun(run.id)}>
                     <td>{run.fileName}</td>
                     <td dir="ltr">{formatDateTime(run.createdAt)}</td>
@@ -625,9 +630,9 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
           </div>
         )}
 
-        {!runs.loading && !runs.error && (runs.data ?? []).length > 0 && (
+        {!runs.loading && !runs.error && runRows.length > 0 && (
           <ul className="list-plain import-phone">
-            {(runs.data ?? []).map((run) => (
+            {runRows.map((run) => (
               <li key={run.id}>
                 <div className="ci-main">
                   <span>{run.fileName}</span>
@@ -657,6 +662,22 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
               </li>
             ))}
           </ul>
+        )}
+
+        {!runs.loading && !runs.error && runTotal > 0 && (
+          <Pager
+            state={t('import.pagerState', { page: runsPage, pages: runsPageCount, total: runTotal })}
+            page={runsPage}
+            pageCount={runsPageCount}
+            onPrev={() => {
+              setRunsPage((value) => Math.max(1, value - 1))
+              window.scrollTo({ top: 0 })
+            }}
+            onNext={() => {
+              setRunsPage((value) => Math.min(runsPageCount, value + 1))
+              window.scrollTo({ top: 0 })
+            }}
+          />
         )}
 
         {openRunId !== null && (
@@ -796,4 +817,4 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
       </section>
     </div>
   )
-                        }
+}
