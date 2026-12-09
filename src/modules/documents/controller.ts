@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
 import { asOfQuerySchema, dailyQuerySchema, dispatchNoteQuerySchema, listQuerySchema } from './schema.js'
 import { chamberScope } from '../../lib/scope.js'
+import * as movementsService from '../movements/service.js'
 import * as service from './service.js'
 import { DOCUMENT_STRINGS, TEMPLATE_VERSIONS } from './strings.js'
 
@@ -38,6 +39,7 @@ export async function expiry(request: FastifyRequest, reply: FastifyReply) {
 
 export async function dispatchNote(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(dispatchNoteQuerySchema, request.query)
+  await movementsService.getForActor(request.auth!, query.movementId)
   const document = await service.dispatchNote(query.movementId, request.auth!.userId)
   return sendPdf(reply, document, `note-${query.movementId}.pdf`)
 }
