@@ -22,6 +22,33 @@ export async function list(filters: repo.ListFilters): Promise<repo.BatchRow[]> 
   return repo.list(bandSql('b.expiry_date', thresholds), filters)
 }
 
+export type BatchPage = { rows: repo.BatchRow[]; nextCursor: string | null }
+
+/**
+ * One page of batches, plus the marker for the next page.
+ *
+ * One row past the page is read and thrown away: it is the anchor for the next
+ * cursor, so the last row the screen showed is never asked for twice and no row
+ * between two pages is lost. Without this the list silently stopped at its page
+ * size, which is how a batch that exists looks missing.
+ */
+export async function listPage(filters: repo.ListFilters): Promise<BatchPage> {
+  const thresholds = await loadThresholds()
+  const order = filters.orderBy ?? 'created'
+  const fetched = await repo.list(bandSql('b.expiry_date', thresholds), {
+    ...filters,
+    limit: filters.limit + 1,
+  })
+  const rows = fetched.slice(0, filters.limit)
+  // The cursor is the last row the caller was shown, not the probe row: the next
+  // page starts after it, so nothing is skipped and the probe is simply read again.
+  const last = fetched.length > filters.limit ? rows[rows.length - 1] : undefined
+  return {
+    rows,
+    nextCursor: last === undefined ? null : repo.encodeBatchCursor(last, order),
+  }
+}
+
 export async function get(id: string): Promise<repo.BatchRow> {
   const thresholds = await loadThresholds()
   const batch = await repo.findById(id, bandSql('b.expiry_date', thresholds))
@@ -138,9 +165,22 @@ export async function create(actor: AuthContext, input: CreateBatchInput): Promi
   return get(batchId)
 }
 
-export async function movements(batchId: string, limit: number) {
+export type BatchMovementPage = {
+  rows: Awaited<ReturnType<typeof movementsRepo.forBatch>>
+  nextCursor: string | null
+}
+
+/** Every movement on one batch, a page at a time, newest first. */
+export async function movements(batchId: string, limit: number, cursor?: string): Promise<BatchMovementPage> {
   await get(batchId)
-  return movementsRepo.forBatch(batchId, limit)
+  const decoded = cursor === undefined ? null : repo.decodeMovementCursor(cursor)
+  const fetched = await movementsRepo.forBatch(batchId, limit + 1, decoded)
+  const rows = fetched.slice(0, limit)
+  const last = fetched.length > limit ? rows[rows.length - 1] : undefined
+  return {
+    rows,
+    nextCursor: last === undefined ? null : repo.encodeMovementCursor(last),
+  }
 }
 
 export type { ExpiryBand, ExpiryThresholds }
