@@ -29,6 +29,11 @@ process.env.LOG_LEVEL = 'silent'
 // The login rate limit is 5 per 15 minutes in production. The suite logs in
 // constantly, so it is raised here and lowered only in the test that checks it.
 process.env.LOGIN_RATE_LIMIT_MAX = process.env.LOGIN_RATE_LIMIT_MAX ?? '1000'
+// Same reasoning for the two limits off the login route: the suite refreshes and
+// changes passwords far more often than a person does. The tests that check a
+// limit build their own app with a small one instead of lowering it here.
+process.env.REFRESH_RATE_LIMIT_MAX = process.env.REFRESH_RATE_LIMIT_MAX ?? '1000'
+process.env.CHANGE_PASSWORD_RATE_LIMIT_MAX = process.env.CHANGE_PASSWORD_RATE_LIMIT_MAX ?? '1000'
 process.env.COOKIE_SECURE = 'false'
 
 export const TEST_DATABASE_URL = appUrl
