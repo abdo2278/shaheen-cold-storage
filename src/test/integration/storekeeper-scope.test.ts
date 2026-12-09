@@ -105,6 +105,30 @@ describe('storekeeper chamber scope', () => {
     assert.deepEqual(other.data, [], 'asking for another chamber by id must not open it')
   })
 
+  test('the reports count only their chambers', async () => {
+    const today = new Date().toISOString().slice(0, 10)
+
+    const emptyStock = (await get(`/reports/stock?asOf=${today}`, emptyToken)).json() as { data: unknown[] }
+    assert.deepEqual(emptyStock.data, [])
+
+    const emptyKpis = (await get(`/dashboards/kpis?from=${daysAgo(30)}&to=${today}`, emptyToken)).json() as {
+      turnover: number | null
+      dispatchPerDay: number
+    }
+    // No chambers, no stock to divide by: the turnover has nothing to report.
+    assert.equal(emptyKpis.turnover, null)
+    assert.equal(emptyKpis.dispatchPerDay, 0)
+
+    const mine = (await get(`/reports/stock?asOf=${today}`, oneToken)).json() as { data: Array<{ warehouseId: string }> }
+    assert.ok(mine.data.length > 0)
+    assert.deepEqual([...new Set(mine.data.map((row) => row.warehouseId))], [chamberOne])
+
+    const myKpis = (await get(`/dashboards/kpis?from=${daysAgo(30)}&to=${today}`, oneToken)).json() as {
+      turnover: number | null
+    }
+    assert.notEqual(myKpis.turnover, null, 'their own stock is counted')
+  })
+
   test('a storekeeper sees only the permits that touch their chambers, plus their own drafts', async () => {
     const otherBatch = await makeBatch(chamberTwo, 5, daysAgo(15))
     const created = await app.inject({
