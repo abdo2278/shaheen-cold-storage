@@ -188,6 +188,54 @@ describe('the bell', () => {
     assert.equal(result.items.filter((entry) => entry.itemId === empty.id && entry.source === 'at_or_below_minimum').length, 0)
   })
 
+  test('the minimum set on the item turns the warning on, and clearing it stops the watch', async () => {
+    const admin = await createUser({ username: 'admin3', role: 'admin' })
+    const chamber = await createWarehouse({ code: 'CH02' })
+    const category = await createCategory()
+    const item = await createItem({ code: 'IT-MIN', categoryId: category.id })
+    // The migration gives every item a default minimum; start from "not watched"
+    // so the test is about the one thing the screen now writes.
+    await appSql('UPDATE items SET min_qty = NULL WHERE id = $1', [item.id])
+    await seedBatch({ warehouseId: chamber.id, itemId: item.id, adminId: admin.id, qty: 4, expiryInDays: 200 })
+
+    const before = await bell(adminToken)
+    assert.equal(
+      before.items.filter((entry) => entry.itemId === item.id && entry.source === 'at_or_below_minimum').length,
+      0,
+    )
+
+    const set = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/items/${item.id}`,
+      headers: authHeader(adminToken),
+      payload: { minQty: 6 },
+    })
+    assert.equal(set.statusCode, 200)
+    assert.equal((set.json() as { minQty: number | null }).minQty, 6)
+
+    const watched = await bell(adminToken)
+    const notice = watched.items.find(
+      (entry) => entry.itemId === item.id && entry.source === 'at_or_below_minimum',
+    )
+    assert.ok(notice, 'four cartons against a minimum of six is a warning')
+    assert.equal(notice.minQty, 6)
+
+    const cleared = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/items/${item.id}`,
+      headers: authHeader(adminToken),
+      payload: { minQty: null },
+    })
+    assert.equal(cleared.statusCode, 200)
+    assert.equal((cleared.json() as { minQty: number | null }).minQty, null)
+
+    const quiet = await bell(adminToken)
+    assert.equal(
+      quiet.items.filter((entry) => entry.itemId === item.id && entry.source === 'at_or_below_minimum').length,
+      0,
+    )
+  })
+
   test('stock inside the red band of the expiry thresholds is in the bell, with the days left', async () => {
     const admin = await createUser({ username: 'admin2', role: 'admin' })
     const chamber = await createWarehouse({ code: 'CH01' })
