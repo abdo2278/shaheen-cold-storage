@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  ApiError,
   fetchBatches,
   fetchPermitPdf,
   fetchChamberRows,
@@ -174,7 +175,14 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (failure) {
       if (tab !== null) tab.close()
-      setPrintProblem(t('manual.printFailed'))
+      const code = failure instanceof ApiError ? failure.code : ''
+      setPrintProblem(
+        code === 'PDF_NO_BROWSER'
+          ? t('manual.printNoBrowser')
+          : code === 'PDF_RENDER_FAILED'
+            ? t('manual.printRenderFailed')
+            : t('manual.printFailed'),
+      )
     } finally {
       setPrinting(null)
     }
@@ -707,4 +715,4 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
       </div>
     </div>
   )
-            }
+    }
