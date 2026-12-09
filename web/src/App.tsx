@@ -19,6 +19,7 @@ function localToday(): string {
   return `${now.getFullYear()}-${month}-${day}`
 }
 
+import { LangToggle } from './LangToggle'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createOutbox, newClientUuid, openIdbStore, type OutboxItem } from './outbox'
@@ -1286,6 +1287,7 @@ export default function App() {
                 setTab(reachable.has(target) ? target : activeTab)
               }}
             />
+            <LangToggle />
             <button
               type="button"
               className="btn btn-ghost btn-sm skin-toggle"
@@ -1409,4 +1411,4 @@ export default function App() {
       </nav>
     </div>
   )
-                }
+}
