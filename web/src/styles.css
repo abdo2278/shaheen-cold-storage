@@ -1909,6 +1909,13 @@ h1.danger {
   gap: var(--s4);
 }
 
+/* A tick box carries the accent, so it reads as a control in either skin
+   instead of a white square on a dark card. */
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+}
+
 @media screen and (max-width: 899px) {
   .work {
     grid-template-columns: minmax(0, 1fr);
@@ -1961,6 +1968,9 @@ h1.danger {
 }
 
 [data-skin='dark'] {
+  /* Native controls (tick boxes, select popups, scrollbars) follow the skin
+     instead of staying white on a dark card. */
+  color-scheme: dark;
   --bg: #14161a;
   --surface: #1c1f25;
   --surface-2: #191c21;
