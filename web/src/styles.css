@@ -2354,6 +2354,32 @@ input[type='radio'] {
 }
 
 
+/* النسخ الاحتياطي: the register is a table on the desk and a card per copy on a
+   phone. A five-column table at 360 squeezes the timestamp into three lines and
+   pushes the download button off the edge. */
+.backups-phone {
+  display: none;
+}
+
+/* The kind and the size sit on one line each; the gap separates them, so no
+   middot has to wrap on its own. */
+.backups-phone .ci-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+@media screen and (max-width: 899px) {
+  .backups-table {
+    display: none;
+  }
+
+  .backups-phone {
+    display: block;
+  }
+}
+
 /* The import runs list on a phone: a card per run, because a five-column table
    squeezes the date into four lines and hides the buttons off the edge. */
 .import-phone li {
