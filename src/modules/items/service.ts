@@ -123,7 +123,13 @@ export async function create(
 export async function update(
   actor: AuthContext,
   itemId: string,
-  patch: { nameAr?: string; nameEn?: string | null; categoryId?: string; isActive?: boolean },
+  patch: {
+    nameAr?: string
+    nameEn?: string | null
+    categoryId?: string
+    isActive?: boolean
+    minQty?: number | null
+  },
 ): Promise<repo.ItemRow> {
   const before = await repo.findItemById(itemId)
   if (before === undefined) throw errors.notFound('Item')
@@ -155,6 +161,7 @@ export async function update(
         nameEn: before.nameEn,
         categoryId: before.categoryId,
         isActive: before.isActive,
+        minQty: before.minQty,
       },
       after: patch,
       requestId: actor.requestId,
