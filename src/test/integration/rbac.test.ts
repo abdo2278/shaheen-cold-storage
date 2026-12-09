@@ -155,6 +155,16 @@ describe('a role that lacks the capability gets 403 FORBIDDEN', () => {
           `${route.method} ${route.url} should be allowed for ${allowedRole}`,
         )
         assert.notEqual(response.statusCode, 401)
+
+        // logout-all bumps the user's token epoch, so every token issued before
+        // it is dead. That is the point of the route, and it means the walk has
+        // to sign in again before it judges the next route.
+        if (route.url.endsWith('/auth/logout-all')) {
+          const usernames: Record<Role, string> = { admin: 'admin1', storekeeper: 'store1', viewer: 'viewer1' }
+          for (const role of roles) {
+            tokens[role] = (await loginAs(app, usernames[role])).accessToken
+          }
+        }
       }
     }
   })
