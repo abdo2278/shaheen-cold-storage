@@ -95,6 +95,36 @@ export function CountSheet({ meta, lines }: { meta: SheetMeta; lines: SheetLine[
         </tbody>
       </table>
 
+      {/* A phone cannot show a 210mm table honestly: the columns would be cut
+          or squeezed. The same lines stack as cards with the column name beside
+          each value, and the paper keeps the table. */}
+      <ul className="sheet-cards">
+        {lines.map((line, index) => (
+          <li key={line.batchId}>
+            <div className="sheet-card-head">
+              <span className="sheet-card-no">{index + 1}</span>
+              <span>{line.itemNameAr}</span>
+            </div>
+            <div className="sheet-card-row">
+              <span>{t('counts.sheet.itemCode')}</span>
+              <span dir="ltr">{line.itemCode}</span>
+            </div>
+            <div className="sheet-card-row">
+              <span>{t('counts.sheet.production')}</span>
+              <span dir="ltr">{formatDate(line.productionDate)}</span>
+            </div>
+            <div className="sheet-card-row">
+              <span>{t('counts.sheet.expiry')}</span>
+              <span dir="ltr">{formatDate(line.expiryDate)}</span>
+            </div>
+            <div className="sheet-card-row sheet-card-write">
+              <span>{t('counts.sheet.qty')}</span>
+              <span className="sheet-card-box" aria-hidden="true" />
+            </div>
+          </li>
+        ))}
+      </ul>
+
       <div className="sheet-sign">
         <span>
           {t('counts.sheet.countedBy')}: ......................................
