@@ -1320,6 +1320,19 @@ export default function App() {
               <span aria-hidden="true">{skin === 'dark' ? '\u263e' : '\u2600'}</span>
             </button>
             <StatusBar online={online} queued={queued} />
+            {session.role === 'storekeeper' && (
+              // A storekeeper only ever sees the chambers assigned to him, so the
+              // shell says which one that is. Without it the missing chambers read
+              // as missing data; with it they read as someone else's work.
+              <span
+                className={`chamber-chip${session.warehouses.length === 0 ? ' chamber-chip-none' : ''}`}
+                title={t('shell.role.storekeeper')}
+              >
+                {session.warehouses.length === 0
+                  ? t('shell.noChamber')
+                  : t('shell.chamber', { names: session.warehouses.map((chamber) => chamber.nameAr).join('، ') })}
+              </span>
+            )}
             <span className="who">{t('shell.signedInAs', { name: session.user.fullName })}</span>
             <button
               type="button"
@@ -1440,4 +1453,4 @@ export default function App() {
       </nav>
     </div>
   )
-    }
+}
