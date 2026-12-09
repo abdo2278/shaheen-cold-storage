@@ -25,16 +25,46 @@ export type ListItemsInput = {
   order?: 'asc' | 'desc'
   limit?: string
   cursor?: string
+  page?: string
 }
 
-export async function list(
-  input: ListItemsInput,
-): Promise<{ data: repo.ItemRow[]; page: { nextCursor: string | null; hasMore: boolean } }> {
+export async function list(input: ListItemsInput): Promise<{
+  data: repo.ItemRow[]
+  page: { nextCursor: string | null; hasMore: boolean; page?: number; limit?: number; total?: number }
+}> {
   const limit = readLimit(input.limit)
-  const cursor = decodeCursor(input.cursor)
   const sort = input.sort ?? 'nameAr'
   const order = input.order ?? 'asc'
 
+  // A page number needs an offset and a count. The screen pages at 30 and shows
+  // "صفحة 2 من 4 · 96 صنفًا", which is the number his filters match.
+  if (input.page !== undefined) {
+    const page = Number(input.page)
+    if (!Number.isInteger(page) || page < 1) {
+      throw errors.validationFailed([{ path: 'page', message: 'page must be a whole number of at least 1' }])
+    }
+    const rows = await repo.listItems({
+      search: input.search,
+      categoryId: input.categoryId,
+      active: input.active,
+      sort,
+      order,
+      limit,
+      cursor: null,
+      offset: (page - 1) * limit,
+    })
+    const total = await repo.countItems({
+      search: input.search,
+      categoryId: input.categoryId,
+      active: input.active,
+    })
+    return {
+      data: rows,
+      page: { nextCursor: null, hasMore: page * limit < total, page, limit, total },
+    }
+  }
+
+  const cursor = decodeCursor(input.cursor)
   const rows = await repo.listItems({
     search: input.search,
     categoryId: input.categoryId,
