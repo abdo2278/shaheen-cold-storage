@@ -164,6 +164,91 @@ describe('storekeeper chamber scope', () => {
     assert.equal(adminSees.data.length, 2, 'the admin is not narrowed')
   })
 
+  test('a uuid from another chamber answers 404, not the record', async () => {
+    // The lists are already narrowed. A bookmarked or guessed id must not walk
+    // past them: every by-id read is guarded, and the answer is the same 404 an
+    // unknown id gets so it does not even confirm the record exists.
+    const batches = (await get('/batches', adminToken)).json() as { data: Array<{ id: string; warehouseId: string }> }
+    const mine = batches.data.find((row) => row.warehouseId === chamberOne)!
+    const theirs = batches.data.find((row) => row.warehouseId === chamberTwo)!
+
+    assert.equal((await get(`/batches/${mine.id}`, oneToken)).statusCode, 200)
+    assert.equal((await get(`/batches/${theirs.id}`, oneToken)).statusCode, 404)
+    assert.equal((await get(`/batches/${theirs.id}/movements`, oneToken)).statusCode, 404)
+    assert.equal((await get(`/batches/${theirs.id}`, emptyToken)).statusCode, 404)
+    assert.equal((await get(`/batches/${theirs.id}`, adminToken)).statusCode, 200, 'the admin is not narrowed')
+
+    const movements = (await get('/movements', adminToken)).json() as { data: Array<{ id: string; warehouseId: string }> }
+    const myMovement = movements.data.find((row) => row.warehouseId === chamberOne)!
+    const otherMovement = movements.data.find((row) => row.warehouseId === chamberTwo)!
+    assert.equal((await get(`/movements/${myMovement.id}`, oneToken)).statusCode, 200)
+    assert.equal((await get(`/movements/${otherMovement.id}`, oneToken)).statusCode, 404)
+    assert.equal(
+      (await get(`/documents/dispatch-note.pdf?movementId=${otherMovement.id}`, oneToken)).statusCode,
+      404,
+      'the printed note follows the movement',
+    )
+  })
+
+  test('a permit opens by id only when it touches a chamber of theirs, or is their own draft', async () => {
+    const otherBatch = await makeBatch(chamberTwo, 7, daysAgo(12))
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permits',
+      headers: authHeader(adminToken),
+      payload: { permitNo: '5001', permitDate: '2026-12-03', direction: 'outflow' },
+    })
+    assert.equal(created.statusCode, 201, created.body)
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+
+    // No lines yet: the admin's own draft, and the storekeeper has no claim on it.
+    assert.equal((await get(`/permits/${permitId}`, oneToken)).statusCode, 404)
+
+    const line = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId: otherBatch, qty: 1, lineDate: '2026-12-03', direction: 'outflow' },
+    })
+    assert.ok([200, 201].includes(line.statusCode), line.body)
+    assert.equal((await get(`/permits/${permitId}`, oneToken)).statusCode, 404, 'the line sits in another chamber')
+
+    const own = await app.inject({
+      method: 'POST',
+      url: '/api/v1/permits',
+      headers: authHeader(oneToken),
+      payload: { permitNo: '5002', permitDate: '2026-12-04', direction: 'outflow' },
+    })
+    assert.equal(own.statusCode, 201, own.body)
+    const ownId = (own.json() as { permit: { id: string } }).permit.id
+    assert.equal((await get(`/permits/${ownId}`, oneToken)).statusCode, 200, 'his own draft is his to open')
+    assert.equal((await get(`/permits/${permitId}`, adminToken)).statusCode, 200)
+  })
+
+  test('the count list and a count by id follow the chambers too', async () => {
+    for (const warehouseId of [chamberOne, chamberTwo]) {
+      const opened = await app.inject({
+        method: 'POST',
+        url: '/api/v1/counts',
+        headers: authHeader(adminToken),
+        payload: { warehouseId },
+      })
+      assert.equal(opened.statusCode, 201, opened.body)
+    }
+    const all = (await get('/counts', adminToken)).json() as { data: Array<{ id: string; warehouseId: string }> }
+    assert.equal(all.data.length, 2)
+    const mine = all.data.find((row) => row.warehouseId === chamberOne)!
+    const theirs = all.data.find((row) => row.warehouseId === chamberTwo)!
+
+    const scoped = (await get('/counts', oneToken)).json() as { data: Array<{ warehouseId: string }> }
+    assert.deepEqual(scoped.data.map((row) => row.warehouseId), [chamberOne])
+    const none = (await get('/counts', emptyToken)).json() as { data: unknown[]; page: { total: number } }
+    assert.deepEqual(none.data, [], 'zero chambers must mean zero counts')
+    assert.equal(none.page.total, 0)
+    assert.equal((await get(`/counts/${mine.id}`, oneToken)).statusCode, 200)
+    assert.equal((await get(`/counts/${theirs.id}`, oneToken)).statusCode, 404)
+  })
+
   test('a storekeeper cannot open a batch at all, and the chamber rule backs that up', async () => {
     // Opening stock is admin work today, so the capability refuses it before the
     // chamber rule is reached. Both layers say no, which is the point.
