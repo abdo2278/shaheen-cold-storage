@@ -49,6 +49,41 @@ function statusTone(status: string) {
   return 'neutral' as const
 }
 
+/**
+ * Previous, next, which page of how many, and how many rows in all.
+ *
+ * It sits between the desk table and the phone list so both widths get the same
+ * control, and it is one row at 360 so it never widens the page.
+ */
+function Pager({
+  page,
+  pageCount,
+  total,
+  onPrev,
+  onNext,
+}: {
+  page: number
+  pageCount: number
+  total: number
+  onPrev: () => void
+  onNext: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="pager" role="navigation" aria-label={t('permits.pager.label')}>
+      <button type="button" className="btn btn-ghost" disabled={page <= 1} onClick={onPrev}>
+        {t('permits.pager.prev')}
+      </button>
+      <span className="pager-state">
+        {t('permits.pager.state', { page, pages: pageCount, total })}
+      </span>
+      <button type="button" className="btn btn-ghost" disabled={page >= pageCount} onClick={onNext}>
+        {t('permits.pager.next')}
+      </button>
+    </div>
+  )
+}
+
 export function Permits({ canWrite = false }: { canWrite?: boolean }) {
   const { t } = useTranslation()
 
@@ -89,6 +124,13 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
   const [dateTo, setDateTo] = useState('')
   const filtersActive =
     applied !== '' || statusFilter !== '' || directionFilter !== '' || dateFrom !== '' || dateTo !== ''
+  /* The owner reads the register 30 to a page and moves between them. A filter
+     change starts again at the first page, or a narrow result would open on a
+     page that no longer exists. */
+  const [page, setPage] = useState(1)
+  useEffect(() => {
+    setPage(1)
+  }, [applied, statusFilter, directionFilter, dateFrom, dateTo])
 
   const list = useAsync(
     useCallback(
@@ -99,11 +141,15 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
           direction: directionFilter === '' ? undefined : directionFilter,
           from: dateFrom === '' ? undefined : dateFrom,
           to: dateTo === '' ? undefined : dateTo,
+          page,
         }),
-      [applied, statusFilter, directionFilter, dateFrom, dateTo],
+      [applied, statusFilter, directionFilter, dateFrom, dateTo, page],
     ),
   )
-  const rows = list.data ?? []
+  const rows = list.data?.rows ?? []
+  const total = list.data?.total ?? 0
+  const pageSize = list.data?.pageSize ?? 30
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
   const batches = useAsync(useCallback(() => fetchBatches(), []))
   /* The picker follows the paper's direction. وارد is how stock arrives, so it
      offers every item and then every chamber that holds that item even at zero,
@@ -189,11 +235,11 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
     }
     /* He types against a number he can see. An issue line may not take more than
        its batch holds; an inflow line adds stock, so nothing caps it. */
-    const picked = stockBatches.find((batch: BatchView) => batch.batchId === batchId)
-    if (header.direction === 'outflow' && picked !== undefined && amount > picked.availableQty) {
+    const picked = itemBatches.find((batch: BatchView) => batch.batchId === batchId)
+    if (header.direction === 'outflow' && picked !== undefined && amount > remainingOnBatch(picked)) {
       setProblem(
         t('permits.overAvailable', {
-          available: formatQty(picked.availableQty),
+          available: formatQty(remainingOnBatch(picked)),
           chamber: picked.chamberName,
         }),
       )
@@ -222,7 +268,16 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       list.reload()
       setNotice(t('permits.lineAdded'))
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      const code = failure instanceof ApiError ? failure.code : ''
+      if (code === 'LINE_EXCEEDS_BALANCE') {
+        const details = failure instanceof ApiError ? (failure.details ?? {}) : {}
+        setProblem(
+          t('permits.overAvailable', {
+            available: formatQty(Number(details.remaining ?? 0)),
+            chamber: String(details.chamberCode ?? ''),
+          }),
+        )
+      } else setProblem(failure instanceof Error ? failure.message : String(failure))
     } finally {
       setBusy(false)
     }
@@ -308,10 +363,21 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
     ? (itemChambers.data ?? [])
     : stockBatches.filter((batch: BatchView) => batch.itemId === itemId)
   const pickedBatch = (inbound ? itemBatches : stockBatches).find((batch: BatchView) => batch.batchId === batchId)
+  /* A draft's lines are not stock yet, so the balance does not know about them.
+     A second line on the same batch has to see the first one, or the form offers
+     the whole balance twice (owner, 2026-12-09: "ازاي هنا بيضيف سطر تاني بعد ما
+     سحبت 152"). */
+  const committedOnBatch = (id: string) =>
+    (detail?.lines ?? [])
+      .filter((line) => line.batchId === id)
+      .reduce((sum, line) => sum + Number(line.qty), 0)
+  /** What is left to take from this batch: an inbound line adds, so nothing is taken. */
+  const remainingOnBatch = (batch: BatchView) =>
+    lineDirection === 'outflow' ? batch.availableQty - committedOnBatch(batch.batchId) : batch.availableQty
 
   return (
     <div className="page">
-      <PageHeader title={t('permits.title')} sub={t('permits.sub', { count: rows.length })}>
+      <PageHeader title={t('permits.title')} sub={t('permits.sub', { count: total })}>
         {canWrite && (
           <button type="button" className="btn btn-primary" onClick={startCreate}>
             {t('permits.add')}
@@ -440,6 +506,14 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                   </tbody>
                 </table>
               </div>
+
+              <Pager
+                page={page}
+                pageCount={pageCount}
+                total={total}
+                onPrev={() => setPage((value) => Math.max(1, value - 1))}
+                onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
+              />
 
               <ul className="list-plain items-phone permits-phone">
                 {rows.map((row) => (
@@ -709,7 +783,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                                           {batch.expiryDate === '' ? '—' : formatDate(batch.expiryDate)}
                                         </td>
                                         <td className="num" dir="ltr">
-                                          {formatQty(batch.availableQty)}
+                                          {formatQty(remainingOnBatch(batch))}
                                         </td>
                                       </tr>
                                     ))}
@@ -735,7 +809,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                           <div className="field">
                             <span>{t('permits.available')}</span>
                             <strong dir="ltr">
-                              {pickedBatch === undefined ? '—' : formatQty(pickedBatch.availableQty)}
+                              {pickedBatch === undefined ? '—' : formatQty(remainingOnBatch(pickedBatch))}
                             </strong>
                           </div>
                           <div className="field">
@@ -758,6 +832,13 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                             </select>
                           </label>
                         </div>
+                        {lineDirection === 'outflow' && pickedBatch !== undefined && committedOnBatch(pickedBatch.batchId) > 0 && (
+                          <p className="inline-note">
+                            {t('permits.committedOnLine', {
+                              committed: formatQty(committedOnBatch(pickedBatch.batchId)),
+                            })}
+                          </p>
+                        )}
                         {problem !== null && <p className="form-error">{problem}</p>}
                         <div className="row-actions">
                           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitLine()}>
@@ -824,4 +905,4 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       </div>
     </div>
   )
-                                                                                                                        }
+}
