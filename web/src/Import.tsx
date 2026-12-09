@@ -28,8 +28,23 @@ function kilobytes(bytes: number): string {
   return `${Math.round(bytes / 1024)} KB`
 }
 
+/** The check's one-line comparison in the language on screen. */
+function checkLine(
+  check: { detail?: string | null; detailAr?: string | null; ar?: { expected: string; actual: string } },
+  arabic: boolean,
+): string | null {
+  if (arabic) {
+    const value = check.detailAr ?? (check.ar === undefined ? null : `${check.ar.expected} | ${check.ar.actual}`)
+    return value ?? check.detail ?? null
+  }
+  return check.detail ?? null
+}
+
 export function Import({ canRun = false }: { canRun?: boolean }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  // Arabic screens show the Arabic the server sent with each item, never the
+  // English the same item was written as. Nothing in the import is English-only.
+  const arabic = i18n.language === 'ar'
   const fileInput = useRef<HTMLInputElement | null>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [busy, setBusy] = useState(false)
@@ -240,7 +255,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                         )}
                         {issue.examples.length > 0 && (
                           <div className="ci-sub">
-                            <span>{issue.examples.slice(0, 3).join(' · ')}</span>
+                            <span>{(arabic ? issue.examplesAr : issue.examples).slice(0, 3).join(' · ')}</span>
                           </div>
                         )}
                       </li>
@@ -260,14 +275,18 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 {preview.checks.map((check) => (
                   <li key={check.name}>
                     <div className="ci-main">
-                      <span>{t(`import.checkCode.${check.name}`, { defaultValue: t(`import.check.${check.name}`, { defaultValue: check.name }) })}</span>
+                      <span>
+                        {arabic && check.ar !== undefined && check.ar.title !== ''
+                          ? check.ar.title
+                          : t(`import.checkCode.${check.name}`, { defaultValue: t(`import.check.${check.name}`, { defaultValue: check.name }) })}
+                      </span>
                       <Pill tone={check.passed ? 'ok' : 'bad'}>
                         {check.passed ? t('import.pass') : t('import.fail')}
                       </Pill>
                     </div>
-                    {check.detail !== undefined && (
+                    {checkLine(check, arabic) !== null && (
                       <div className="ci-sub">
-                        <span>{check.detail}</span>
+                        <span>{checkLine(check, arabic)}</span>
                       </div>
                     )}
                   </li>
@@ -450,12 +469,16 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                       {runDetail.checks.map((check) => (
                         <li key={check.name}>
                           <div className="ci-main">
-                            <span>{t(`import.checkCode.${check.name}`, { defaultValue: check.name })}</span>
+                            <span>
+                              {arabic && check.titleAr !== undefined && check.titleAr !== null && check.titleAr !== ''
+                                ? check.titleAr
+                                : t(`import.checkCode.${check.name}`, { defaultValue: check.name })}
+                            </span>
                             <Pill tone={check.passed ? 'ok' : 'bad'}>
                               {check.passed ? t('import.pass') : t('import.fail')}
                             </Pill>
                           </div>
-                          {check.detail !== null && <div className="ci-sub">{check.detail}</div>}
+                          {checkLine(check, arabic) !== null && <div className="ci-sub">{checkLine(check, arabic)}</div>}
                         </li>
                       ))}
                     </ul>
@@ -482,7 +505,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                             <td>{t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind })}</td>
                             <td>{row.sheet}</td>
                             <td className="num" dir="ltr">{row.rowNo}</td>
-                            <td>{row.reason ?? '—'}</td>
+                            <td>{(arabic ? (row.reasonAr ?? row.reason) : row.reason) ?? '—'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -509,7 +532,11 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                             <td>{row.sheet}</td>
                             <td className="num" dir="ltr">{row.rowNo}</td>
                             <td>
-                              <div>{row.message}</div>
+                              <div>
+                                {arabic
+                                  ? t(`import.issue.${row.code}`, { defaultValue: row.code })
+                                  : row.message}
+                              </div>
                               <div className="inline-note" dir="ltr">{row.code}</div>
                             </td>
                           </tr>
