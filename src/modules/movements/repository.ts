@@ -306,10 +306,26 @@ export async function list(filters: MovementListFilters): Promise<MovementRow[]>
   )
 }
 
-export async function forBatch(batchId: string, limit: number): Promise<MovementRow[]> {
+export async function forBatch(
+  batchId: string,
+  limit: number,
+  cursor?: { receivedAt: string; id: string } | null,
+): Promise<MovementRow[]> {
+  // Keyset, not OFFSET: the batch detail has to be able to show every movement,
+  // and a page must not shift when a new movement lands between two reads.
+  if (cursor === undefined || cursor === null) {
+    return query<MovementRow>(
+      `${MOVEMENT_SELECT} WHERE m.batch_id = $1 ORDER BY m.received_at DESC, m.id DESC LIMIT $2`,
+      [batchId, limit],
+    )
+  }
   return query<MovementRow>(
-    `${MOVEMENT_SELECT} WHERE m.batch_id = $1 ORDER BY m.received_at DESC, m.id DESC LIMIT $2`,
-    [batchId, limit],
+    `${MOVEMENT_SELECT}
+      WHERE m.batch_id = $1
+        AND (m.received_at, m.id) < ($3::timestamptz, $4::uuid)
+      ORDER BY m.received_at DESC, m.id DESC
+      LIMIT $2`,
+    [batchId, limit, cursor.receivedAt, cursor.id],
   )
 }
 
