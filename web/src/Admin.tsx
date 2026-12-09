@@ -1236,23 +1236,58 @@ export function AdminReports() {
   )
 }
 
-/** The audit keeps the raw action code; the label is what an office reads. */
+/** Every action code the server writes, mapped to the sentence an office reads. */
+const AUDIT_ACTION_KEYS: Record<string, string> = {
+  'auth.login_succeeded': 'audit.action.loginSucceeded',
+  'auth.login_failed': 'audit.action.loginFailed',
+  'auth.refresh_reuse_detected': 'audit.action.sessionReuse',
+  'auth.logged_out': 'audit.action.logout',
+  'auth.logged_out_all': 'audit.action.logoutAll',
+  'auth.password_changed': 'audit.action.passwordChanged',
+  'movement.inflow': 'audit.action.movementInflow',
+  'movement.outflow': 'audit.action.movementOutflow',
+  'movement.return': 'audit.action.movementReturn',
+  'movement.adjustment': 'audit.action.movementAdjustment',
+  'movement.reversed': 'audit.action.movementReversed',
+  'batch.created': 'audit.action.batchCreated',
+  'category.created': 'audit.action.categoryCreated',
+  'category.updated': 'audit.action.categoryUpdated',
+  'opening_count.posted': 'audit.action.openingPosted',
+  'import.committed': 'audit.action.importCommitted',
+  'import.undone': 'audit.action.importUndone',
+  'import.negative_batch_resolved': 'audit.action.importNegativeResolved',
+  'import.negative_batch_absent_from_sheet': 'audit.action.importNegativeAbsent',
+  'item.created': 'audit.action.itemCreated',
+  'item.updated': 'audit.action.itemUpdated',
+  'item.shelf_life_added': 'audit.action.itemShelfLife',
+  'permit.submitted': 'audit.action.permitSubmitted',
+  'permit.created': 'audit.action.permitCreated',
+  'permit.approved': 'audit.action.permitApproved',
+  'permit.rejected': 'audit.action.permitRejected',
+  'permit.line_added': 'audit.action.permitLineAdded',
+  'permit.conflict': 'audit.action.permitConflict',
+  'settings.updated': 'audit.action.settingUpdated',
+  'settings.approval_rules_updated': 'audit.action.approvalRulesUpdated',
+  'submission.created': 'audit.action.submissionCreated',
+  'submission.approved': 'audit.action.submissionApproved',
+  'submission.rejected': 'audit.action.submissionRejected',
+  'submission.auto_approved': 'audit.action.submissionAutoApproved',
+  'submission.conflict': 'audit.action.submissionConflict',
+  'submission.conflict_rejected': 'audit.action.submissionConflictRejected',
+  'submission.bulk_approved': 'audit.action.submissionBulkApproved',
+  'submission.bulk_rejected': 'audit.action.submissionBulkRejected',
+  'user.created': 'audit.action.userCreated',
+  'user.updated': 'audit.action.userUpdated',
+  'user.password_reset': 'audit.action.userPasswordReset',
+  'user.deactivated': 'audit.action.userDeactivated',
+  'user.reactivated': 'audit.action.userReactivated',
+  'warehouse.created': 'audit.action.warehouseCreated',
+  'warehouse.updated': 'audit.action.warehouseUpdated',
+}
+
 function auditActionLabel(t: (key: string, options?: Record<string, unknown>) => string, action: string): string {
-  const known: Record<string, string> = {
-    'submission.approve': 'audit.action.approve',
-    'submission.reject': 'audit.action.reject',
-    'submission.create': 'audit.action.create',
-    'user.reset_password': 'audit.action.resetPassword',
-    'user.create': 'audit.action.userCreate',
-    'user.update': 'audit.action.userUpdate',
-    'user.deactivate': 'audit.action.deactivate',
-    'user.reactivate': 'audit.action.reactivate',
-    'setting.update': 'audit.action.settingUpdate',
-    'auth.login': 'audit.action.login',
-    'auth.logout': 'audit.action.logout',
-  }
-  const key = known[action]
-  return key ? t(key) : action
+  const key = AUDIT_ACTION_KEYS[action]
+  return key === undefined ? action : t(key)
 }
 
 export function AdminAudit() {
@@ -1352,4 +1387,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-          }
+}
