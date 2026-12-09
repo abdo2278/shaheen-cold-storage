@@ -1896,3 +1896,35 @@ const enBell = {
 }
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBell)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBell)
+
+// The permit and account notices the bell also carries.
+const arBellMore = {
+  bell: {
+    source: {
+      permit_pending: 'إذن بانتظار الاعتماد',
+      permit_rejected: 'إذن مرفوض',
+      account_locked: 'حساب مقفل',
+    },
+    detail: {
+      permitPending: 'إذن {{no}} ينتظر منذ {{days}} يوم · {{lines}} سطر',
+      permitRejected: 'إذن {{no}}: {{reason}}',
+      accountLocked: '{{username}} مقفل حتى {{until}}',
+    },
+  },
+}
+const enBellMore = {
+  bell: {
+    source: {
+      permit_pending: 'Permit waiting for a decision',
+      permit_rejected: 'Permit rejected',
+      account_locked: 'Account locked',
+    },
+    detail: {
+      permitPending: 'Permit {{no}} waiting {{days}} days · {{lines}} lines',
+      permitRejected: 'Permit {{no}}: {{reason}}',
+      accountLocked: '{{username}} locked until {{until}}',
+    },
+  },
+}
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBellMore)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBellMore)
