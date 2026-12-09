@@ -470,6 +470,8 @@ const arPhase5 = {
   },
   shell: {
     signedInAs: 'الداخل: {{name}}',
+    chamber: 'عنبرك: {{names}}',
+    noChamber: 'لم يُسند إليك عنبر بعد',
     role: { admin: 'مدير النظام', storekeeper: 'أمين المخزن', viewer: 'مشاهد' },
     logout: 'خروج',
     demo: 'بيانات تجريبية',
@@ -714,6 +716,8 @@ const enPhase5 = {
   },
   shell: {
     signedInAs: 'Signed in: {{name}}',
+    chamber: 'Your chamber: {{names}}',
+    noChamber: 'No chamber assigned to you yet',
     role: { admin: 'Admin', storekeeper: 'Storekeeper', viewer: 'Viewer' },
     logout: 'Log out',
     demo: 'Sample data',
