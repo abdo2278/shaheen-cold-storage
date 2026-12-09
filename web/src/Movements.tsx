@@ -30,6 +30,13 @@ import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, S
 
 type Action = 'opening' | 'return' | 'adjustment' | 'reverse'
 
+/**
+ * What the ledger's type filter offers. A تسوية is two things to the office, so
+ * it is two choices; رصيد افتتاحي is an inflow that came from a count, and the
+ * server tells it apart by the movement's source.
+ */
+const TYPE_TOKENS = ['inflow', 'outflow', 'return', 'adjustmentIn', 'adjustmentOut', 'reversal', 'opening'] as const
+
 export interface MovementsProps {
   canCreate: boolean
   canPrint?: boolean
@@ -69,6 +76,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
 
   const [ledgerItem, setLedgerItem] = useState('')
   const [ledgerExpiry, setLedgerExpiry] = useState('')
+  const [ledgerTypes, setLedgerTypes] = useState<string[]>([])
   const ledgerItemName = (items.data ?? []).find((option) => option.id === ledgerItem)?.nameAr
   const ledger = useAsync(
     useCallback(
@@ -78,8 +86,9 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
           itemId: ledgerItem === '' ? undefined : ledgerItem,
           itemName: ledgerItemName,
           expiryDate: ledgerExpiry === '' ? undefined : ledgerExpiry,
+          types: ledgerTypes,
         }),
-      [ledgerItem, ledgerItemName, ledgerExpiry],
+      [ledgerItem, ledgerItemName, ledgerExpiry, ledgerTypes],
     ),
   )
 
@@ -288,9 +297,29 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
 
   return (
     <div className="page">
-      <PageHeader title={t('manual.title')} sub={t('manual.sub')} />
+      {/* Printed above the ledger and nowhere else: the sheet has to say which
+          rows it holds, or a filtered print reads as the whole ledger. */}
+      <div className="print-head">
+        <div className="print-brand">{t('app.short')}</div>
+        <div className="print-title">{t('manual.ledger')}</div>
+        <div className="print-date" dir="auto">
+          {t('manual.printFilters', {
+            item: ledgerItemName ?? t('manual.allItems'),
+            expiry: ledgerExpiry === '' ? '—' : formatDate(ledgerExpiry),
+            types:
+              ledgerTypes.length === 0
+                ? t('manual.allTypes')
+                : ledgerTypes.map((token) => t(`manual.type.${token}`)).join(' · '),
+          })}
+        </div>
+      </div>
+      <PageHeader title={t('manual.title')} sub={t('manual.sub')}>
+        <button type="button" className="btn btn-ghost no-print" onClick={() => window.print()}>
+          {t('manual.printLedger')}
+        </button>
+      </PageHeader>
 
-      <div className="seg" role="tablist" aria-label={t('manual.title')}>
+      <div className="seg no-print" role="tablist" aria-label={t('manual.title')}>
         {actions.map((name) => (
           <button
             key={name}
@@ -341,6 +370,27 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   onChange={(event) => setLedgerExpiry(event.target.value)}
                 />
               </label>
+              <div className="field ledger-types">
+                <span>{t('manual.filterType')}</span>
+                <div className="chips-inline" role="group" aria-label={t('manual.filterType')}>
+                  {TYPE_TOKENS.map((token) => {
+                    const on = ledgerTypes.includes(token)
+                    return (
+                      <button
+                        key={token}
+                        type="button"
+                        aria-pressed={on}
+                        className="chip-btn"
+                        onClick={() =>
+                          setLedgerTypes(on ? ledgerTypes.filter((held) => held !== token) : [...ledgerTypes, token])
+                        }
+                      >
+                        {t(`manual.type.${token}`)}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
           </div>
           {ledger.loading ? (
@@ -378,9 +428,11 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                         <td dir="ltr">{formatDate(row.movementDate)}</td>
                         <td>
                           <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>
-                            {row.type === 'adjustment'
-                              ? t(row.qtyDelta < 0 ? 'manual.type.adjustmentOut' : 'manual.type.adjustmentIn')
-                              : t(`manual.type.${row.type}`)}
+                            {row.source === 'opening_count'
+                              ? t('manual.type.opening')
+                              : row.type === 'adjustment'
+                                ? t(row.qtyDelta < 0 ? 'manual.type.adjustmentOut' : 'manual.type.adjustmentIn')
+                                : t(`manual.type.${row.type}`)}
                           </Pill>
                         </td>
                         <td>
@@ -393,7 +445,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                         <td style={{ whiteSpace: 'nowrap' }}>
                           {row.permitNo !== null
                             ? t('chambers.permit', { no: row.permitNo })
-                            : row.source === 'app'
+                            : row.source === 'app' || row.source === 'opening_count'
                               ? t('manual.noPermit')
                               : t('manual.permitFromFile')}
                         </td>
@@ -440,7 +492,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
           )}
         </section>
 
-        <aside className="panel split-aside mv-form">
+        <aside className="panel split-aside mv-form no-print">
           <div className="panel-head">
             <h3>{t(`manual.action.${action}`)}</h3>
           </div>
@@ -655,4 +707,4 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
       </div>
     </div>
   )
-}
+            }
