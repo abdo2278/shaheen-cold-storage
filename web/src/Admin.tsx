@@ -29,6 +29,7 @@ import {
   fetchDispatchDailyRange,
   fetchMovementReport,
   fetchStorekeeperReport,
+  downloadExport,
   fetchUsers,
   type MovementGroupBy,
   type MovementReport,
@@ -832,6 +833,34 @@ export function AdminReports({
     window.print()
   }
 
+  /**
+   * تنزيل إكسل: the workbook holds the same rows as the screen, over the range
+   * chosen here, so what he keeps in the file is what he was just reading.
+   */
+  async function exportWorkbook(path: string, fallbackName: string) {
+    setReportProblem(null)
+    try {
+      await downloadExport(path, fallbackName)
+    } catch (failure) {
+      setReportProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
+
+  function exportDaily() {
+    const from = dailyMode === 'day' ? dayDate : fromDate
+    const to = dailyMode === 'day' ? dayDate : toDate
+    if (rangeProblem(from, to)) return
+    void exportWorkbook(`/exports/dispatch-daily.xlsx?from=${from}&to=${to}`, `daily-${from}-${to}.xlsx`)
+  }
+
+  function exportMovements() {
+    if (rangeProblem(period.from, period.to)) return
+    void exportWorkbook(
+      `/exports/movements.xlsx?from=${period.from}&to=${period.to}&groupBy=${groupBy}`,
+      `movements-${period.from}-${period.to}.xlsx`,
+    )
+  }
+
   async function readKeeperReport() {
     if (keeperId === '') {
       setReportProblem(t('admin.reports.pickStorekeeper'))
@@ -860,6 +889,21 @@ export function AdminReports({
       <PageHeader title={t('admin.reports.title')} sub={t('overview.sub')}>
         <button type="button" className="btn btn-ghost no-print" onClick={() => void printSheet()}>
           {t('admin.reports.print')}
+        </button>
+        {/* The two snapshots are read as of today on this screen, so the file is too. */}
+        <button
+          type="button"
+          className="btn btn-ghost no-print"
+          onClick={() => void exportWorkbook(`/exports/stock.xlsx?asOf=${today}`, `stock-${today}.xlsx`)}
+        >
+          {t('admin.reports.excelStock')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost no-print"
+          onClick={() => void exportWorkbook(`/exports/expiry.xlsx?asOf=${today}`, `expiry-${today}.xlsx`)}
+        >
+          {t('admin.reports.excelExpiry')}
         </button>
       </PageHeader>
 
@@ -923,6 +967,9 @@ export function AdminReports({
                 <button type="button" className="btn btn-primary" onClick={() => void readDaily()}>
                   {t('admin.reports.daily.read')}
                 </button>
+                <button type="button" className="btn btn-ghost" onClick={() => void exportDaily()}>
+                  {t('admin.reports.excel')}
+                </button>
               </div>
             </div>
           </section>
@@ -973,6 +1020,9 @@ export function AdminReports({
                 </label>
                 <button type="button" className="btn btn-ghost" onClick={() => void readMovementReport()}>
                   {t('admin.reports.read')}
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => void exportMovements()}>
+                  {t('admin.reports.excel')}
                 </button>
               </div>
             </div>
@@ -1717,4 +1767,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-                    }
+    }
