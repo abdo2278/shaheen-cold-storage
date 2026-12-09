@@ -55,6 +55,7 @@ import type {
 } from './types.js'
 import { reconcilePreview } from './reconcile-preview.js'
 import { analyseChambers, loadExisting } from './chambers.js'
+import { reasonAr, reasonArFromText } from './reasons-ar.js'
 import { reconcileRun, type ReconcileResult } from './reconcile.js'
 
 export type ImportActor = {
@@ -194,10 +195,16 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
     code: IssueCode,
     severity: 'warning' | 'blocking',
     message: string,
-    rows: { sheet: string; rowNo: number; detail: string }[],
+    rows: { sheet: string; rowNo: number; detail: string; detailAr?: string }[],
   ) => {
     if (rows.length === 0) return
-    issues.push({ code, severity, message, count: rows.length, examples: rows.slice(0, 5) })
+    issues.push({
+      code,
+      severity,
+      message,
+      count: rows.length,
+      examples: rows.slice(0, 5).map((row) => ({ ...row, detailAr: row.detailAr ?? reasonAr(code, row.detail) })),
+    })
   }
 
   const rejectedBatches = batchOutcomes.filter((o) => o.status === 'rejected')
@@ -225,13 +232,23 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
   // flagging that would bury the real problem in 3,760 rows of noise.
   const ambiguousPermits = validMovements
     .filter((m) => m.permitNo !== null && m.permitPassNo !== null && m.permitNo === m.permitPassNo)
-    .map((m) => ({ sheet: m.sheet, rowNo: m.rowNo, detail: `both columns say "${m.permitNo}"` }))
+    .map((m) => ({
+      sheet: m.sheet,
+      rowNo: m.rowNo,
+      detail: `both columns say "${m.permitNo}"`,
+      detailAr: `العمودان يحملان القيمة "${m.permitNo}" نفسها`,
+    }))
   addIssue('PERMIT_AMBIGUOUS', 'warning', 'rows where the permit and the permit-pass hold the same value', ambiguousPermits)
 
   // A production date after the movement date: imported, because a late entry is real.
   const productionAfter = validMovements
     .filter((m) => m.productionDate > m.movementDate)
-    .map((m) => ({ sheet: m.sheet, rowNo: m.rowNo, detail: `produced ${m.productionDate}, moved ${m.movementDate}` }))
+    .map((m) => ({
+      sheet: m.sheet,
+      rowNo: m.rowNo,
+      detail: `produced ${m.productionDate}, moved ${m.movementDate}`,
+      detailAr: `الإنتاج ${m.productionDate}، والحركة ${m.movementDate}`,
+    }))
   addIssue('PRODUCTION_AFTER_MOVEMENT', 'warning', 'rows whose production date is after the movement date', productionAfter)
 
   // The expiry column is not imported: it is recomputed. Every difference is listed.
@@ -242,18 +259,24 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
       sheet: b.sheet,
       rowNo: b.rowNo,
       detail: `${b.itemName}: sheet says ${b.expiryDate}, production ${b.productionDate} + ${shelfLifeMonths.get(b.itemName)} months says ${addMonths(b.productionDate, shelfLifeMonths.get(b.itemName)!)}`,
+      detailAr: `${b.itemName}: الملف يقول ${b.expiryDate}، والإنتاج ${b.productionDate} + ${shelfLifeMonths.get(b.itemName)} شهرًا يقول ${addMonths(b.productionDate, shelfLifeMonths.get(b.itemName)!)}`,
     }))
   addIssue('EXPIRY_MISMATCH', 'warning', 'batches whose expiry does not match the shelf life', expiryMismatch)
 
   // The same movement written twice. Reported, never silently removed: two real
   // dispatches of the same quantity on the same day are possible.
   const seen = new Map<string, CleanMovement>()
-  const duplicates: { sheet: string; rowNo: number; detail: string }[] = []
+  const duplicates: { sheet: string; rowNo: number; detail: string; detailAr?: string }[] = []
   for (const m of validMovements) {
     const key = [m.warehouseName, m.itemName, m.productionDate, m.movementDate, m.type, m.qty, m.permitNo].join('|')
     const first = seen.get(key)
     if (first !== undefined) {
-      duplicates.push({ sheet: m.sheet, rowNo: m.rowNo, detail: `same as ${first.sheet} row ${first.rowNo}` })
+      duplicates.push({
+        sheet: m.sheet,
+        rowNo: m.rowNo,
+        detail: `same as ${first.sheet} row ${first.rowNo}`,
+        detailAr: `مثل ${first.sheet} صف ${first.rowNo}`,
+      })
     } else seen.set(key, m)
   }
   addIssue('DUPLICATE_MOVEMENT_ROW', 'warning', 'movement rows that look like a copy of an earlier row', duplicates)
@@ -272,7 +295,12 @@ export async function preview(input: PreviewInput): Promise<PreviewResult> {
     'STOREKEEPER_UNKNOWN',
     'blocking',
     'storekeeper names that must be mapped to a user before commit',
-    unmapped.map(([name, count]) => ({ sheet: 'سجل الحركات', rowNo: 0, detail: `${name}: ${count} rows` })),
+    unmapped.map(([name, count]) => ({
+      sheet: 'سجل الحركات',
+      rowNo: 0,
+      detail: `${name}: ${count} rows`,
+      detailAr: `${name}: ${count} صف`,
+    })),
   )
 
   // ---- the totals the reconciliation will compare against.
@@ -1010,7 +1038,7 @@ export async function getRun(id: string): Promise<RunRow & { rejected: unknown[]
   )
   if (run == null) throw errors.notFound('import run')
 
-  const rejected = await query(
+  const rejectedRaw = await query<{ kind: string; sheet: string; rowNo: number; reason: string | null; raw: unknown }>(
     `SELECT 'movement' AS kind, sheet, row_no AS "rowNo", reject_reason AS reason, raw FROM stg_movement WHERE run_id = $1 AND status = 'rejected'
      UNION ALL
      SELECT 'batch' AS kind, sheet, row_no AS "rowNo", reject_reason AS reason, raw FROM stg_batch WHERE run_id = $1 AND status = 'rejected'
@@ -1023,6 +1051,12 @@ export async function getRun(id: string): Promise<RunRow & { rejected: unknown[]
     `SELECT sheet, row_no AS "rowNo", severity, code, message FROM stg_issue WHERE run_id = $1 ORDER BY id`,
     [id],
   )
+  // Each refusal also travels in Arabic: an Arabic screen shows that one, so a
+  // rejected row is never explained in English in the middle of an Arabic list.
+  const rejected = rejectedRaw.map((row) => ({
+    ...row,
+    reasonAr: row.reason === null ? null : reasonArFromText(row.reason),
+  }))
   return { ...run, rejected, issues }
 }
 
@@ -1041,4 +1075,4 @@ export async function negativeBatches(runId: string) {
       ORDER BY w.name_ar, i.name_ar, b.production_date`,
     [runId],
   )
-    }
+      }
