@@ -269,6 +269,25 @@ export interface AuditRow {
 export class Forbidden extends Error {}
 
 /**
+ * The account still has its temporary password. It is not a network fault and
+ * not a missing right: the only thing the server will take is a new password.
+ */
+export class PasswordChangeRequired extends Error {
+  constructor() {
+    super('PASSWORD_CHANGE_REQUIRED')
+  }
+}
+
+/** The new password broke a rule; reasons are the server's own, in English. */
+export class WeakPassword extends Error {
+  reasons: string[]
+  constructor(reasons: string[]) {
+    super('WEAK_PASSWORD')
+    this.reasons = reasons
+  }
+}
+
+/**
  * The session.
  *
  * The refresh token lives in an httpOnly cookie the browser sends on its own;
@@ -324,11 +343,36 @@ export async function login(username: string, password: string): Promise<Me> {
   })
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) {
-    const code = String((body as { code?: string }).code ?? '')
+    // Errors arrive as { error: { code, message, details } }.
+    const code = String((body as { error?: { code?: string } }).error?.code ?? '')
     throw new Error(code || `login failed: ${response.status}`)
   }
   setAccessToken(String(body.accessToken ?? ''))
+  // A temporary password is accepted at sign-in but nothing else is, so /auth/me
+  // would answer 403. Say what is wanted instead of failing on the next call.
+  if (body.mustChangePassword === true) throw new PasswordChangeRequired()
   return me()
+}
+
+/** Sets the new password. The server then ends every session, so sign in again. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  if (isMock()) return
+  const response = await fetch(`${API}/auth/change-password`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: authHeaders({ 'content-type': 'application/json' }),
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+  if (response.ok) {
+    setAccessToken(null)
+    return
+  }
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: { code?: string; details?: { reasons?: string[] } | null }
+  }
+  const code = body.error?.code
+  if (response.status === 422 && code === 'WEAK_PASSWORD') throw new WeakPassword(body.error?.details?.reasons ?? [])
+  throw new Error(String(code ?? `change failed: ${response.status}`))
 }
 
 export async function refreshSession(): Promise<Me | null> {
@@ -387,7 +431,11 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
     const refreshed = await refreshSession().catch(() => null)
     if (refreshed) return call<T>(path, init, true)
   }
-  if (response.status === 403) throw new Forbidden('forbidden')
+  if (response.status === 403) {
+    const body = (await response.json().catch(() => ({}))) as { error?: { code?: string } }
+    if (body.error?.code === 'PASSWORD_CHANGE_REQUIRED') throw new PasswordChangeRequired()
+    throw new Forbidden('forbidden')
+  }
   if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
@@ -2608,4 +2656,4 @@ export async function dismissNotification(key: string): Promise<void> {
     headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ key }),
   })
-}
+  }
