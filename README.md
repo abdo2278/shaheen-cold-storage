@@ -420,3 +420,37 @@ screen from a fixture. Without those parameters the app talks to the real API.
   with the storekeepers present.
 - A real network drop mid-flush. The outbox logic is unit-tested; the browser
   path was exercised by hand, not by a device going in and out of coverage.
+
+## Restoring a copy
+
+A copy is a plain-SQL dump of the `public` schema, gzipped, with ownership and
+privileges left out (`--no-owner --no-privileges`). That keeps the file portable,
+and it means a restored database needs the app role's grants applied before the
+app can use it.
+
+This procedure was run end to end on 9 December 2026: PostgreSQL 17.12 server,
+`pg_dump` 17.12 (the same major version, which the backup screen enforces), one
+database dumped and restored into a separate empty one.
+
+    # 1. take the copy: the button on النسخ الاحتياطي, or by hand with the same tool
+    pg_dump --format=plain --no-owner --no-privileges --schema=public \
+      --host HOST --port PORT --username OWNER --dbname SOURCE --file copy.sql
+    gzip copy.sql
+
+    # 2. restore it into a database of its own
+    createdb -h HOST -p PORT -U OWNER restored
+    gunzip -c copy.sql.gz | psql -h HOST -p PORT -U OWNER -d restored
+
+    # 3. give the app role its grants back, then start the app against it
+    DATABASE_OWNER_URL=postgres://OWNER@HOST:PORT/restored npm run db:grants
+
+What the drill proved: every row arrived (items, batches, movements, balances,
+users and permits all matched the source), sign-in worked, the ledger opened with
+its movements, and a chamber's stock matched the movements behind it.
+
+Two things to know before using this on a real copy:
+
+- `psql` prints `schema "public" already exists` once, because a fresh database
+  already has it. That line is not a failure.
+- Without step 3 the app fails at sign-in with `permission denied for table
+  backups`. That is the missing grants, not the copy.
