@@ -71,6 +71,8 @@ export async function listItems(input: {
   order: 'asc' | 'desc'
   limit: number
   cursor: { value: string | number | null; id: string } | null
+  /** Rows to skip, when the screen asks by page instead of by cursor. */
+  offset?: number
 }): Promise<ItemRow[]> {
   const conditions: string[] = []
   const params: unknown[] = []
@@ -103,15 +105,53 @@ export async function listItems(input: {
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
   const direction = input.order === 'asc' ? 'ASC' : 'DESC'
 
-  params.push(input.limit + 1)
+  const offset = input.offset ?? 0
+  params.push(input.offset === undefined ? input.limit + 1 : input.limit, offset)
 
   return query<ItemRow>(
     `${ITEM_SELECT}
      ${where}
      ORDER BY ${sortColumn} ${direction}, i.id ${direction}
-     LIMIT $${params.length}`,
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   )
+}
+
+/**
+ * How many items the same filters match, for the page line on the screen.
+ *
+ * The cursor list could not answer this, and a screen that shows "صفحة 1 من 4"
+ * has to know the 4. The filters are built the same way as in listItems, without
+ * the cursor, so the count and the rows always describe the same set.
+ */
+export async function countItems(input: {
+  search?: string
+  categoryId?: string
+  active?: boolean
+}): Promise<number> {
+  const conditions: string[] = []
+  const params: unknown[] = []
+
+  if (input.search !== undefined) {
+    params.push(`%${input.search}%`)
+    conditions.push(
+      `(i.code ILIKE $${params.length} OR i.name_ar ILIKE $${params.length} OR i.name_en ILIKE $${params.length})`,
+    )
+  }
+  if (input.categoryId !== undefined) {
+    params.push(input.categoryId)
+    conditions.push(`i.category_id = $${params.length}`)
+  }
+  if (input.active !== undefined) {
+    params.push(input.active)
+    conditions.push(`i.is_active = $${params.length}`)
+  }
+
+  const rows = await query<{ total: number }>(
+    `SELECT count(*)::int AS total FROM items i ${conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''}`,
+    params,
+  )
+  return rows[0]?.total ?? 0
 }
 
 export async function findItemById(id: string): Promise<ItemRow | undefined> {
