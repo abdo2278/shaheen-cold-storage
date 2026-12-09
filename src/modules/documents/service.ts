@@ -100,7 +100,8 @@ export async function dailyReport(date: string, actorUserId: string): Promise<Ge
       opening: 0,
       inflow: 0,
       outflow: 0,
-      adjustment: 0,
+      adjustmentIn: 0,
+      adjustmentOut: 0,
       reversal: 0,
       closing: 0,
     })
@@ -112,7 +113,8 @@ export async function dailyReport(date: string, actorUserId: string): Promise<Ge
     line.opening += row.opening
     line.inflow += row.inflow
     line.outflow += row.outflow
-    line.adjustment += row.adjustment
+    line.adjustmentIn += row.adjustmentIn
+    line.adjustmentOut += row.adjustmentOut
     line.reversal += row.reversal
     line.closing += row.closing
   }
@@ -282,4 +284,4 @@ export async function list(limit: number): Promise<
        FROM documents ORDER BY generated_at DESC LIMIT $1`,
     [limit],
   )
-}
+    }
