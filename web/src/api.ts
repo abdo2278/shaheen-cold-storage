@@ -2540,12 +2540,16 @@ export const createImportChambers = (runId: string) => {
   )
 }
 
-export const commitImport = (token: string, allowPartial = false) => {
+export const commitImport = (
+  token: string,
+  allowPartial = false,
+  storekeeperMap: Record<string, string> = {},
+) => {
   if (isMock()) return Promise.resolve({ runId: 'run-3', status: 'committed' })
   return call<Record<string, unknown>>('/import/excel/commit', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token, allowPartial }),
+    body: JSON.stringify({ token, allowPartial, storekeeperMap }),
   })
 }
 
