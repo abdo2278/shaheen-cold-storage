@@ -2466,3 +2466,30 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
     }
   }
 })
+
+// حذف an import attempt that never wrote anything: its own action, next to the
+// undo that a committed run keeps.
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  "import": {
+    "delete": "حذف",
+    "deleteConfirm": "حذف محاولة الاستيراد ({{file}}) من القائمة؟\n\nهذه المحاولة لم تكتب أي بيانات: لا حركة ولا دفعة ولا صنف ولا عنبر. الحذف يزيل سجل المحاولة والسطور التي قرأها الملف فقط.\n\nأنتقل؟",
+    "deleted": "تم حذف محاولة الاستيراد من القائمة."
+  },
+  "audit": {
+    "action": {
+      "importDiscarded": "حذف محاولة استيراد"
+    }
+  }
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  "import": {
+    "delete": "Delete",
+    "deleteConfirm": "Remove the import attempt ({{file}}) from the list?\n\nThis attempt wrote no data: no movement, batch, item or chamber. Deleting removes the attempt record and the rows read from the file, and nothing else.\n\nContinue?",
+    "deleted": "The import attempt was removed from the list."
+  },
+  "audit": {
+    "action": {
+      "importDiscarded": "Import attempt deleted"
+    }
+  }
+})
