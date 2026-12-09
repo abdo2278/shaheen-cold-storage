@@ -2147,18 +2147,26 @@ export const fetchPermits = (
     from?: string
     to?: string
     direction?: string
+    /** 1-based page; the register is 30 to a page. */
+    page?: number
   } = {},
 ) => {
+  const pageSize = 30
   if (isMock()) {
     const needle = (query.search ?? '').trim()
-    return Promise.resolve(
-      MOCK_PERMITS.filter(
-        (row) => needle === '' || row.permitNo.includes(needle) || (row.permitPassNo ?? '').includes(needle),
-      ).map((row) => ({
-        ...row,
-        matchedOn: needle === '' ? null : row.permitNo.includes(needle) ? ('permit' as const) : ('pass' as const),
-      })),
-    )
+    const matched = MOCK_PERMITS.filter(
+      (row) => needle === '' || row.permitNo.includes(needle) || (row.permitPassNo ?? '').includes(needle),
+    ).map((row) => ({
+      ...row,
+      matchedOn: needle === '' ? null : row.permitNo.includes(needle) ? ('permit' as const) : ('pass' as const),
+    }))
+    const page = query.page ?? 1
+    return Promise.resolve({
+      rows: matched.slice((page - 1) * pageSize, page * pageSize),
+      total: matched.length,
+      page,
+      pageSize,
+    })
   }
   const params = new URLSearchParams()
   if (query.search !== undefined && query.search.trim() !== '') params.set('search', query.search.trim())
@@ -2167,10 +2175,20 @@ export const fetchPermits = (
   if (query.from !== undefined && query.from !== '') params.set('from', query.from)
   if (query.to !== undefined && query.to !== '') params.set('to', query.to)
   if (query.direction !== undefined && query.direction !== '') params.set('direction', query.direction)
+  params.set('page', String(query.page ?? 1))
+  params.set('limit', String(pageSize))
   const qs = params.toString()
-  return call<{ data?: Array<Record<string, unknown>> }>(`/permits${qs === '' ? '' : `?${qs}`}`).then((body) =>
-    (body.data ?? []).map(toPermit),
-  )
+  return call<{
+    data?: Array<Record<string, unknown>>
+    total?: number
+    page?: number
+    pageSize?: number
+  }>(`/permits?${qs}`).then((body) => ({
+    rows: (body.data ?? []).map(toPermit),
+    total: Number(body.total ?? 0),
+    page: Number(body.page ?? query.page ?? 1),
+    pageSize: Number(body.pageSize ?? pageSize),
+  }))
 }
 
 export const fetchPermit = (id: string) => {
