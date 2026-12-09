@@ -991,8 +991,12 @@ export function AdminReports() {
                       <td className="num">{sheet.totals.outflow}</td>
                     </tr>
                     <tr style={{ cursor: 'default' }}>
-                      <td>{t('admin.reports.adjustment')}</td>
-                      <td className="num">{sheet.totals.adjustment}</td>
+                      <td>{t('admin.reports.adjustmentIn')}</td>
+                      <td className="num">{sheet.totals.adjustmentIn}</td>
+                    </tr>
+                    <tr style={{ cursor: 'default' }}>
+                      <td>{t('admin.reports.adjustmentOut')}</td>
+                      <td className="num">{sheet.totals.adjustmentOut}</td>
                     </tr>
                     <tr style={{ cursor: 'default' }}>
                       <td>{t('admin.reports.reversal')}</td>
@@ -1097,7 +1101,8 @@ export function AdminReports() {
                       <th>{t('admin.reports.movementCol.key')}</th>
                       <th className="num">{t('admin.reports.movementCol.inflow')}</th>
                       <th className="num">{t('admin.reports.movementCol.outflow')}</th>
-                      <th className="num">{t('admin.reports.movementCol.adjustment')}</th>
+                      <th className="num">{t('admin.reports.movementCol.adjustmentIn')}</th>
+                      <th className="num">{t('admin.reports.movementCol.adjustmentOut')}</th>
                       <th className="num">{t('admin.reports.movementCol.reversal')}</th>
                       <th className="num">{t('admin.reports.movementCol.net')}</th>
                     </tr>
@@ -1108,7 +1113,8 @@ export function AdminReports() {
                         <td dir="ltr">{groupBy === 'day' ? formatDate(row.key) : row.key}</td>
                         <td className="num" dir="ltr">{formatQty(row.inflow)}</td>
                         <td className="num" dir="ltr">{formatQty(row.outflow)}</td>
-                        <td className="num" dir="ltr">{formatQty(row.adjustment)}</td>
+                        <td className="num" dir="ltr">{formatQty(row.adjustmentIn)}</td>
+                        <td className="num" dir="ltr">{formatQty(row.adjustmentOut)}</td>
                         <td className="num" dir="ltr">{formatQty(row.reversal)}</td>
                         <td className="num" dir="ltr">{formatQty(row.net)}</td>
                       </tr>
@@ -1124,7 +1130,10 @@ export function AdminReports() {
                         <strong>{formatQty(movementReport.totals.outflow)}</strong>
                       </td>
                       <td className="num" dir="ltr">
-                        <strong>{formatQty(movementReport.totals.adjustment)}</strong>
+                        <strong>{formatQty(movementReport.totals.adjustmentIn)}</strong>
+                      </td>
+                      <td className="num" dir="ltr">
+                        <strong>{formatQty(movementReport.totals.adjustmentOut)}</strong>
                       </td>
                       <td className="num" dir="ltr">
                         <strong>{formatQty(movementReport.totals.reversal)}</strong>
