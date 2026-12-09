@@ -2715,3 +2715,13 @@ input[type='radio'] {
   width: 1.2em;
   text-align: center;
 }
+
+.category-add-row {
+  display: flex;
+  gap: var(--s2);
+}
+
+.category-add-row input {
+  flex: 1;
+  min-width: 0;
+}
