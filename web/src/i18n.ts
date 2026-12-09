@@ -522,6 +522,7 @@ const arPhase5 = {
   },
   users: {
     title: 'المستخدمون والصلاحيات',
+    pagerState: 'صفحة {{page}} من {{pages}} · {{total}} حساب',
     sub_one: 'حساب واحد',
     sub_two: 'حسابان',
     sub_few: '{{count}} حسابات',
@@ -694,6 +695,7 @@ const enPhase5 = {
   },
   users: {
     title: 'Users and permissions',
+    pagerState: 'Page {{page}} of {{pages}} · {{total}} accounts',
     sub_one: '{{count}} account',
     sub_other: '{{count}} accounts',
     subZero: 'No accounts yet',
