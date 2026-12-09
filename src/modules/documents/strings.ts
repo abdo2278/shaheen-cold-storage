@@ -11,7 +11,7 @@ export const DOCUMENT_STRINGS = {
     systemName: 'مخزن شاهين',
     printedFrom: 'نسخة مطبوعة من سجل النظام',
     date: 'التاريخ',
-    chamber: 'الغرفة',
+    chamber: 'العنبر',
     item: 'الصنف',
     cartons: 'الكراتين',
     batches: 'الدفعات',
@@ -39,7 +39,7 @@ export const DOCUMENT_STRINGS = {
   },
   stock: {
     title: 'تقرير المخزون',
-    subtitle: 'الكميات الموجودة في كل غرفة لكل صنف',
+    subtitle: 'الكميات الموجودة في كل عنبر لكل صنف',
     asOf: 'كما في نهاية يوم',
   },
   expiry: {
