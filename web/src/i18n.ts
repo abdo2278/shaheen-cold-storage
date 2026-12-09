@@ -1157,6 +1157,7 @@ const arItems = {
   nav: { items: 'الأصناف' },
   items: {
     title: 'الأصناف',
+    pagerState: 'صفحة {{page}} من {{pages}} · {{total}} صنف',
     sub_one: 'صنف واحد',
     sub_two: 'صنفان',
     sub_few: '{{count}} أصناف',
@@ -1238,6 +1239,7 @@ const enItems = {
     readOnly: 'Read only: editing needs the master data permission.',
     empty: { title: 'No matching items', body: 'Try another name or another category.' },
     error: 'The item list could not be loaded.',
+    pagerState: 'Page {{page}} of {{pages}} · {{total}} items',
     form: {
       code: 'Code',
       codeHelp: 'Uppercase letters, digits and a dash, such as CHK-07',
