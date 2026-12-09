@@ -13,7 +13,7 @@ import * as service from './service.js'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(listQuerySchema, request.query)
-  return reply.status(200).send({ data: await service.list(query) })
+  return reply.status(200).send({ data: await service.list(query, request.auth!) })
 }
 
 export async function get(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
