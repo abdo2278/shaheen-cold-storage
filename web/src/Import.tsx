@@ -19,6 +19,7 @@ import {
   type ImportPreview,
   type ImportRunRow,
 } from './api'
+import { fetchImportRun, type ImportRunDetail } from './api-import-runs'
 import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
 
 function kilobytes(bytes: number): string {
@@ -35,6 +36,34 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
   const [notice, setNotice] = useState<string | null>(null)
 
   const runs = useAsync(useCallback(() => fetchImportRuns(), []))
+
+  // سجل الاستيراد: a run you can open. The list says which files came in; this
+  // says what one of them did, so a rejected row can be traced to its sheet and
+  // row number without opening the workbook again.
+  const [openRunId, setOpenRunId] = useState<string | null>(null)
+  const [runDetail, setRunDetail] = useState<ImportRunDetail | null>(null)
+  const [runProblem, setRunProblem] = useState<string | null>(null)
+  const [runLoading, setRunLoading] = useState(false)
+
+  async function openRun(runId: string) {
+    if (openRunId === runId) {
+      setOpenRunId(null)
+      setRunDetail(null)
+      setRunProblem(null)
+      return
+    }
+    setOpenRunId(runId)
+    setRunDetail(null)
+    setRunProblem(null)
+    setRunLoading(true)
+    try {
+      setRunDetail(await fetchImportRun(runId))
+    } catch (failure) {
+      setRunProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setRunLoading(false)
+    }
+  }
 
   async function readFile() {
     const file = fileInput.current?.files?.[0]
@@ -216,7 +245,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
               </thead>
               <tbody>
                 {(runs.data ?? []).map((run) => (
-                  <tr key={run.id} style={{ cursor: 'default' }}>
+                  <tr key={run.id} aria-selected={run.id === openRunId} onClick={() => void openRun(run.id)}>
                     <td>{run.fileName}</td>
                     <td dir="ltr">{formatDateTime(run.createdAt)}</td>
                     <td dir="ltr">{kilobytes(run.byteSize)}</td>
@@ -226,8 +255,19 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                       </Pill>
                     </td>
                     <td>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openRun(run.id)}>
+                        {openRunId === run.id ? t('import.detail.close') : t('import.detail.open')}
+                      </button>
                       {run.status === 'committed' && canRun && (
-                        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void undo(run)}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={busy}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            void undo(run)
+                          }}
+                        >
                           {t('import.undo')}
                         </button>
                       )}
@@ -236,6 +276,133 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {openRunId !== null && (
+          <div className="panel-body" style={{ borderBlockStart: '1px solid var(--line)' }}>
+            {runLoading && <Skeleton rows={3} />}
+            {!runLoading && runProblem !== null && <p className="form-error">{runProblem}</p>}
+            {!runLoading && runProblem === null && runDetail !== null && (
+              <>
+                <h4 className="sub-title">{t('import.detail.title')}</h4>
+                <dl className="kv">
+                  <div>
+                    <dt>{t('import.col.file')}</dt>
+                    <dd>{runDetail.fileName}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('import.col.when')}</dt>
+                    <dd dir="ltr">{formatDateTime(runDetail.createdAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('import.detail.sha')}</dt>
+                    <dd dir="ltr">{runDetail.fileSha256.slice(0, 12)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('import.col.size')}</dt>
+                    <dd dir="ltr">{kilobytes(runDetail.byteSize)}</dd>
+                  </div>
+                </dl>
+
+                {runDetail.counts !== null && (
+                  <>
+                    <h4 className="sub-title">{t('import.detail.counts')}</h4>
+                    <div className="stats" style={{ marginBlockEnd: 12 }}>
+                      {[
+                        ['import.count.movements', runDetail.counts.validMovements],
+                        ['import.detail.rejectedMovements', runDetail.counts.rejectedMovements],
+                        ['import.count.batches', runDetail.counts.validBatches],
+                        ['import.detail.rejectedBatches', runDetail.counts.rejectedBatches],
+                        ['import.detail.items', runDetail.counts.items],
+                        ['import.count.permits', runDetail.counts.permits],
+                      ].map(([label, value]) => (
+                        <div className="stat" key={String(label)}>
+                          <span className="stat-label">{t(String(label))}</span>
+                          <span className="stat-value">{value as number}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {runDetail.checks.length > 0 && (
+                  <>
+                    <h4 className="sub-title">{t('import.detail.checks')}</h4>
+                    <ul className="list-plain">
+                      {runDetail.checks.map((check) => (
+                        <li key={check.name}>
+                          <div className="ci-main">
+                            <span>{check.name}</span>
+                            <Pill tone={check.passed ? 'ok' : 'bad'}>
+                              {check.passed ? t('import.pass') : t('import.fail')}
+                            </Pill>
+                          </div>
+                          {check.detail !== null && <div className="ci-sub">{check.detail}</div>}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                <h4 className="sub-title">{t('import.detail.rejected')}</h4>
+                {runDetail.rejected.length === 0 ? (
+                  <p className="muted">{t('import.detail.none')}</p>
+                ) : (
+                  <div className="table-scroll">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>{t('import.detail.kind')}</th>
+                          <th>{t('import.detail.sheet')}</th>
+                          <th className="num">{t('import.detail.row')}</th>
+                          <th>{t('import.detail.reason')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {runDetail.rejected.map((row, index) => (
+                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} style={{ cursor: 'default' }}>
+                            <td>{t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind })}</td>
+                            <td>{row.sheet}</td>
+                            <td className="num" dir="ltr">{row.rowNo}</td>
+                            <td>{row.reason ?? '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <h4 className="sub-title">{t('import.detail.issues')}</h4>
+                {runDetail.issues.length === 0 ? (
+                  <p className="muted">{t('import.detail.none')}</p>
+                ) : (
+                  <div className="table-scroll">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>{t('import.detail.sheet')}</th>
+                          <th className="num">{t('import.detail.row')}</th>
+                          <th>{t('import.detail.message')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {runDetail.issues.map((row, index) => (
+                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} style={{ cursor: 'default' }}>
+                            <td>{row.sheet}</td>
+                            <td className="num" dir="ltr">{row.rowNo}</td>
+                            <td>
+                              <div>{row.message}</div>
+                              <div className="inline-note" dir="ltr">{row.code}</div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
       </section>
