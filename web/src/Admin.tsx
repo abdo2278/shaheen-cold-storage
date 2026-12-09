@@ -1390,9 +1390,11 @@ export function AdminAudit() {
           <ul className="list-plain audit-phone">
             {rows.map((row) => (
               <li key={row.id}>
-                <div className="ci-main">{auditActionLabel(t, row.action)}</div>
-                <div className="ci-sub">
-                  <span dir="ltr">{formatDateTime(row.occurredAt)}</span>
+                <div className="ap-when" dir="ltr">
+                  {formatDateTime(row.occurredAt)}
+                </div>
+                <div className="ap-action">{auditActionLabel(t, row.action)}</div>
+                <div className="ap-meta">
                   <span>{row.actorName ?? '—'}</span>
                   <span>{roleName(t, row.roleAtTime)}</span>
                   <span>
