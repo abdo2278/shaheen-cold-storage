@@ -302,6 +302,30 @@ describe('GET /audit', () => {
     }
   })
 
+  test('a to date with no time on it reaches the end of that day', async () => {
+    // The screen's default period ends today. A bare date used to mean midnight
+    // at the start of today, so everything that happened today was missing from
+    // the log the admin was reading.
+    await app.inject({
+      method: 'POST',
+      url: '/api/v1/categories',
+      headers: authHeader(adminToken),
+      payload: { nameAr: 'لحوم' },
+    })
+
+    const today = new Date().toISOString().slice(0, 10)
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/audit?from=${today}&to=${today}`,
+      headers: authHeader(adminToken),
+    })
+
+    assert.equal(response.statusCode, 200)
+    const body = response.json() as { data: Array<{ action: string }>; page: { total: number } }
+    assert.ok(body.page.total >= 1, 'the row written today is inside a period that ends today')
+    assert.ok(body.data.some((row) => row.action === 'category.created'))
+  })
+
   test('a malformed date filter is a 422', async () => {
     const response = await app.inject({
       method: 'GET',
