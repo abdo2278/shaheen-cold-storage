@@ -1224,7 +1224,10 @@ export function AdminReports() {
                 <table className="data-table" style={{ marginBlockStart: 12 }}>
                   <thead>
                     <tr>
-                      <th>{t('admin.reports.movementCol.key')}</th>
+                      {/* The column is whatever the report is grouped by. Calling
+                          every grouping المدة is how a UUID ended up under a
+                          heading about a period. */}
+                      <th>{t(`admin.reports.movementCol.${groupBy}`)}</th>
                       <th className="num">{t('admin.reports.movementCol.inflow')}</th>
                       <th className="num">{t('admin.reports.movementCol.outflow')}</th>
                       <th className="num">{t('admin.reports.movementCol.adjustmentIn')}</th>
@@ -1236,7 +1239,13 @@ export function AdminReports() {
                   <tbody>
                     {movementReport.rows.map((row) => (
                       <tr key={row.key} style={{ cursor: 'default' }}>
-                        <td dir="ltr">{groupBy === 'day' ? formatDate(row.key) : row.key}</td>
+                        <td dir="ltr">
+                          {groupBy === 'day'
+                            ? formatDate(row.key)
+                            : groupBy === 'type'
+                              ? t(`admin.reports.movementType.${row.key}`, { defaultValue: row.keyLabel })
+                              : row.keyLabel}
+                        </td>
                         <td className="num" dir="ltr">{formatQty(row.inflow)}</td>
                         <td className="num" dir="ltr">{formatQty(row.outflow)}</td>
                         <td className="num" dir="ltr">{formatQty(row.adjustmentIn)}</td>
@@ -1277,7 +1286,11 @@ export function AdminReports() {
                 {movementReport.rows.map((row) => (
                   <li key={row.key}>
                     <div className="ap-when" dir="ltr">
-                      {groupBy === 'day' ? formatDate(row.key) : row.key}
+                      {groupBy === 'day'
+                        ? formatDate(row.key)
+                        : groupBy === 'type'
+                          ? t(`admin.reports.movementType.${row.key}`, { defaultValue: row.keyLabel })
+                          : row.keyLabel}
                     </div>
                     <div className="ap-meta">
                       <span>
