@@ -10,7 +10,7 @@
  * Two rules are answered where the mistake is made, not at approval: a line
  * carries the header's direction, and a line is never dated before the header.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   addPermitLine,
@@ -128,6 +128,16 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
      change starts again at the first page, or a narrow result would open on a
      page that no longer exists. */
   const [page, setPage] = useState(1)
+  /** The phone pages under the list, so a new page starts at the top of it. */
+  const phoneList = useRef<HTMLUListElement | null>(null)
+  const firstPageRender = useRef(true)
+  useEffect(() => {
+    if (firstPageRender.current) {
+      firstPageRender.current = false
+      return
+    }
+    phoneList.current?.scrollIntoView({ block: 'start' })
+  }, [page])
   useEffect(() => {
     setPage(1)
   }, [applied, statusFilter, directionFilter, dateFrom, dateTo])
@@ -507,15 +517,17 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                 </table>
               </div>
 
-              <Pager
-                page={page}
-                pageCount={pageCount}
-                total={total}
-                onPrev={() => setPage((value) => Math.max(1, value - 1))}
-                onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
-              />
+              <div className="desk-only">
+                <Pager
+                  page={page}
+                  pageCount={pageCount}
+                  total={total}
+                  onPrev={() => setPage((value) => Math.max(1, value - 1))}
+                  onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
+                />
+              </div>
 
-              <ul className="list-plain items-phone permits-phone">
+              <ul className="list-plain items-phone permits-phone" ref={phoneList}>
                 {rows.map((row) => (
                   <li key={row.id}>
                     <div className="ci-main">
@@ -543,6 +555,17 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                   </li>
                 ))}
               </ul>
+              {/* The phone reads the cards first and pages after them, so the
+                  control belongs under the list it pages, not above it. */}
+              <div className="pager-phone">
+                <Pager
+                  page={page}
+                  pageCount={pageCount}
+                  total={total}
+                  onPrev={() => setPage((value) => Math.max(1, value - 1))}
+                  onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
+                />
+              </div>
               </>
               )}
             </section>
