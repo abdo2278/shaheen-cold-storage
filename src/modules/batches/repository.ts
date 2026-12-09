@@ -40,6 +40,8 @@ export type ListFilters = {
   band?: ExpiryBand
   limit: number
   cursor?: string | null
+  /** Rows to skip. The screens ask by page and the service turns it into this. */
+  offset?: number
   /** Creation order by default; the expiry report asks for expiry explicitly. */
   orderBy?: BatchOrder
 }
@@ -155,20 +157,73 @@ export async function list(bandExpression: string, filters: ListFilters): Promis
     }
   }
 
-  params.push(filters.limit)
-
   const orderBy =
     order === 'created' ? 'ORDER BY b.created_at DESC, b.id DESC' : 'ORDER BY b.expiry_date ASC, b.id ASC'
+  const clause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+  const offset = filters.offset ?? 0
+
+  params.push(filters.limit, offset)
 
   const rows = await query<BatchRow>(
     `${BATCH_SELECT(bandExpression)}
-     ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+     ${clause}
      ${orderBy}
-     LIMIT $${params.length}`,
+     LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   )
 
   return rows
+}
+
+/**
+ * How many batches the same filters match, for the page line on the screens.
+ *
+ * A cursor list cannot answer this, which is why the list moved to pages: a
+ * storekeeper reading "صفحة 2 من 9" needs the 9 to be the number of rows his
+ * filters actually match, not the size of the page he happens to hold.
+ */
+export async function count(bandExpression: string, filters: ListFilters): Promise<number> {
+  const params: unknown[] = []
+  const where: string[] = []
+
+  if (filters.warehouseId !== undefined) {
+    params.push(filters.warehouseId)
+    where.push(`b.warehouse_id = $${params.length}`)
+  }
+  if (filters.scopeWarehouseIds !== undefined) {
+    params.push(filters.scopeWarehouseIds)
+    where.push(`b.warehouse_id = ANY($${params.length}::uuid[])`)
+  }
+  if (filters.itemId !== undefined) {
+    params.push(filters.itemId)
+    where.push(`b.item_id = $${params.length}`)
+  }
+  if (filters.hasStock === true) {
+    where.push('COALESCE(bal.qty_on_hand, 0) > 0')
+  }
+  if (filters.expiryDate !== undefined) {
+    params.push(filters.expiryDate)
+    where.push(`b.expiry_date = $${params.length}::date`)
+  }
+  if (filters.expiryBefore !== undefined) {
+    params.push(filters.expiryBefore)
+    where.push(`b.expiry_date < $${params.length}::date`)
+  }
+  if (filters.band !== undefined) {
+    params.push(filters.band)
+    where.push(`(${bandExpression}) = $${params.length}`)
+  }
+
+  const rows = await query<{ total: number }>(
+    `SELECT count(*)::int AS total
+       FROM batches b
+       JOIN warehouses w ON w.id = b.warehouse_id
+       JOIN items i ON i.id = b.item_id
+       LEFT JOIN batch_balances bal ON bal.batch_id = b.id
+       ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}`,
+    params,
+  )
+  return rows[0]?.total ?? 0
 }
 
 export async function findById(id: string, bandExpression: string): Promise<BatchRow | undefined> {
@@ -236,4 +291,4 @@ export async function insert(
 /** The balance row is created with the batch, at zero. */
 export async function insertBalance(tx: Tx, batchId: string): Promise<void> {
   await tx.query('INSERT INTO batch_balances (batch_id, qty_on_hand) VALUES ($1, 0)', [batchId])
-}
+    }
