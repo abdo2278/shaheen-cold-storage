@@ -27,7 +27,9 @@ export const listBatchesQuerySchema = z
     // Nothing orders by age unless the caller asks: the default is creation order,
     // because a batch is its own unit and the app must not steer a choice by age.
     orderBy: z.enum(['created', 'expiry']).default('created'),
-    limit: z.coerce.number().int().min(1).max(200).default(50),
+    limit: z.coerce.number().int().min(1).max(200).default(30),
+    /** Which page of the list, counted from 1. The screens page at 30. */
+    page: z.coerce.number().int().min(1).default(1),
   })
   .strict()
 
