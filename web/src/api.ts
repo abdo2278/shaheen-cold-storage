@@ -1923,6 +1923,39 @@ export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
       )
 
 /**
+ * A report export. The server builds the workbook and names the file; this only
+ * carries the bytes to the tab, so a failed export says so instead of leaving a
+ * blank download.
+ */
+export async function downloadExport(path: string, fallbackName: string): Promise<void> {
+  if (isMock()) throw new Error('EXPORT_NEEDS_SERVER')
+  const response = await fetch(`${API}${path}`, { credentials: 'include', headers: authHeaders() })
+  if (!response.ok) {
+    if (response.status === 403) throw new Forbidden('forbidden')
+    const raw = await response.text()
+    try {
+      const body = JSON.parse(raw) as { error?: { code?: string; message?: string } }
+      if (body.error?.code !== undefined) {
+        throw new ApiError(response.status, body.error.code, body.error.message ?? body.error.code)
+      }
+    } catch (failure) {
+      if (failure instanceof ApiError) throw failure
+    }
+    throw new ApiError(response.status, 'UNKNOWN', raw)
+  }
+  const named = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = named?.[1] ?? fallbackName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
+/**
  * The printable permit. The server renders it, stores it and records the job;
  * this only carries the bytes to the tab, so a permit that fails to render says
  * so instead of opening a blank page.
