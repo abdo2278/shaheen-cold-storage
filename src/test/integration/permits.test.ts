@@ -355,3 +355,67 @@ describe('permits', () => {
     assert.equal(removed.statusCode, 404)
   })
 })
+
+/**
+ * The printed permit: the whole إذن as a PDF the server draws, not the browser's
+ * print of the page. It has to work for a draft, where the lines are not
+ * movements yet, because the paper is signed before the stock moves.
+ */
+describe('the permit PDF', () => {
+  test('a draft with lines prints with its number, its lines and its total', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+    const line = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 5, direction: 'outflow' },
+    })
+    assert.equal(line.statusCode, 201, line.body)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits/${permitId}/pdf`,
+      headers: authHeader(adminToken),
+    })
+
+    assert.equal(response.statusCode, 200, response.body.slice(0, 300))
+    assert.match(String(response.headers['content-type']), /application\/pdf/)
+    assert.match(String(response.headers['content-disposition']), /1043/)
+    assert.equal(response.rawPayload.subarray(0, 4).toString(), '%PDF')
+    assert.ok(response.rawPayload.length > 1000, `a real PDF, not an empty page (${response.rawPayload.length} bytes)`)
+
+    // The draft is still a draft: printing it never approves it and never writes
+    // a movement for its lines.
+    const permit = await appSql<{ status: string }>(`SELECT status FROM permits WHERE id = $1`, [permitId])
+    assert.equal(permit[0]!.status, 'draft')
+    const movements = await appSql<{ count: string }>(
+      `SELECT count(*)::text AS count FROM movements WHERE permit_id = $1`,
+      [permitId],
+    )
+    assert.equal(movements[0]!.count, '0')
+  })
+
+  test('a draft with no lines still prints, so an empty sheet is not a refusal', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits/${permitId}/pdf`,
+      headers: authHeader(adminToken),
+    })
+
+    assert.equal(response.statusCode, 200, response.body.slice(0, 300))
+    assert.equal(response.rawPayload.subarray(0, 4).toString(), '%PDF')
+  })
+
+  test('an unknown permit is a 404, not an empty PDF', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits/00000000-0000-4000-8000-000000000000/pdf',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 404, response.body)
+  })
+})
