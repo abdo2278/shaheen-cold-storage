@@ -1989,7 +1989,7 @@ export const createPermit = (body: {
 
 export const addPermitLine = (
   permitId: string,
-  body: { batchId: string; qty: number; lineDate: string; direction: PermitDirection },
+  body: { batchId: string; qty: number; lineDate?: string; direction: PermitDirection },
 ) => {
   if (isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
@@ -1998,7 +1998,7 @@ export const addPermitLine = (
       position: permit.lineCount + 1,
       batchId: body.batchId,
       qty: body.qty.toFixed(3),
-      lineDate: body.lineDate,
+      lineDate: permit.permitDate ?? body.lineDate ?? null,
       direction: body.direction,
       chamberCode: 'CH-1',
       itemCode: 'CHK-01',
