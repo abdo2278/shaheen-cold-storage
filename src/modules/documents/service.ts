@@ -147,7 +147,11 @@ export async function dailyReport(date: string, actorUserId: string): Promise<Ge
   return generate('daily', renderDailyReport(data, TEMPLATE_VERSIONS.daily), { date }, actorUserId)
 }
 
-export async function stockReport(asOf: string, actorUserId: string): Promise<GeneratedDocument> {
+export async function stockReport(
+  asOf: string,
+  actorUserId: string,
+  scopeWarehouseIds?: string[],
+): Promise<GeneratedDocument> {
   const thresholds = await loadThresholds()
   const rows = await query<{ chamber: string; item: string; days: number; cartons: number; batches: number }>(
     `SELECT w.code AS chamber, i.code AS item,
@@ -158,10 +162,10 @@ export async function stockReport(asOf: string, actorUserId: string): Promise<Ge
        JOIN batches b ON b.id = bb.batch_id
        JOIN warehouses w ON w.id = b.warehouse_id
        JOIN items i ON i.id = b.item_id
-      WHERE bb.qty_on_hand > 0
+      WHERE bb.qty_on_hand > 0${scopeWarehouseIds === undefined ? '' : ' AND b.warehouse_id = ANY($2::uuid[])'}
       GROUP BY w.code, i.code
       ORDER BY w.code, i.code`,
-    [asOf],
+    scopeWarehouseIds === undefined ? [asOf] : [asOf, scopeWarehouseIds],
   )
 
   const data: StockReportData = {
@@ -179,7 +183,11 @@ export async function stockReport(asOf: string, actorUserId: string): Promise<Ge
   return generate('stock', renderStockReport(data, TEMPLATE_VERSIONS.stock), { asOf }, actorUserId)
 }
 
-export async function expiryReport(asOf: string, actorUserId: string): Promise<GeneratedDocument> {
+export async function expiryReport(
+  asOf: string,
+  actorUserId: string,
+  scopeWarehouseIds?: string[],
+): Promise<GeneratedDocument> {
   const thresholds = await loadThresholds()
   const rows = await query<{
     chamber: string
@@ -198,9 +206,9 @@ export async function expiryReport(asOf: string, actorUserId: string): Promise<G
        JOIN batches b ON b.id = bb.batch_id
        JOIN warehouses w ON w.id = b.warehouse_id
        JOIN items i ON i.id = b.item_id
-      WHERE bb.qty_on_hand > 0
+      WHERE bb.qty_on_hand > 0${scopeWarehouseIds === undefined ? '' : ' AND b.warehouse_id = ANY($2::uuid[])'}
       ORDER BY b.expiry_date, w.code, i.code`,
-    [asOf],
+    scopeWarehouseIds === undefined ? [asOf] : [asOf, scopeWarehouseIds],
   )
 
   const data: ExpiryReportData = {
@@ -284,4 +292,4 @@ export async function list(limit: number): Promise<
        FROM documents ORDER BY generated_at DESC LIMIT $1`,
     [limit],
   )
-    }
+}
