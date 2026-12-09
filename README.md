@@ -48,6 +48,8 @@ npm run create-admin -- --username admin --name "Mohamed Ahmed"
 npm run dev                         # tsx watch, http://127.0.0.1:3000
 ```
 
+On Windows, `npm run migrate` and `npm run db:grants` need the fixed "run directly" check (it compares `pathToFileURL(process.argv[1]).href` with `import.meta.url`). Without it they exit silently and do nothing, and the database stays empty.
+
 `create-admin` prints the temporary password once. The account is created with
 `must_change_password = true`, so the first login returns
 `PASSWORD_CHANGE_REQUIRED` and the only thing it can do is change the password.
