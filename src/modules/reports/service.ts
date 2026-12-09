@@ -138,7 +138,14 @@ export type MovementReportRow = {
   key: string
   inflow: number
   outflow: number
-  adjustment: number
+  /**
+   * A تسوية is not one direction. What it adds and what it takes away are two
+   * figures, because the owner reads this beside a workbook that never nets
+   * them into one number: a تسوية of +5 and a تسوية of -3 are two different
+   * corrections, not a net 2.
+   */
+  adjustmentIn: number
+  adjustmentOut: number
   reversal: number
   net: number
 }
@@ -289,7 +296,8 @@ export async function movements(params: {
     `SELECT ${groupExpression} AS key,
             coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS inflow,
             coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS outflow,
-            coalesce(sum(CASE WHEN m.type = 'adjustment' THEN abs(m.qty_delta) ELSE 0 END), 0)::numeric(14,3) AS adjustment,
+            coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta > 0 THEN m.qty_delta ELSE 0 END), 0)::numeric(14,3) AS "adjustmentIn",
+            coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta < 0 THEN -m.qty_delta ELSE 0 END), 0)::numeric(14,3) AS "adjustmentOut",
             coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS reversal,
             coalesce(sum(m.qty_delta), 0)::numeric(14,3) AS net
        FROM movements m
@@ -305,11 +313,12 @@ export async function movements(params: {
     (acc, row) => ({
       inflow: acc.inflow + row.inflow,
       outflow: acc.outflow + row.outflow,
-      adjustment: acc.adjustment + row.adjustment,
+      adjustmentIn: acc.adjustmentIn + row.adjustmentIn,
+      adjustmentOut: acc.adjustmentOut + row.adjustmentOut,
       reversal: acc.reversal + row.reversal,
       net: acc.net + row.net,
     }),
-    { inflow: 0, outflow: 0, adjustment: 0, reversal: 0, net: 0 },
+    { inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: 0 },
   )
 
   return { from: params.from, to: params.to, groupBy: params.groupBy, rows, totals }
@@ -437,7 +446,9 @@ export type ReconciliationRow = {
   opening: number
   inflow: number
   outflow: number
-  adjustment: number
+  /** The two directions of a تسوية, both as positive cartons. */
+  adjustmentIn: number
+  adjustmentOut: number
   reversal: number
   closing: number
 }
@@ -450,7 +461,7 @@ export type ReconciliationRow = {
  * day, which arrive with the Excel import in a later phase. Until then this is
  * the system side of the page, and the admin puts it beside the workbook. It is
  * built from the ledger only, so the four lines always add up to the closing
- * figure: opening + inflow - outflow + adjustment + reversal = closing.
+ * figure: opening + inflow - outflow + adjustmentIn - adjustmentOut + reversal = closing.
  */
 export async function reconciliation(date: string, warehouseId?: string): Promise<{
   date: string
@@ -468,7 +479,8 @@ export async function reconciliation(date: string, warehouseId?: string): Promis
             coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date < $1::date), 0)::numeric(14,3) AS opening,
             coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS inflow,
             coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS outflow,
-            coalesce(sum(CASE WHEN m.type = 'adjustment' THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS adjustment,
+            coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta > 0 THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS "adjustmentIn",
+            coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta < 0 THEN -m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS "adjustmentOut",
             coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS reversal,
             coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::numeric(14,3) AS closing
        FROM batches b
@@ -486,11 +498,12 @@ export async function reconciliation(date: string, warehouseId?: string): Promis
       opening: acc.opening + row.opening,
       inflow: acc.inflow + row.inflow,
       outflow: acc.outflow + row.outflow,
-      adjustment: acc.adjustment + row.adjustment,
+      adjustmentIn: acc.adjustmentIn + row.adjustmentIn,
+      adjustmentOut: acc.adjustmentOut + row.adjustmentOut,
       reversal: acc.reversal + row.reversal,
       closing: acc.closing + row.closing,
     }),
-    { opening: 0, inflow: 0, outflow: 0, adjustment: 0, reversal: 0, closing: 0 },
+    { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
   )
 
   return { date, rows, totals }
