@@ -13,6 +13,7 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
     { config: { capability: 'import.run' } },
     controller.resolveNegative,
   )
+  app.post('/import/runs/:id/create-chambers', { config: { capability: 'import.run' } }, controller.createChambers)
   // Undo is admin work like the rest of the import: it removes a run's own rows.
   app.post('/import/runs/:id/undo', { config: { capability: 'import.run' } }, controller.undo)
   // The opening count is its own flow: it posts stock, so it needs the count
