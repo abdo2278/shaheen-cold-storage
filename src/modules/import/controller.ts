@@ -55,8 +55,7 @@ export async function commit(request: FastifyRequest, reply: FastifyReply) {
 
 export async function runs(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(listRunsSchema, request.query)
-  const data = await service.listRuns(query.limit)
-  return reply.status(200).send({ data })
+  return reply.status(200).send(await service.listRuns({ limit: query.limit, page: query.page }))
 }
 
 export async function run(request: FastifyRequest, reply: FastifyReply) {
