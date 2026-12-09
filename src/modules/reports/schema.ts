@@ -77,7 +77,7 @@ export const expiryReportQuerySchema = z
   .object({
     asOf: isoDate,
     warehouseId: z.string().uuid().optional(),
-    band: z.enum(['red', 'orange', 'yellow', 'green']).optional(),
+    band: z.enum(['expired', 'red', 'orange', 'yellow', 'green']).optional(),
   })
   .strict()
 
