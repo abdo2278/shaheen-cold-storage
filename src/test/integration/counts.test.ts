@@ -273,6 +273,52 @@ describe('the count list and a cancelled draft', () => {
     assert.equal(refused.statusCode, 409)
   })
 
+  test('the blank sheet carries the count\'s own lines, in its order, and no balance', async () => {
+    const opened = await openCount()
+    const detail = opened.json()
+    const sheet = await app.inject({
+      method: 'GET',
+      url: `/api/v1/counts/sheet?warehouseId=${warehouseId}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(sheet.statusCode, 200)
+    const body = sheet.json()
+    assert.equal(body.warehouse.code, 'CH-1')
+    assert.equal(body.warehouse.nameAr, 'عنبر 1')
+    assert.deepEqual(
+      body.lines.map((line: { batchId: string }) => line.batchId),
+      detail.lines.map((line: { batchId: string }) => line.batchId),
+      'the paper must line up with the screen, line for line',
+    )
+    // Blind on purpose: no book quantity, and none of it reaches the browser.
+    const payload = JSON.stringify(body)
+    assert.equal(payload.includes('bookQty'), false)
+    assert.equal(payload.includes('countedQty'), false)
+    assert.equal(payload.includes('qty'), false)
+  })
+
+  test('a sheet for a chamber the actor does not hold answers 404', async () => {
+    const keeper = await createUser({ username: 'store1', role: 'storekeeper' })
+    await appSql('INSERT INTO user_warehouses (user_id, warehouse_id) VALUES ($1, $2)', [
+      keeper.id,
+      otherWarehouseId,
+    ])
+    const session = await loginAs(app, 'store1')
+    const refused = await app.inject({
+      method: 'GET',
+      url: `/api/v1/counts/sheet?warehouseId=${warehouseId}`,
+      headers: authHeader(session.accessToken),
+    })
+    assert.equal(refused.statusCode, 404)
+    const own = await app.inject({
+      method: 'GET',
+      url: `/api/v1/counts/sheet?warehouseId=${otherWarehouseId}`,
+      headers: authHeader(session.accessToken),
+    })
+    assert.equal(own.statusCode, 200)
+    assert.equal(own.json().lines.length, 0, 'a chamber with no batches has an empty sheet, not an error')
+  })
+
   test('a storekeeper cannot open or close a count', async () => {
     const keeper = await createUser({ username: 'store1', role: 'storekeeper' })
     await appSql('INSERT INTO user_warehouses (user_id, warehouse_id) VALUES ($1, $2)', [keeper.id, warehouseId])
