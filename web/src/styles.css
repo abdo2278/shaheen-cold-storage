@@ -2259,6 +2259,19 @@ input[type='radio'] {
   white-space: normal;
 }
 
+/* The batch a line is being taken from: the row he picked stays marked, so the
+   chamber and the dates he chose are still visible while he types the quantity. */
+.permits-lines tr.is-picked {
+  background: var(--accent-soft);
+}
+
+.pick-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
 .permits-phone li {
   display: block;
 }
@@ -2786,3 +2799,28 @@ input[type='radio'] {
 /* Linking a workbook name to a user: the picker and its create button share one row. */
 .keeper-link { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-start: 6px; }
 .keeper-link select { max-width: 100%; }
+
+/* A permit's two finishing actions ride at the bottom of the panel. The owner
+   ran the app in a narrow window and could not find either of them, so this bar
+   stays on screen at any width instead of living at the end of a long column. */
+.permit-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 10px 0;
+  margin-block-start: 12px;
+  background: var(--surface);
+  border-block-start: 1px solid var(--line);
+}
+
+.permit-bar-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
