@@ -1851,3 +1851,48 @@ const enPermitLines = {
 }
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPermitLines)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPermitLines)
+
+// The bell (plan section 8). The server sends the source and the numbers; the
+// words are here, in the same two languages as the rest of the screen.
+const arBell = {
+  bell: {
+    title: 'التنبيهات',
+    empty: 'لا شيء يحتاج انتباهك الآن',
+    dismiss: 'إخفاء',
+    total: '{{count}} تنبيه',
+    source: {
+      negative_balance: 'رصيد بالسالب',
+      at_or_below_minimum: 'عند الحد الأدنى',
+      zero_in_chamber: 'صفر في العنبر',
+      expiring: 'قريب الانتهاء',
+    },
+    detail: {
+      negative: '{{item}} في عنبر {{chamber}}: {{qty}} كرتونة',
+      minimum: '{{item}} في عنبر {{chamber}}: {{qty}} من {{min}}',
+      zero: '{{item}} في عنبر {{chamber}}: لا شيء متبقٍ',
+      expiring: '{{item}} في عنبر {{chamber}}: {{qty}} كرتونة، تنتهي بعد {{days}} يوم',
+    },
+  },
+}
+const enBell = {
+  bell: {
+    title: 'Notifications',
+    empty: 'Nothing needs your attention now',
+    dismiss: 'Dismiss',
+    total: '{{count}} alerts',
+    source: {
+      negative_balance: 'Balance below zero',
+      at_or_below_minimum: 'At or below the minimum',
+      zero_in_chamber: 'None left in the chamber',
+      expiring: 'Close to expiry',
+    },
+    detail: {
+      negative: '{{item}} in chamber {{chamber}}: {{qty}} cartons',
+      minimum: '{{item}} in chamber {{chamber}}: {{qty}} of {{min}}',
+      zero: '{{item}} in chamber {{chamber}}: none left',
+      expiring: '{{item}} in chamber {{chamber}}: {{qty}} cartons, {{days}} days left',
+    },
+  },
+}
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBell)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBell)
