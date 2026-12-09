@@ -2272,7 +2272,64 @@ const enBellMore = {
     },
   },
 }
+// مسح الباركود. The camera reads the code; these are the words around it.
+const arScan = {
+  scan: {
+    title: 'مسح الباركود',
+    short: 'مسح',
+    close: 'إغلاق',
+    startCamera: 'شغّل الكاميرا',
+    starting: 'بيفتح الكاميرا…',
+    hint: 'وجّه الكاميرا على باركود الكرتونة، أو اكتب كود الصنف تحت.',
+    live: 'الكاميرا شغالة: قرّب الباركود لحد ما يتقرأ.',
+    manual: 'كود الصنف',
+    manualHint: 'CHK-01',
+    look: 'ابحث',
+    looking: 'بيدوّر…',
+    found: 'الصنف',
+    dispatch: 'صرف هذا الصنف',
+    open: 'افتح الصنف',
+    again: 'امسح تاني',
+    cameraNote: 'الكاميرا تحتاج صفحة آمنة أو نفس الجهاز. الكتابة بالكود شغالة في كل الأحوال.',
+    problem: {
+      noDetector: 'المتصفح ده مش بيقرأ الباركود من الكاميرا. اكتب الكود.',
+      noCamera: 'الكاميرا مش متاحة أو مرفوضة. اكتب الكود.',
+      notFound: 'مفيش صنف بالكود ده.',
+      supplier: 'ده باركود المورّد، والتطبيق ما بيعرفش أصنافه. اكتب كود الصنف من الملصق.',
+      offline: 'مش قادر يوصل للمخزن. جرّب تاني.',
+    },
+  },
+}
+const enScan = {
+  scan: {
+    title: 'Scan a barcode',
+    short: 'Scan',
+    close: 'Close',
+    startCamera: 'Turn on the camera',
+    starting: 'Opening the camera…',
+    hint: 'Point the camera at the carton barcode, or type the item code below.',
+    live: 'Camera on: bring the barcode close until it reads.',
+    manual: 'Item code',
+    manualHint: 'CHK-01',
+    look: 'Look up',
+    looking: 'Looking…',
+    found: 'Item',
+    dispatch: 'Dispatch this item',
+    open: 'Open the item',
+    again: 'Scan again',
+    cameraNote: 'The camera needs a secure page or the same device. Typing the code works either way.',
+    problem: {
+      noDetector: 'This browser cannot read barcodes from the camera. Type the code.',
+      noCamera: 'The camera is unavailable or was refused. Type the code.',
+      notFound: 'No item carries this code.',
+      supplier: "This is a supplier barcode, and the app does not know their numbers. Type the item code from the label.",
+      offline: 'Could not reach the store. Try again.',
+    },
+  },
+}
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBellMore)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arScan)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enScan)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBellMore)
 
 // The forced change-password screen, shown when the account still has the temporary password.
