@@ -2941,13 +2941,38 @@ input[type='radio'] {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
+  /* One line, always: previous at the start, next at the end, the count
+     centred between them. Wrapping put the two buttons on separate lines at
+     phone width in English, which reads like two stray buttons. */
+  flex-wrap: nowrap;
   padding: 10px 0;
 }
+.pager > .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .pager-state {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
   font-size: 13px;
   color: var(--muted, #6b7280);
   white-space: nowrap;
+}
+
+/* The narrow phone: smaller buttons and count so all three still fit on the
+   one line at 360 and 390, in Arabic and in English. */
+@media screen and (max-width: 430px) {
+  .pager {
+    gap: 4px;
+  }
+  .pager > .btn {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .pager-state {
+    font-size: 12px;
+  }
 }
 
 /* The permits pager sits under the cards on a phone. It has to come after the
