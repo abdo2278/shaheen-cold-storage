@@ -19,16 +19,18 @@ import {
   fetchCategories,
   fetchItemDetail,
   fetchItemMovements,
-  fetchItems,
+  fetchItemPage,
   updateItem,
   type ItemMovementRow,
   type ItemRecord,
   type ShelfLifeVersion,
 } from './api'
 import { CategoryAdd } from './CategoryAdd'
-import { DateField, EmptyState, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatQty, useAsync } from './ui'
+import { DateField, EmptyState, ErrorState, PageHeader, Pager, Pill, Qty, Skeleton, formatDate, formatQty, useAsync } from './ui'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
+/** How many items one page of the list holds. */
+const ITEMS_PAGE = 30
 
 /** Today as the date input wants it, in the browser's own calendar. */
 function todayIso(): string {
@@ -50,6 +52,11 @@ export function Items({
   const { t } = useTranslation()
 
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [itemRows, setItemRows] = useState<ItemRecord[]>([])
+  const [itemTotal, setItemTotal] = useState(0)
+  const [listLoading, setListLoading] = useState(true)
+  const [listProblem, setListProblem] = useState<string | null>(null)
   const [applied, setApplied] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [showInactive, setShowInactive] = useState(false)
@@ -90,18 +97,45 @@ export function Items({
     return () => window.clearTimeout(timer)
   }, [search])
 
-  const loadItems = useCallback(
-    () =>
-      fetchItems({
-        search: applied === '' ? undefined : applied,
-        categoryId: categoryFilter === '' ? undefined : categoryFilter,
-        active: showInactive ? undefined : true,
-      }),
-    [applied, categoryFilter, showInactive],
+  const filters = useCallback(
+    () => ({
+      search: applied === '' ? undefined : applied,
+      categoryId: categoryFilter === '' ? undefined : categoryFilter,
+      active: showInactive ? undefined : true,
+      limit: ITEMS_PAGE,
+      page,
+    }),
+    [applied, categoryFilter, showInactive, page],
   )
-  const list = useAsync(loadItems)
+
+  const loadItems = useCallback(async () => {
+    setListLoading(true)
+    setListProblem(null)
+    try {
+      const answer = await fetchItemPage(filters())
+      setItemRows(answer.rows)
+      setItemTotal(answer.total)
+    } catch (failure) {
+      setListProblem(failure instanceof Error ? failure.message : String(failure))
+      setItemRows([])
+      setItemTotal(0)
+    } finally {
+      setListLoading(false)
+    }
+  }, [filters])
+
+  useEffect(() => {
+    void loadItems()
+  }, [loadItems])
+
+  // A new filter is a new list, so it starts at its first page.
+  useEffect(() => {
+    setPage(1)
+  }, [applied, categoryFilter, showInactive])
+
   const categories = useAsync(useCallback(() => fetchCategories(), []))
-  const rows = list.data ?? []
+  const rows = itemRows
+  const pageCount = Math.max(1, Math.ceil(itemTotal / ITEMS_PAGE))
 
   const selectedId = selected?.id ?? null
 
@@ -166,7 +200,7 @@ export function Items({
       setConfirmOff(false)
       setSelected({ ...selected, isActive: false })
       setNotice(t('items.off.stopped'))
-      list.reload()
+      void loadItems()
     } catch (error) {
       setOffProblem(error instanceof Error ? error.message : String(error))
     } finally {
@@ -182,7 +216,7 @@ export function Items({
       await updateItem(selected.id, { isActive: true })
       setSelected({ ...selected, isActive: true })
       setNotice(t('items.off.restored'))
-      list.reload()
+      void loadItems()
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error))
     } finally {
@@ -272,7 +306,7 @@ export function Items({
         effectiveFrom: newFrom,
       })
       setCreating(false)
-      list.reload()
+      void loadItems()
       setNotice(t('items.created', { name: created.item.nameAr }))
       void openEdit(created.item)
     } catch (failure) {
@@ -343,7 +377,7 @@ export function Items({
       const detail = await fetchItemDetail(selected.id)
       setSelected(detail.item)
       setVersions(detail.shelfLife)
-      list.reload()
+      void loadItems()
       setNotice(t('items.saved'))
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : String(failure))
@@ -411,14 +445,16 @@ export function Items({
 
         <div className="work-main">
 
-        {list.loading && <Skeleton rows={5} />}
-        {list.error && <ErrorState title={t('items.error')} body={list.error} onRetry={list.reload} />}
+        {listLoading && <Skeleton rows={5} />}
+        {listProblem !== null && (
+          <ErrorState title={t('items.error')} body={listProblem} onRetry={() => void loadItems()} />
+        )}
 
-        {!list.loading && !list.error && rows.length === 0 && !creating && (
+        {!listLoading && listProblem === null && rows.length === 0 && !creating && (
           <EmptyState title={t('items.empty.title')} body={t('items.empty.body')} />
         )}
 
-        {!list.loading && !list.error && (rows.length > 0 || creating) && (
+        {!listLoading && listProblem === null && (rows.length > 0 || creating) && (
           <div className="split split-items">
             <section className="panel">
               {rows.length === 0 ? (
@@ -509,6 +545,26 @@ export function Items({
                   </li>
                 ))}
               </ul>
+
+              {/* One page at a time, so the office can walk the catalogue
+                  without the list scrolling past the screen. */}
+              <Pager
+                state={t('items.pagerState', {
+                  page,
+                  pages: pageCount,
+                  total: itemTotal,
+                })}
+                page={page}
+                pageCount={pageCount}
+                onPrev={() => {
+                  setPage((value) => Math.max(1, value - 1))
+                  window.scrollTo({ top: 0 })
+                }}
+                onNext={() => {
+                  setPage((value) => Math.min(pageCount, value + 1))
+                  window.scrollTo({ top: 0 })
+                }}
+              />
               </>
               )}
             </section>
@@ -840,4 +896,4 @@ export function Items({
       )}
     </div>
   )
-}
+                        }
