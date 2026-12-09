@@ -545,3 +545,103 @@ describe('GET /movements by item and expiry date', () => {
     assert.equal(rows[0]!.batchId, first.id)
   })
 })
+
+describe('GET /movements by type', () => {
+  test('narrows one item to the types asked for, and to nothing else', async () => {
+    const batch = await seedBatch({ warehouseId, itemId, productionDate: daysAgo(6), actorUserId: adminId })
+
+    const post = async (url: string, payload: Record<string, unknown>): Promise<string> => {
+      const response = await app.inject({ method: 'POST', url, headers: authHeader(adminToken), payload })
+      assert.equal(response.statusCode, 201, response.body)
+      return (response.json() as { id: string }).id
+    }
+
+    await post('/api/v1/movements/inflow', { batchId: batch.id, qty: 10, movementDate: today() })
+    const outflowId = await post('/api/v1/movements/outflow', {
+      batchId: batch.id,
+      qty: 4,
+      movementDate: today(),
+      permitNo: '7801',
+    })
+    await post('/api/v1/movements/return', { batchId: batch.id, qty: 1, movementDate: today() })
+    await post('/api/v1/movements/adjustment', {
+      batchId: batch.id,
+      qtyDelta: 2,
+      reason: 'found in the back',
+      movementDate: today(),
+    })
+    await post('/api/v1/movements/adjustment', {
+      batchId: batch.id,
+      qtyDelta: -3,
+      reason: 'broken cartons',
+      movementDate: today(),
+    })
+    await post(`/api/v1/movements/${outflowId}/reverse`, { reason: 'wrong batch' })
+
+    // رصيد افتتاحي is not a type of its own: it is an inflow whose source says
+    // it came from a count, so the filter has to tell it apart from وارد.
+    const opening = await app.inject({
+      method: 'POST',
+      url: '/api/v1/opening-inventory',
+      headers: authHeader(adminToken),
+      payload: {
+        warehouseId,
+        countDate: today(),
+        countedBy: 'opening count',
+        lines: [{ itemId, productionDate: daysAgo(30), countedCartons: 7 }],
+      },
+    })
+    assert.equal(opening.statusCode, 201, opening.body)
+
+    type Row = { type: string; source: string; qtyDelta: number }
+    const ask = async (types: string): Promise<Row[]> => {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/api/v1/movements?itemId=${itemId}&types=${types}&limit=200`,
+        headers: authHeader(adminToken),
+      })
+      assert.equal(response.statusCode, 200, response.body)
+      return (response.json() as { data: Row[] }).data
+    }
+
+    const outflow = await ask('outflow')
+    assert.deepEqual(outflow.map((row) => row.type), ['outflow'])
+
+    const inflowOnly = await ask('inflow')
+    assert.equal(inflowOnly.length, 1)
+    assert.equal(inflowOnly[0]!.type, 'inflow')
+    assert.notEqual(inflowOnly[0]!.source, 'opening_count')
+
+    const openingOnly = await ask('opening')
+    assert.equal(openingOnly.length, 1)
+    assert.equal(openingOnly[0]!.source, 'opening_count')
+
+    const adjustments = await ask('adjustmentIn,adjustmentOut')
+    assert.equal(adjustments.length, 2)
+    assert.deepEqual(
+      adjustments.map((row) => Number(row.qtyDelta)).sort((a, b) => a - b),
+      [-3, 2],
+    )
+
+    const adjustmentsIn = await ask('adjustmentIn')
+    assert.equal(adjustmentsIn.length, 1)
+    assert.equal(Number(adjustmentsIn[0]!.qtyDelta), 2)
+
+    const back = await ask('return,reversal')
+    assert.deepEqual(back.map((row) => row.type).sort(), ['return', 'reversal'])
+
+    const everything = await ask(
+      'inflow,outflow,return,adjustmentIn,adjustmentOut,reversal,opening',
+    )
+    assert.equal(everything.length, 7)
+
+    const refused = await app.inject({
+      method: 'GET',
+      url: `/api/v1/movements?itemId=${itemId}&types=inflow,notAType`,
+      headers: authHeader(adminToken),
+    })
+    // A token the server does not know is a bad request, refused rather than
+    // quietly dropped and answered with a wider list than was asked for.
+    assert.equal(refused.statusCode, 422)
+  })
+})
