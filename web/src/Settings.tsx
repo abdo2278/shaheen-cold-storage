@@ -54,12 +54,17 @@ export function Settings() {
     }
   }
 
+  // The catalogue's description is English and arrives from the server, so the
+  // label comes from the Arabic dictionary by the row's own key; a key with no
+  // entry falls back to the description instead of showing a blank cell.
   function labelOf(row: SettingRow): string {
-    const known: Record<string, string> = {
-      'company.name': t('settings.label.companyName'),
-      'approval.carton_threshold': t('settings.label.cartonThreshold'),
-    }
-    return known[row.key] ?? row.description ?? row.key
+    return t(`settings.items.${row.key.replaceAll('.', '__')}.label`, {
+      defaultValue: row.description ?? row.key,
+    })
+  }
+
+  function hintOf(row: SettingRow): string {
+    return t(`settings.items.${row.key.replaceAll('.', '__')}.hint`, { defaultValue: '' })
   }
 
   if (settings.forbidden) return <ForbiddenNotice />
@@ -85,9 +90,7 @@ export function Settings() {
                 <tr key={row.key} style={{ cursor: 'default' }}>
                   <td style={{ width: 340 }}>
                     <div style={{ fontWeight: 600 }}>{labelOf(row)}</div>
-                    {row.description && row.description !== labelOf(row) && (
-                      <div className="inline-note">{row.description}</div>
-                    )}
+                    {hintOf(row) !== '' && <div className="inline-note">{hintOf(row)}</div>}
                     <div
                       className="inline-note"
                       dir="ltr"
@@ -109,21 +112,21 @@ export function Settings() {
                         className="tap-input"
                         value={valueOf(row)}
                         onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
-                        style={{ fontSize: 14, minWidth: 120 }}
+                        style={{ fontSize: 14, minWidth: 120, maxWidth: 200 }}
                       >
-                        <option value="true">true</option>
-                        <option value="false">false</option>
+                        <option value="true">{t('settings.yes')}</option>
+                        <option value="false">{t('settings.no')}</option>
                       </select>
                     ) : row.type === 'enum' && row.values ? (
                       <select
                         className="tap-input"
                         value={valueOf(row)}
                         onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
-                        style={{ fontSize: 14, minWidth: 120 }}
+                        style={{ fontSize: 14, minWidth: 120, maxWidth: 200 }}
                       >
                         {row.values.map((choice) => (
                           <option key={choice} value={choice}>
-                            {choice}
+                            {t(`settings.choice.${choice}`, { defaultValue: choice })}
                           </option>
                         ))}
                       </select>
@@ -136,7 +139,7 @@ export function Settings() {
                         value={valueOf(row)}
                         onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
                         dir={row.type === 'number' ? 'ltr' : undefined}
-                        style={{ fontSize: 14 }}
+                        style={{ fontSize: 14, maxWidth: 200 }}
                       />
                     )}
                   </td>
