@@ -242,6 +242,11 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                     <tr key={row.id} aria-selected={row.id === openId} onClick={() => void open(row.id)}>
                       <td dir="ltr" style={{ fontWeight: 600 }}>
                         {row.permitNo}
+                        {row.matchedOn === 'pass' ? (
+                          <div className="inline-note">{t('permits.matchedPass', { no: row.permitPassNo ?? '' })}</div>
+                        ) : row.matchedOn === 'permit' ? (
+                          <div className="inline-note">{t('permits.matchedPermit')}</div>
+                        ) : null}
                       </td>
                       <td dir="ltr">{rangeLabel(row)}</td>
                       <td>{directionLabel(row)}</td>
@@ -263,6 +268,9 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                 <li key={row.id}>
                   <div className="ci-main">
                     <span dir="ltr">{row.permitNo}</span>
+                    {row.matchedOn === 'pass' ? (
+                      <span className="inline-note">{t('permits.matchedPass', { no: row.permitPassNo ?? '' })}</span>
+                    ) : null}
                     <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
                   </div>
                   <div className="ci-sub">
