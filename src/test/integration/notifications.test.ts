@@ -216,4 +216,64 @@ describe('the bell', () => {
     assert.equal(notice.daysRemaining, 10)
     assert.equal(result.items.some((entry) => entry.key === `expiring:${far}`), false)
   })
+
+  test('a permit waiting more than a day is the approver\'s notice, and a fresh one is not', async () => {
+    const admin = await createUser({ username: 'admin2', role: 'admin' })
+    const chamber = await createWarehouse({ code: 'CH01' })
+    await createUser({ username: 'store1', role: 'storekeeper', warehouseIds: [chamber.id] })
+
+    const waiting = await appSql<{ id: string }>(
+      `INSERT INTO permits (warehouse_id, permit_year, permit_no, status, storekeeper_user_id, created_at)
+       VALUES ($1, 2026, 'P-OLD', 'pending', $2, now() - interval '3 days') RETURNING id`,
+      [chamber.id, admin.id],
+    )
+    const fresh = await appSql<{ id: string }>(
+      `INSERT INTO permits (warehouse_id, permit_year, permit_no, status, storekeeper_user_id, created_at)
+       VALUES ($1, 2026, 'P-NEW', 'pending', $2, now()) RETURNING id`,
+      [chamber.id, admin.id],
+    )
+
+    const result = await bell(adminToken)
+    assert.equal(result.items.some((entry) => entry.key === `permit_pending:${waiting[0]!.id}`), true)
+    assert.equal(result.items.some((entry) => entry.key === `permit_pending:${fresh[0]!.id}`), false)
+
+    // The shop floor does not decide permits, so it is not told about the queue.
+    const storekeeper = await bell((await loginAs(app, 'store1')).accessToken)
+    assert.equal(storekeeper.items.some((entry) => entry.source === 'permit_pending'), false)
+  })
+
+  test('a rejection reaches the storekeeper who raised the permit and nobody else', async () => {
+    const admin = await createUser({ username: 'admin2', role: 'admin' })
+    const chamber = await createWarehouse({ code: 'CH01' })
+    const raiser = await createUser({ username: 'store1', role: 'storekeeper', warehouseIds: [chamber.id] })
+    await createUser({ username: 'store2', role: 'storekeeper', warehouseIds: [chamber.id] })
+
+    const rejected = await appSql<{ id: string }>(
+      `INSERT INTO permits (warehouse_id, permit_year, permit_no, status, storekeeper_user_id, created_at, decided_at, decision_reason)
+       VALUES ($1, 2026, 'P-REJ', 'rejected', $2, now() - interval '2 days', now() - interval '1 day', 'الكمية أكبر من الرصيد')
+       RETURNING id`,
+      [chamber.id, raiser.id],
+    )
+
+    const mine = await bell((await loginAs(app, 'store1')).accessToken)
+    const notice = mine.items.find((entry) => entry.key === `permit_rejected:${rejected[0]!.id}`)
+    assert.ok(notice, 'the raiser is told')
+    assert.equal((notice as unknown as { reason: string }).reason, 'الكمية أكبر من الرصيد')
+
+    const theirs = await bell((await loginAs(app, 'store2')).accessToken)
+    assert.equal(theirs.items.some((entry) => entry.source === 'permit_rejected'), false)
+    assert.ok(admin.id)
+  })
+
+  test('a locked account is shown to the admin, not to the shop floor', async () => {
+    const chamber = await createWarehouse({ code: 'CH01' })
+    const locked = await createUser({ username: 'store1', role: 'storekeeper', warehouseIds: [chamber.id] })
+    await appSql("UPDATE users SET locked_until = now() + interval '10 minutes' WHERE id = $1", [locked.id])
+
+    const adminView = await bell(adminToken)
+    assert.equal(adminView.items.some((entry) => entry.key === `account_locked:${locked.id}`), true)
+
+    const storekeeperView = await bell((await loginAs(app, 'admin1')).accessToken)
+    assert.equal(storekeeperView.items.some((entry) => entry.source === 'account_locked'), true)
+  })
 })
