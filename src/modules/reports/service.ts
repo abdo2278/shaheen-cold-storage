@@ -26,7 +26,12 @@ export type Kpis = {
  *   expiredValueCartons cartons on hand in batches whose expiry date has passed.
  *   dispatchPerDay     outbound movements in the period divided by the days in it.
  */
-export async function kpis(from: string, to: string): Promise<Kpis> {
+export async function kpis(from: string, to: string, scopeWarehouseIds?: string[]): Promise<Kpis> {
+  // A storekeeper's dashboard counts their chambers only. An empty list matches
+  // nothing, which is the fail-closed answer for a storekeeper with none.
+  const scoped = scopeWarehouseIds !== undefined
+  const scopeParams = scoped ? ` AND b.warehouse_id = ANY($3::uuid[])` : ''
+  const outflowScope = scoped ? ` AND b.warehouse_id = ANY($3::uuid[])` : ''
   const rows = await query<{
     outflowCartons: number
     outflowMoves: number
@@ -38,8 +43,9 @@ export async function kpis(from: string, to: string): Promise<Kpis> {
        SELECT coalesce(sum(m.qty), 0)::numeric(14,3) AS "outflowCartons",
               count(*)::int AS "outflowMoves"
          FROM movements m
+         JOIN batches b ON b.id = m.batch_id
         WHERE m.type = 'outflow'
-          AND m.movement_date BETWEEN $1::date AND $2::date
+          AND m.movement_date BETWEEN $1::date AND $2::date${outflowScope}
      ),
      held AS (
        SELECT coalesce(sum(bb.qty_on_hand), 0)::numeric(14,3) AS "onHandCartons",
@@ -47,12 +53,12 @@ export async function kpis(from: string, to: string): Promise<Kpis> {
               coalesce(sum(CASE WHEN b.expiry_date < CURRENT_DATE THEN bb.qty_on_hand ELSE 0 END), 0)::numeric(14,3) AS "expiredCartons"
          FROM batch_balances bb
          JOIN batches b ON b.id = bb.batch_id
-        WHERE bb.qty_on_hand > 0
+        WHERE bb.qty_on_hand > 0${scopeParams}
      )
      SELECT outflow."outflowCartons", outflow."outflowMoves", held."onHandCartons",
             held."ageWeighted", held."expiredCartons"
        FROM outflow, held`,
-    [from, to],
+    scoped ? [from, to, scopeWarehouseIds] : [from, to],
   )
 
   const row = rows[0]!
@@ -194,7 +200,7 @@ export type DispatchDailyReport = {
  * stock report, and it is not a net, which would let an in and an out cancel
  * and hide a day's work from the sheet.
  */
-export async function dispatchDaily(date: string): Promise<DispatchDailyReport> {
+export async function dispatchDaily(date: string, scopeWarehouseIds?: string[]): Promise<DispatchDailyReport> {
   const rows = await query<Omit<DispatchDailyRow, 'total'>>(
     `SELECT i.code AS "itemCode",
             i.name_ar AS "itemNameAr",
@@ -205,10 +211,10 @@ export async function dispatchDaily(date: string): Promise<DispatchDailyReport> 
        FROM movements m
        JOIN batches b ON b.id = m.batch_id
        JOIN items i ON i.id = b.item_id
-      WHERE m.movement_date = $1::date
+      WHERE m.movement_date = $1::date${scopeWarehouseIds === undefined ? '' : ' AND b.warehouse_id = ANY($2::uuid[])'}
       GROUP BY i.code, i.name_ar, b.production_date
       ORDER BY b.production_date ASC, i.name_ar ASC`,
-    [date],
+    scopeWarehouseIds === undefined ? [date] : [date, scopeWarehouseIds],
   )
 
   const withTotals = rows.map((row) => ({
@@ -241,6 +247,7 @@ export async function dispatchDaily(date: string): Promise<DispatchDailyReport> 
 export async function dispatchDailyRange(
   from: string,
   to: string,
+  scopeWarehouseIds?: string[],
 ): Promise<{ from: string; to: string; days: DispatchDailyReport[] }> {
   const rows = await query<{ day: string }>(
     `SELECT DISTINCT m.movement_date::text AS day
@@ -252,7 +259,7 @@ export async function dispatchDailyRange(
 
   const days: DispatchDailyReport[] = []
   for (const row of rows) {
-    days.push(await dispatchDaily(row.day))
+    days.push(await dispatchDaily(row.day, scopeWarehouseIds))
   }
   return { from, to, days }
 }
@@ -265,6 +272,7 @@ export async function movements(params: {
   itemId?: string
   storekeeperId?: string
   destinationId?: string
+  scopeWarehouseIds?: string[]
 }): Promise<MovementReport> {
   const groupExpression = {
     day: `to_char(m.movement_date, 'YYYY-MM-DD')`,
@@ -290,6 +298,10 @@ export async function movements(params: {
   if (params.destinationId !== undefined) {
     values.push(params.destinationId)
     filters.push(`AND m.destination_id = $${values.length}::uuid`)
+  }
+  if (params.scopeWarehouseIds !== undefined) {
+    values.push(params.scopeWarehouseIds)
+    filters.push(`AND b.warehouse_id = ANY($${values.length}::uuid[])`)
   }
 
   const rows = await query<MovementReportRow>(
@@ -342,6 +354,7 @@ export async function stockAsOf(params: {
   asOf: string
   warehouseId?: string
   itemId?: string
+  scopeWarehouseIds?: string[]
 }): Promise<StockAsOfRow[]> {
   const filters: string[] = []
   const values: unknown[] = [params.asOf]
@@ -352,6 +365,10 @@ export async function stockAsOf(params: {
   if (params.itemId !== undefined) {
     values.push(params.itemId)
     filters.push(`AND b.item_id = $${values.length}::uuid`)
+  }
+  if (params.scopeWarehouseIds !== undefined) {
+    values.push(params.scopeWarehouseIds)
+    filters.push(`AND b.warehouse_id = ANY($${values.length}::uuid[])`)
   }
 
   return query<StockAsOfRow>(
@@ -419,9 +436,14 @@ export async function expiryReport(params: {
   asOf: string
   warehouseId?: string
   band?: 'red' | 'orange' | 'yellow' | 'green'
+  scopeWarehouseIds?: string[]
 }): Promise<ExpiryReportRow[]> {
   const thresholds = await loadThresholds()
-  const rows = await stockAsOf({ asOf: params.asOf, warehouseId: params.warehouseId })
+  const rows = await stockAsOf({
+    asOf: params.asOf,
+    warehouseId: params.warehouseId,
+    scopeWarehouseIds: params.scopeWarehouseIds,
+  })
 
   const withDays = rows.map((row) => {
     const daysRemaining = Math.round((Date.parse(row.expiryDate) - Date.parse(params.asOf)) / 86_400_000)
