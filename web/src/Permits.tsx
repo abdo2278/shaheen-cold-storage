@@ -14,10 +14,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   addPermitLine,
+  ApiError,
   createPermit,
   fetchBatches,
   fetchPermit,
   fetchPermits,
+  removePermitLine,
+  submitPermit,
   type BatchView,
   type PermitDirection,
   type PermitLine,
@@ -56,6 +59,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
   const [newDirection, setNewDirection] = useState<PermitDirection>('outflow')
   const [newReceiver, setNewReceiver] = useState('')
 
+  const [itemId, setItemId] = useState('')
   const [batchId, setBatchId] = useState('')
   const [qty, setQty] = useState('')
   const [lineDirection, setLineDirection] = useState<PermitDirection>('outflow')
@@ -85,6 +89,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       const loaded = await fetchPermit(id)
       setDetail(loaded)
       setLineDirection(loaded.permit.direction ?? 'outflow')
+      setItemId('')
       setBatchId('')
       setQty('')
     } catch (failure) {
@@ -141,6 +146,18 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       setProblem(t('permits.badQty'))
       return
     }
+    /* He types against a number he can see. An issue line may not take more than
+       its batch holds; an inflow line adds stock, so nothing caps it. */
+    const picked = stockBatches.find((batch: BatchView) => batch.batchId === batchId)
+    if (header.direction === 'outflow' && picked !== undefined && amount > picked.availableQty) {
+      setProblem(
+        t('permits.overAvailable', {
+          available: formatQty(picked.availableQty),
+          chamber: picked.chamberName,
+        }),
+      )
+      return
+    }
     // Both rules answer here, before the request, so the mistake is named where
     // it is made rather than at approval.
     if (header.direction !== null && lineDirection !== header.direction) {
@@ -170,6 +187,51 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
     }
   }
 
+  /* Sending the draft on. Every line is already saved, so this is the only step
+     that takes the document out of مسودة. */
+  async function sendPermit() {
+    if (detail === null) return
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      await submitPermit(detail.permit.id)
+      const refreshed = await fetchPermit(detail.permit.id)
+      setDetail(refreshed)
+      list.reload()
+      setNotice(t('permits.sent'))
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code : ''
+      if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.nothingToSend'))
+      else setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* A line off a draft. The stock only moves when the permit is decided, so this
+     is a plain removal, and the document is read again afterwards. */
+  async function dropLine(lineId: string) {
+    if (detail === null) return
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      await removePermitLine(detail.permit.id, lineId)
+      const refreshed = await fetchPermit(detail.permit.id)
+      setDetail(refreshed)
+      list.reload()
+      setNotice(t('permits.lineRemoved'))
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code : ''
+      if (code === 'LINE_ALREADY_MOVED') setProblem(t('permits.lineMoved'))
+      else if (code === 'PERMIT_NOT_DRAFT') setProblem(t('permits.locked'))
+      else setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   /** "01-12-2026 إلى 03-12-2026", or one date when every line shares a day. */
   /**
    * A permit has one date. The owner's rule (2026-12-09): the date on the paper is
@@ -188,6 +250,16 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
   }
 
   const stockBatches = (batches.data ?? []).filter((batch: BatchView) => batch.availableQty > 0)
+  /* One row per item that actually holds stock, because the question he asks is
+     about an item: where does it sit, and how much is in each place. */
+  const stockItems = stockBatches.reduce<Array<{ id: string; code: string; name: string }>>((list, batch) => {
+    if (batch.itemId !== '' && !list.some((option) => option.id === batch.itemId)) {
+      list.push({ id: batch.itemId, code: batch.itemCode, name: batch.itemName })
+    }
+    return list
+  }, [])
+  const itemBatches = stockBatches.filter((batch: BatchView) => batch.itemId === itemId)
+  const pickedBatch = stockBatches.find((batch: BatchView) => batch.batchId === batchId)
 
   return (
     <div className="page">
@@ -415,6 +487,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                               <th>{t('permits.col.item')}</th>
                               <th className="num">{t('permits.col.qty')}</th>
                               <th>{t('permits.col.date')}</th>
+                              {canWrite && detail.permit.status === 'draft' && <th className="no-print">{t('permits.col.remove')}</th>}
                             </tr>
                           </thead>
                           <tbody>
@@ -443,6 +516,18 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                                     </div>
                                   ) : null}
                                 </td>
+                                {canWrite && detail.permit.status === 'draft' && (
+                                  <td className="no-print">
+                                    <button
+                                      type="button"
+                                      className="btn btn-ghost btn-sm"
+                                      disabled={busy}
+                                      onClick={() => void dropLine(line.id)}
+                                    >
+                                      {t('permits.removeLine')}
+                                    </button>
+                                  </td>
+                                )}
                               </tr>
                             ))}
                           </tbody>
@@ -454,17 +539,82 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                       <>
                         <h4 className="sub-title">{t('permits.addLine')}</h4>
                         {stockBatches.length > 0 ? (
-                          <label className="field">
-                            <span>{t('permits.col.batch')}</span>
-                            <select value={batchId} onChange={(event) => setBatchId(event.target.value)}>
-                              <option value="">{t('permits.pickBatch')}</option>
-                              {stockBatches.map((batch) => (
-                                <option key={batch.batchId} value={batch.batchId}>
-                                  {batch.itemName} — {batch.chamberName} — {batch.availableQty}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                          <>
+                            {/* The item first, then where it sits. A storekeeper who
+                                has to guess a quantity blind is the complaint this
+                                answers: the chambers that hold the item, each with
+                                its own balance and its dates, are the choice. */}
+                            <label className="field">
+                              <span>{t('permits.pickItem')}</span>
+                              <select
+                                value={itemId}
+                                onChange={(event) => {
+                                  setItemId(event.target.value)
+                                  setBatchId('')
+                                  setQty('')
+                                }}
+                              >
+                                <option value="">{t('permits.pickItemHint')}</option>
+                                {stockItems.map((option) => (
+                                  <option key={option.id} value={option.id}>
+                                    {option.name} — {option.code}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+
+                            {itemId !== '' && (
+                              <div className="table-scroll">
+                                <table className="data-table permits-lines" style={{ marginBlock: 12 }}>
+                                  <thead>
+                                    <tr>
+                                      <th>{t('permits.col.chamber')}</th>
+                                      <th>{t('permits.col.production')}</th>
+                                      <th>{t('permits.col.expiry')}</th>
+                                      <th className="num">{t('permits.available')}</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {itemBatches.map((batch) => (
+                                      <tr
+                                        key={batch.batchId}
+                                        className={batch.batchId === batchId ? 'is-picked' : undefined}
+                                        style={{ cursor: 'pointer' }}
+                                        onClick={() => {
+                                          setBatchId(batch.batchId)
+                                          setQty('')
+                                        }}
+                                      >
+                                        <td>
+                                          <label className="pick-cell">
+                                            <input
+                                              type="radio"
+                                              name="permit-batch"
+                                              checked={batch.batchId === batchId}
+                                              onChange={() => {
+                                                setBatchId(batch.batchId)
+                                                setQty('')
+                                              }}
+                                            />
+                                            <span dir="ltr">{batch.chamberName}</span>
+                                          </label>
+                                        </td>
+                                        <td dir="ltr">
+                                          {batch.productionDate === '' ? '—' : formatDate(batch.productionDate)}
+                                        </td>
+                                        <td dir="ltr">
+                                          {batch.expiryDate === '' ? '—' : formatDate(batch.expiryDate)}
+                                        </td>
+                                        <td className="num" dir="ltr">
+                                          {formatQty(batch.availableQty)}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </>
                         ) : (
                           /* An empty dropdown says nothing. The batch list only
                              carries batches that still hold stock, so a chamber
@@ -479,6 +629,12 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                             <span>{t('permits.col.qty')}</span>
                             <input dir="ltr" type="number" min={0} step="0.001" value={qty} onChange={(event) => setQty(event.target.value)} />
                           </label>
+                          <div className="field">
+                            <span>{t('permits.available')}</span>
+                            <strong dir="ltr">
+                              {pickedBatch === undefined ? '—' : formatQty(pickedBatch.availableQty)}
+                            </strong>
+                          </div>
                           <div className="field">
                             <span>{t('permits.col.date')}</span>
                             <strong dir="ltr">
@@ -511,6 +667,37 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                     {detail.permit.status !== 'draft' && (
                       <p className="inline-note">{t('permits.locked')}</p>
                     )}
+
+                    {/* A draft needs no save button: every line is written to the
+                        server the moment it is added. What the screen was missing,
+                        at any window width, is the two actions that finish the
+                        document: send it on, and print it. */}
+                    <div className="permit-bar no-print">
+                      <div className="permit-bar-state">
+                        <Pill tone={statusTone(detail.permit.status)}>
+                          {t(`permits.status.${detail.permit.status}`)}
+                        </Pill>
+                        <span className="inline-note">
+                          {t('permits.col.lineCount', { count: detail.permit.lineCount })} ·{' '}
+                          <span dir="ltr">{formatQty(detail.permit.qtyTotal)}</span>
+                        </span>
+                      </div>
+                      <div className="row-actions">
+                        <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
+                          {t('permits.print')}
+                        </button>
+                        {canWrite && detail.permit.status === 'draft' && (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={busy || detail.lines.length === 0}
+                            onClick={() => void sendPermit()}
+                          >
+                            {t('permits.send')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </>
               )}
