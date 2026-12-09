@@ -1714,6 +1714,8 @@ export interface ItemRecord {
   categoryNameAr: string
   shelfLifeMonths: number | null
   shelfLifeEffectiveFrom: string | null
+  /** Cartons. Null means the bell does not watch this item. */
+  minQty?: number | null
 }
 
 export interface CategoryRecord {
@@ -1771,6 +1773,7 @@ function toItemRecord(row: Record<string, unknown>): ItemRecord {
     categoryNameAr: String(row.categoryNameAr ?? ''),
     shelfLifeMonths: months === null || months === undefined ? null : Number(months),
     shelfLifeEffectiveFrom: (row.shelfLifeEffectiveFrom as string | null) ?? null,
+    minQty: row.minQty === null || row.minQty === undefined ? null : Number(row.minQty),
   }
 }
 
@@ -1879,7 +1882,13 @@ export const createItem = (body: {
 
 export const updateItem = (
   id: string,
-  patch: { nameAr?: string; nameEn?: string | null; categoryId?: string; isActive?: boolean },
+  patch: {
+    nameAr?: string
+    nameEn?: string | null
+    categoryId?: string
+    isActive?: boolean
+    minQty?: number | null
+  },
 ) => {
   if (isMock()) {
     const row = MOCK_ITEM_ROWS.find((entry) => entry.id === id)
@@ -1887,6 +1896,7 @@ export const updateItem = (
       if (patch.nameAr !== undefined) row.nameAr = patch.nameAr
       if (patch.nameEn !== undefined) row.nameEn = patch.nameEn
       if (patch.isActive !== undefined) row.isActive = patch.isActive
+      if (patch.minQty !== undefined) row.minQty = patch.minQty
       if (patch.categoryId !== undefined) {
         row.categoryId = patch.categoryId
         row.categoryNameAr = MOCK_CATEGORIES.find((c) => c.id === patch.categoryId)?.nameAr ?? row.categoryNameAr
