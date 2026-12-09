@@ -1922,6 +1922,35 @@ h1.danger {
   min-width: 140px;
 }
 
+/* The ledger's type filter: one chip per type, any number of them pressed at
+   once. Pressed mirrors the segmented tabs, not a new colour. */
+.ledger-types {
+  min-width: 0;
+}
+
+.chip-btn {
+  font-size: var(--f-xs);
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: var(--r-1);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chip-btn[aria-pressed='true'] {
+  background: var(--surface-2);
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.chip-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
 @media screen and (max-width: 899px) {
   .ledger-filters {
     width: 100%;
