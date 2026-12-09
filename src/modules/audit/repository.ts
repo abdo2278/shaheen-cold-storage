@@ -157,7 +157,12 @@ export async function rowsForVerify(filters: { from?: string; to?: string }): Pr
             row_hash AS "rowHash"
        FROM audit_log
        ${where}
-      ORDER BY id ASC`,
+      -- The id is selected as text for the API, and ORDER BY resolves an alias
+      -- before the column: "ORDER BY id" sorted the rows as strings (1, 10, 11,
+      -- 2) and the chain check then compared rows that are not neighbours, so a
+      -- log with ten or more rows reported a break in an intact chain. Naming the
+      -- table keeps the order numeric.
+      ORDER BY audit_log.id ASC`,
     params,
   )
 }
