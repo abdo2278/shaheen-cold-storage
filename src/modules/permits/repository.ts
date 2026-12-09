@@ -188,6 +188,20 @@ export async function findById(id: string): Promise<PermitRow | undefined> {
   return queryOne<PermitRow>(`${PERMIT_SELECT} WHERE p.id = $1`, [id])
 }
 
+/**
+ * The chambers a permit touches, read through its lines, and the storekeeper who
+ * drafted it. `permits.warehouse_id` is only the legacy hint the import wrote, so
+ * it is never the answer here (see the note at the top of this file).
+ */
+export async function reachOf(permitId: string): Promise<{ warehouseIds: string[]; storekeeperUserId: string | null }> {
+  const row = await queryOne<{ warehouseIds: string[] | null; storekeeperUserId: string | null }>(
+    `SELECT ARRAY(SELECT DISTINCT b.warehouse_id FROM permit_lines pl JOIN batches b ON b.id = pl.batch_id WHERE pl.permit_id = $1) AS "warehouseIds",
+            (SELECT storekeeper_user_id FROM permits WHERE id = $1) AS "storekeeperUserId"`,
+    [permitId],
+  )
+  return { warehouseIds: row?.warehouseIds ?? [], storekeeperUserId: row?.storekeeperUserId ?? null }
+}
+
 const LINES_SELECT = `
   SELECT pl.id,
          pl.position,
