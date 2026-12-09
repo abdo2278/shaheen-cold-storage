@@ -212,10 +212,6 @@ export async function create(actor: AuthContext, input: CreateSubmissionInput): 
       })
     }
 
-    if (balance.qtyOnHand < input.qty) {
-      return storeConflict('INSUFFICIENT_STOCK', `Only ${balance.qtyOnHand} cartons remain in this batch`, conflictBase)
-    }
-
     if (batch.expiryDate < input.movementDate) {
       return storeConflict('BATCH_EXPIRED', 'This batch was expired on the dispatch date', conflictBase)
     }
@@ -331,15 +327,9 @@ export async function approve(
     const balance = await movementsRepo.lockBalance(tx, submission.batchId)
     if (balance === undefined) throw errors.notFound('Batch')
 
-    if (balance.qtyOnHand < submission.qtyRequested) {
-      // The stock went somewhere else while this waited. The submission stays
-      // pending, so the admin can decide again after the next delivery.
-      throw errors.conflict('INSUFFICIENT_STOCK', `Only ${balance.qtyOnHand} cartons remain in this batch`, {
-        requested: submission.qtyRequested,
-        available: balance.qtyOnHand,
-        actions: CONFLICT_ACTIONS,
-      })
-    }
+    // No stock check: the owner's rule is that a dispatch larger than the
+    // chamber held is recorded and the balance goes negative, with a warning
+    // beside it, rather than refused at the desk.
 
     const written = await writeOutflow(tx, actor, {
       submissionId: id,
