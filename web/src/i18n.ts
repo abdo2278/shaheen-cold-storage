@@ -2068,3 +2068,43 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
   import: { issues: { chamberHint: 'العنبر غير موجود في النظام. استخدم زر إضافة العنابر أعلاه، أو صحّح الاسم في الملف.' } },
 })
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  import: {
+    err: {
+      IMPORT_ROWS_REJECTED:
+        'الملف فيه {{rejectedMovements}} صف حركة و{{rejectedBatches}} صف دفعة مرفوض. صحّحها في الملف وأعد قراءته، أو استورد الصالح فقط بالزر الثاني.',
+      STOREKEEPER_UNMAPPED: 'فيه أسماء أمناء مخازن في الملف غير مربوطة بمستخدم. اربطها ثم أعد المحاولة.',
+      WAREHOUSE_CODE_TAKEN: 'كود العنبر مستخدم بالفعل.',
+      generic: 'الخادم رفض الطلب. أعد المحاولة، وإن تكرر أبلغ المسؤول.',
+    },
+    partial: {
+      commit: 'استورد الصالح فقط ({{vm}} حركة + {{vb}} دفعة) وتجاهل المرفوض ({{rejected}})',
+      note: 'الصفوف المرفوضة ({{n}}) مذكورة بالأسفل وتبقى في سجل الاستيراد. لا يُسقط شيء بصمت.',
+    },
+    rejected: {
+      title: 'الصفوف المرفوضة ({{n}})',
+      help: 'هذه الصفوف لن تُستورد كما هي. صحّحها في الملف وأعد قراءته، أو استورد الصالح فقط.',
+      download: 'تنزيل المرفوض (CSV)',
+    },
+  },
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  import: {
+    err: {
+      IMPORT_ROWS_REJECTED:
+        'The file has {{rejectedMovements}} rejected movement rows and {{rejectedBatches}} rejected batch rows. Fix them and read the file again, or import the valid rows only with the second button.',
+      STOREKEEPER_UNMAPPED: 'Some storekeeper names in the file are not mapped to a user. Map them and try again.',
+      WAREHOUSE_CODE_TAKEN: 'That chamber code is already taken.',
+      generic: 'The server refused the request. Try again, and tell the administrator if it repeats.',
+    },
+    partial: {
+      commit: 'Import the valid rows only ({{vm}} movements + {{vb}} batches) and skip the rejected ({{rejected}})',
+      note: 'The {{n}} rejected rows are listed below and stay in the import history. Nothing is dropped silently.',
+    },
+    rejected: {
+      title: 'Rejected rows ({{n}})',
+      help: 'These rows will not be imported as they are. Fix them in the file and read it again, or import the valid rows only.',
+      download: 'Download the rejected rows (CSV)',
+    },
+  },
+})
