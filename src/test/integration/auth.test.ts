@@ -369,6 +369,34 @@ describe('logout', () => {
     assert.equal(afterLogout.statusCode, 401)
   })
 
+  test('logout ends the access token too, not only the refresh token', async () => {
+    await createUser({ username: 'store1', role: 'storekeeper' })
+    const session = await loginAs(app, 'store1')
+
+    const before = await app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/me',
+      headers: authHeader(session.accessToken),
+    })
+    assert.equal(before.statusCode, 200)
+
+    const loggedOut = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/logout',
+      headers: authHeader(session.accessToken),
+      cookies: { shaheen_refresh: session.refreshCookie! },
+    })
+    assert.equal(loggedOut.statusCode, 204)
+
+    // The token has not expired: the epoch bump is what ends it.
+    const after = await app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/me',
+      headers: authHeader(session.accessToken),
+    })
+    assert.equal(after.statusCode, 401)
+  })
+
   test('logout-all ends every session of that user', async () => {
     await createUser({ username: 'store1', role: 'storekeeper' })
     const phone = await loginAs(app, 'store1')
@@ -388,6 +416,13 @@ describe('logout', () => {
         cookies: { shaheen_refresh: session.refreshCookie! },
       })
       assert.equal(refresh.statusCode, 401)
+
+      const stillLive = await app.inject({
+        method: 'GET',
+        url: '/api/v1/auth/me',
+        headers: authHeader(session.accessToken),
+      })
+      assert.equal(stillLive.statusCode, 401)
     }
   })
 })
