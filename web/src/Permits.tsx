@@ -178,12 +178,14 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
   }
 
   /** "01-12-2026 إلى 03-12-2026", or one date when every line shares a day. */
-  function rangeLabel(permit: PermitRecord): string {
-    const first = permit.firstLineDate
-    const last = permit.lastLineDate
-    if (first === null) return permit.permitDate === null ? '—' : formatDate(permit.permitDate)
-    if (last === null || first === last) return formatDate(first)
-    return `${formatDate(first)} — ${formatDate(last)}`
+  /**
+   * A permit has one date. The owner's rule (2026-12-09): the date on the paper is
+   * the permit's own date, so the card shows that and never a range derived from
+   * the lines. A line still keeps its own date in the ledger, because a movement
+   * takes the storekeeper's recorded day, but that is not what the permit says.
+   */
+  function permitDateLabel(permit: PermitRecord): string {
+    return permit.permitDate === null ? '—' : formatDate(permit.permitDate)
   }
 
   function directionLabel(permit: PermitRecord): string {
@@ -248,7 +250,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                           <div className="inline-note">{t('permits.matchedPermit')}</div>
                         ) : null}
                       </td>
-                      <td dir="ltr">{rangeLabel(row)}</td>
+                      <td dir="ltr">{permitDateLabel(row)}</td>
                       <td>{directionLabel(row)}</td>
                       <td className="num">{row.lineCount}</td>
                       <td className="num" dir="ltr">
@@ -275,7 +277,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                   ) : null}
                   <dl>
                     <dt>{t('permits.col.date')}</dt>
-                    <dd dir="ltr">{rangeLabel(row)}</dd>
+                    <dd dir="ltr">{permitDateLabel(row)}</dd>
                     <dt>{t('permits.col.direction')}</dt>
                     <dd>{directionLabel(row)}</dd>
                     <dt>{t('permits.col.lines')}</dt>
@@ -360,7 +362,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                   <dl className="kv">
                     <div>
                       <dt>{t('permits.col.date')}</dt>
-                      <dd dir="ltr">{rangeLabel(detail.permit)}</dd>
+                      <dd dir="ltr">{permitDateLabel(detail.permit)}</dd>
                     </div>
                     <div>
                       <dt>{t('permits.col.direction')}</dt>
