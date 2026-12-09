@@ -80,6 +80,7 @@ export function Items({
   const [nameAr, setNameAr] = useState('')
   const [nameEn, setNameEn] = useState('')
   const [editCategoryId, setEditCategoryId] = useState('')
+  const [minQty, setMinQty] = useState('')
   const [months, setMonths] = useState('')
   const [from, setFrom] = useState(todayIso)
   const [reason, setReason] = useState('')
@@ -195,6 +196,7 @@ export function Items({
     setNameAr(item.nameAr)
     setNameEn(item.nameEn ?? '')
     setEditCategoryId(item.categoryId)
+    setMinQty(item.minQty === null || item.minQty === undefined ? '' : String(item.minQty))
     setMonths(item.shelfLifeMonths === null ? '' : String(item.shelfLifeMonths))
     setFrom(todayIso())
     setReason('')
@@ -288,12 +290,14 @@ export function Items({
       return
     }
     const nextNameEn = nameEn.trim() === '' ? null : nameEn.trim()
+    const nextMin = minQty.trim() === '' ? null : Number(minQty)
+    const minChanged = nextMin !== (selected.minQty ?? null)
     const nameChanged =
       nextNameAr !== selected.nameAr || nextNameEn !== selected.nameEn || editCategoryId !== selected.categoryId
     const nextMonths = Number(months)
     const monthsChanged = months.trim() !== '' && nextMonths !== selected.shelfLifeMonths
 
-    if (!nameChanged && !monthsChanged) {
+    if (!nameChanged && !monthsChanged && !minChanged) {
       setNotice(t('items.nothing'))
       setProblem(null)
       return
@@ -310,16 +314,21 @@ export function Items({
       setProblem(t('items.reasonNeeded'))
       return
     }
+    if (minChanged && nextMin !== null && (!Number.isInteger(nextMin) || nextMin < 0)) {
+      setProblem(t('items.badMin'))
+      return
+    }
 
     setBusy(true)
     setProblem(null)
     setNotice(null)
     try {
-      if (nameChanged) {
+      if (nameChanged || minChanged) {
         await updateItem(selected.id, {
           nameAr: nextNameAr,
           nameEn: nextNameEn,
           categoryId: editCategoryId,
+          minQty: nextMin,
         })
       }
       if (monthsChanged) {
@@ -611,6 +620,21 @@ export function Items({
                             ))}
                           </select>
                         </label>
+                        {/* The figure the bell watches: at or below it in a chamber,
+                            he hears about the item. Empty means the item is not
+                            watched, which is the honest default for an imported
+                            catalogue that never carried a minimum. */}
+                        <label className="field">
+                          <span>{t('items.form.minQty')}</span>
+                          <input
+                            dir="ltr"
+                            type="number"
+                            min={0}
+                            value={minQty}
+                            onChange={(event) => setMinQty(event.target.value)}
+                          />
+                        </label>
+                        <p className="inline-note">{t('items.form.minQtyHint')}</p>
 
                         <h4 className="sub-title">{t('items.shelf.title')}</h4>
                         <p className="muted">
