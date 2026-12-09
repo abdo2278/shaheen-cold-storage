@@ -16,7 +16,7 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
     cursor: query.cursor ?? null,
     orderBy: query.orderBy,
     limit: query.limit,
-  })
+  }, request.auth!)
 
   return reply.status(200).send({ data: page.rows, nextCursor: page.nextCursor })
 }
