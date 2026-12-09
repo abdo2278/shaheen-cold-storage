@@ -20,6 +20,7 @@ import {
   fetchChamberContents,
   fetchChamberMovements,
   fetchChamberRows,
+  fetchItemOptions,
   postAdjustment,
   reverseMovement,
   updateChamber,
@@ -86,6 +87,8 @@ export function Chambers({
   const [addCode, setAddCode] = useState('')
   const [addName, setAddName] = useState('')
   const [addCategory, setAddCategory] = useState('')
+  const [addExisting, setAddExisting] = useState('')
+  const [itemSearch, setItemSearch] = useState('')
   const [addMonths, setAddMonths] = useState('12')
   const [addProduction, setAddProduction] = useState(todayIso())
   const [addCartons, setAddCartons] = useState('')
@@ -106,6 +109,15 @@ export function Chambers({
 
   const rows = list.data ?? []
   const open = rows.find((row) => row.id === openId) ?? null
+
+  const itemOptions = useAsync(useCallback(() => fetchItemOptions(), []))
+  /* The list he picks from: every item the warehouse already knows, narrowed by
+     what he types, so adding a second batch to an existing item is one choice. */
+  const itemChoices = (itemOptions.data ?? []).filter((option) => {
+    const needle = itemSearch.trim().toLowerCase()
+    if (needle === '') return true
+    return option.nameAr.toLowerCase().includes(needle) || option.code.toLowerCase().includes(needle)
+  })
 
   const detail = useAsync(
     useCallback(() => {
@@ -185,6 +197,8 @@ export function Chambers({
     setAddMonths('12')
     setAddProduction(todayIso())
     setAddCartons('')
+    setAddExisting('')
+    setItemSearch('')
     setAddProblem(null)
     setMode('addItem')
   }
@@ -197,7 +211,15 @@ export function Chambers({
    */
   async function submitAddItem() {
     if (open === null) return
-    if (addCode.trim() === '' || addName.trim() === '' || addCategory === '' || addCartons.trim() === '') {
+    // An existing item needs only its batch: the item record already carries the
+    // shelf life the expiry is computed from.
+    const existing = addExisting !== ''
+    if (existing) {
+      if (addCartons.trim() === '') {
+        setAddProblem(t('chambers.addItem.existingMissing'))
+        return
+      }
+    } else if (addCode.trim() === '' || addName.trim() === '' || addCategory === '' || addCartons.trim() === '') {
       setAddProblem(t('chambers.addItem.missing'))
       return
     }
@@ -205,17 +227,21 @@ export function Chambers({
     setAddProblem(null)
     let createdCode = ''
     try {
-      const created = await createItem({
-        code: addCode.trim().toUpperCase(),
-        nameAr: addName.trim(),
-        categoryId: addCategory,
-        shelfLifeMonths: Number(addMonths),
-        effectiveFrom: addProduction,
-      })
-      createdCode = created.item.code
+      let itemId = addExisting
+      if (!existing) {
+        const created = await createItem({
+          code: addCode.trim().toUpperCase(),
+          nameAr: addName.trim(),
+          categoryId: addCategory,
+          shelfLifeMonths: Number(addMonths),
+          effectiveFrom: addProduction,
+        })
+        createdCode = created.item.code
+        itemId = created.item.id
+      }
       await createBatch({
         warehouseId: open.id,
-        itemId: created.item.id,
+        itemId,
         productionDate: addProduction,
         openingQty: Number(addCartons),
       })
@@ -480,51 +506,85 @@ export function Chambers({
 
                   {mode === 'addItem' && (
                     <>
-                      <p className="muted">{t('chambers.addItem.note')}</p>
+                      {/* An item the warehouse already holds needs only a new
+                          batch: he picks it here, and the code, name and
+                          category fields go away. */}
                       <label className="field">
-                        <span>{t('items.form.code')}</span>
-                        <input dir="ltr" value={addCode} onChange={(event) => setAddCode(event.target.value)} />
+                        <span>{t('chambers.addItem.searchItems')}</span>
+                        <input
+                          value={itemSearch}
+                          onChange={(event) => setItemSearch(event.target.value)}
+                          placeholder={t('chambers.addItem.searchItems')}
+                        />
                       </label>
                       <label className="field">
-                        <span>{t('items.form.nameAr')}</span>
-                        <input value={addName} onChange={(event) => setAddName(event.target.value)} />
-                      </label>
-                      <label className="field">
-                        <span>{t('items.form.category')}</span>
-                        <select value={addCategory} onChange={(event) => setAddCategory(event.target.value)}>
-                          <option value="">—</option>
-                          {(categories.data ?? []).map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {category.nameAr}
+                        <span>{t('chambers.addItem.pickItem')}</span>
+                        <select value={addExisting} onChange={(event) => setAddExisting(event.target.value)}>
+                          <option value="">{t('chambers.addItem.newItem')}</option>
+                          {itemChoices.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {option.nameAr} — {option.code}
                             </option>
                           ))}
                         </select>
                       </label>
-                      {(categories.data ?? []).length === 0 && <p className="inline-note">{t('categoryAdd.none')}</p>}
-                      <CategoryAdd
-                        onCreated={async (name) => {
-                          const fresh = await fetchCategories()
-                          categories.reload()
-                          const made = fresh.find((entry) => entry.nameAr === name)
-                          if (made) setAddCategory(made.id)
-                        }}
-                      />
-                      <div className="field-row">
-                        <label className="field">
-                          <span>{t('items.shelf.months')}</span>
-                          <input
-                            dir="ltr"
-                            type="number"
-                            min={1}
-                            max={60}
-                            value={addMonths}
-                            onChange={(event) => setAddMonths(event.target.value)}
+
+                      {addExisting === '' ? (
+                        <>
+                          <p className="muted">{t('chambers.addItem.note')}</p>
+                          <label className="field">
+                            <span>{t('items.form.code')}</span>
+                            <input dir="ltr" value={addCode} onChange={(event) => setAddCode(event.target.value)} />
+                          </label>
+                          <label className="field">
+                            <span>{t('items.form.nameAr')}</span>
+                            <input value={addName} onChange={(event) => setAddName(event.target.value)} />
+                          </label>
+                          <label className="field">
+                            <span>{t('items.form.category')}</span>
+                            <select value={addCategory} onChange={(event) => setAddCategory(event.target.value)}>
+                              <option value="">—</option>
+                              {(categories.data ?? []).map((category) => (
+                                <option key={category.id} value={category.id}>
+                                  {category.nameAr}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {(categories.data ?? []).length === 0 && (
+                            <p className="inline-note">{t('categoryAdd.none')}</p>
+                          )}
+                          <CategoryAdd
+                            onCreated={async (name) => {
+                              const fresh = await fetchCategories()
+                              categories.reload()
+                              const made = fresh.find((entry) => entry.nameAr === name)
+                              if (made) setAddCategory(made.id)
+                            }}
                           />
-                        </label>
+                        </>
+                      ) : (
+                        <p className="inline-note">{t('chambers.addItem.existingNote')}</p>
+                      )}
+
+                      <div className="field-row">
                         <label className="field">
                           <span>{t('chambers.addItem.production')}</span>
                           <DateField value={addProduction} onChange={setAddProduction} />
                         </label>
+                        {addExisting === '' && (
+                          <label className="field">
+                            <span>{t('items.shelf.months')}</span>
+                            <input
+                              dir="ltr"
+                              type="number"
+                              min={1}
+                              max={60}
+                              value={addMonths}
+                              onChange={(event) => setAddMonths(event.target.value)}
+                            />
+                          </label>
+                        )}
                       </div>
                       <label className="field">
                         <span>{t('chambers.addItem.cartons')}</span>
