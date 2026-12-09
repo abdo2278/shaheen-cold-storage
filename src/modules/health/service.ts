@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs'
 import { checkDatabase } from '../../db/pool.js'
 import { integrity as ledgerIntegrity } from '../movements/service.js'
+import { latestAgeHours } from '../backups/service.js'
 
 function readVersion(): string {
   if (process.env.APP_VERSION !== undefined && process.env.APP_VERSION.length > 0) {
@@ -62,13 +63,23 @@ export async function buildHealthReport(): Promise<HealthReport> {
     }
   }
 
+  // The age of the newest finished copy. A check that cannot run is null, the
+  // same as "no copy has ever been taken", which is what it is.
+  let backupAge: number | null = null
+  if (db.ok) {
+    try {
+      backupAge = await latestAgeHours()
+    } catch {
+      backupAge = null
+    }
+  }
+
   return {
     status: db.ok && ledgerMismatchBatches === 0 ? 'ok' : 'error',
     version: readVersion(),
     db: db.ok ? 'up' : 'down',
     dbLatencyMs: db.latencyMs,
-    // Phase 7 writes the nightly backup task and this number comes from it.
-    backupAgeHours: null,
+    backupAgeHours: backupAge,
     // Phase 3 starts the PDF worker; Phase 5 adds the Arabic font self-check.
     pdfWorker: 'not_configured',
     fontCheck: 'not_configured',
