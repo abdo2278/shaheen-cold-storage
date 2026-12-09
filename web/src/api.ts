@@ -1665,7 +1665,20 @@ export async function fetchPermitPdf(movementId: string): Promise<Blob> {
     headers: authHeaders(),
   })
   if (response.status === 403) throw new Forbidden('forbidden')
-  if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
+  if (!response.ok) {
+    // The permit job names what went wrong (no browser, or the print failed);
+    // carry that code so the screen can say it in Arabic.
+    const raw = await response.text()
+    try {
+      const body = JSON.parse(raw) as { error?: { code?: string; message?: string; details?: Record<string, unknown> } }
+      if (body.error?.code !== undefined) {
+        throw new ApiError(response.status, body.error.code, body.error.message ?? body.error.code, body.error.details ?? {})
+      }
+    } catch (failure) {
+      if (failure instanceof ApiError) throw failure
+    }
+    throw new ApiError(response.status, 'UNKNOWN', raw)
+  }
   return await response.blob()
 }
 
