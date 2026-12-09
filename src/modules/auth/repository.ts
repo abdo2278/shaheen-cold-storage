@@ -88,6 +88,17 @@ export async function insertRefreshToken(
   return result.rows[0]!
 }
 
+/**
+ * Records that the account is active now. Written on login and on every token
+ * refresh, inside the same transaction as the new token, so "last active" never
+ * points at a session that was never issued. One UPDATE on a table the app
+ * already writes, and deliberately no audit row: a routine refresh is not an
+ * event the owner needs in the log.
+ */
+export async function touchLastSeen(tx: Tx, userId: string): Promise<void> {
+  await tx.query('UPDATE users SET last_seen_at = now() WHERE id = $1', [userId])
+}
+
 export async function findRefreshTokenByHash(hash: Buffer): Promise<RefreshTokenRow | undefined> {
   return queryOne<RefreshTokenRow>('SELECT * FROM refresh_tokens WHERE token_hash = $1', [hash])
 }
