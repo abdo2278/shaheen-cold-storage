@@ -59,6 +59,15 @@ const envSchema = z.object({
   // resolved against the working directory, which on the workshop PC is the
   // service's folder.
   UPLOAD_DIR: z.string().min(1).default('var/uploads'),
+
+  // Where the nightly and on-demand database copies are written, and the hour
+  // (local, 0-23) the nightly one is taken. Both live outside the repository:
+  // var/ is ignored by git, so a copy is never committed by accident.
+  BACKUP_DIR: z.string().min(1).default('var/backups'),
+  BACKUP_HOUR: z.coerce.number().int().min(0).max(23).default(2),
+  // The pg_dump to run. It must be the same major version as the server or newer,
+  // and the service says so plainly when it is not.
+  PG_DUMP_PATH: z.string().min(1).default('pg_dump'),
 })
 
 const parsed = envSchema.safeParse(process.env)
