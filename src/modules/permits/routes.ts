@@ -14,6 +14,9 @@ export async function permitRoutes(app: FastifyInstance): Promise<void> {
   app.post('/permits/:id/approve', { config: { capability: 'approval.decide' } }, controller.approve)
   app.post('/permits/:id/reject', { config: { capability: 'approval.decide' } }, controller.reject)
   app.post('/permits/:id/lines', { config: { capability: 'submission.create' } }, controller.addLine)
+  // A line the storekeeper wants off a draft. The line's stock only moves when the
+  // permit is decided, so this deletes the line and never touches the ledger.
+  app.delete('/permits/:id/lines/:lineId', { config: { capability: 'submission.create' } }, controller.removeLine)
 
   // The dispatch itself: the permit and its lines in one request, so a dispatch
   // that leaves two chambers is still one document and one decision.
