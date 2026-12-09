@@ -1922,6 +1922,62 @@ export const fetchItems = (
   )
 }
 
+/**
+ * One page of the items list, with the count his filters match.
+ *
+ * The list used to come back whole with a limit of 200, which is fine until the
+ * catalogue grows past it and rows disappear with nothing on screen saying so.
+ * The screen pages at 30, the way he asked for the permits list.
+ */
+export interface ItemPage {
+  rows: ItemRecord[]
+  total: number
+}
+
+export const fetchItemPage = (
+  query: {
+    search?: string
+    categoryId?: string
+    active?: boolean
+    limit?: number
+    /** Which page of the list, counted from 1. The screen pages at 30. */
+    page?: number
+  } = {},
+): Promise<ItemPage> => {
+  if (isMock()) {
+    const needle = (query.search ?? '').trim().toLowerCase()
+    const matching = MOCK_ITEM_ROWS.filter(
+      (row) =>
+        (query.active === undefined || row.isActive === query.active) &&
+        (query.categoryId === undefined || row.categoryId === query.categoryId) &&
+        (needle === '' ||
+          row.nameAr.toLowerCase().includes(needle) ||
+          row.code.toLowerCase().includes(needle) ||
+          (row.nameEn ?? '').toLowerCase().includes(needle)),
+    )
+    const limit = query.limit ?? 30
+    const page = query.page ?? 1
+    return Promise.resolve({
+      rows: matching.slice((page - 1) * limit, page * limit),
+      total: matching.length,
+    })
+  }
+  const params = new URLSearchParams({
+    limit: String(query.limit ?? 30),
+    page: String(query.page ?? 1),
+  })
+  if (query.search !== undefined && query.search.trim() !== '') params.set('search', query.search.trim())
+  if (query.categoryId !== undefined) params.set('categoryId', query.categoryId)
+  if (query.active !== undefined) params.set('active', query.active ? 'true' : 'false')
+  return call<{
+    data?: Array<Record<string, unknown>>
+    page?: { total?: number }
+  }>(`/items?${params.toString()}`).then((body) => ({
+    rows: (body.data ?? []).map(toItemRecord),
+    total: body.page?.total ?? 0,
+  }))
+}
+
 export const fetchItemDetail = (id: string) =>
   isMock()
     ? Promise.resolve({
