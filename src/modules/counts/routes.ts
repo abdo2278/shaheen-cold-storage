@@ -10,6 +10,8 @@ import * as controller from './controller.js'
 
 export async function countRoutes(app: FastifyInstance): Promise<void> {
   app.get('/counts', { config: { capability: 'masterdata.read' } }, controller.list)
+  // Before `/counts/:id`, or "sheet" would be read as a count id.
+  app.get('/counts/sheet', { config: { capability: 'masterdata.read' } }, controller.sheet)
   app.get('/counts/:id', { config: { capability: 'masterdata.read' } }, controller.get)
   app.post('/counts', { config: { capability: 'count.post' } }, controller.open)
   app.patch('/counts/:id/lines/:batchId', { config: { capability: 'count.post' } }, controller.setCounted)
