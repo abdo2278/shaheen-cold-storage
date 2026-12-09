@@ -12,6 +12,7 @@ import { buildTestApp, authHeader, loginAs, TEST_PASSWORD } from '../helpers/app
 import { closeTestPools, ensureSchema, resetDatabase, appSql } from '../helpers/db.js'
 import { createUser, createWarehouse } from '../helpers/factories.js'
 import { closePool } from '../../db/pool.js'
+import { env } from '../../config/env.js'
 
 let app: FastifyInstance
 
@@ -504,5 +505,116 @@ describe('GET /auth/me', () => {
     })
 
     assert.doesNotMatch(response.body, /password_hash|argon2/)
+  })
+})
+
+// A limit is read once, when the app registers its routes, so a test that wants
+// to watch one trip builds its own app with a small number rather than lowering
+// the limit for the whole suite.
+type LimitName = 'LOGIN_RATE_LIMIT_MAX' | 'REFRESH_RATE_LIMIT_MAX' | 'CHANGE_PASSWORD_RATE_LIMIT_MAX'
+
+async function withLimits(
+  overrides: Partial<Record<LimitName, number>>,
+  run: (limited: FastifyInstance) => Promise<void>,
+): Promise<void> {
+  const previous: Partial<Record<LimitName, number>> = {}
+  for (const name of Object.keys(overrides) as LimitName[]) {
+    previous[name] = env[name]
+    env[name] = overrides[name]!
+  }
+  const { app: limited } = await buildTestApp()
+  try {
+    await run(limited)
+  } finally {
+    await limited.close()
+    for (const name of Object.keys(previous) as LimitName[]) {
+      env[name] = previous[name]!
+    }
+  }
+}
+
+describe('the limits on the routes off the login page', () => {
+  test('login answers 429 on the sixth wrong password, and says so in the usual envelope', async () => {
+    await createUser({ username: 'store1', role: 'storekeeper' })
+
+    await withLimits({ LOGIN_RATE_LIMIT_MAX: 5 }, async (limited) => {
+      for (let attempt = 1; attempt <= 4; attempt += 1) {
+        const refused = await limited.inject({
+          method: 'POST',
+          url: '/api/v1/auth/login',
+          payload: { username: 'store1', password: 'wrong-password-x' },
+        })
+        assert.equal(refused.statusCode, 401, `attempt ${attempt} is a refusal, not a block`)
+      }
+
+      // The fifth failure locks the account, which is the other protection on
+      // this route and is keyed on the account rather than the caller.
+      const fifth = await limited.inject({
+        method: 'POST',
+        url: '/api/v1/auth/login',
+        payload: { username: 'store1', password: 'wrong-password-x' },
+      })
+      assert.equal(fifth.statusCode, 423)
+
+      // The sixth is blocked even though the password is right: the point of the
+      // limit is that a guesser cannot keep going by getting one right.
+      const sixth = await limited.inject({
+        method: 'POST',
+        url: '/api/v1/auth/login',
+        payload: { username: 'store1', password: TEST_PASSWORD },
+      })
+      assert.equal(sixth.statusCode, 429)
+      assert.equal(sixth.json().error.code, 'RATE_LIMITED')
+    })
+  })
+
+  test('refresh answers 429 once the limit is passed, not 500', async () => {
+    await createUser({ username: 'store1', role: 'storekeeper' })
+    const session = await loginAs(app, 'store1')
+
+    await withLimits({ REFRESH_RATE_LIMIT_MAX: 3 }, async (limited) => {
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const guess = await limited.inject({
+          method: 'POST',
+          url: '/api/v1/auth/refresh',
+          cookies: { shaheen_refresh: 'A'.repeat(43) },
+        })
+        assert.equal(guess.statusCode, 401, 'a token this database never issued is refused')
+      }
+
+      const blocked = await limited.inject({
+        method: 'POST',
+        url: '/api/v1/auth/refresh',
+        cookies: { shaheen_refresh: session.refreshCookie! },
+      })
+      assert.equal(blocked.statusCode, 429)
+      assert.equal(blocked.json().error.code, 'RATE_LIMITED')
+    })
+  })
+
+  test('change-password answers 429 once the limit is passed, not 500', async () => {
+    await createUser({ username: 'store1', role: 'storekeeper' })
+    const session = await loginAs(app, 'store1')
+
+    await withLimits({ CHANGE_PASSWORD_RATE_LIMIT_MAX: 3 }, async (limited) => {
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const guess = await limited.inject({
+          method: 'POST',
+          url: '/api/v1/auth/change-password',
+          headers: authHeader(session.accessToken),
+          payload: { currentPassword: 'wrong-password-here', newPassword: 'another-wrong-one-1' },
+        })
+        assert.notEqual(guess.statusCode, 429, 'a wrong current password is a refusal, not a block')
+      }
+
+      const blocked = await limited.inject({
+        method: 'POST',
+        url: '/api/v1/auth/change-password',
+        headers: authHeader(session.accessToken),
+        payload: { currentPassword: TEST_PASSWORD, newPassword: 'another-wrong-one-1' },
+      })
+      assert.equal(blocked.statusCode, 429)
+      assert.equal(blocked.json().error.code, 'RATE_LIMITED')
+    })
   })
 })
