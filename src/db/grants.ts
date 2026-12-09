@@ -61,7 +61,7 @@ const READ_WRITE = [
 ]
 
 /** Append-only: SELECT and INSERT only. */
-const APPEND_ONLY = ['audit_log', 'movements']
+const APPEND_ONLY = ['audit_log', 'movements', 'notification_dismissals']
 
 /** Rows the app is allowed to remove: sessions, the assignment join table, and a
  * line the storekeeper takes off a permit that has not been submitted yet. */
