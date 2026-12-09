@@ -15,6 +15,8 @@ export type ItemRow = {
   categoryNameAr: string
   shelfLifeMonths: number | null
   shelfLifeEffectiveFrom: string | null
+  /** Cartons. Null means the bell does not watch this item. */
+  minQty: number | null
 }
 
 /** Every carton of this item that sits in any chamber right now. */
@@ -46,6 +48,7 @@ const ITEM_SELECT = `
          i.name_en AS "nameEn",
          i.unit,
          i.is_active AS "isActive",
+         i.min_qty AS "minQty",
          i.category_id AS "categoryId",
          c.name_ar AS "categoryNameAr",
          csl.months AS "shelfLifeMonths",
@@ -146,7 +149,13 @@ export async function insertItem(
 export async function updateItem(
   tx: Tx,
   id: string,
-  patch: { nameAr?: string; nameEn?: string | null; categoryId?: string; isActive?: boolean },
+  patch: {
+    nameAr?: string
+    nameEn?: string | null
+    categoryId?: string
+    isActive?: boolean
+    minQty?: number | null
+  },
 ): Promise<void> {
   const sets: string[] = []
   const params: unknown[] = [id]
@@ -166,6 +175,10 @@ export async function updateItem(
   if (patch.isActive !== undefined) {
     params.push(patch.isActive)
     sets.push(`is_active = $${params.length}`)
+  }
+  if (patch.minQty !== undefined) {
+    params.push(patch.minQty)
+    sets.push(`min_qty = $${params.length}`)
   }
 
   if (sets.length === 0) return
