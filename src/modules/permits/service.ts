@@ -18,7 +18,7 @@ import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
 import { readLimit } from '../../lib/pagination.js'
 import type { AuthContext } from '../../types/fastify.js'
-import { chamberScope } from '../../lib/scope.js'
+import { chamberScope, mayUseChamber } from '../../lib/scope.js'
 import * as repo from './repository.js'
 import { renderPermitSheetPdf } from '../../lib/permit-sheet-pdf.js'
 
@@ -302,6 +302,28 @@ export async function get(
   const permit = await repo.findById(permitId)
   if (permit === undefined) throw errors.notFound('Permit')
   return { permit, lines: await repo.listLines(permitId) }
+}
+
+/**
+ * The permit and its lines, if the actor may see it.
+ *
+ * A storekeeper may open a permit that touches one of his chambers, and his own
+ * drafts (a draft has no lines yet, so the chamber cannot be read from them).
+ * Anything else answers 404: the list already hides other chambers' permits, and
+ * a uuid from a shared link should not open one.
+ */
+export async function getForActor(
+  actor: AuthContext,
+  permitId: string,
+): Promise<{ permit: repo.PermitRow; lines: repo.PermitLineRow[] }> {
+  const result = await get(permitId)
+  if (chamberScope(actor) !== undefined) {
+    const reach = await repo.reachOf(permitId)
+    const ownDraft = reach.storekeeperUserId !== null && reach.storekeeperUserId === actor.userId
+    const touches = reach.warehouseIds.some((id) => mayUseChamber(actor, id))
+    if (!ownDraft && !touches) throw errors.notFound('Permit')
+  }
+  return result
 }
 
 export async function create(
