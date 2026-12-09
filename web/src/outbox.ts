@@ -105,6 +105,15 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
         await store.put({ ...syncing, status: 'conflict', conflictDetail: response.body })
         return { sent, stopped: true }
       }
+      if (response.status === 401) {
+        // The session ended underneath him: a password reset revokes every token,
+        // and an access token also dies as soon as its epoch is bumped. Nothing is
+        // wrong with the submission, so it stays queued and the run stops. After he
+        // signs in again the next flush sends it, in order, exactly once, because
+        // the client uuid is still the idempotency key.
+        await store.put({ ...syncing, status: 'queued', lastError: 'UNAUTHENTICATED' })
+        return { sent, stopped: true }
+      }
       // 4xx other than a conflict: the request itself is wrong, retrying will not
       // help, so mark it failed and let the storekeeper see it. The refusal's own
       // code is kept beside the raw body, so the screen says the reason in Arabic
