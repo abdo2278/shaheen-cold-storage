@@ -6,15 +6,14 @@
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchAging, fetchKpis, fetchQueue } from './api'
-import { EmptyState, ErrorState, ForbiddenNotice, PageHeader, Skeleton, useAsync } from './ui'
+import { EmptyState, ErrorState, ForbiddenNotice, PageHeader, Skeleton, cairoDaysAgo, cairoToday, useAsync } from './ui'
 
 export function Overview() {
   const { t } = useTranslation()
   // One range for the whole visit: the two dates must not drift between renders,
   // or the loader changes identity and the screen refetches itself.
   const range = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10)
-    return { from: new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10), to: today }
+    return { from: cairoDaysAgo(30), to: cairoToday() }
   }, [])
 
   const loadKpis = useCallback(() => fetchKpis(range.from, range.to), [range])
