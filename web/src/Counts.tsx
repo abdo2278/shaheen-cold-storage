@@ -12,11 +12,13 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SheetPreview, type SheetLine, type SheetMeta } from './CountSheet'
 import {
   cancelStockCount,
   closeStockCount,
   fetchChambers,
   fetchCount,
+  fetchCountSheet,
   fetchCounts,
   openStockCount,
   refreshCount,
@@ -25,7 +27,7 @@ import {
   type CountDetail,
   type CountListRow,
 } from './api'
-import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+import { ErrorState, PageHeader, Pill, Skeleton, formatDate, formatDateTime, useAsync } from './ui'
 
 const PAGE = 30
 
@@ -46,6 +48,9 @@ export function Counts({ canCount }: { canCount: boolean }) {
 
   const [newFor, setNewFor] = useState('')
   const [newNote, setNewNote] = useState('')
+  // A blank sheet printed on its own, without opening a count first.
+  const [sheetFor, setSheetFor] = useState('')
+  const [blank, setBlank] = useState<{ meta: SheetMeta; lines: SheetLine[] } | null>(null)
 
   async function run(work: () => Promise<void>) {
     setBusy(true)
@@ -70,6 +75,10 @@ export function Counts({ canCount }: { canCount: boolean }) {
         }}
       />
     )
+  }
+
+  if (blank !== null) {
+    return <SheetPreview meta={blank.meta} lines={blank.lines} onBack={() => setBlank(null)} />
   }
 
   const rows = list.data?.data ?? []
@@ -140,6 +149,49 @@ export function Counts({ canCount }: { canCount: boolean }) {
           </div>
         </section>
       )}
+
+      <section className="panel">
+        <div className="panel-head">
+          <span className="panel-title">{t('counts.sheet.blankTitle')}</span>
+        </div>
+        <div className="panel-body" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+          <label className="field" style={{ minWidth: 200 }}>
+            <span>{t('counts.sheet.chamber')}</span>
+            <select value={sheetFor} onChange={(event) => setSheetFor(event.target.value)}>
+              <option value="">{t('counts.new.pick')}</option>
+              {(chambers.data ?? []).map((chamber: Chamber) => (
+                <option key={chamber.id} value={chamber.id}>
+                  {chamber.nameAr}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={busy || sheetFor === ''}
+            onClick={() =>
+              void run(async () => {
+                const sheet = await fetchCountSheet(sheetFor)
+                setBlank({
+                  meta: {
+                    chamberNameAr: sheet.warehouse.nameAr,
+                    chamberCode: sheet.warehouse.code,
+                    countLabel: t('counts.sheet.noCount'),
+                    date: formatDate(new Date().toISOString().slice(0, 10)),
+                  },
+                  lines: sheet.lines,
+                })
+              })
+            }
+          >
+            {t('counts.sheet.openBlank')}
+          </button>
+        </div>
+        <div className="panel-body" style={{ paddingTop: 0 }}>
+          <p className="inline-note" style={{ margin: 0 }}>{t('counts.sheet.blankHint')}</p>
+        </div>
+      </section>
 
       <section className="panel">
         <div className="panel-head">
@@ -259,6 +311,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
   const [confirming, setConfirming] = useState(false)
   const [closeNote, setCloseNote] = useState('')
   const [cancelling, setCancelling] = useState(false)
+  const [sheet, setSheet] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -309,6 +362,27 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
     }
   }
 
+  if (sheet && detail !== null) {
+    return (
+      <SheetPreview
+        meta={{
+          chamberNameAr: detail.count.warehouseNameAr,
+          chamberCode: detail.count.warehouseCode,
+          countLabel: `#${detail.count.id.slice(0, 8)}`,
+          date: formatDate(detail.count.openedAt.slice(0, 10)),
+        }}
+        lines={detail.lines.map((line) => ({
+          batchId: line.batchId,
+          itemCode: line.itemCode,
+          itemNameAr: line.itemNameAr,
+          productionDate: line.productionDate,
+          expiryDate: line.expiryDate,
+        }))}
+        onBack={() => setSheet(false)}
+      />
+    )
+  }
+
   return (
     <div className="page">
       <PageHeader
@@ -326,6 +400,11 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
         <button type="button" className="btn btn-ghost" onClick={onBack}>
           {t('counts.detail.back')}
         </button>
+        {detail !== null && (
+          <button type="button" className="btn btn-ghost" onClick={() => setSheet(true)}>
+            {t('counts.sheet.printSheet')}
+          </button>
+        )}
       </PageHeader>
 
       {problem !== null && <div className="notice notice-danger">{problem}</div>}
