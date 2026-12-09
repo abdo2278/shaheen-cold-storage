@@ -64,9 +64,10 @@ export async function fetchBatches(): Promise<BatchView[]> {
   // storekeeper sees on a day when nothing has a balance.
   if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
   if (isMock()) return MOCK_BATCHES
-  const response = await fetch(`${API}/batches?hasStock=true`, { credentials: 'include' })
-  if (!response.ok) throw new Error(`batch lookup failed: ${response.status}`)
-  const body = (await response.json()) as { data?: Array<Record<string, unknown>> }
+  // Through call(): this used to fetch without the bearer token, so every
+  // request came back 401 and the permit draft's batch picker stayed empty
+  // however much stock the chambers held.
+  const body = await call<{ data?: Array<Record<string, unknown>> }>('/batches?hasStock=true')
   return (body.data ?? []).map((row) => ({
     batchId: String(row.id ?? ''),
     itemName: String(row.itemNameAr ?? ''),
@@ -1184,6 +1185,12 @@ export const fetchChamberRows = () =>
             supervisorName: (row.supervisorName as string | null) ?? null,
             isActive: Boolean(row.isActive ?? true),
             sortOrder: Number(row.sortOrder ?? 0),
+            // The server already sends each chamber's cartons, item count and
+            // batch count. Dropping them here is why the list read "—" and "0
+            // فيها مخزون" while the same chamber's detail pane showed thousands.
+            totals: row.totals as
+              | { cartons: string; items: number; batches: number; bands: Record<string, string> }
+              | undefined,
           }))
         },
       )
