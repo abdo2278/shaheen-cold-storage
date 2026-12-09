@@ -471,9 +471,11 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                           </Pill>
                         </td>
                         <td>
-                          <div>{batch?.itemName ?? '—'}</div>
-                          {batch?.chamberName ? (
-                            <div className="inline-note">{t('manual.chamberShort', { code: batch.chamberName })}</div>
+                          <div>{row.itemNameAr ?? batch?.itemName ?? '—'}</div>
+                          {row.warehouseCode !== undefined || batch?.chamberName ? (
+                            <div className="inline-note">
+                              {t('manual.chamberShort', { code: row.warehouseCode ?? batch?.chamberName ?? '' })}
+                            </div>
                           ) : null}
                         </td>
                         <td className="num">{num(amount)}</td>
@@ -533,7 +535,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 return (
                   <li key={row.id}>
                     <div className="ci-main">
-                      <span>{batch?.itemName ?? '—'}</span>
+                      <span>{row.itemNameAr ?? batch?.itemName ?? '—'}</span>
                       <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>
                         {row.source === 'opening_count'
                           ? t('manual.type.opening')
@@ -547,10 +549,10 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                       <dd dir="ltr">{formatDate(row.movementDate)}</dd>
                       <dt>{t('manual.col.cartons')}</dt>
                       <dd className="num">{num(amount)}</dd>
-                      {batch?.chamberName ? (
+                      {row.warehouseCode !== undefined ? (
                         <>
                           <dt>{t('manual.col.chamber')}</dt>
-                          <dd>{t('manual.chamberShort', { code: batch.chamberName })}</dd>
+                          <dd>{t('manual.chamberShort', { code: row.warehouseCode })}</dd>
                         </>
                       ) : null}
                       <dt>{t('manual.col.permit')}</dt>
