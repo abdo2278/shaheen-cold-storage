@@ -128,6 +128,9 @@ export function Users() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('matrix')
   const [temporary, setTemporary] = useState<{ username: string; password: string } | null>(null)
+  const [resetFor, setResetFor] = useState<{ id: string; username: string } | null>(null)
+  const [resetTyped, setResetTyped] = useState('')
+  const [resetMode, setResetMode] = useState<'generate' | 'typed'>('generate')
   const [confirmOff, setConfirmOff] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -140,6 +143,19 @@ export function Users() {
     setMode('detail')
     setTemporary(null)
     setProblem(null)
+  }
+
+  /**
+   * A reset is never one click. It ends every session that account has open, so
+   * the screen asks first, and lets the admin either generate the password or type
+   * the one he will hand over himself. Both go to the same endpoint: the server
+   * applies the same rules, forces a change on first sign-in, revokes the sessions
+   * and writes the audit row either way.
+   */
+  function openReset(target: { id: string; username: string }) {
+    setResetFor({ id: target.id, username: target.username })
+    setResetMode('generate')
+    setResetTyped('')
   }
 
   async function run(work: () => Promise<void>) {
@@ -297,10 +313,7 @@ export function Users() {
                           onClick={(event) => {
                             event.stopPropagation()
                             pick(row.id)
-                            void run(async () => {
-                              const result = await resetUserPassword(row.id)
-                              setTemporary({ username: row.username, password: result.temporaryPassword })
-                            })
+                            openReset(row)
                           }}
                         >
                           {t('users.reset')}
@@ -384,10 +397,7 @@ export function Users() {
                       className="btn btn-ghost btn-sm"
                       onClick={() => {
                         pick(row.id)
-                        void run(async () => {
-                          const result = await resetUserPassword(row.id)
-                          setTemporary({ username: row.username, password: result.temporaryPassword })
-                        })
+                        openReset(row)
                       }}
                     >
                       {t('users.reset')}
@@ -481,12 +491,7 @@ export function Users() {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() =>
-                      void run(async () => {
-                        const result = await resetUserPassword(selected.row.id)
-                        setTemporary({ username: selected.row.username, password: result.temporaryPassword })
-                      })
-                    }
+                    onClick={() => openReset(selected.row)}
                   >
                     {t('users.reset')}
                   </button>
@@ -572,6 +577,83 @@ export function Users() {
           )}
         </aside>
       </div>
+
+      {resetFor && (
+        <div className="dialog" role="dialog" aria-modal="true">
+          <div className="panel" style={{ maxWidth: 460, margin: '0 auto', width: '100%' }}>
+            <div className="panel-head">
+              <span className="panel-title">{t('users.resetDialog.title', { username: resetFor.username })}</span>
+            </div>
+            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="muted" style={{ margin: 0 }}>
+                {t('users.resetDialog.body')}
+              </p>
+              <div className="field">
+                <span>{t('users.resetDialog.how')}</span>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className={resetMode === 'generate' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+                    aria-pressed={resetMode === 'generate'}
+                    onClick={() => setResetMode('generate')}
+                  >
+                    {t('users.resetDialog.generate')}
+                  </button>
+                  <button
+                    type="button"
+                    className={resetMode === 'typed' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+                    aria-pressed={resetMode === 'typed'}
+                    onClick={() => setResetMode('typed')}
+                  >
+                    {t('users.resetDialog.typed')}
+                  </button>
+                </div>
+              </div>
+              {resetMode === 'typed' && (
+                <label className="field">
+                  <span>{t('users.resetDialog.password')}</span>
+                  <input
+                    dir="ltr"
+                    autoComplete="new-password"
+                    value={resetTyped}
+                    onChange={(event) => setResetTyped(event.target.value)}
+                  />
+                  <span className="inline-note">{t('users.resetDialog.hint')}</span>
+                </label>
+              )}
+              <div className="dialog-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setResetFor(null)
+                    setResetTyped('')
+                  }}
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy || (resetMode === 'typed' && resetTyped.trim().length === 0)}
+                  onClick={() =>
+                    void run(async () => {
+                      const target = resetFor
+                      const typed = resetMode === 'typed' ? resetTyped : undefined
+                      const result = await resetUserPassword(target.id, typed)
+                      setTemporary({ username: target.username, password: result.temporaryPassword })
+                      setResetFor(null)
+                      setResetTyped('')
+                    })
+                  }
+                >
+                  {t('users.resetDialog.confirm')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmOff && selected && (
         <div className="dialog" role="dialog" aria-modal="true">
@@ -758,4 +840,4 @@ function UserForm({
       </form>
     </>
   )
-                                             }
+}
