@@ -115,18 +115,20 @@ describe('permits', () => {
       method: 'POST',
       url: `/api/v1/permits/${permitId}/lines`,
       headers: authHeader(adminToken),
+      // A date the client sends is ignored: the line belongs to the permit's day.
       payload: { batchId: otherBatchId, qty: 12.5, lineDate: '2026-12-03', direction: 'outflow' },
     })
     assert.equal(second.statusCode, 201)
 
     const body = second.json() as {
       permit: { lineCount: number; qtyTotal: string; firstLineDate: string; lastLineDate: string; directions: string[]; version: number }
-      lines: Array<{ chamberCode: string; qty: string; position: number }>
+      lines: Array<{ chamberCode: string; qty: string; position: number; lineDate: string }>
     }
     assert.equal(body.permit.lineCount, 2)
     assert.equal(Number(body.permit.qtyTotal), 42.5)
     assert.equal(body.permit.firstLineDate, '2026-12-01')
-    assert.equal(body.permit.lastLineDate, '2026-12-03')
+    assert.equal(body.permit.lastLineDate, '2026-12-01')
+    assert.deepEqual(body.lines.map((line) => line.lineDate), ['2026-12-01', '2026-12-01'])
     assert.deepEqual(body.permit.directions, ['outflow'])
     assert.equal(body.permit.version, 3)
     assert.deepEqual(body.lines.map((line) => line.chamberCode).sort(), ['CH-1', 'CH-2'])
@@ -151,7 +153,7 @@ describe('permits', () => {
     assert.equal(body.error.details?.lineDirection, 'inflow')
   })
 
-  test('refuses a line dated before the header', async () => {
+  test('a line takes the permit date whatever date the client sends', async () => {
     const created = await createPermit()
     const permitId = (created.json() as { permit: { id: string } }).permit.id
 
@@ -162,10 +164,25 @@ describe('permits', () => {
       payload: { batchId, qty: 5, lineDate: '2026-11-30', direction: 'outflow' },
     })
 
-    assert.equal(line.statusCode, 409)
-    const body = line.json() as { error: { code: string; details?: Record<string, unknown> } }
-    assert.equal(body.error.code, 'LINE_BEFORE_HEADER')
-    assert.equal(body.error.details?.permitDate, '2026-12-01')
+    assert.equal(line.statusCode, 201)
+    const body = line.json() as { lines: Array<{ lineDate: string }> }
+    assert.equal(body.lines[0]!.lineDate, '2026-12-01')
+  })
+
+  test('a line posted without a date takes the permit date', async () => {
+    const created = await createPermit()
+    const permitId = (created.json() as { permit: { id: string } }).permit.id
+
+    const line = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/lines`,
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 5, direction: 'outflow' },
+    })
+
+    assert.equal(line.statusCode, 201)
+    const body = line.json() as { lines: Array<{ lineDate: string }> }
+    assert.equal(body.lines[0]!.lineDate, '2026-12-01')
   })
 
   test('a permit that is no longer a draft takes no new lines', async () => {
