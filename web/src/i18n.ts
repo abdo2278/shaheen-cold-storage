@@ -625,7 +625,7 @@ const enPhase5 = {
   shell: {
     signedInAs: 'Signed in: {{name}}',
     role: { admin: 'Admin', storekeeper: 'Storekeeper', viewer: 'Viewer' },
-    logout: 'Sign out',
+    logout: 'Log out',
     demo: 'Sample data',
     skin: { switch: 'Switch theme' },
   },
@@ -2119,6 +2119,20 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
         'أُنشئ المستخدم {{username}} بكلمة مرور مؤقتة: {{password}}. سلّمها له، ولن تظهر مرة أخرى. أعطه عنابره من شاشة المستخدمين.',
       blocked: 'لن ينفَّذ الاستيراد قبل ربط كل الأسماء أو إنشاء مستخدم لكل واحد.',
     },
+  },
+})
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  err: {
+    WAREHOUSE_NOT_ASSIGNED: 'هذا العنبر غير مسند إليك. اطلب من المدير إسناده لك أولًا.',
+    FORBIDDEN: 'هذا الإجراء ليس لدورك.',
+    generic: 'لم يقبل الخادم هذا الطلب. أعد المحاولة، وأبلغ المدير إن تكرر.',
+  },
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  err: {
+    WAREHOUSE_NOT_ASSIGNED: 'This chamber is not assigned to you. Ask the admin to assign it first.',
+    FORBIDDEN: 'This action is not for your role.',
+    generic: 'The server refused the request. Try again, and tell the admin if it repeats.',
   },
 })
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
