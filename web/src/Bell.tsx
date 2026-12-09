@@ -9,6 +9,15 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { dismissNotification, fetchNotifications, type NotificationView } from './api'
 
+function clockOf(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `\u2066${hh}:${mm}\u2069`
+}
+
 function detailOf(item: NotificationView, t: (key: string, options?: Record<string, unknown>) => string): string {
   const shared = { item: item.itemNameAr, chamber: item.warehouseNameAr }
 
@@ -32,7 +41,7 @@ function detailOf(item: NotificationView, t: (key: string, options?: Record<stri
     return t('bell.detail.permitRejected', { no: item.permitNo ?? '', reason: item.reason ?? '' })
   }
   if (item.source === 'account_locked') {
-    return t('bell.detail.accountLocked', { username: item.username ?? '', until: item.lockedUntil ?? '' })
+    return t('bell.detail.accountLocked', { username: item.username ?? '', until: clockOf(item.lockedUntil) })
   }
   return t('bell.detail.negative', { ...shared, qty: item.qty ?? 0 })
 }
@@ -118,4 +127,4 @@ export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
       )}
     </div>
   )
-      }
+}
