@@ -1798,7 +1798,10 @@ export interface AuditVerify {
 }
 
 export const fetchAuditVerify = (filters: { from?: string; to?: string } = {}) => {
-  if (isMock()) return Promise.resolve({ checked: 128, firstBrokenId: null })
+  // The mock log is four rows long, so the mock walk answers for four: a count
+  // that disagrees with the list beside it reads as a broken chain to anyone
+  // comparing the two numbers.
+  if (isMock()) return Promise.resolve({ checked: MOCK_AUDIT.length, firstBrokenId: null })
   const params = new URLSearchParams()
   if (filters.from !== undefined) params.set('from', filters.from)
   if (filters.to !== undefined) params.set('to', filters.to)
@@ -2456,4 +2459,4 @@ export const fetchStorekeeperReport = (userId: string, from: string, to: string)
   if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
-         }
+}
