@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Forbidden,
   createUser,
   deactivateUser,
   fetchChambers,
@@ -37,6 +38,7 @@ import {
   ForbiddenNotice,
   PageHeader,
   Pill,
+  Pager,
   Skeleton,
   formatDateTime,
   useAsync,
@@ -46,6 +48,8 @@ type Mode = 'matrix' | 'detail' | 'create' | 'edit'
 type Row = { row: UserRow; activity: UserActivity | null }
 
 const ROLES: Role[] = ['admin', 'storekeeper', 'viewer']
+/** How many accounts one page of the list holds. */
+const USERS_PAGE = 30
 
 export function Users() {
   const { t } = useTranslation()
@@ -59,22 +63,57 @@ export function Users() {
     return () => window.clearTimeout(timer)
   }, [searchInput])
 
-  const load = useCallback(async (): Promise<Row[]> => {
-    const page = await fetchUsers({ role: role === '' ? undefined : role, search: search || undefined })
-    return Promise.all(
-      page.data.map(async (row) => {
-        try {
-          return { row, activity: await fetchUserActivity(row.id) }
-        } catch {
-          return { row, activity: null }
-        }
-      }),
-    )
+  const [page, setPage] = useState(1)
+  const [rows, setRows] = useState<Row[]>([])
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [loadProblem, setLoadProblem] = useState<string | null>(null)
+  const [forbidden, setForbidden] = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setLoadProblem(null)
+    try {
+      const answer = await fetchUsers({
+        role: role === '' ? undefined : role,
+        search: search || undefined,
+        limit: USERS_PAGE,
+        page,
+      })
+      setTotal(answer.page.total)
+      setRows(
+        await Promise.all(
+          answer.data.map(async (row) => {
+            try {
+              return { row, activity: await fetchUserActivity(row.id) }
+            } catch {
+              return { row, activity: null }
+            }
+          }),
+        ),
+      )
+    } catch (failure) {
+      if (failure instanceof Forbidden) setForbidden(true)
+      else setLoadProblem(failure instanceof Error ? failure.message : String(failure))
+      setRows([])
+      setTotal(0)
+    } finally {
+      setLoading(false)
+    }
+  }, [role, search, page])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  // A new filter is a new list, so it starts at its first page.
+  useEffect(() => {
+    setPage(1)
   }, [role, search])
 
   const loadChambers = useCallback(() => fetchChambers(), [])
-  const users = useAsync(load)
   const chambers = useAsync(loadChambers)
+  const pageCount = Math.max(1, Math.ceil(total / USERS_PAGE))
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('matrix')
@@ -84,7 +123,6 @@ export function Users() {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
-  const rows = users.data ?? []
   const selected = useMemo(() => rows.find((entry) => entry.row.id === selectedId) ?? null, [rows, selectedId])
 
   function pick(id: string) {
@@ -106,7 +144,7 @@ export function Users() {
     }
   }
 
-  if (users.forbidden) return <ForbiddenNotice />
+  if (forbidden) return <ForbiddenNotice />
 
   return (
     <div className="page">
@@ -154,17 +192,17 @@ export function Users() {
 
       <div className="split split-wide">
         <section className="panel">
-          {users.loading && (
+          {loading && (
             <div className="panel-body">
               <Skeleton rows={3} />
             </div>
           )}
-          {users.error && (
+          {loadProblem !== null && (
             <div className="panel-body">
-              <ErrorState title={t('users.error')} body={users.error} onRetry={users.reload} />
+              <ErrorState title={t('users.error')} body={loadProblem} onRetry={() => void load()} />
             </div>
           )}
-          {!users.loading && rows.length === 0 && (
+          {!loading && loadProblem === null && rows.length === 0 && (
             <div className="panel-body">
               <div className="empty">
                 <div className="empty-title">{t('users.empty')}</div>
@@ -277,7 +315,7 @@ export function Users() {
                               pick(row.id)
                               void run(async () => {
                                 await reactivateUser(row.id)
-                                users.reload()
+                                void load()
                               })
                             }}
                           >
@@ -290,6 +328,21 @@ export function Users() {
                 ))}
               </tbody>
             </table>
+          )}
+          {loadProblem === null && total > 0 && (
+            <Pager
+              state={t('users.pagerState', { page, pages: pageCount, total })}
+              page={page}
+              pageCount={pageCount}
+              onPrev={() => {
+                setPage((value) => Math.max(1, value - 1))
+                window.scrollTo({ top: 0 })
+              }}
+              onNext={() => {
+                setPage((value) => Math.min(pageCount, value + 1))
+                window.scrollTo({ top: 0 })
+              }}
+            />
           )}
         </section>
 
@@ -353,7 +406,7 @@ export function Users() {
                       onClick={() =>
                         void run(async () => {
                           await reactivateUser(selected.row.id)
-                          users.reload()
+                          void load()
                         })
                       }
                     >
@@ -389,7 +442,7 @@ export function Users() {
                     setSelectedId(result.user.id)
                     setMode('detail')
                   }
-                  users.reload()
+                  void load()
                 })
               }
             />
@@ -459,7 +512,7 @@ export function Users() {
                       await deactivateUser(selected.row.id, reason.trim())
                       setConfirmOff(false)
                       setReason('')
-                      users.reload()
+                      void load()
                     })
                   }
                 >
