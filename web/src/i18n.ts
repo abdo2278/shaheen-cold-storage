@@ -3237,3 +3237,62 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
     },
   },
 })
+
+/**
+ * The search box: the words on the box itself and the three groups it answers
+ * with. Arabic needs its own plural forms for the line count, or i18next falls
+ * back to the English string for two, few and many.
+ */
+const arSearch = {
+  search: {
+    placeholder: 'ابحث برقم الإذن أو الصنف أو الدفعة',
+    results: 'نتائج البحث',
+    nothing: 'لا شيء بهذا الاسم',
+    lines_one: 'سطر واحد',
+    lines_two: 'سطران',
+    lines_few: '{{count}} سطور',
+    lines_many: '{{count}} سطرًا',
+    lines_other: '{{count}} سطر',
+    lines_zero: 'بلا سطور',
+    chamber: 'عنبر',
+    made: 'إنتاج',
+    expires: 'انتهاء',
+    left: 'متبقٍ',
+    batchMeta: 'إنتاج {{production}} · انتهاء {{expiry}} · متبقٍ {{qty}}',
+    group: { permits: 'أذون', items: 'أصناف', batches: 'دفعات' },
+    direction: {
+      inflow: 'وارد',
+      outflow: 'صادر',
+      return: 'مرتجع',
+      adjustment: 'تسوية',
+      reversal: 'عكس',
+    },
+  },
+}
+
+const enSearch = {
+  search: {
+    placeholder: 'Search a permit number, an item or a batch',
+    results: 'Search results',
+    nothing: 'Nothing by that name',
+    lines_one: 'one line',
+    lines_other: '{{count}} lines',
+    lines_zero: 'no lines',
+    chamber: 'Chamber',
+    made: 'made',
+    expires: 'expires',
+    left: 'left',
+    batchMeta: 'made {{production}} · expires {{expiry}} · {{qty}} left',
+    group: { permits: 'Permits', items: 'Items', batches: 'Batches' },
+    direction: {
+      inflow: 'In',
+      outflow: 'Out',
+      return: 'Return',
+      adjustment: 'Adjustment',
+      reversal: 'Reversal',
+    },
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arSearch)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enSearch)
