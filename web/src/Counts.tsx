@@ -27,7 +27,7 @@ import {
   type CountDetail,
   type CountListRow,
 } from './api'
-import { ErrorState, PageHeader, Pill, Skeleton, formatDate, formatDateTime, useAsync } from './ui'
+import { ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useAsync } from './ui'
 
 const PAGE = 30
 
@@ -487,7 +487,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                         </td>
                         <td>{line.expiryDate}</td>
                         <td className="num">
-                          {line.bookQty}
+                          <Qty value={line.bookQty} />
                           {line.stale && <span className="inline-note"> · {t('counts.detail.moved')}</span>}
                         </td>
                         <td className="num">
@@ -533,7 +533,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                       <span dir="ltr">{line.itemCode}</span>
                       <span dir="ltr">{line.expiryDate}</span>
                       <span>
-                        {t('counts.col.book')}: {line.bookQty}
+                        {t('counts.col.book')}: <Qty value={line.bookQty} />
                       </span>
                       {line.stale && <span>{t('counts.detail.moved')}</span>}
                     </div>

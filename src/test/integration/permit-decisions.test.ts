@@ -226,44 +226,72 @@ describe('a dispatch across two chambers', () => {
     assert.equal(await auditCount(permitId, 'permit.rejected'), 1)
   })
 
-  test('a line larger than its chamber is refused on the draft, and the chamber is untouched', async () => {
+  test('a line larger than its chamber posts and leaves that chamber negative', async () => {
     const first = await stocked(warehouseId, 30)
     const second = await stocked(otherWarehouseId, 3)
     const permitId = await openDraft('P-400')
 
-    // The chamber that can cover its line takes it: ten off a batch of thirty.
+    /* No line is capped by the chamber's balance (owner, 2026-12-10:
+       "متخليهاش تترفض اصلا ... خليها تسلب"). Ten is asked of a batch that holds
+       three, and the paper takes it: blocking the line hid the shortage, while a
+       negative balance points at the chamber that is short. */
     assert.equal((await addOutflowLine(permitId, first, 10)).statusCode, 201)
+    assert.equal((await addOutflowLine(permitId, second, 10)).statusCode, 201)
 
-    /* The chamber that cannot cover its line stops the line, it does not go
-       negative: ten is asked of a batch that holds three, and the paper refuses
-       it there and then (owner, 2026-12-10: the refusal is the rule). A chamber
-       is never driven below zero by a line that was written without the stock. */
-    const refused = await addOutflowLine(permitId, second, 10)
-    assert.equal(refused.statusCode, 409, refused.body)
-    const body = refused.json() as {
-      error: { code: string; details?: Record<string, string | number> }
-    }
-    assert.equal(body.error.code, 'LINE_EXCEEDS_BALANCE')
-    assert.equal(body.error.details?.chamberCode, 'CH02')
-    assert.equal(Number(body.error.details?.available), 3)
-    assert.equal(Number(body.error.details?.requested), 10)
+    const submitted = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${permitId}/submit`,
+      headers: authHeader(keeperToken),
+    })
+    assert.equal(submitted.statusCode, 200, submitted.body)
+    assert.equal((submitted.json() as { status: string }).status, 'approved')
 
-    // The refused line is not on the document: the draft still holds one line,
-    // the one the first chamber could cover, and it is still a draft.
-    const lines = await appSql<{ batch_id: string }>(
-      `SELECT batch_id FROM permit_lines WHERE permit_id = $1 ORDER BY position`,
+    // Both lines posted: the chamber that could cover its line is ten lighter,
+    // and the one that could not is seven short instead of the paper stopping.
+    assert.equal((await movementsFor(permitId)).length, 2)
+    assert.equal(await balance(first), 20)
+    assert.equal(await balance(second), -7)
+
+    // Nothing is left marked as a conflict, and the approval is on the record.
+    const lines = await appSql<{ conflict_code: string | null }>(
+      `SELECT conflict_code FROM permit_lines WHERE permit_id = $1`,
       [permitId],
     )
-    assert.deepEqual(lines.map((line) => line.batch_id), [first])
-    const header = await appSql<{ status: string }>(`SELECT status FROM permits WHERE id = $1`, [permitId])
-    assert.equal(header[0]!.status, 'draft')
+    assert.equal(lines.length, 2)
+    assert.deepEqual(lines.map((line) => line.conflict_code), [null, null])
+    assert.equal(await auditCount(permitId, 'permit.approved'), 1)
+    assert.equal(await auditCount(permitId, 'permit.conflict'), 0)
 
-    // Nothing moved, so both chambers stand exactly where the stock put them.
-    assert.equal((await movementsFor(permitId)).length, 0)
-    assert.equal(await balance(first), 30)
-    assert.equal(await balance(second), 3)
-    assert.equal(await auditCount(permitId, 'permit.line_added'), 1, 'only the line that was accepted is on the record')
-    assert.equal(await auditCount(permitId, 'permit.approved'), 0)
+    /* The shortage is shown, not silent. The bell carries it as a negative
+       balance, the chamber list counts it in that chamber's total instead of
+       dropping the batch, and the batch stays in the chamber's contents so the
+       next dispatch from it sees where it stands. */
+    const bell = await app.inject({
+      method: 'GET',
+      url: '/api/v1/notifications',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(bell.statusCode, 200, bell.body)
+    const bellItems = (bell.json() as { items: Array<{ source: string; qty: number | null }> }).items
+    const negative = bellItems.filter((item) => item.source === 'negative_balance')
+    assert.equal(negative.length, 1, 'one negative balance in the bell')
+    assert.equal(Number(negative[0]!.qty), -7)
+
+    const chamberList = await app.inject({
+      method: 'GET',
+      url: '/api/v1/warehouses',
+      headers: authHeader(adminToken),
+    })
+    const chamberRows = (chamberList.json() as { data: Array<{ id: string; totals: { cartons: string } }> }).data
+    assert.equal(Number(chamberRows.find((row) => row.id === otherWarehouseId)?.totals.cartons), -7)
+
+    const contents = await app.inject({
+      method: 'GET',
+      url: `/api/v1/warehouses/${otherWarehouseId}/contents`,
+      headers: authHeader(adminToken),
+    })
+    const contentItems = (contents.json() as { items: Array<{ itemId: string; cartons: string }> }).items
+    assert.equal(Number(contentItems[0]?.cartons), -7)
   })
 })
 

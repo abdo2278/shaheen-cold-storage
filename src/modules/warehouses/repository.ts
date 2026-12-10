@@ -254,6 +254,10 @@ export type ChamberTotalsRow = {
  * Left-joined from warehouses on purpose: a chamber with nothing in it must come
  * back as zeros rather than as a missing row, because the list on the screen is
  * the list of chambers, not the list of chambers that happen to hold stock.
+ *
+ * A chamber whose balance is below zero is part of that total, not left out of
+ * it: a line larger than the chamber held posts and leaves it short, and the
+ * chamber list is where the shortage has to be visible.
  */
 export async function totalsByChamber(bandExpression: string): Promise<ChamberTotalsRow[]> {
   return query<ChamberTotalsRow>(
@@ -264,7 +268,7 @@ export async function totalsByChamber(bandExpression: string): Promise<ChamberTo
               b.item_id
          FROM batches b
          JOIN batch_balances bal ON bal.batch_id = b.id
-        WHERE COALESCE(bal.qty_on_hand, 0) > 0
+        WHERE COALESCE(bal.qty_on_hand, 0) <> 0
      ), per_chamber AS (
        SELECT w.id AS "warehouseId",
               COALESCE(SUM(l.qty), 0)::numeric(14,3)::text AS cartons,

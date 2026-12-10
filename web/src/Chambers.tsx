@@ -789,7 +789,9 @@ export function Chambers({
                                           {item.itemCode}
                                         </div>
                                       </td>
-                                      <td className="num">{cartons(item.cartons)}</td>
+                                      <td className="num">
+                                        <Qty value={item.cartons} />
+                                      </td>
                                       <td className="num">{item.batches}</td>
                                       <td>
                                         <Pill tone={bandTone(band)}>
@@ -812,7 +814,9 @@ export function Chambers({
                                   <li key={item.itemId}>
                                     <div className="ci-main">
                                       <span>{item.itemNameAr}</span>
-                                      <span className="num">{cartons(item.cartons)}</span>
+                                      <span className="num">
+                                        <Qty value={item.cartons} />
+                                      </span>
                                     </div>
                                     <div className="ci-sub">
                                       <span dir="ltr" className="inline-note">

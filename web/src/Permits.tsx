@@ -36,6 +36,7 @@ import {
   PageHeader,
   Pager,
   Pill,
+  Qty,
   Skeleton,
   formatDate,
   formatQty,
@@ -226,18 +227,10 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       setProblem(t('permits.badQty'))
       return
     }
-    /* He types against a number he can see. An issue line may not take more than
-       its batch holds; an inflow line adds stock, so nothing caps it. */
-    const picked = itemBatches.find((batch: BatchView) => batch.batchId === batchId)
-    if (header.direction === 'outflow' && picked !== undefined && amount > remainingOnBatch(picked)) {
-      setProblem(
-        t('permits.overAvailable', {
-          available: formatQty(remainingOnBatch(picked)),
-          chamber: picked.chamberName,
-        }),
-      )
-      return
-    }
+    /* No cap against the chamber's balance: a line larger than the chamber holds
+       posts, and the balance goes negative and is shown as a problem (owner,
+       2026-12-10: "متخليهاش تترفض اصلا ... خليها تسلب"). The remaining figure is
+       still on screen, as a number he can read, not as a limit. */
     // Both rules answer here, before the request, so the mistake is named where
     // it is made rather than at approval.
     if (header.direction !== null && lineDirection !== header.direction) {
@@ -261,16 +254,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       list.reload()
       setNotice(t('permits.lineAdded'))
     } catch (failure) {
-      const code = failure instanceof ApiError ? failure.code : ''
-      if (code === 'LINE_EXCEEDS_BALANCE') {
-        const details = failure instanceof ApiError ? (failure.details ?? {}) : {}
-        setProblem(
-          t('permits.overAvailable', {
-            available: formatQty(Number(details.remaining ?? 0)),
-            chamber: String(details.chamberCode ?? ''),
-          }),
-        )
-      } else setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(failure instanceof Error ? failure.message : String(failure))
     } finally {
       setBusy(false)
     }
@@ -338,6 +322,11 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
     return directions.map((value) => t(`permits.direction.${value}`, { defaultValue: value })).join(' + ')
   }
 
+  /* The picker asks the server for batches that hold stock, so a batch whose
+     balance is below zero is not offered here. That is a gap, not a rule: the
+     shortage is shown on the chamber list, the stock screen, the chamber's own
+     contents, the phone's cache and the bell, but this list still starts from
+     "has stock". */
   const stockBatches = (batches.data ?? []).filter((batch: BatchView) => batch.availableQty > 0)
   /* One row per item that actually holds stock, because the question he asks is
      about an item: where does it sit, and how much is in each place. */
@@ -789,7 +778,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                                           {batch.expiryDate === '' ? '—' : formatDate(batch.expiryDate)}
                                         </td>
                                         <td className="num" dir="ltr">
-                                          {formatQty(remainingOnBatch(batch))}
+                                          <Qty value={remainingOnBatch(batch)} />
                                         </td>
                                       </tr>
                                     ))}
@@ -800,9 +789,10 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                           </>
                         ) : (
                           /* An empty dropdown says nothing. The batch list only
-                             carries batches that still hold stock, so a chamber
-                             whose stock has not been imported yet looks the same
-                             as a broken screen: say which it is. */
+                             carries batches whose balance is not zero (in stock,
+                             or short), so a chamber whose stock has not been
+                             imported yet looks the same as a broken screen: say
+                             which it is. */
                           <p className="inline-note" role="status">
                             {batches.error !== null ? t('permits.batchesFailed') : t('permits.noBatches')}
                           </p>
@@ -815,7 +805,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                           <div className="field">
                             <span>{t('permits.available')}</span>
                             <strong dir="ltr">
-                              {pickedBatch === undefined ? '—' : formatQty(remainingOnBatch(pickedBatch))}
+                              {pickedBatch === undefined ? '—' : <Qty value={remainingOnBatch(pickedBatch)} />}
                             </strong>
                           </div>
                           <div className="field">

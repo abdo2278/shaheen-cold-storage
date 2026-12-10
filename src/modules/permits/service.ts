@@ -7,6 +7,13 @@
  *     permit that says "outflow" cannot quietly hold an inflow line;
  *   - a line may not be dated before its header, because the paper did not exist
  *     yet on that day.
+ *
+ * A line is not capped by the chamber's balance. A dispatch larger than the
+ * chamber holds posts, the balance goes below zero, and the app shows that
+ * negative as a problem so the owner can see where the shortage is and correct
+ * it with an adjustment or a count (owner, 2026-12-10: "متخليهاش تترفض اصلا ...
+ * خليها تسلب"). The phone's dispatch path has always worked this way; the form
+ * now does too.
  * What the workbook already contains is not rewritten: imported permits may hold
  * lines dated on different days or moving in both directions, and the header
  * reports that instead of refusing it.
@@ -421,24 +428,11 @@ export async function addLine(
     throw errors.validationFailed([{ path: 'batchId', message: 'no batch has that id' }])
   }
 
-  /* A line may not take more than the batch holds once this draft's own lines on
-     that batch are counted. The form shows the same remaining figure; this is the
-     check that still holds when the form is bypassed. An inbound line adds stock,
-     so nothing caps it. */
-  if (input.direction === 'outflow') {
-    const balance = await repo.batchBalance(batch.id)
-    const committed = await repo.sumLinesOnBatch(permitId, batch.id)
-    if (committed + input.qty > balance) {
-      throw errors.conflict('LINE_EXCEEDS_BALANCE', 'This draft already takes what the batch holds', {
-        batchId: batch.id,
-        chamberCode: batch.chamberCode,
-        available: balance,
-        committed,
-        remaining: balance - committed,
-        requested: input.qty,
-      })
-    }
-  }
+  /* No balance check here, on purpose. The owner's rule (2026-12-10) is that the
+     paper is not refused for asking more than the chamber holds: the line posts,
+     the balance goes negative, and the app marks that negative wherever it shows
+     a quantity. Blocking the line hid the shortage; a negative balance points at
+     the chamber that is short. */
 
   await withTransaction(async (tx) => {
     const position = await repo.nextPosition(permitId)

@@ -508,6 +508,9 @@ const arPhase5 = {
     title: 'نظرة عامة',
     /* The 30-day window belongs to two cards, not five. Say which. */
     sub: 'الدوران والصرف عن آخر ٣٠ يومًا، والباقي كما هو الآن.',
+    /* Said only when a chamber is below zero: the shortage has to be a sentence
+       on the screen the office opens first, not a number to go looking for. */
+    negative: 'في {{count}} دفعة رصيد بالسالب. صحّحها بتسوية أو جرد من العنابر.',
     turnover: 'معدل الدوران',
     avgAge: 'متوسط العمر بالأيام',
     expired: 'كراتين منتهية',
@@ -773,6 +776,7 @@ const enPhase5 = {
   overview: {
     title: 'Overview',
     sub: 'Turnover and dispatch over the last 30 days; the rest as it stands now.',
+    negative: '{{count}} batches sit below zero. Correct them with an adjustment or a count.',
     turnover: 'Turnover',
     avgAge: 'Average age in days',
     expired: 'Expired cartons',
@@ -1548,7 +1552,6 @@ const arPermits = {
     available: 'المتاح',
     removeLine: 'حذف السطر',
     lineRemoved: 'أُزيل السطر.',
-    overAvailable: 'المتبقي في عنبر {{chamber}} هو {{available}}. اكتب كمية في حدود المتبقي.',
     committedOnLine: 'منه {{committed}} على سطور هذا الإذن، والمتبقي هو ما يظهر هنا.',
     lineMoved: 'هذا السطر صار حركة مخزنية، فلا يُحذف. اعكس الحركة بدل ذلك.',
     print: 'طباعة الإذن',
@@ -1637,7 +1640,6 @@ const enPermits = {
     available: 'Available',
     removeLine: 'Remove line',
     lineRemoved: 'Line removed.',
-    overAvailable: 'What is left in chamber {{chamber}} is {{available}}. Enter a quantity within it.',
     committedOnLine: '{{committed}} of it is already on this permit; what is left is what you see here.',
     lineMoved: 'That line already became a movement, so it cannot be deleted. Reverse the movement instead.',
     print: 'Print the permit',

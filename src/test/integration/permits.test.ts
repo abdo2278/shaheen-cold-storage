@@ -529,11 +529,18 @@ describe('posting a permit moves the balance the way its direction says', () => 
 
 /**
  * A draft's lines are not stock yet, so the balance does not know about them.
- * A second line on the same batch has to see the first one: the form shows what
- * is left, and the server refuses a line that takes more than that (owner,
- * 2026-12-09: a draft carried 151.998 and 152 on one batch and still offered more).
+ * The form shows what is left so he can see where he stands, but nothing stops a
+ * line that takes more than the batch holds: the line posts and the balance goes
+ * negative (owner, 2026-12-10: "متخليهاش تترفض اصلا ... خليها تسلب"). A draft may
+ * therefore carry more than the batch holds, and submitting it is what turns that
+ * into a visible negative balance.
  */
-describe('a draft counts its own lines against a batch', () => {
+describe('a draft may take more than its batch holds', () => {
+  async function balanceOf(id: string): Promise<number> {
+    const rows = await appSql<{ q: string }>('SELECT qty_on_hand::text AS q FROM batch_balances WHERE batch_id = $1', [id])
+    return Number(rows[0]!.q)
+  }
+
   async function addLine(permitId: string, direction: 'inflow' | 'outflow', qty: number) {
     return app.inject({
       method: 'POST',
@@ -543,22 +550,25 @@ describe('a draft counts its own lines against a batch', () => {
     })
   }
 
-  test('a second outflow line is refused once the draft takes what the batch holds', async () => {
+  test('a second outflow line past what the batch holds is accepted and counted', async () => {
     const created = await createPermit({ permitNo: '1049' })
     const permitId = (created.json() as { permit: { id: string } }).permit.id
-    // The batch holds 100.
+    // The batch holds 100. Sixty and sixty is more than that, and both lines go on.
+    assert.equal((await addLine(permitId, 'outflow', 60)).statusCode, 201)
     assert.equal((await addLine(permitId, 'outflow', 60)).statusCode, 201)
 
-    const second = await addLine(permitId, 'outflow', 60)
-    assert.equal(second.statusCode, 409)
-    const body = second.json() as { error: { code: string; details?: Record<string, number> } }
-    assert.equal(body.error.code, 'LINE_EXCEEDS_BALANCE')
-    assert.equal(body.error.details?.available, 100)
-    assert.equal(body.error.details?.committed, 60)
-    assert.equal(body.error.details?.remaining, 40)
+    const read = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(adminToken),
+    })
+    const header = (read.json() as { permit: { lineCount: number; qtyTotal: number } }).permit
+    assert.equal(header.lineCount, 2)
+    assert.equal(Number(header.qtyTotal), 120)
 
-    // What is left is still allowed, so the guard is the remainder and not a freeze.
-    assert.equal((await addLine(permitId, 'outflow', 40)).statusCode, 201)
+    // Still a draft, so nothing has moved yet: the balance turns negative when
+    // the permit posts, not when the line is written.
+    assert.equal(await balanceOf(batchId), 100)
   })
 
   test('an inbound draft may put two lines on one batch, because it adds stock', async () => {

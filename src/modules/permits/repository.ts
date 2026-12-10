@@ -437,30 +437,6 @@ export async function nextPosition(permitId: string): Promise<number> {
   return row?.next ?? 1
 }
 
-/** The batch's balance now. A line is checked against it, not against a guess. */
-export async function batchBalance(batchId: string): Promise<number> {
-  const row = await queryOne<{ qty: string }>(
-    'SELECT COALESCE(qty_on_hand, 0)::text AS qty FROM batch_balances WHERE batch_id = $1',
-    [batchId],
-  )
-  return Number(row?.qty ?? 0)
-}
-
-/**
- * What this draft has already put on one batch.
- *
- * A draft's lines are not stock yet, so the balance does not know about them. A
- * second line on the same batch has to see the first one, or the form offers the
- * whole balance twice and the permit posts a batch below zero.
- */
-export async function sumLinesOnBatch(permitId: string, batchId: string): Promise<number> {
-  const row = await queryOne<{ qty: string }>(
-    'SELECT COALESCE(SUM(qty), 0)::text AS qty FROM permit_lines WHERE permit_id = $1 AND batch_id = $2',
-    [permitId, batchId],
-  )
-  return Number(row?.qty ?? 0)
-}
-
 export async function insertLine(
   tx: Tx,
   input: {

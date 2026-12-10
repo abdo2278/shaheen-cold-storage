@@ -5,7 +5,7 @@
  */
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchAging, fetchKpis, fetchQueue, type AgingBucket } from './api'
+import { fetchAging, fetchKpis, fetchNotifications, fetchQueue, type AgingBucket } from './api'
 import { EmptyState, ErrorState, ForbiddenNotice, PageHeader, Skeleton, cairoDaysAgo, cairoToday, useAsync } from './ui'
 
 /**
@@ -32,10 +32,18 @@ export function Overview() {
   const loadKpis = useCallback(() => fetchKpis(range.from, range.to), [range])
   const loadAging = useCallback(() => fetchAging(24), [])
   const loadQueue = useCallback(() => fetchQueue(), [])
+  /* The same read the bell makes. A chamber that is below zero is the one thing
+     on this screen that has to be said out loud: the four numbers above are all
+     about stock that exists. */
+  const loadNotifications = useCallback(() => fetchNotifications(), [])
 
   const kpis = useAsync(loadKpis)
   const aging = useAsync(loadAging)
   const queue = useAsync(loadQueue)
+  const notifications = useAsync(loadNotifications)
+  const negativeCount = (notifications.data?.items ?? []).filter(
+    (item) => item.source === 'negative_balance',
+  ).length
 
   if (kpis.forbidden) return <ForbiddenNotice />
 
@@ -44,6 +52,12 @@ export function Overview() {
   return (
     <div className="page">
       <PageHeader title={t('overview.title')} sub={t('overview.sub')} />
+
+      {negativeCount > 0 && (
+        <div className="notice" role="status">
+          {t('overview.negative', { count: negativeCount })}
+        </div>
+      )}
 
       {kpis.loading && <Skeleton rows={1} />}
       {kpis.error && <ErrorState title={t('overview.title')} body={kpis.error} onRetry={kpis.reload} />}

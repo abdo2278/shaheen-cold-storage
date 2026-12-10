@@ -11,6 +11,10 @@ import type { ExpiryBand } from '../../lib/expiry.js'
 /**
  * FEFO: first expired, first out. Expiry date first, then production date as
  * the tie-break, because two batches can share an expiry date.
+ *
+ * A batch whose balance is below zero stays in the answer, with its negative
+ * quantity: the stock screen is where the owner looks for a shortage, and a
+ * batch left out of it reads as a batch that is simply empty.
  */
 export type SummaryRow = {
   warehouseId: string
@@ -27,7 +31,7 @@ export async function summary(
   input: { warehouseId?: string; scopeWarehouseIds?: string[] },
 ): Promise<SummaryRow[]> {
   const params: unknown[] = []
-  const where: string[] = ['COALESCE(bal.qty_on_hand, 0) > 0']
+  const where: string[] = ['COALESCE(bal.qty_on_hand, 0) <> 0']
 
   if (input.warehouseId !== undefined) {
     params.push(input.warehouseId)
@@ -68,7 +72,12 @@ export type SnapshotRow = {
   band: ExpiryBand
 }
 
-/** The offline cache the phone downloads for one chamber (plan section 7.10). */
+/** The offline cache the phone downloads for one chamber (plan section 7.10).
+ *
+ * A negative batch is in the cache. The storekeeper's phone is where the next
+ * dispatch from that chamber is written, and a batch that has gone short has to
+ * be on the screen he is looking at, not silently missing from it.
+ */
 export async function snapshot(
   bandExpression: string,
   warehouseId: string,
@@ -90,7 +99,7 @@ export async function snapshot(
        JOIN items i ON i.id = b.item_id
        LEFT JOIN batch_balances bal ON bal.batch_id = b.id
       WHERE b.warehouse_id = $1
-        AND COALESCE(bal.qty_on_hand, 0) > 0
+        AND COALESCE(bal.qty_on_hand, 0) <> 0
       ORDER BY i.code ASC, b.expiry_date ASC, b.id ASC`,
     [warehouseId],
   )
