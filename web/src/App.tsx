@@ -58,6 +58,7 @@ import { Bell } from './Bell'
 import { Search } from './Search'
 import { Scan } from './Scan'
 import { Chambers } from './Chambers'
+import { ItemDetail } from './ItemDetail'
 import { Items } from './Items'
 import { Permits } from './Permits'
 import { Batches } from './Batches'
@@ -100,6 +101,9 @@ type Tab =
   | 'viewer'
   | 'chambers'
   | 'items'
+  // One item opened from the list, a search hit or the chamber screen.
+  // Not in the nav: it is a page you arrive at, not a place to stand.
+  | 'item'
   | 'permits'
   | 'batches'
   | 'import'
@@ -1462,6 +1466,8 @@ export default function App() {
   const [batchFocus, setBatchFocus] = useState<{ itemId: string; expiryDate: string } | null>(null)
   /** A permit the search box asked to open, by id. */
   const [permitFocus, setPermitFocus] = useState<string | null>(null)
+  /** The item the detail page is showing, by id. */
+  const [itemPageFocus, setItemPageFocus] = useState<string | null>(null)
 
   const [tab, setTab] = useState<Tab>(() => {
     const asked = new URLSearchParams(window.location.search).get('tab')
@@ -1476,6 +1482,7 @@ export default function App() {
       'viewer',
       'chambers',
       'items',
+      'item',
       'permits',
       'batches',
       'import',
@@ -1558,6 +1565,9 @@ export default function App() {
      is broken" rather than "this is not your job". */
   const phoneTabs = PHONE_TABS.filter((entry) => session.capabilities.includes(entry.capability))
   const reachable = new Set<Tab>([...phoneTabs.map((entry) => entry.id), ...allowed.map((entry) => entry.id)])
+  // The item page is reachable for anyone who may read master data; it draws no
+  // nav entry of its own, so it is added here rather than to DESK_TABS.
+  if (session.capabilities.includes('masterdata.read')) reachable.add('item')
   const activeTab: Tab = reachable.has(tab) ? tab : (allowed[0]?.id ?? 'dispatch')
 
   return (
@@ -1581,8 +1591,10 @@ export default function App() {
                   setPermitFocus(hit.id)
                   setTab('permits')
                 } else if ('categoryName' in hit) {
-                  setEditItemId(hit.id)
-                  setTab('items')
+                  // An item hit opens the item, not the edit form: a search is
+                  // how a storekeeper looks a product up, not how he changes it.
+                  setItemPageFocus(hit.id)
+                  setTab('item')
                 } else {
                   setBatchFocus({ itemId: hit.itemId, expiryDate: hit.expiryDate })
                   setTab('batches')
@@ -1676,7 +1688,7 @@ export default function App() {
               key={entry.id}
               type="button"
               className="navtab"
-              aria-current={entry.id === activeTab ? 'page' : undefined}
+              aria-current={entry.id === activeTab || (activeTab === 'item' && entry.id === 'items') ? 'page' : undefined}
               onClick={() => setTab(entry.id)}
             >
               {t(`nav.${entry.id}`)}
@@ -1752,6 +1764,15 @@ export default function App() {
             canManage={session.capabilities.includes('masterdata.manage')}
             focusItemId={editItemId}
             onFocusConsumed={() => setEditItemId(null)}
+            onOpenItem={(itemId) => {
+              setItemPageFocus(itemId)
+              setTab('item')
+            }}
+          />
+        ) : activeTab === 'item' ? (
+          <ItemDetail
+            itemId={itemPageFocus ?? ''}
+            onBack={() => setTab('items')}
           />
         ) : activeTab === 'permits' ? (
           <Permits

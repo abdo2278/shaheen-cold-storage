@@ -3313,7 +3313,39 @@ const arReset = {
 }
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arSearch)
+
+const arItemDetail = {
+  itemDetail: {
+    back: 'رجوع',
+    from: 'إنتاج من',
+    to: 'إنتاج إلى',
+    clear: 'إلغاء التاريخ',
+    total: 'الإجمالي في المتناول',
+    cartons: 'كرتونة',
+    summary: '{{batches}} دفعة في {{chambers}} عنبر',
+    chambers: 'العنابر',
+    chamber: 'العنبر',
+    batchesCount: 'عدد الدفعات',
+    batches: 'الدفعات',
+    movements: 'الحركات',
+    production: 'الإنتاج',
+    expiry: 'الانتهاء',
+    state: 'الحالة',
+    qty: 'الكمية',
+    date: 'التاريخ',
+    type: 'النوع',
+    paper: 'الإذن أو الجهة',
+    noChambers: 'لا يوجد رصيد في أي عنبر.',
+    noBatches: 'لا دفعات في هذه الفترة.',
+    noMovements: 'لا حركات في هذه الفترة.',
+    error: 'تعذر تحميل الصنف',
+    band: { expired: 'منتهي', expiredSoon: 'قريب الانتهاء', soon: 'قريب الانتهاء', watch: 'تحت المراقبة', fresh: 'طازج' },
+    move: { inflow: 'وارد', outflow: 'صادر', adjustment: 'تسوية', reversal: 'عكس', opening_count: 'جرد افتتاحي' },
+  },
+}
+
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arReset)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arItemDetail)
 
 const enReset = {
   settings: {
@@ -3333,4 +3365,36 @@ const enReset = {
 }
 
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enSearch)
+
+const enItemDetail = {
+  itemDetail: {
+    back: 'Back',
+    from: 'Made from',
+    to: 'Made to',
+    clear: 'Clear dates',
+    total: 'On hand',
+    cartons: 'cartons',
+    summary: '{{batches}} batches in {{chambers}} chambers',
+    chambers: 'Chambers',
+    chamber: 'Chamber',
+    batchesCount: 'Batches',
+    batches: 'Batches',
+    movements: 'Movements',
+    production: 'Made',
+    expiry: 'Expires',
+    state: 'State',
+    qty: 'Quantity',
+    date: 'Date',
+    type: 'Type',
+    paper: 'Permit or destination',
+    noChambers: 'No stock in any chamber.',
+    noBatches: 'No batches in this range.',
+    noMovements: 'No movements in this range.',
+    error: 'Could not load the item',
+    band: { expired: 'Expired', expiredSoon: 'Expiring', soon: 'Expiring', watch: 'Watch', fresh: 'Fresh' },
+    move: { inflow: 'In', outflow: 'Out', adjustment: 'Adjustment', reversal: 'Reversal', opening_count: 'Opening count' },
+  },
+}
+
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enReset)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enItemDetail)

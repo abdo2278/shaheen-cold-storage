@@ -18,6 +18,11 @@ export async function itemRoutes(app: FastifyInstance): Promise<void> {
 
   app.patch('/items/:id', { config: { capability: 'masterdata.manage' } }, controller.update)
 
+  // Everything about one item on one page: chambers, batches, movements. The
+  // same read a keeper is allowed on the items list, scoped to his chambers
+  // inside the query.
+  app.get('/items/:id/detail', { config: { capability: 'masterdata.read' } }, controller.detail)
+
   app.get('/items/:id/shelf-life', { config: { capability: 'masterdata.read' } }, controller.shelfLife)
 
   app.post(

@@ -63,3 +63,11 @@ export const listItemsQuerySchema = z
     page: z.string().optional(),
   })
   .strict()
+
+/** The production-date range on the item page: both ends optional. */
+export const detailRangeSchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  })
+  .strict()

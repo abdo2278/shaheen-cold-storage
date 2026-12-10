@@ -6,10 +6,13 @@ import { parse } from '../../lib/validate.js'
 import {
   createItemBodySchema,
   createShelfLifeBodySchema,
+  detailRangeSchema,
   listItemsQuerySchema,
   updateItemBodySchema,
 } from './schema.js'
+import { todayInCairo } from '../../lib/dates.js'
 import * as service from './service.js'
+import * as detailService from './detail.js'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(listItemsQuerySchema, request.query)
@@ -64,4 +67,17 @@ export async function addShelfLife(
   const body = parse(createShelfLifeBodySchema, request.body)
   const versions = await service.addShelfLife(request.auth!, request.params.id, body)
   return reply.status(201).send({ data: versions })
+}
+
+/**
+ * GET /items/:id/detail - one item, its chambers, its batches, its movements.
+ *
+ * The production-date range narrows all three at once, so a page filtered to a
+ * season shows the chambers and the movements of that season only.
+ */
+export async function detail(request: FastifyRequest, reply: FastifyReply) {
+  const params = request.params as { id: string }
+  const range = parse(detailRangeSchema, request.query)
+  const body = await detailService.detail(request.auth!, params.id, range, todayInCairo())
+  return reply.status(200).send(body)
 }

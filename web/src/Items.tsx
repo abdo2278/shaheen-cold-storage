@@ -44,10 +44,12 @@ export function Items({
   canManage = false,
   focusItemId = null,
   onFocusConsumed,
+  onOpenItem,
 }: {
   canManage?: boolean
   focusItemId?: string | null
   onFocusConsumed?: () => void
+  onOpenItem?: (itemId: string) => void
 }) {
   const { t } = useTranslation()
 
@@ -483,7 +485,20 @@ export function Items({
                         style={canManage ? undefined : { cursor: 'default' }}
                       >
                         <td>
-                          <div>{row.nameAr}</div>
+                          {onOpenItem === undefined ? (
+                            <div>{row.nameAr}</div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="link-btn"
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                onOpenItem(row.id)
+                              }}
+                            >
+                              {row.nameAr}
+                            </button>
+                          )}
                           <div className="inline-note" dir="ltr">
                             {row.code}
                           </div>
@@ -521,7 +536,13 @@ export function Items({
                 {rows.map((row) => (
                   <li key={row.id}>
                     <div className="ci-main">
-                      <span>{row.nameAr}</span>
+                      {onOpenItem === undefined ? (
+                        <span>{row.nameAr}</span>
+                      ) : (
+                        <button type="button" className="link-btn" onClick={() => onOpenItem(row.id)}>
+                          {row.nameAr}
+                        </button>
+                      )}
                       <span className="inline-note" dir="ltr">
                         {row.code}
                       </span>

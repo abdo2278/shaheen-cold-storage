@@ -2562,7 +2562,8 @@ input[type='radio'] {
 .ledger-phone li,
 .overview-phone li,
 .counts-phone li,
-.counts-lines-phone li {
+.counts-lines-phone li,
+.detail-phone li {
   display: block;
 }
 
@@ -4783,5 +4784,51 @@ body::before {
     width: auto;
     top: 4.2rem;
     max-height: 60vh;
+  }
+}
+
+/* --- Item page: one product, its chambers, its batches, its movements ---
+   The desk keeps the table, because a table compares down a column. A phone
+   gets one card per row instead: six columns on 360 would either shrink to
+   unreadable or push the page sideways, and a sideways page loses the header. */
+.detail-phone {
+  display: none;
+}
+
+.detail-phone li {
+  padding: 10px 0;
+  border-block-end: 1px solid var(--line);
+}
+
+.detail-phone .dc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-weight: 600;
+  margin-block-end: 4px;
+}
+
+.detail-phone .dc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-size: var(--f-sm);
+  color: var(--text-dim);
+  padding-block: 2px;
+}
+
+.detail-phone .dc-row > span:last-child {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+@media screen and (max-width: 899px) {
+  .detail-tables {
+    display: none;
+  }
+
+  .detail-phone {
+    display: block;
+    padding-inline: var(--s4);
   }
 }

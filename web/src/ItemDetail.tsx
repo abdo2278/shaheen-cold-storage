@@ -1,0 +1,267 @@
+/**
+ * One item, everything about it.
+ *
+ * The same numbers the stock report shows: the chambers that hold it and how
+ * much in each, its batches with their dates and their state word, and every
+ * movement it ever took part in. The production-date range narrows all three at
+ * once, so a page filtered to a season shows that season's chambers and
+ * movements too, not a mix.
+ *
+ * A storekeeper sees his own chambers here for the same reason he sees them on
+ * the stock report: the server scopes the read, this page draws what it is given.
+ */
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { fetchItemOverview, type ItemPageBody } from './api'
+import { ErrorState, PageHeader, Qty, Skeleton, formatDate, formatQty } from './ui'
+
+const BAND_KEY: Record<string, string> = {
+  expired: 'expired',
+  red: 'expiredSoon',
+  orange: 'soon',
+  yellow: 'watch',
+  green: 'fresh',
+}
+
+export function ItemDetail({ itemId, onBack }: { itemId: string; onBack: () => void }) {
+  const { t } = useTranslation()
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [body, setBody] = useState<ItemPageBody | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(() => {
+    setLoading(true)
+    fetchItemOverview(itemId, from === '' ? undefined : from, to === '' ? undefined : to)
+      .then((answer) => {
+        setBody(answer)
+        setProblem(null)
+      })
+      .catch((failure: unknown) => setProblem(failure instanceof Error ? failure.message : String(failure)))
+      .finally(() => setLoading(false))
+  }, [itemId, from, to])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  if (problem !== null) {
+    return <ErrorState title={t('itemDetail.error')} body={problem} onRetry={load} />
+  }
+  if (loading && body === null) return <Skeleton rows={4} />
+  if (body === null) return null
+
+  const filtered = from !== '' || to !== ''
+
+  return (
+    <div className="page">
+      <button type="button" className="btn btn-ghost" onClick={onBack} style={{ marginBottom: 8 }}>
+        {t('itemDetail.back')}
+      </button>
+
+      <PageHeader
+        title={body.item.nameAr}
+        sub={`${body.item.code} · ${body.item.categoryName}`}
+      />
+
+      <section className="panel">
+        <div className="panel-body" style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <label className="field">
+            <span>{t('itemDetail.from')}</span>
+            <input className="tap-input" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+          </label>
+          <label className="field">
+            <span>{t('itemDetail.to')}</span>
+            <input className="tap-input" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+          </label>
+          {filtered && (
+            <button type="button" className="btn" onClick={() => { setFrom(''); setTo('') }}>
+              {t('itemDetail.clear')}
+            </button>
+          )}
+          <div style={{ marginInlineStart: 'auto', textAlign: 'end' }}>
+            <div className="inline-note">{t('itemDetail.total')}</div>
+            <div style={{ fontSize: 22, fontWeight: 700 }}>
+              <Qty value={body.totals.qty} /> <span className="inline-note">{t('itemDetail.cartons')}</span>
+            </div>
+            <div className="inline-note">
+              {t('itemDetail.summary', { batches: body.totals.batches, chambers: body.totals.chambers })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h3 style={{ margin: '0 0 8px' }}>{t('itemDetail.chambers')}</h3>
+        {body.chambers.length === 0 ? (
+          <p className="inline-note">{t('itemDetail.noChambers')}</p>
+        ) : (
+          <>
+            <div className="detail-tables">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('itemDetail.chamber')}</th>
+                    <th>{t('itemDetail.batchesCount')}</th>
+                    <th>{t('itemDetail.qty')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {body.chambers.map((row) => (
+                    <tr key={row.warehouseId}>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{row.nameAr}</div>
+                        <div className="inline-note" dir="ltr">{row.code}</div>
+                      </td>
+                      <td>{formatQty(row.batchCount)}</td>
+                      <td><Qty value={row.qty} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="list-plain detail-phone">
+              {body.chambers.map((row) => (
+                <li key={row.warehouseId}>
+                  <div className="dc-head">
+                    <span>{row.nameAr}</span>
+                    <span className="inline-note" dir="ltr">{row.code}</span>
+                  </div>
+                  <div className="dc-row">
+                    <span>{t('itemDetail.batchesCount')}</span>
+                    <span>{formatQty(row.batchCount)}</span>
+                  </div>
+                  <div className="dc-row">
+                    <span>{t('itemDetail.qty')}</span>
+                    <span><Qty value={row.qty} /></span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section className="panel">
+        <h3 style={{ margin: '0 0 8px' }}>{t('itemDetail.batches')}</h3>
+        {body.batches.length === 0 ? (
+          <p className="inline-note">{t('itemDetail.noBatches')}</p>
+        ) : (
+          <>
+            <div className="detail-tables">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('itemDetail.chamber')}</th>
+                    <th>{t('itemDetail.production')}</th>
+                    <th>{t('itemDetail.expiry')}</th>
+                    <th>{t('itemDetail.state')}</th>
+                    <th>{t('itemDetail.qty')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {body.batches.map((row) => (
+                    <tr key={row.batchId}>
+                      <td dir="ltr">{row.chamberCode}</td>
+                      <td><span dir="ltr">{formatDate(row.productionDate)}</span></td>
+                      <td><span dir="ltr">{formatDate(row.expiryDate)}</span></td>
+                      <td>{t(`itemDetail.band.${BAND_KEY[row.band] ?? 'fresh'}`)}</td>
+                      <td><Qty value={row.qty} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="list-plain detail-phone">
+              {body.batches.map((row) => (
+                <li key={row.batchId}>
+                  <div className="dc-head">
+                    <span dir="ltr">{row.chamberCode}</span>
+                    <span>{t(`itemDetail.band.${BAND_KEY[row.band] ?? 'fresh'}`)}</span>
+                  </div>
+                  <div className="dc-row">
+                    <span>{t('itemDetail.production')}</span>
+                    <span dir="ltr">{formatDate(row.productionDate)}</span>
+                  </div>
+                  <div className="dc-row">
+                    <span>{t('itemDetail.expiry')}</span>
+                    <span dir="ltr">{formatDate(row.expiryDate)}</span>
+                  </div>
+                  <div className="dc-row">
+                    <span>{t('itemDetail.qty')}</span>
+                    <span><Qty value={row.qty} /></span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section className="panel">
+        <h3 style={{ margin: '0 0 8px' }}>{t('itemDetail.movements')}</h3>
+        {body.movements.length === 0 ? (
+          <p className="inline-note">{t('itemDetail.noMovements')}</p>
+        ) : (
+          <>
+            <div className="detail-tables">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('itemDetail.date')}</th>
+                    <th>{t('itemDetail.type')}</th>
+                    <th>{t('itemDetail.chamber')}</th>
+                    <th>{t('itemDetail.production')}</th>
+                    <th>{t('itemDetail.qty')}</th>
+                    <th>{t('itemDetail.paper')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {body.movements.map((row) => (
+                    <tr key={row.id}>
+                      <td><span dir="ltr">{formatDate(row.movementDate)}</span></td>
+                      <td>{t(`itemDetail.move.${row.type}`, { defaultValue: row.type })}</td>
+                      <td dir="ltr">{row.chamberCode}</td>
+                      <td><span dir="ltr">{formatDate(row.productionDate)}</span></td>
+                      <td><Qty value={row.qtyDelta} /></td>
+                      <td>{row.permitNo ?? row.destinationName ?? ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="list-plain detail-phone">
+              {body.movements.map((row) => (
+                <li key={row.id}>
+                  <div className="dc-head">
+                    <span>{t(`itemDetail.move.${row.type}`, { defaultValue: row.type })}</span>
+                    <span dir="ltr">{formatDate(row.movementDate)}</span>
+                  </div>
+                  <div className="dc-row">
+                    <span>{t('itemDetail.chamber')}</span>
+                    <span dir="ltr">{row.chamberCode}</span>
+                  </div>
+                  <div className="dc-row">
+                    <span>{t('itemDetail.production')}</span>
+                    <span dir="ltr">{formatDate(row.productionDate)}</span>
+                  </div>
+                  <div className="dc-row">
+                    <span>{t('itemDetail.qty')}</span>
+                    <span><Qty value={row.qtyDelta} /></span>
+                  </div>
+                  {(row.permitNo ?? row.destinationName) !== null && (
+                    <div className="dc-row">
+                      <span>{t('itemDetail.paper')}</span>
+                      <span>{row.permitNo ?? row.destinationName ?? ''}</span>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    </div>
+  )
+}

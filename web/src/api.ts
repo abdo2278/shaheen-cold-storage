@@ -3696,3 +3696,34 @@ export async function resetEverything(password: string): Promise<{ dumpPath: str
     body: JSON.stringify({ password }),
   })
 }
+
+/** One item, everything about it: chambers, batches, movements. */
+export interface ItemPageBody {
+  item: { id: string; code: string; nameAr: string; nameEn: string | null; categoryName: string; unit: string }
+  from: string | null
+  to: string | null
+  chambers: Array<{ warehouseId: string; code: string; nameAr: string; qty: number; batchCount: number }>
+  batches: Array<{ batchId: string; chamberCode: string; productionDate: string; expiryDate: string; qty: number; daysRemaining: number; band: string }>
+  movements: Array<{
+    id: string
+    movementDate: string
+    type: string
+    qty: number
+    qtyDelta: number
+    chamberCode: string
+    productionDate: string
+    expiryDate: string
+    permitNo: string | null
+    destinationName: string | null
+    reason: string | null
+  }>
+  totals: { qty: number; batches: number; chambers: number }
+}
+
+export async function fetchItemOverview(id: string, from?: string, to?: string): Promise<ItemPageBody> {
+  const query = new URLSearchParams()
+  if (from !== undefined) query.set('from', from)
+  if (to !== undefined) query.set('to', to)
+  const tail = query.toString() === '' ? '' : `?${query.toString()}`
+  return call<ItemPageBody>(`/items/${id}/detail${tail}`)
+}
