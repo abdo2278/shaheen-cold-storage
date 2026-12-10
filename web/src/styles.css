@@ -4150,3 +4150,220 @@ body::before {
     box-shadow: none;
   }
 }
+
+/*
+ * =============================================================
+ * Paper. The last layer, and the one that decides what a printer sees.
+ * =============================================================
+ *
+ * The reports leave the office as PDFs printed by the server, but the count
+ * sheet is printed from this app by the counter, and any screen can be sent to
+ * a printer by hand. So the browser gets the same paper as the server: Cairo
+ * (already the app's face), the navy band at the top of the sheet, a footer
+ * band at the bottom of every page with its number, a table whose header
+ * repeats and whose rows are never cut in half.
+ *
+ * The footer band is written in CSS, which cannot hold a <bdi>, so a value with
+ * digits in it would be reordered by the bidi algorithm. Nothing here carries
+ * one: the sheet's own identity is repeated in its table header instead, which
+ * is markup and takes <bdi> where it needs it.
+ */
+
+/* On screen the sheet shows the strip of facts under the header; on paper the
+   repeated table row says the same thing on every page, so the strip drops out
+   rather than saying it twice on page one. */
+.sheet-repeat {
+  display: none;
+}
+
+.sheet-repeat span {
+  margin-inline-end: 6mm;
+}
+
+.sheet-sign > span {
+  min-width: 46%;
+  border-block-end: 1px dotted var(--line-strong, #9aa0a6);
+  padding-block-end: 3px;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 13mm 13mm 11mm;
+
+    @bottom-right {
+      content: 'مخزن شاهين — نسخة مطبوعة من سجل النظام';
+      width: 62%;
+      background: #0a2233;
+      color: #dce8f2;
+      border-top: 1.4px solid #ffd23f;
+      padding: 2mm 4mm;
+      font-family: 'Cairo', sans-serif;
+      font-size: 7.4pt;
+      direction: rtl;
+      text-align: right;
+      vertical-align: middle;
+    }
+
+    @bottom-left {
+      content: 'صفحة ' counter(page) ' من ' counter(pages);
+      width: 38%;
+      background: #0a2233;
+      color: #ffd23f;
+      border-top: 1.4px solid #ffd23f;
+      padding: 2mm 4mm;
+      font-family: 'Cairo', sans-serif;
+      font-size: 7.4pt;
+      font-weight: 600;
+      direction: rtl;
+      text-align: left;
+      vertical-align: middle;
+    }
+  }
+
+  html,
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .count-sheet {
+    padding: 0;
+  }
+
+  /* The band: the app's navy, the gold rule under it, the mark and the name at
+     the start of the line, the document's name at the end. */
+  .print-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6mm;
+    background: #0a2233;
+    color: #f2f7fb;
+    border-block-end: 1.6px solid #ffd23f;
+    padding: 4.5mm 5mm;
+    margin: 0 0 5mm;
+  }
+
+  .print-brand {
+    display: flex;
+    align-items: center;
+    gap: 3.5mm;
+    font-size: 1em;
+  }
+
+  .print-mark {
+    width: 11mm;
+    height: 11mm;
+    flex: none;
+  }
+
+  .print-name {
+    color: #ffd23f;
+    font-size: 13pt;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  .print-from {
+    color: #a9bccd;
+    font-size: 7.2pt;
+    margin-block-start: 0.6mm;
+  }
+
+  .print-title {
+    color: #ffffff;
+    font-size: 12.5pt;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .sheet-meta {
+    display: none;
+  }
+
+  .sheet-repeat {
+    display: table-row;
+  }
+
+  .sheet-repeat th {
+    background: #f6f8fb;
+    color: #3c4c5c;
+    font-weight: 600;
+    font-size: 8pt;
+    text-align: right;
+    padding: 2mm 2.6mm;
+    border: 0;
+    border-block-end: 1px solid #dfe6ee;
+  }
+
+  /* The table: navy header with the gold rule under it, hairlines between the
+     rows, and a zebra tint that survives a greyscale print. */
+  .sheet-table {
+    font-size: 10pt;
+    border-collapse: collapse;
+  }
+
+  .sheet-table th,
+  .sheet-table td {
+    border: 0;
+    border-block-end: 1px solid #e3e9f0;
+    padding: 2mm 2.6mm;
+    text-align: right;
+  }
+
+  .sheet-table thead th {
+    background: #0a2233;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 8.2pt;
+    border-block-end: 1.4px solid #ffd23f;
+  }
+
+  .sheet-table tbody tr:nth-child(even) td {
+    background: #f7f9fc;
+  }
+
+  .sheet-table tbody td {
+    height: 9mm;
+  }
+
+  .sheet-no {
+    text-align: center;
+  }
+
+  .sheet-code {
+    font-family: 'Cairo', sans-serif;
+  }
+
+  /* Two rules to sign on, the words under them. */
+  .sheet-sign {
+    display: flex;
+    gap: 10mm;
+    margin-block-start: 14mm;
+    font-size: 8.6pt;
+    color: #3c4c5c;
+    break-inside: avoid;
+  }
+
+  .sheet-sign > span {
+    flex: 1 1 0;
+    border-block-end: 0;
+    border-block-start: 1px solid #9fb0c0;
+    padding-block: 2mm 0;
+    text-align: center;
+  }
+
+  /* The blind-count note: one line, in a box that marks it as a note rather
+     than as part of the table. */
+  .sheet-foot {
+    margin-block: 5mm 0;
+    padding: 2.6mm 4mm;
+    background: #f6f8fb;
+    border-inline-start: 3px solid #ffd23f;
+    color: #3c4c5c;
+    font-size: 7.6pt;
+    line-height: 1.35;
+    break-inside: avoid;
+  }
+}

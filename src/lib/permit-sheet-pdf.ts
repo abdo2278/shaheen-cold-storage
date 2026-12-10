@@ -10,9 +10,12 @@
  * permit and its lines.
  *
  * Arabic shaping is why this goes through Chrome, exactly as the movement permit
- * does: renderPdf is shared, and the HTML below is self-contained.
+ * does: renderPdf is shared, and the page is built from lib/paper.ts so it wears
+ * the same band, the same table and the same footer as every other paper.
  */
+import { escapeHtml, formatDate, isolate, ltr, paperDocument } from './paper.js'
 import { renderPdf } from './permit-pdf.js'
+import { directionLabel, statusLabel } from './permit-words.js'
 
 export type PermitSheetLine = {
   position: number
@@ -39,40 +42,34 @@ export type PermitSheet = {
   lines: PermitSheetLine[]
 }
 
-/** The workbook's own words for the direction of the stock. */
-const DIRECTION_LABEL: Record<string, string> = {
-  inflow: 'وارد',
-  outflow: 'صادر',
-  return: 'مرتجع',
-  adjustment: 'تسوية',
-  reversal: 'عكس قيد',
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  draft: 'مسودة',
-  pending: 'بانتظار الاعتماد',
-  approved: 'معتمد',
-  rejected: 'مرفوض',
-  conflict: 'متعارض',
-}
-
 /** 2888.800 reads as 2888.8; a whole number keeps no decimal point at all. */
 function trimQty(value: string): string {
   if (!value.includes('.')) return value
   return value.replace(/0+$/, '').replace(/\.$/, '')
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
-function directionLabel(direction: string | null): string {
-  if (direction === null) return ''
-  return DIRECTION_LABEL[direction] ?? direction
+/**
+ * The permit's own facts, two to a line.
+ *
+ * A label-and-value table with one pair per row runs thirteen lines deep on A4
+ * and pushes the lines table onto a second page for no reason. Two pairs a line
+ * keeps the head a head: the reader still finds رقم الإذن where he expects it.
+ */
+function factGrid(facts: [string, string][]): string {
+  const rows: string[] = []
+  for (let index = 0; index < facts.length; index += 2) {
+    const first = facts[index]!
+    const second = facts[index + 1]
+    const firstCell = `<th>${escapeHtml(first[0])}</th><td>${first[1]}</td>`
+    if (second === undefined) {
+      // An odd number of facts: the last value takes the rest of the line
+      // rather than leaving an empty bordered cell beside it.
+      rows.push(`<tr><th>${escapeHtml(first[0])}</th><td colspan="3">${first[1]}</td></tr>`)
+    } else {
+      rows.push(`<tr>${firstCell}<th>${escapeHtml(second[0])}</th><td>${second[1]}</td></tr>`)
+    }
+  }
+  return `<table class="facts pairs"><tbody>${rows.join('')}</tbody></table>`
 }
 
 /**
@@ -82,97 +79,73 @@ function directionLabel(direction: string | null): string {
  */
 export function renderPermitSheetHtml(sheet: PermitSheet): string {
   const title = sheet.direction === null ? 'إذن' : `إذن ${directionLabel(sheet.direction)}`
-  const status = STATUS_LABEL[sheet.status] ?? sheet.status
   const lines = sheet.lines
     .map(
       (line) => `<tr>
-      <td class="num">${line.position}</td>
+      <td class="num center">${line.position}</td>
       <td>${escapeHtml(line.chamberCode)}</td>
-      <td>${escapeHtml(line.itemCode)}</td>
+      <td>${ltr(line.itemCode)}</td>
       <td>${escapeHtml(line.itemNameAr)}</td>
-      <td class="num">${escapeHtml(line.productionDate ?? '-')}</td>
-      <td class="num">${escapeHtml(line.expiryDate ?? '-')}</td>
-      <td class="num">${escapeHtml(trimQty(line.qty))}</td>
+      <td class="num">${ltr(formatDate(line.productionDate))}</td>
+      <td class="num">${ltr(formatDate(line.expiryDate))}</td>
+      <td class="num">${ltr(trimQty(line.qty))}</td>
     </tr>`,
     )
     .join('')
 
-  const facts = [
-    ['رقم الإذن', `${sheet.permitNo} / ${sheet.permitYear}`],
-    ['التاريخ', sheet.permitDate ?? '-'],
-    ['الاتجاه', directionLabel(sheet.direction) || '-'],
-    ['الحالة', status],
-    ['أمين المخزن', sheet.storekeeperName ?? '-'],
-    ['الوجهة', sheet.destinationName ?? '-'],
-    ['المستلم', sheet.receiverName ?? '-'],
+  const facts: [string, string][] = [
+    ['رقم الإذن', ltr(`${sheet.permitNo} / ${sheet.permitYear}`)],
+    ['التاريخ', ltr(formatDate(sheet.permitDate))],
+    ['الاتجاه', escapeHtml(directionLabel(sheet.direction) || '-')],
+    ['الحالة', escapeHtml(statusLabel(sheet.status))],
+    ['أمين المخزن', escapeHtml(sheet.storekeeperName ?? '-')],
+    ['الوجهة', escapeHtml(sheet.destinationName ?? '-')],
+    ['المستلم', escapeHtml(sheet.receiverName ?? '-')],
   ]
   if (sheet.permitPassNo !== null && sheet.permitPassNo !== '') {
-    facts.push(['رقم العبور', sheet.permitPassNo])
+    facts.push(['رقم العبور', ltr(sheet.permitPassNo)])
   }
 
-  const factRows = facts
-    .map(
-      ([label, value]) =>
-        `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`,
-    )
-    .join('')
-
-  return `<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8" />
-<style>
-  @page { size: A4; margin: 12mm; }
-  body { font-family: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif; color: #111; font-size: 12px; }
-  h1 { font-size: 19px; margin: 0 0 1mm; text-align: center; }
-  .sub { text-align: center; color: #444; margin-bottom: 5mm; font-size: 11px; }
-  .head { width: 100%; border-collapse: collapse; margin-bottom: 5mm; }
-  .head th, .head td { border: 1px solid #333; padding: 1.6mm 3mm; text-align: right; }
-  .head th { width: 18%; background: #eee; font-weight: 600; }
-  table.lines { width: 100%; border-collapse: collapse; }
-  table.lines th, table.lines td { border: 1px solid #333; padding: 1.4mm 2mm; text-align: right; }
-  table.lines th { background: #eee; font-weight: 600; font-size: 11px; }
-  table.lines td.num { text-align: center; font-variant-numeric: tabular-nums; }
-  table.lines tr.total td { background: #f4f4f4; font-weight: 700; }
-  .empty { text-align: center; color: #666; padding: 4mm; }
-  .notes { margin-top: 4mm; font-size: 11px; }
-  .sign { margin-top: 12mm; display: flex; justify-content: space-between; }
-  .sign div { width: 30%; border-top: 1px solid #333; padding-top: 2mm; text-align: center; font-size: 11px; }
-</style>
-</head>
-<body>
-  <h1>${escapeHtml(title)}</h1>
-  <div class="sub">مخزن شاهين - نسخة مطبوعة من الإذن</div>
-  <table class="head"><tbody>${factRows}</tbody></table>
-  <table class="lines">
+  const body = `
+  ${factGrid(facts)}
+  <table class="grid lines">
     <thead>
       <tr>
-        <th style="width:6%">م</th>
-        <th style="width:12%">العنبر</th>
-        <th style="width:12%">كود الصنف</th>
-        <th style="width:30%">الصنف</th>
-        <th style="width:13%">الإنتاج</th>
-        <th style="width:13%">الانتهاء</th>
-        <th style="width:12%">الكمية</th>
+        <th style="width: 6%" class="center">م</th>
+        <th style="width: 10%">العنبر</th>
+        <th style="width: 12%">كود الصنف</th>
+        <th>الصنف</th>
+        <th style="width: 14%">الإنتاج</th>
+        <th style="width: 14%">الانتهاء</th>
+        <th style="width: 11%">الكمية</th>
       </tr>
     </thead>
     <tbody>
       ${lines}
-      <tr class="total">
-        <td colspan="6">الإجمالي</td>
-        <td class="num">${escapeHtml(trimQty(sheet.qtyTotal))}</td>
-      </tr>
     </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="6" class="total-label">الإجمالي</td>
+        <td class="num">${ltr(trimQty(sheet.qtyTotal))}</td>
+      </tr>
+    </tfoot>
   </table>
   ${sheet.lines.length === 0 ? '<div class="empty">لا توجد سطور على هذا الإذن بعد.</div>' : ''}
-  ${sheet.notes !== null && sheet.notes !== '' ? `<div class="notes">ملاحظات: ${escapeHtml(sheet.notes)}</div>` : ''}
-  <div class="sign">
-    <div>توقيع أمين المخزن</div>
-    <div>توقيع المستلم</div>
-    <div>الاعتماد</div>
-  </div>
-</body>
-</html>`
+  ${sheet.notes !== null && sheet.notes !== '' ? `<div class="note">ملاحظات: ${escapeHtml(sheet.notes)}</div>` : ''}
+  <table class="sign">
+    <tr>
+      <td>توقيع أمين المخزن</td>
+      <td>توقيع المستلم</td>
+      <td>الاعتماد</td>
+    </tr>
+  </table>`
+
+  return paperDocument({
+    title,
+    subtitle: 'نسخة مطبوعة من الإذن',
+    footerNote: `${title} — إذن ${isolate(`${sheet.permitNo} / ${sheet.permitYear}`)}`,
+    body,
+  })
 }
 
 export async function renderPermitSheetPdf(sheet: PermitSheet): Promise<Buffer> {

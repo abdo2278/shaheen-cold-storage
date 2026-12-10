@@ -10,6 +10,10 @@
  * repeats on every page the browser makes. Nothing here is fetched: the caller
  * hands over the lines it already has, which is what keeps the paper and the
  * screen in step.
+ *
+ * The paper wears the same furniture as the documents the server prints (navy
+ * band, gold rule, navy table header, footer band with the page number): the
+ * sheet leaves the same office as the reports, and it should look like it.
  */
 import { useTranslation } from 'react-i18next'
 import { formatDate } from './ui'
@@ -30,17 +34,33 @@ export type SheetMeta = {
   date: string
 }
 
+/** The install icon's own geometry, so the paper carries the app's mark. */
+function BrandMark() {
+  return (
+    <svg className="print-mark" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+      <rect x="4" y="4" width="504" height="504" rx="96" fill="#0a2233" stroke="#ffd23f" strokeWidth="26" />
+      <rect x="132" y="248" width="56" height="136" fill="#ffd23f" />
+      <rect x="228" y="248" width="56" height="136" fill="#ffd23f" />
+      <rect x="324" y="248" width="56" height="136" fill="#ffd23f" />
+      <rect x="132" y="168" width="248" height="40" fill="#ffd23f" />
+    </svg>
+  )
+}
+
 export function CountSheet({ meta, lines }: { meta: SheetMeta; lines: SheetLine[] }) {
   const { t } = useTranslation()
   return (
     <div className="sheet-scroll">
     <section className="count-sheet">
       <div className="print-head">
-        <div className="print-brand">{t('app.name')}</div>
-        <div className="print-title">{t('counts.sheet.title')}</div>
-        <div className="print-date" dir="ltr">
-          {meta.date}
+        <div className="print-brand">
+          <BrandMark />
+          <div>
+            <div className="print-name">{t('app.name')}</div>
+            <div className="print-from">{t('counts.sheet.printedFrom')}</div>
+          </div>
         </div>
+        <div className="print-title">{t('counts.sheet.title')}</div>
       </div>
 
       <div className="sheet-meta">
@@ -52,7 +72,7 @@ export function CountSheet({ meta, lines }: { meta: SheetMeta; lines: SheetLine[
           </span>
         </span>
         <span>
-          {t('counts.sheet.count')}: {meta.countLabel}
+          {t('counts.sheet.count')}: <bdi>{meta.countLabel}</bdi>
         </span>
         <span>
           {t('counts.sheet.date')}: <span dir="ltr">{meta.date}</span>
@@ -64,6 +84,27 @@ export function CountSheet({ meta, lines }: { meta: SheetMeta; lines: SheetLine[
 
       <table className="sheet-table">
         <thead>
+          {/* Which sheet this page belongs to, repeated on every page: a page
+              that comes loose on the floor still says its chamber and its day.
+              The strip above says the same thing on page one, so on paper this
+              row takes its place and the strip drops out. */}
+          <tr className="sheet-repeat">
+            <th colSpan={7}>
+              <span>
+                {t('counts.sheet.chamber')}: <strong>{meta.chamberNameAr}</strong>{' '}
+                <span dir="ltr">{meta.chamberCode}</span>
+              </span>
+              <span>
+                {t('counts.sheet.count')}: <bdi>{meta.countLabel}</bdi>
+              </span>
+              <span>
+                {t('counts.sheet.date')}: <span dir="ltr">{meta.date}</span>
+              </span>
+              <span>
+                {t('counts.sheet.lines')}: {lines.length}
+              </span>
+            </th>
+          </tr>
           <tr>
             <th className="sheet-no">{t('counts.sheet.lineNo')}</th>
             <th className="sheet-code">{t('counts.sheet.itemCode')}</th>
@@ -126,12 +167,8 @@ export function CountSheet({ meta, lines }: { meta: SheetMeta; lines: SheetLine[
       </ul>
 
       <div className="sheet-sign">
-        <span>
-          {t('counts.sheet.countedBy')}: ......................................
-        </span>
-        <span>
-          {t('counts.sheet.signature')}: ......................................
-        </span>
+        <span>{t('counts.sheet.countedBy')}</span>
+        <span>{t('counts.sheet.signature')}</span>
       </div>
       <p className="sheet-foot">{t('counts.sheet.foot')}</p>
     </section>

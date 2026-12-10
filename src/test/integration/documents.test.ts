@@ -116,14 +116,14 @@ describe('printed documents', () => {
     assert.equal(first.sha, second.sha, 'the same document must hash the same twice')
     assert.equal(first.body.length, second.body.length)
     assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
-    assert.equal(first.version, 'daily-report/1')
+    assert.equal(first.version, 'daily-report/2')
   })
 
   test('the stock and expiry reports print', async () => {
     const stock = await pdf(`/documents/stock-report.pdf?asOf=${today()}`)
     const expiry = await pdf(`/documents/expiry-report.pdf?asOf=${today()}`)
-    assert.equal(stock.version, 'stock-report/1')
-    assert.equal(expiry.version, 'expiry-report/1')
+    assert.equal(stock.version, 'stock-report/2')
+    assert.equal(expiry.version, 'expiry-report/2')
     assert.ok(stock.body.length > 1000)
     assert.ok(expiry.body.length > 1000)
   })
@@ -131,7 +131,7 @@ describe('printed documents', () => {
   test('the dispatch note prints for a movement, and is the same twice', async () => {
     const first = await pdf(`/documents/dispatch-note.pdf?movementId=${movementId}`)
     const second = await pdf(`/documents/dispatch-note.pdf?movementId=${movementId}`)
-    assert.equal(first.version, 'dispatch-note/1')
+    assert.equal(first.version, 'dispatch-note/2')
     assert.ok(first.body.equals(second.body))
   })
 
@@ -158,7 +158,7 @@ describe('printed documents', () => {
         storekeeperName: 'store1',
         recordedAt: '08-12-2026 06:55',
       },
-      'dispatch-note/1',
+      'dispatch-note/2',
     )
     assert.ok(html.includes(movementNo), 'the readable number is on the page')
     assert.ok(!html.includes(movementId), 'the uuid is not on the page')
@@ -175,7 +175,7 @@ describe('printed documents', () => {
     const body = response.json() as { data: { kind: string; templateVersion: string; sha256: string }[] }
     assert.ok(body.data.length >= 1)
     assert.equal(body.data[0]!.kind, 'stock')
-    assert.equal(body.data[0]!.templateVersion, 'stock-report/1')
+    assert.equal(body.data[0]!.templateVersion, 'stock-report/2')
     assert.match(body.data[0]!.sha256, /^[0-9a-f]{64}$/)
   })
 
@@ -188,6 +188,6 @@ describe('printed documents', () => {
     assert.equal(response.statusCode, 200, response.body)
     const body = response.json() as { strings: { daily: { title: string } }; templateVersions: Record<string, string> }
     assert.equal(body.strings.daily.title, 'التقرير الإداري اليومي')
-    assert.equal(body.templateVersions.daily, 'daily-report/1')
+    assert.equal(body.templateVersions.daily, 'daily-report/2')
   })
 })

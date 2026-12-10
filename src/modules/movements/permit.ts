@@ -18,6 +18,7 @@ import type { AuthContext } from '../../types/fastify.js'
 
 type PermitSource = {
   id: string
+  movementNo: string
   type: string
   movementDate: string
   permitNo: string | null
@@ -34,6 +35,9 @@ type PermitSource = {
 async function loadPermitData(movementId: string): Promise<PermitData | undefined> {
   const row = await queryOne<PermitSource>(
     `SELECT m.id,
+            -- The number a person reads out and writes down. The uuid stays the
+            -- internal key; it never reaches the paper (see the dispatch note).
+            m.movement_no AS "movementNo",
             m.type::text AS "type",
             m.movement_date::text AS "movementDate",
             p.permit_no AS "permitNo",
@@ -68,6 +72,7 @@ async function loadPermitData(movementId: string): Promise<PermitData | undefine
   if (!row) return undefined
   return {
     movementId: row.id,
+    movementNo: row.movementNo,
     movementType: row.type,
     movementDate: row.movementDate,
     permitNo: row.permitNo,

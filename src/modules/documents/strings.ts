@@ -6,10 +6,15 @@
  * here and only here. The English column beside each string is for the developer
  * and the reviewer, and is never printed.
  */
+import { PAPER_WORDS } from '../../lib/paper.js'
+
 export const DOCUMENT_STRINGS = {
   common: {
-    systemName: 'مخزن شاهين',
-    printedFrom: 'نسخة مطبوعة من سجل النظام',
+    /* The furniture the page draws itself (the header band, the footer band and
+       the page number) says these words in lib/paper.ts, so they are owned
+       there and read here: the wording endpoint and the paper cannot disagree. */
+    systemName: PAPER_WORDS.systemName,
+    printedFrom: PAPER_WORDS.printedFrom,
     date: 'التاريخ',
     chamber: 'العنبر',
     item: 'الصنف',
@@ -17,9 +22,10 @@ export const DOCUMENT_STRINGS = {
     batches: 'الدفعات',
     band: 'النطاق',
     total: 'الإجمالي',
-    generatedAt: 'وقت الطباعة',
-    templateVersion: 'إصدار القالب',
-    page: 'صفحة',
+    generatedAt: PAPER_WORDS.printedAt,
+    templateVersion: PAPER_WORDS.templateVersion,
+    page: PAPER_WORDS.page,
+    of: PAPER_WORDS.pageOf,
   },
   bands: { red: 'أحمر', orange: 'برتقالي', yellow: 'أصفر', green: 'أخضر' },
   daily: {
@@ -73,11 +79,11 @@ export const DOCUMENT_STRINGS = {
  * a change to a label is a version bump rather than a silent difference.
  */
 export const TEMPLATE_VERSIONS = {
-  daily: 'daily-report/1',
-  stock: 'stock-report/1',
-  expiry: 'expiry-report/1',
-  dispatchNote: 'dispatch-note/1',
-  permit: 'permit/1',
+  daily: 'daily-report/2',
+  stock: 'stock-report/2',
+  expiry: 'expiry-report/2',
+  dispatchNote: 'dispatch-note/2',
+  permit: 'permit/2',
 } as const
 
 export type DocumentKind = keyof typeof TEMPLATE_VERSIONS

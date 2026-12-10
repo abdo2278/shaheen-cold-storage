@@ -6,7 +6,8 @@
  * library, for one reason: the permit is Arabic text and Chromium is the only
  * thing on the machine that shapes and joins Arabic correctly without extra
  * work. So this file builds an HTML page and asks the installed Chrome to print
- * it to PDF. Nothing is fetched from the network: the HTML is self-contained.
+ * it to PDF. Nothing is fetched from the network: the HTML is self-contained,
+ * Cairo included (lib/paper.ts carries the font as a data URI).
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -14,9 +15,16 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { errors } from './errors.js'
+import { escapeHtml, formatDate, formatDateTime, isolate, ltr, paperDocument } from './paper.js'
+import { directionLabel } from './permit-words.js'
 
 export type PermitData = {
+  /** The row's key, for the caller; it is never printed. */
   movementId: string
+  /** The number on the paper (M-2026-000417), the same one the dispatch note
+   * prints: a uuid cannot be read out, written on a paper file, or searched by
+   * anyone holding the sheet. */
+  movementNo: string
   movementType: string
   movementDate: string
   permitNo: string | null
@@ -31,63 +39,66 @@ export type PermitData = {
   receivedAt: string
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
+/**
+ * A batch has no code of its own: the query names it as `item code / production
+ * date`. The date half is rewritten to DD-MM-YYYY like every other date on the
+ * paper, and the whole thing is isolated so the slash does not drag the code to
+ * the wrong end of the line.
+ */
+function batchLine(batchCode: string): string {
+  const [code, date] = batchCode.split(' / ')
+  if (date === undefined) return batchCode
+  return `${code} / ${formatDate(date)}`
 }
 
 /**
  * The permit sheet: header, the movement's facts in a table, and two signature
  * lines (storekeeper and receiver), which is what the paper permit in the
- * workshop already has.
+ * workshop already has. A5, because it is folded into a pocket, not filed.
  */
 export function renderPermitHtml(data: PermitData): string {
   const row = (label: string, value: string) =>
     `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`
+  /** A row whose value is a date, a time, a code or a number: printed LTR. */
+  const rowLtr = (label: string, value: string) =>
+    `<tr><th>${escapeHtml(label)}</th><td>${ltr(value)}</td></tr>`
 
-  return `<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8" />
-<style>
-  @page { size: A5; margin: 12mm; }
-  body { font-family: "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif; color: #111; font-size: 13px; }
-  h1 { font-size: 18px; margin: 0 0 2mm; text-align: center; }
-  .sub { text-align: center; color: #444; margin-bottom: 6mm; font-size: 11px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { border: 1px solid #333; padding: 2mm 3mm; text-align: right; }
-  th { width: 38%; background: #eee; font-weight: 600; }
-  .sign { margin-top: 10mm; display: flex; justify-content: space-between; }
-  .sign div { width: 45%; border-top: 1px solid #333; padding-top: 2mm; text-align: center; }
-</style>
-</head>
-<body>
-  <h1>إذن صرف من المخزن</h1>
-  <div class="sub">مخزن شاهين - نسخة مطبوعة من سجل الحركة</div>
-  <table>
-    ${row('رقم الحركة', data.movementId)}
-    ${row('رقم الإذن', data.permitNo ?? '-')}
-    ${row('سنة الإذن', data.permitYear ? String(data.permitYear) : '-')}
-    ${row('نوع الحركة', data.movementType)}
-    ${row('التاريخ', data.movementDate)}
+  const body = `
+  <table class="facts">
+    ${rowLtr('رقم الحركة', data.movementNo)}
+    ${rowLtr('رقم الإذن', data.permitNo ?? '-')}
+    ${rowLtr('سنة الإذن', data.permitYear ? String(data.permitYear) : '-')}
+    ${row('نوع الحركة', directionLabel(data.movementType))}
+    ${rowLtr('التاريخ', formatDate(data.movementDate))}
     ${row('الصنف', data.itemName)}
-    ${row('الدفعة', data.batchCode)}
-    ${row('عدد الكراتين', String(data.qty))}
+    ${rowLtr('الدفعة', batchLine(data.batchCode))}
+    ${rowLtr('عدد الكراتين', String(data.qty))}
     ${row('العنبر', data.warehouseName)}
     ${row('الوجهة', data.destinationName ?? '-')}
     ${row('المستلم', data.receiverName ?? '-')}
     ${row('أمين المخزن', data.storekeeperName)}
-    ${row('وقت التسجيل', data.receivedAt)}
+    ${rowLtr('وقت التسجيل', formatDateTime(data.receivedAt))}
   </table>
-  <div class="sign">
-    <div>توقيع أمين المخزن</div>
-    <div>توقيع المستلم</div>
-  </div>
-</body>
-</html>`
+  <table class="sign">
+    <tr>
+      <td>توقيع أمين المخزن</td>
+      <td>توقيع المستلم</td>
+    </tr>
+  </table>`
+
+  return paperDocument({
+    size: 'A5',
+    title: 'إذن صرف من المخزن',
+    subtitle: 'نسخة مطبوعة من سجل الحركة',
+    footerNote:
+      data.permitNo === null
+        ? 'إذن صرف'
+        : `إذن صرف — إذن ${isolate(`${data.permitNo} / ${data.permitYear ?? ''}`)}`.trim(),
+    body,
+    // A permit is printed from a stored record, not generated as a document, so
+    // it carries no template stamp and no print time: the page already says
+    // when the movement was recorded.
+  })
 }
 
 /**
@@ -145,6 +156,8 @@ export async function renderPdf(html: string): Promise<Buffer> {
           '--headless=new',
           '--disable-gpu',
           '--no-sandbox',
+          // Chrome's own header and footer are off; the document draws its own
+          // footer band, with the page number, from CSS `@page` margin boxes.
           '--no-pdf-header-footer',
           '--virtual-time-budget=3000',
           `--print-to-pdf=${pdfPath}`,
