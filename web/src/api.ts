@@ -3675,3 +3675,24 @@ export type SearchResults = {
 export async function searchAll(q: string): Promise<SearchResults> {
   return call<SearchResults>(`/search?q=${encodeURIComponent(q)}`)
 }
+
+/** What the reset would empty and what it keeps, so the screen can name it. */
+export interface ResetScope {
+  tables: string[]
+  kept: string[]
+}
+
+export async function fetchResetScope(): Promise<ResetScope> {
+  return call<ResetScope>('/settings/reset')
+}
+
+/**
+ * The wipe. The password goes to the server, which checks it against this
+ * account's own row: the browser never decides whether it was right.
+ */
+export async function resetEverything(password: string): Promise<{ dumpPath: string; dumpBytes: number }> {
+  return call<{ dumpPath: string; dumpBytes: number }>('/settings/reset', {
+    method: 'POST',
+    body: JSON.stringify({ password }),
+  })
+}

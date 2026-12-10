@@ -8,7 +8,16 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchCompanyLogo, fetchSettings, updateSetting, uploadCompanyLogo, type SettingRow } from './api'
+import {
+  fetchCompanyLogo,
+  fetchResetScope,
+  fetchSettings,
+  me,
+  resetEverything,
+  updateSetting,
+  uploadCompanyLogo,
+  type SettingRow,
+} from './api'
 import { ErrorState, ForbiddenNotice, PageHeader, Skeleton, useAsync } from './ui'
 
 export function Settings() {
@@ -241,6 +250,105 @@ export function Settings() {
           </table>
         </section>
       )}
+
+      <ResetPanel />
     </div>
+  )
+}
+
+/**
+ * The reset card. It is drawn only for an account the server says may reset, but
+ * that is the courtesy: the endpoint checks the capability and the password
+ * itself, so a storekeeper who calls it is refused whether or not this card is
+ * on his screen.
+ *
+ * Two steps, on purpose. The first press opens the password field; nothing is
+ * deleted until the server has checked that password against this account.
+ */
+function ResetPanel() {
+  const { t } = useTranslation()
+  const who = useAsync(useCallback(() => me(), []))
+  const [scope, setScope] = useState<{ tables: string[]; kept: string[] } | null>(null)
+  const [armed, setArmed] = useState(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+
+  const allowed = who.data?.capabilities?.includes('settings.reset') === true
+
+  useEffect(() => {
+    if (!allowed) return
+    void fetchResetScope()
+      .then(setScope)
+      .catch(() => setScope(null))
+  }, [allowed])
+
+  if (!allowed) return null
+
+  async function send() {
+    setBusy(true)
+    setProblem(null)
+    try {
+      const result = await resetEverything(password)
+      setDone(result.dumpPath)
+      setArmed(false)
+      setPassword('')
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel" style={{ borderColor: '#b42318' }}>
+      <div className="panel-body">
+        <h3 style={{ margin: 0, color: '#b42318' }}>{t('settings.reset.title')}</h3>
+        <p className="inline-note" style={{ marginTop: 8 }}>{t('settings.reset.body')}</p>
+        <p className="inline-note">{t('settings.reset.keeps')}</p>
+        {scope !== null && (
+          <p className="inline-note" dir="auto">
+            {t('settings.reset.counts', { tables: scope.tables.length })}
+          </p>
+        )}
+
+        {done !== null ? (
+          <p style={{ marginTop: 12 }}>
+            {t('settings.reset.done')}{' '}
+            <span dir="ltr" style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }}>{done}</span>
+          </p>
+        ) : !armed ? (
+          <button type="button" className="btn btn-danger" style={{ marginTop: 12 }} onClick={() => setArmed(true)}>
+            {t('settings.reset.press')}
+          </button>
+        ) : (
+          <div style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <label className="field" style={{ maxWidth: 260 }}>
+              <span>{t('settings.reset.password')}</span>
+              <input
+                className="tap-input"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={busy || password === ''}
+              onClick={() => void send()}
+            >
+              {busy ? t('settings.reset.working') : t('settings.reset.confirm')}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => { setArmed(false); setPassword('') }}>
+              {t('settings.reset.cancel')}
+            </button>
+          </div>
+        )}
+        {problem !== null && <p style={{ color: '#b42318', marginTop: 8 }}>{problem}</p>}
+      </div>
+    </section>
   )
 }

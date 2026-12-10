@@ -3294,5 +3294,43 @@ const enSearch = {
   },
 }
 
+
+const arReset = {
+  settings: {
+    reset: {
+      title: 'مسح كل البيانات',
+      body: 'يمسح المخزن كله: الأصناف والعنابر والدفعات والأرصدة والحركات والأذون والجرد والاستيراد وسجل التدقيق. لا رجعة فيه إلا من النسخة الاحتياطية التي تُؤخذ قبل المسح، ويُتحقق منها قبل أن يُحذف أي شيء.',
+      keeps: 'الذي يبقى: حسابك أنت، والإعدادات، والقوائم المرجعية (الفئات والجهات).',
+      counts: 'الجداول التي تُمسح: {{tables}}',
+      press: 'امسح كل البيانات',
+      password: 'كلمة مرورك',
+      confirm: 'تأكيد المسح',
+      working: 'جارٍ المسح...',
+      cancel: 'إلغاء',
+      done: 'تم المسح. النسخة الاحتياطية محفوظة في:',
+    },
+  },
+}
+
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arSearch)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arReset)
+
+const enReset = {
+  settings: {
+    reset: {
+      title: 'Wipe all data',
+      body: 'Empties the warehouse: items, chambers, batches, balances, movements, permits, counts, imports and the audit trail. There is no undo except the copy taken before the wipe, and that copy is checked before anything is deleted.',
+      keeps: 'What stays: your own account, the settings, and the reference lists (categories and destinations).',
+      counts: 'Tables that are emptied: {{tables}}',
+      press: 'Wipe all data',
+      password: 'Your password',
+      confirm: 'Confirm the wipe',
+      working: 'Wiping...',
+      cancel: 'Cancel',
+      done: 'Done. The copy is saved at:',
+    },
+  },
+}
+
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enSearch)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enReset)
