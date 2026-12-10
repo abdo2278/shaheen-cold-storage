@@ -18,7 +18,7 @@
 import { createHash } from 'node:crypto'
 import { query } from '../../db/pool.js'
 import { renderPdf } from '../../lib/permit-pdf.js'
-import { loadThresholds } from '../../lib/expiry.js'
+import { bandFor, loadThresholds } from '../../lib/expiry.js'
 import { printContext } from '../../lib/paper-context.js'
 import type { PrintLanguage } from '../../lib/print-words.js'
 import { errors } from '../../lib/errors.js'
@@ -98,13 +98,6 @@ function printedAt(date: string): string {
   return `${date.slice(8, 10)}-${date.slice(5, 7)}-${date.slice(0, 4)} 00:00`
 }
 
-function bandFor(days: number, thresholds: { red: number; orange: number; yellow: number }): string {
-  if (days <= thresholds.red) return 'red'
-  if (days <= thresholds.orange) return 'orange'
-  if (days <= thresholds.yellow) return 'yellow'
-  return 'green'
-}
-
 export async function dailyReport(
   date: string,
   actorUserId: string,
@@ -150,13 +143,6 @@ export async function dailyReport(
        FROM dispatch_submissions WHERE status = 'pending'`,
   )
 
-  const expired = await query<{ cartons: number }>(
-    `SELECT coalesce(sum(bb.qty_on_hand), 0)::numeric(14,3) AS cartons
-       FROM batch_balances bb JOIN batches b ON b.id = bb.batch_id
-      WHERE b.expiry_date < $1::date AND bb.qty_on_hand > 0`,
-    [date],
-  )
-
   const data: DailyReportData = {
     date,
     generatedAt: printedAt(date),
@@ -166,7 +152,6 @@ export async function dailyReport(
     totals: sheet.totals,
     pendingApprovals: pending[0]?.count ?? 0,
     oldestPendingHours: pending[0]?.oldestHours ?? 0,
-    expiredCartons: expired[0]?.cartons ?? 0,
   }
 
   const context = await printContext('daily', date, options)
@@ -253,6 +238,10 @@ export async function expiryReport(
   const data: ExpiryReportData = {
     asOf,
     generatedAt: printedAt(asOf),
+    // The cartons already past their date, over the same rows and the same
+    // scope as the page: a report that says 42 beside rows totalling 42 can be
+    // checked by the man holding it.
+    expiredCartons: rows.filter((row) => row.days < 0).reduce((sum, row) => sum + Number(row.qty), 0),
     rows: rows.map((row) => ({
       chamber: row.chamber,
       item: row.item,

@@ -61,12 +61,14 @@ export function documentStrings(language: PrintLanguage | undefined): typeof DOC
  * a change to a label is a version bump rather than a silent difference.
  *
  * /3 is the round that put the company in the header, the code on the page and
- * the English face beside the Arabic one.
+ * the English face beside the Arabic one. /4 is the round that put the three
+ * reports on the permit's A4 frame, so a sheet can be traced to the layout that
+ * made it.
  */
 export const TEMPLATE_VERSIONS = {
-  daily: 'daily-report/3',
-  stock: 'stock-report/3',
-  expiry: 'expiry-report/3',
+  daily: 'daily-report/4',
+  stock: 'stock-report/4',
+  expiry: 'expiry-report/4',
   dispatchNote: 'dispatch-note/3',
   inboundNote: 'receipt-note/1',
   permit: 'permit/3',

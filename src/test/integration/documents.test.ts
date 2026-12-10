@@ -6,7 +6,9 @@ import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
 import { appSql, closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
 import { createCategory, createItem, createUser, createWarehouse, seedBatch } from '../helpers/factories.js'
 import { closePool } from '../../db/pool.js'
-import { renderDailyReport, renderDispatchNote, renderInboundNote } from '../../modules/documents/templates.js'
+import { renderDailyReport, renderDispatchNote, renderExpiryReport, renderInboundNote } from '../../modules/documents/templates.js'
+import { TEMPLATE_VERSIONS } from '../../modules/documents/strings.js'
+import { bandFor } from '../../lib/expiry.js'
 import { verifyPath } from '../../lib/print-token.js'
 import { NO_COMPANY } from '../../lib/company.js'
 
@@ -127,16 +129,47 @@ describe('printed documents', () => {
     assert.equal(first.sha, second.sha, 'the same document must hash the same twice')
     assert.equal(first.body.length, second.body.length)
     assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
-    assert.equal(first.version, 'daily-report/3')
+    assert.equal(first.version, 'daily-report/4')
   })
 
   test('the stock and expiry reports print', async () => {
     const stock = await pdf(`/documents/stock-report.pdf?asOf=${today()}`)
     const expiry = await pdf(`/documents/expiry-report.pdf?asOf=${today()}`)
-    assert.equal(stock.version, 'stock-report/3')
-    assert.equal(expiry.version, 'expiry-report/3')
+    assert.equal(stock.version, 'stock-report/4')
+    assert.equal(expiry.version, 'expiry-report/4')
     assert.ok(stock.body.length > 1000)
     assert.ok(expiry.body.length > 1000)
+  })
+
+  test('the expiry sheet names an expired batch instead of colouring it', () => {
+    // The band is decided by one rule (lib/expiry.ts) and printed in the words the
+    // workbook writes, so an expired batch reads منتهي and never a colour. The
+    // sample fixture this was first seen on had hand-written bands; the report
+    // itself must not be able to disagree with its own dates.
+    const thresholds = { red: 30, orange: 60, yellow: 90 }
+    const row = (daysRemaining: number, qty: number) => ({
+      chamber: 'CH-1',
+      item: 'CHK-01',
+      productionDate: '2025-12-01',
+      expiryDate: '2026-12-01',
+      daysRemaining,
+      band: bandFor(daysRemaining, thresholds),
+      qty,
+    })
+    const html = renderExpiryReport(
+      {
+        asOf: '2026-12-08',
+        generatedAt: '08-12-2026 07:15',
+        expiredCartons: 42,
+        rows: [row(-3, 42), row(12, 96), row(100, 206)],
+      },
+      TEMPLATE_VERSIONS.expiry,
+    )
+    assert.ok(html.includes('>منتهي<'), 'a batch past its date is named')
+    assert.ok(html.includes('>قريب الانتهاء<'), 'a batch inside the red line is close to expiry')
+    assert.ok(html.includes('>طازج<'), 'a batch past the yellow line is fresh')
+    assert.ok(!html.includes('أحمر'), 'the paper carries words, not colour names')
+    assert.ok(html.includes('كراتين منتهية الصلاحية'), 'the expired cartons figure is a fact beside the date')
   })
 
   test('the dispatch note prints for a movement, and is the same twice', async () => {
@@ -186,7 +219,7 @@ describe('printed documents', () => {
     const body = response.json() as { data: { kind: string; templateVersion: string; sha256: string }[] }
     assert.ok(body.data.length >= 1)
     assert.equal(body.data[0]!.kind, 'stock')
-    assert.equal(body.data[0]!.templateVersion, 'stock-report/3')
+    assert.equal(body.data[0]!.templateVersion, 'stock-report/4')
     assert.match(body.data[0]!.sha256, /^[0-9a-f]{64}$/)
   })
 
@@ -204,7 +237,7 @@ describe('printed documents', () => {
     }
     assert.equal(body.strings.daily.title, 'التقرير الإداري اليومي')
     assert.equal(body.stringsEn.daily.title, 'Daily management report')
-    assert.equal(body.templateVersions.daily, 'daily-report/3')
+    assert.equal(body.templateVersions.daily, 'daily-report/4')
   })
 })
 
@@ -230,9 +263,8 @@ describe('the company in the header', () => {
         },
         pendingApprovals: 0,
         oldestPendingHours: 0,
-        expiredCartons: 0,
       },
-      'daily-report/3',
+      'daily-report/4',
       {
         company: {
           ...NO_COMPANY,
@@ -257,9 +289,8 @@ describe('the company in the header', () => {
         totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
         pendingApprovals: 0,
         oldestPendingHours: 0,
-        expiredCartons: 0,
       },
-      'daily-report/3',
+      'daily-report/4',
       { company: NO_COMPANY },
     )
     // The A4 frame prints the document's own subtitle under the company name,
@@ -351,9 +382,8 @@ describe('the code on the page', () => {
         totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
         pendingApprovals: 0,
         oldestPendingHours: 0,
-        expiredCartons: 0,
       },
-      'daily-report/3',
+      'daily-report/4',
       { qr: { svg: '<svg class="qr"></svg>', caption: 'امسح للتحقق' } },
     )
     assert.ok(html.includes('class="doc-qr"'), 'the band has a place for the code')
@@ -400,7 +430,7 @@ describe('the English print', () => {
     const arabic = await pdf(`/documents/daily-report.pdf?date=${today()}`)
     const english = await pdf(`/documents/daily-report.pdf?date=${today()}&lang=en`)
     assert.notEqual(arabic.sha, english.sha, 'the English page is its own document')
-    assert.equal(english.version, 'daily-report/3')
+    assert.equal(english.version, 'daily-report/4')
 
     const html = renderDailyReport(
       {
@@ -410,9 +440,8 @@ describe('the English print', () => {
         totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
         pendingApprovals: 0,
         oldestPendingHours: 0,
-        expiredCartons: 0,
       },
-      'daily-report/3',
+      'daily-report/4',
       { lang: 'en' },
     )
     assert.ok(html.includes('lang="en" dir="ltr"'), 'the page direction follows the language')

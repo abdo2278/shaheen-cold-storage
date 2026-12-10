@@ -16,6 +16,7 @@
 import { escapeHtml, formatDate, isolate, ltr, paperDocument, type PaperContext } from '../../lib/paper.js'
 import { printWords } from '../../lib/print-words.js'
 import {
+  dateOrDash,
   factsTable,
   renderA4Page,
   section,
@@ -55,7 +56,6 @@ export type DailyReportData = {
   }
   pendingApprovals: number
   oldestPendingHours: number
-  expiredCartons: number
 }
 
 /**
@@ -163,54 +163,78 @@ export type StockReportData = {
   rows: { chamber: string; item: string; band: string; cartons: number; batches: number }[]
 }
 
+/**
+ * What is in the building, item by item (plan table 92).
+ *
+ * The same A4 frame as the daily report and the permits (lib/print-layout.ts):
+ * the owner's mark and company in the header, the code that proves the sheet, the
+ * day the figures were read in the header box, the table under a section bar, the
+ * signature at the foot and the print time under it. `asOf` is the end of the day
+ * the figures describe, which is not the day the sheet was printed.
+ *
+ * The band is kept as a column rather than a colour: a band the printer cannot
+ * see is a band nobody can read off the paper.
+ */
 export function renderStockReport(
   data: StockReportData,
   templateVersion: string,
   context: PaperContext = {},
 ): string {
   const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
   const bandLabel = (band: string) => (S.bands as Record<string, string>)[band] ?? band
-  const body = `
-  <table class="grid">
+  const cartons = data.rows.reduce((sum, row) => sum + row.cartons, 0)
+  const batches = data.rows.reduce((sum, row) => sum + row.batches, 0)
+
+  const table = `<table class="lines">
+    <colgroup>
+      <col style="width:14%" /><col style="width:32%" /><col style="width:17%" />
+      <col style="width:19%" /><col style="width:18%" />
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 15%">${escapeHtml(S.common.chamber)}</th>
+        <th>${escapeHtml(S.common.chamber)}</th>
         <th>${escapeHtml(S.common.item)}</th>
-        <th style="width: 12%">${escapeHtml(S.common.band)}</th>
-        <th style="width: 13%">${escapeHtml(S.common.cartons)}</th>
-        <th style="width: 12%">${escapeHtml(S.common.batches)}</th>
+        <th>${escapeHtml(S.common.band)}</th>
+        <th>${escapeHtml(S.common.cartons)}</th>
+        <th>${escapeHtml(S.common.batches)}</th>
       </tr>
     </thead>
     <tbody>
-      ${data.rows
-        .map(
-          (row) => `<tr>
-        <td>${escapeHtml(row.chamber)}</td>
-        <td>${escapeHtml(row.item)}</td>
-        <td>${escapeHtml(bandLabel(row.band))}</td>
-        ${num(row.cartons)}
-        ${num(row.batches)}
-      </tr>`,
-        )
-        .join('')}
-    </tbody>
-    <tfoot>
-      <tr>
-        <td colspan="3" class="total-label">${escapeHtml(S.common.total)}</td>
-        ${num(data.rows.reduce((sum, row) => sum + row.cartons, 0))}
-        ${num(data.rows.reduce((sum, row) => sum + row.batches, 0))}
+      ${
+        data.rows.length === 0
+          ? `<tr class="empty"><td colspan="5">${escapeHtml(L.emptyStock)}</td></tr>`
+          : data.rows
+              .map(
+                (row) =>
+                  `<tr><td class="c">${escapeHtml(row.chamber)}</td><td>${escapeHtml(row.item)}</td><td class="c">${escapeHtml(bandLabel(row.band))}</td>${num(row.cartons)}${num(row.batches)}</tr>`,
+              )
+              .join('')
+      }
+      <tr class="total">
+        <td class="c" colspan="3">${escapeHtml(C.total)}</td>
+        ${num(cartons)}
+        ${num(batches)}
       </tr>
-    </tfoot>
+    </tbody>
   </table>`
 
-  return paperDocument({
-    title: S.stock.title,
-    subtitle: S.stock.subtitle,
-    footerNote: `${S.stock.title} — ${isolate(formatDate(data.asOf))}`,
-    facts: [{ label: S.stock.asOf, value: ltr(formatDate(data.asOf)) }],
-    body,
-    templateVersion,
-    generatedAt: data.generatedAt,
+  const facts: Fact[] = [
+    { label: S.stock.asOf, html: ltr(formatDate(data.asOf)) },
+    { label: L.lineCount, html: escapeHtml(String(data.rows.length)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${S.stock.title} ${formatDate(data.asOf)}`,
+    heading: S.stock.title,
+    subheading: S.stock.subtitle,
+    refLabel: C.date,
+    refValue: formatDate(data.asOf),
+    body: section(L.reportSection, factsTable(facts)) + section(L.stockSection, table),
+    notes: null,
+    signatures: [{ role: S.stock.signature }],
+    footer: { label: L.templateVersion, value: templateVersion },
     ...context,
   })
 }
@@ -218,60 +242,84 @@ export function renderStockReport(
 export type ExpiryReportData = {
   asOf: string
   generatedAt: string
+  /**
+   * Cartons already past their expiry on the day the report was read.
+   *
+   * It belongs here rather than on the daily report: the daily counts movement,
+   * and a carton that expired is not a carton that moved. On this sheet it is one
+   * fact beside the date, next to the rows it is the total of.
+   */
+  expiredCartons: number
   rows: { chamber: string; item: string; productionDate: string; expiryDate: string; daysRemaining: number; band: string; qty: number }[]
 }
 
+/**
+ * The batches, soonest to expire first, on the same frame as the stock report.
+ *
+ * Two dates a line, because a frozen batch is judged by both: the day it was
+ * produced and the day it must go. The days left is the figure the storekeeper
+ * acts on, and a negative one is a batch already past its date.
+ */
 export function renderExpiryReport(
   data: ExpiryReportData,
   templateVersion: string,
   context: PaperContext = {},
 ): string {
   const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
   const bandLabel = (band: string) => (S.bands as Record<string, string>)[band] ?? band
-  const body = `
-  <table class="grid">
+  const qty = data.rows.reduce((sum, row) => sum + row.qty, 0)
+
+  const table = `<table class="lines">
+    <colgroup>
+      <col style="width:10%" /><col style="width:22%" /><col style="width:14%" />
+      <col style="width:14%" /><col style="width:9%" /><col style="width:17%" /><col style="width:14%" />
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 12%">${escapeHtml(S.common.chamber)}</th>
+        <th>${escapeHtml(S.common.chamber)}</th>
         <th>${escapeHtml(S.common.item)}</th>
-        <th style="width: 12%">${escapeHtml(S.expiry.produced)}</th>
-        <th style="width: 12%">${escapeHtml(S.expiry.expires)}</th>
-        <th style="width: 12%">${escapeHtml(S.expiry.daysLeft)}</th>
-        <th style="width: 11%">${escapeHtml(S.common.band)}</th>
-        <th style="width: 11%">${escapeHtml(S.expiry.qty)}</th>
+        <th>${escapeHtml(S.expiry.produced)}</th>
+        <th>${escapeHtml(S.expiry.expires)}</th>
+        <th>${escapeHtml(S.expiry.daysLeft)}</th>
+        <th>${escapeHtml(S.common.band)}</th>
+        <th>${escapeHtml(S.expiry.qty)}</th>
       </tr>
     </thead>
     <tbody>
-      ${data.rows
-        .map(
-          (row) => `<tr>
-        <td>${escapeHtml(row.chamber)}</td>
-        <td>${escapeHtml(row.item)}</td>
-        <td class="num" dir="ltr">${ltr(formatDate(row.productionDate))}</td>
-        <td class="num" dir="ltr">${ltr(formatDate(row.expiryDate))}</td>
-        ${num(row.daysRemaining)}
-        <td>${escapeHtml(bandLabel(row.band))}</td>
-        ${num(row.qty)}
-      </tr>`,
-        )
-        .join('')}
-    </tbody>
-    <tfoot>
-      <tr>
-        <td colspan="6" class="total-label">${escapeHtml(S.common.total)}</td>
-        ${num(data.rows.reduce((sum, row) => sum + row.qty, 0))}
+      ${
+        data.rows.length === 0
+          ? `<tr class="empty"><td colspan="7">${escapeHtml(L.emptyExpiry)}</td></tr>`
+          : data.rows
+              .map(
+                (row) =>
+                  `<tr><td class="c">${escapeHtml(row.chamber)}</td><td>${escapeHtml(row.item)}</td><td class="num">${dateOrDash(row.productionDate)}</td><td class="num">${dateOrDash(row.expiryDate)}</td>${num(row.daysRemaining)}<td class="c">${escapeHtml(bandLabel(row.band))}</td>${num(row.qty)}</tr>`,
+              )
+              .join('')
+      }
+      <tr class="total">
+        <td class="c" colspan="6">${escapeHtml(C.total)}</td>
+        ${num(qty)}
       </tr>
-    </tfoot>
+    </tbody>
   </table>`
 
-  return paperDocument({
-    title: S.expiry.title,
-    subtitle: S.expiry.subtitle,
-    footerNote: `${S.expiry.title} — ${isolate(formatDate(data.asOf))}`,
-    facts: [{ label: S.stock.asOf, value: ltr(formatDate(data.asOf)) }],
-    body,
-    templateVersion,
-    generatedAt: data.generatedAt,
+  const facts: Fact[] = [
+    { label: S.stock.asOf, html: ltr(formatDate(data.asOf)) },
+    { label: S.expiry.expired, html: escapeHtml(String(data.expiredCartons)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${S.expiry.title} ${formatDate(data.asOf)}`,
+    heading: S.expiry.title,
+    subheading: S.expiry.subtitle,
+    refLabel: C.date,
+    refValue: formatDate(data.asOf),
+    body: section(L.reportSection, factsTable(facts)) + section(L.expirySection, table),
+    notes: null,
+    signatures: [{ role: S.expiry.signature }],
+    footer: { label: L.templateVersion, value: templateVersion },
     ...context,
   })
 }

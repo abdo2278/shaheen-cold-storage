@@ -31,7 +31,9 @@ const ar = {
     position: 'م',
     movementType: 'نوع الحركة',
   },
-  bands: { red: 'أحمر', orange: 'برتقالي', yellow: 'أصفر', green: 'أخضر' },
+  // The same three words the workbook writes in its state column
+  // (modules/exports/service.ts), so a printed page and the sheet beside it agree.
+  bands: { expired: 'منتهي', red: 'قريب الانتهاء', orange: 'قريب الانتهاء', yellow: 'قريب الانتهاء', ok: 'طازج' },
   daily: {
     title: 'التقرير الإداري اليومي',
     subtitle: 'حركة المخزون ليوم واحد، مطابقة لورقة الإكسل',
@@ -44,13 +46,13 @@ const ar = {
     closing: 'الرصيد الختامي',
     pending: 'طلبات في انتظار الموافقة',
     oldest: 'أقدمها (ساعة)',
-    expired: 'كراتين منتهية الصلاحية',
     signature: 'توقيع المسؤول',
   },
   stock: {
     title: 'تقرير المخزون',
     subtitle: 'الكميات الموجودة في كل عنبر لكل صنف',
     asOf: 'كما في نهاية يوم',
+    signature: 'توقيع المسؤول',
   },
   expiry: {
     title: 'تقرير الصلاحية',
@@ -59,6 +61,8 @@ const ar = {
     expires: 'الانتهاء',
     daysLeft: 'الأيام المتبقية',
     qty: 'الكمية',
+    expired: 'كراتين منتهية الصلاحية',
+    signature: 'توقيع المسؤول',
   },
   dispatchNote: {
     title: 'إذن تسليم',
@@ -141,8 +145,12 @@ const ar = {
     lineCount: 'عدد السطور',
     approval: 'الاعتماد',
     dailySection: 'الحركة اليومية',
+    stockSection: 'المخزون',
+    expirySection: 'الدفعات',
     reportSection: 'بيانات التقرير',
     emptyDay: 'لا توجد حركة مسجلة في هذا اليوم.',
+    emptyStock: 'لا يوجد مخزون مسجل في هذا اليوم.',
+    emptyExpiry: 'لا توجد دفعات مسجلة.',
     templateVersion: 'إصدار القالب',
   },
   qr: { caption: 'امسح للتحقق' },
@@ -184,7 +192,7 @@ const en: Words = {
     position: 'No.',
     movementType: 'Movement type',
   },
-  bands: { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green' },
+  bands: { expired: 'Expired', red: 'Close to expiry', orange: 'Close to expiry', yellow: 'Close to expiry', ok: 'Fresh' },
   daily: {
     title: 'Daily management report',
     subtitle: 'One day of stock movement, the same figures as the workbook',
@@ -197,13 +205,13 @@ const en: Words = {
     closing: 'Closing',
     pending: 'Awaiting approval',
     oldest: 'Oldest (hours)',
-    expired: 'Expired cartons',
     signature: 'Manager signature',
   },
   stock: {
     title: 'Stock report',
     subtitle: 'On hand in each chamber, item by item',
     asOf: 'As at end of day',
+    signature: 'Manager signature',
   },
   expiry: {
     title: 'Expiry report',
@@ -212,6 +220,8 @@ const en: Words = {
     expires: 'Expires',
     daysLeft: 'Days left',
     qty: 'Quantity',
+    expired: 'Expired cartons',
+    signature: 'Manager signature',
   },
   dispatchNote: {
     title: 'Delivery note',
@@ -294,8 +304,12 @@ const en: Words = {
     lineCount: 'Lines',
     approval: 'Approved by',
     dailySection: 'Daily movement',
+    stockSection: 'Stock',
+    expirySection: 'Batches',
     reportSection: 'Report',
     emptyDay: 'No movement was recorded on this day.',
+    emptyStock: 'No stock is recorded for this day.',
+    emptyExpiry: 'No batches are recorded.',
     templateVersion: 'Template version',
   },
   qr: { caption: 'Scan to check' },
