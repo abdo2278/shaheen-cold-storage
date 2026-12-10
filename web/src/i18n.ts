@@ -469,6 +469,13 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPhas
  * أمين المخزن).
  */
 const arPhase5 = {
+  /* The four menus the desk bar groups its screens under. */
+  navGroup: {
+    stock: 'المخزون',
+    movement: 'الحركة',
+    reports: 'التقارير',
+    admin: 'الإدارة',
+  },
   nav: {
     overview: 'نظرة عامة',
     queue: 'قائمة الموافقات',
@@ -780,6 +787,12 @@ const arPhase5 = {
 }
 
 const enPhase5 = {
+  navGroup: {
+    stock: 'Stock',
+    movement: 'Movements',
+    reports: 'Reports',
+    admin: 'Administration',
+  },
   nav: {
     overview: 'Overview',
     queue: 'Approval queue',

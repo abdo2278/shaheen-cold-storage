@@ -1560,9 +1560,11 @@ h1.danger {
      in reach at any desk width and nothing is hidden. */
   .navtabs {
     display: flex;
-    flex-wrap: wrap;
-    row-gap: 2px;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    /* Visible, not auto: a scrolling bar clips the menu that opens under it,
+       and the row fits one line now that the screens are grouped. */
+    overflow: visible;
     padding: 0 var(--gutter);
     max-width: 1180px;
     margin: 0 auto;
@@ -4959,4 +4961,69 @@ body::before {
     display: block;
     padding-inline: var(--s4);
   }
+}
+
+/* --- The desk bar's menus ---------------------------------------------------
+   One row: four screens of their own, then four menus. A menu opens under its
+   own button, over the page, and closes on Esc, on a choice, or on a press
+   anywhere outside the bar. */
+.navgroup {
+  position: relative;
+  display: flex;
+}
+
+.navtab-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.navtab-here {
+  font-weight: 400;
+  color: var(--chrome-gold);
+}
+
+.navtab-caret {
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.navmenu {
+  position: absolute;
+  inset-block-start: calc(100% + 2px);
+  inset-inline-start: 0;
+  z-index: 5;
+  min-inline-size: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: var(--r-2);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.navmenu-item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: var(--f-sm);
+  color: var(--text);
+  text-align: start;
+  padding: 9px 12px;
+  border-radius: var(--r-1);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.navmenu-item:hover,
+.navmenu-item:focus-visible {
+  background: var(--surface-2);
+}
+
+.navmenu-item[aria-current='page'] {
+  color: var(--accent-ink);
+  background: var(--accent);
+  font-weight: 600;
 }

@@ -149,6 +149,34 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'destinations', capability: 'destination.manage' },
 ]
 
+/**
+ * The desk bar in one row.
+ *
+ * Seventeen tabs wrapped onto two rows, and a tab that moved to the second row
+ * was a tab he stopped seeing. The screens that are opened every day stay where
+ * they were - صرف, الانتظار, نظرة عامة, قائمة الموافقات - and the rest sit under
+ * four menus. A menu is only drawn when it still holds a screen this role may
+ * open, so grouping can never hand anyone a screen the matrix refuses, and a
+ * storekeeper's bar is the same set of screens it was before, one row shorter.
+ */
+const NAV_GROUPS: Array<{ id: string; label: string; tabs: Tab[] }> = [
+  {
+    id: 'stock',
+    label: 'navGroup.stock',
+    tabs: ['viewer', 'chambers', 'items', 'batches', 'counts'],
+  },
+  {
+    id: 'movement',
+    label: 'navGroup.movement',
+    tabs: ['permits', 'movements', 'import', 'destinations'],
+  },
+  { id: 'reports', label: 'navGroup.reports', tabs: ['reports', 'audit'] },
+  { id: 'admin', label: 'navGroup.admin', tabs: ['users', 'backups', 'settings'] },
+]
+
+/** The screens that keep their own tab, in the order they appear. */
+const DIRECT_TABS: Tab[] = ['dispatch', 'outbox', 'overview', 'queue']
+
 const PHONE_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'dispatch', capability: 'submission.create' },
   { id: 'outbox', capability: 'submission.create' },
@@ -1468,6 +1496,20 @@ export default function App() {
   const [permitFocus, setPermitFocus] = useState<string | null>(null)
   /** The item the detail page is showing, by id. */
   const [itemPageFocus, setItemPageFocus] = useState<string | null>(null)
+  /** Which desk menu is open, if any. One at a time; Esc and a click away close it. */
+  const [openMenu, setOpenMenu] = useState<string | null>(null)
+  const navRef = useRef<HTMLElement | null>(null)
+
+  // A menu closes when the press lands anywhere outside the bar, so a click on
+  // the page behind it never leaves a menu hanging open.
+  useEffect(() => {
+    if (openMenu === null) return
+    function away(event: MouseEvent) {
+      if (navRef.current !== null && !navRef.current.contains(event.target as Node)) setOpenMenu(null)
+    }
+    document.addEventListener('mousedown', away)
+    return () => document.removeEventListener('mousedown', away)
+  }, [openMenu])
 
   const [tab, setTab] = useState<Tab>(() => {
     const asked = new URLSearchParams(window.location.search).get('tab')
@@ -1565,6 +1607,14 @@ export default function App() {
      is broken" rather than "this is not your job". */
   const phoneTabs = PHONE_TABS.filter((entry) => session.capabilities.includes(entry.capability))
   const reachable = new Set<Tab>([...phoneTabs.map((entry) => entry.id), ...allowed.map((entry) => entry.id)])
+  /* A screen is drawn only when the matrix allows it, exactly as before; the
+     grouping only decides which row it sits in. */
+  const direct = DIRECT_TABS.filter((id) => reachable.has(id))
+  const menus = NAV_GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label,
+    tabs: group.tabs.filter((id) => reachable.has(id)),
+  })).filter((group) => group.tabs.length > 0)
   // The item page is reachable for anyone who may read master data; it draws no
   // nav entry of its own, so it is added here rather than to DESK_TABS.
   if (session.capabilities.includes('masterdata.read')) reachable.add('item')
@@ -1682,18 +1732,73 @@ export default function App() {
             </button>
           </div>
         </div>
-        <nav className="navtabs" aria-label={t('app.name')}>
-          {allowed.map((entry) => (
+        <nav
+          className="navtabs"
+          aria-label={t('app.name')}
+          ref={navRef}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setOpenMenu(null)
+          }}
+        >
+          {direct.map((id) => (
             <button
-              key={entry.id}
+              key={id}
               type="button"
               className="navtab"
-              aria-current={entry.id === activeTab || (activeTab === 'item' && entry.id === 'items') ? 'page' : undefined}
-              onClick={() => setTab(entry.id)}
+              aria-current={id === activeTab || (activeTab === 'item' && id === 'items') ? 'page' : undefined}
+              onClick={() => {
+                setOpenMenu(null)
+                setTab(id)
+              }}
             >
-              {t(`nav.${entry.id}`)}
+              {t(`nav.${id}`)}
             </button>
           ))}
+          {menus.map((menu) => {
+            // The menu holds the screen he is on: say which one, so the bar
+            // still answers "where am I" without opening anything.
+            const here = menu.tabs.find((id) => id === activeTab)
+            const isOpen = openMenu === menu.id
+            return (
+              <div className="navgroup" key={menu.id}>
+                <button
+                  type="button"
+                  className="navtab navtab-group"
+                  aria-haspopup="menu"
+                  aria-expanded={isOpen}
+                  aria-current={here !== undefined ? 'page' : undefined}
+                  onClick={() => setOpenMenu(isOpen ? null : menu.id)}
+                >
+                  {t(menu.label)}
+                  {here !== undefined && (
+                    <span className="navtab-here"> · {t(`nav.${here}`)}</span>
+                  )}
+                  <span className="navtab-caret" aria-hidden="true">
+                    {isOpen ? '\u25b4' : '\u25be'}
+                  </span>
+                </button>
+                {isOpen && (
+                  <div className="navmenu" role="menu" aria-label={t(menu.label)}>
+                    {menu.tabs.map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="menuitem"
+                        className="navmenu-item"
+                        aria-current={id === activeTab ? 'page' : undefined}
+                        onClick={() => {
+                          setOpenMenu(null)
+                          setTab(id)
+                        }}
+                      >
+                        {t(`nav.${id}`)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </nav>
       </header>
 
