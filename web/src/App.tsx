@@ -961,6 +961,7 @@ function DispatchScreen({
     const action = decideKey({
       key: event.key,
       ctrl: event.ctrlKey,
+      shift: event.shiftKey,
       inText: target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA',
       onItemField: target === itemRef.current,
       itemBoxEmpty: itemQuery.trim() === '',

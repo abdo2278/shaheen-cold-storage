@@ -35,9 +35,15 @@ describe('item list', () => {
 
 describe('keys', () => {
   it('Ctrl+Enter saves, even from a field', () => assert.equal(k({ key: 'Enter', ctrl: true, inText: true }), 'save'))
-  it('Ctrl+H, in either layout, reaches the header', () => {
-    assert.equal(k({ key: 'h', ctrl: true, inText: true }), 'header')
-    assert.equal(k({ key: '\u0627', ctrl: true }), 'header')
+  it('F8 reaches the header, and Ctrl+H does not (it is History in every browser)', () => {
+    assert.equal(k({ key: 'F8' }), 'header')
+    assert.equal(k({ key: 'F8', inText: true }), 'header')
+    assert.equal(k({ key: 'h', ctrl: true, inText: true }), 'none')
+  })
+  it('Shift+Tab from the item field reaches the header, from nowhere else', () => {
+    assert.equal(k({ key: 'Tab', shift: true, inText: true, onItemField: true }), 'header')
+    assert.equal(k({ key: 'Tab', shift: true, inText: true }), 'none')
+    assert.equal(k({ key: 'Tab', inText: true, onItemField: true }), 'none')
   })
   it('Esc leaves a field for the item field, but not from the item field', () => {
     assert.equal(k({ key: 'Escape', inText: true }), 'toItemField')

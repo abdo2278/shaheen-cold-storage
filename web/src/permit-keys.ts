@@ -49,6 +49,7 @@ export type KeyAction =
 export interface KeyContext {
   key: string
   ctrl: boolean
+  shift?: boolean
   /** The focus is in an input, select or textarea. */
   inText: boolean
   /** The focus is the item field itself. */
@@ -62,7 +63,11 @@ export interface KeyContext {
 
 export function decideKey(c: KeyContext): KeyAction {
   if (c.ctrl && c.key === 'Enter') return 'save'
-  if (c.ctrl && (c.key === 'h' || c.key === 'H' || c.key === '\u0627')) return 'header'
+  // F8 has no job in Chrome, Edge or Firefox. Ctrl+H is History in all three, so it
+  // cannot be the header key. Shift+Tab from the item field is the second route and
+  // needs no shortcut at all.
+  if (c.key === 'F8') return 'header'
+  if (c.key === 'Tab' && c.shift && c.onItemField) return 'header'
   if (c.key === 'Escape') return c.inText && !c.onItemField ? 'toItemField' : 'none'
   if (c.key === 'F2') return 'editLine'
   if (c.key === 'Delete' && c.lineCount > 0 && (!c.inText || c.itemBoxEmpty)) return 'removeLine'
