@@ -1553,8 +1553,16 @@ h1.danger {
     gap: var(--s5);
   }
 
+  /* Seventeen tabs at 13px in Cairo need about 1450px, and the desk column is
+     1180: the row used to scroll sideways behind a hidden scrollbar, which
+     reads as a missing tab (the last one, and the way into settings). It wraps
+     now, starting from the same edge as the row above it, so every screen is
+     in reach at any desk width and nothing is hidden. */
   .navtabs {
     display: flex;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    overflow-x: visible;
     padding: 0 var(--gutter);
     max-width: 1180px;
     margin: 0 auto;
