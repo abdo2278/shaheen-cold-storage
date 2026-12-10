@@ -2,12 +2,12 @@
  * النسخ الاحتياطي: a copy of the database, taken by a button and once a night.
  *
  * What a copy is: `pg_dump` of the public schema as plain SQL, gzipped, written
- * to var/backups. Plain SQL rather than a custom archive because it can be
- * opened and read with a text editor and restored with `psql`, without a second
- * tool of the same version as the server. It is the copy you can still use in
- * five years.
+ * to var/backups and, when a second location is configured, copied there too.
+ * Plain SQL rather than a custom archive because it can be opened and read with
+ * a text editor and restored with `psql`, without a second tool of the same
+ * version as the server. It is the copy you can still use in five years.
  *
- * Four rules this file keeps:
+ * Six rules this file keeps:
  *  1. A copy is a file plus a row. The row is written before the dump starts, so
  *     a run that dies leaves 'running' behind instead of a night that never
  *     happened; the health page reads the newest 'done' row.
@@ -19,19 +19,30 @@
  *  4. The dump is never pointed at a database the service does not already use:
  *     the owner connection when one is configured (it can read every table),
  *     otherwise the application connection.
+ *  5. The disk is checked before the run: a dump that fills the disk takes the
+ *     database down with it, so a run with too little room refuses and says how
+ *     much is free.
+ *  6. The file is opened before it is called a copy. A dump that was cut short
+ *     gunzips to a file that ends in the middle of a table, and a hash of those
+ *     bytes matches itself perfectly. So every run decompresses what it wrote and
+ *     looks for the line pg_dump writes at the end; a file without it is deleted
+ *     and the run is recorded as failed.
+ *
+ * What this file does not do: prove the copy restores. That needs a second
+ * database and a real restore, which is `restore.ts` and `npm run backup:check`.
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
-import { createReadStream } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { pipeline } from 'node:stream/promises'
-import { createGzip } from 'node:zlib'
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, statSync, statfsSync, unlinkSync } from 'node:fs'
+import { copyFile } from 'node:fs/promises'
+import { basename, join, resolve } from 'node:path'
+import { createGunzip, createGzip } from 'node:zlib'
 import { env } from '../../config/env.js'
 import { logger } from '../../config/logger.js'
 import { query, queryOne, withTransaction } from '../../db/pool.js'
 import { errors } from '../../lib/errors.js'
 import { appendAudit } from '../../plugins/audit.js'
+import { manifestOf, type TableManifest } from './manifest.js'
 import type { AuthContext } from '../../types/fastify.js'
 
 export type BackupKind = 'manual' | 'nightly'
@@ -49,6 +60,13 @@ export type BackupRow = {
   error: string | null
   createdBy: string | null
   createdByName: string | null
+  diskFreeBytes: number | null
+  copyPath: string | null
+  copyAt: string | null
+  copyError: string | null
+  /** What the database held when the dump finished; null on copies taken before
+   *  this was recorded. */
+  manifest: TableManifest | null
 }
 
 const SELECT = `
@@ -57,6 +75,9 @@ const SELECT = `
          b.finished_at AS "finishedAt",
          b.byte_size::int AS "byteSize",
          b.sha256, b.file_name AS "fileName", b.error,
+         b.disk_free_bytes::double precision AS "diskFreeBytes",
+         b.copy_path AS "copyPath", b.copy_at AS "copyAt", b.copy_error AS "copyError",
+         b.manifest,
          b.created_by AS "createdBy", u.full_name AS "createdByName"
     FROM backups b
     LEFT JOIN users u ON u.id = b.created_by`
@@ -68,6 +89,14 @@ export async function list(limit = 20): Promise<BackupRow[]> {
 
 function directory(): string {
   const dir = resolve(process.cwd(), env.BACKUP_DIR)
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** The second location, or null when none is configured. Created if missing. */
+function copyDirectory(): string | null {
+  if (env.BACKUP_COPY_DIR === undefined) return null
+  const dir = resolve(process.cwd(), env.BACKUP_COPY_DIR)
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   return dir
 }
@@ -134,7 +163,7 @@ function run(cmd: string, args: string[], password?: string): Promise<{ code: nu
  * value, so a machine where the matching tool lives somewhere else (a versioned
  * install folder, for instance) needs a restart, not a rebuild.
  */
-function dumpTool(): string {
+export function dumpTool(): string {
   const fromEnv = process.env.PG_DUMP_PATH
   return fromEnv !== undefined && fromEnv.length > 0 ? fromEnv : env.PG_DUMP_PATH
 }
@@ -178,6 +207,107 @@ async function assertNotRunning(): Promise<void> {
   }
 }
 
+/** Free bytes on the volume that holds `dir`, or null where the platform cannot say. */
+export function freeBytes(dir: string): number | null {
+  try {
+    const stat = statfsSync(dir)
+    return Number(stat.bavail) * Number(stat.bsize)
+  } catch {
+    // Windows without the call, or a path that is not there yet: "unknown" is
+    // the honest answer and the run goes ahead.
+    return null
+  }
+}
+
+/** How much room a run needs: the floor, or three times the last copy if larger. */
+export function requiredBytes(lastCopyBytes: number | null): number {
+  const floor = env.BACKUP_MIN_FREE_MB * 1024 * 1024
+  const threeCopies = lastCopyBytes === null ? 0 : lastCopyBytes * 3
+  return Math.max(floor, threeCopies)
+}
+
+/**
+ * Refuses a run that would fill the disk. The dump is written beside the
+ * database, so a full disk stops the database as well as the copy.
+ */
+async function assertDiskSpace(dir: string): Promise<number | null> {
+  const last = await queryOne<{ bytes: string | null }>(
+    `SELECT max(byte_size)::text AS bytes FROM backups WHERE status = 'done'`,
+  )
+  const lastBytes = last?.bytes === null || last?.bytes === undefined ? null : Number(last.bytes)
+  const free = freeBytes(dir)
+  if (free === null) return null
+  const need = requiredBytes(lastBytes)
+  if (free < need) {
+    const mb = (value: number) => Math.floor(value / (1024 * 1024))
+    throw errors.conflict(
+      'DISK_LOW',
+      `only ${mb(free)} MB free where the copies are written and a copy needs ${mb(need)} MB; ` +
+        'free some space or move BACKUP_DIR to a bigger disk',
+    )
+  }
+  return free
+}
+
+/**
+ * Opens the file that was just written and looks for the line pg_dump prints
+ * last. Anything else means the dump was cut short, whatever its hash says.
+ *
+ * Returns the number of bytes the file expands to, which is also the check that
+ * the gzip itself is intact (zlib refuses a stream whose CRC does not match).
+ */
+export async function assertDumpComplete(path: string): Promise<number> {
+  let total = 0
+  let tail = ''
+  try {
+    for await (const chunk of createReadStream(path).pipe(createGunzip())) {
+      const text = chunk.toString('utf8')
+      total += Buffer.byteLength(text, 'utf8')
+      tail = (tail + text).slice(-8192)
+    }
+  } catch (error) {
+    throw new Error(`the copy does not open as gzip: ${(error as Error).message}`)
+  }
+  if (total === 0) throw new Error('the copy is empty')
+  if (!tail.includes('-- PostgreSQL database dump complete')) {
+    throw new Error('the copy stops before the end of the dump, so it is incomplete')
+  }
+  return total
+}
+
+/**
+ * Writes the finished file to the second location and checks the copy byte for
+ * byte. A copy that cannot be written is recorded, not thrown: the copy beside
+ * the database is still good, and the health report is where the missing second
+ * location shows up.
+ */
+async function copyOffsite(
+  path: string,
+  sha256: string,
+): Promise<{ path: string; at: string; error: string | null } | null> {
+  const dir = copyDirectory()
+  if (dir === null) return null
+  const destination = join(dir, basename(path))
+  try {
+    await copyFile(path, destination)
+    const hash = createHash('sha256')
+    await new Promise<void>((done, fail) => {
+      createReadStream(destination)
+        .on('data', (chunk: string | Buffer) => hash.update(chunk))
+        .on('end', () => done())
+        .on('error', fail)
+    })
+    const got = hash.digest('hex')
+    if (got !== sha256) {
+      unlinkSync(destination)
+      return { path: destination, at: new Date().toISOString(), error: 'the second copy did not match the first' }
+    }
+    return { path: destination, at: new Date().toISOString(), error: null }
+  } catch (error) {
+    return { path: destination, at: new Date().toISOString(), error: (error as Error).message.slice(0, 500) }
+  }
+}
+
 /**
  * Takes a copy and records it. `actor` is null for the nightly run, which has no
  * person behind it.
@@ -186,21 +316,39 @@ export async function runBackup(actor: AuthContext | null, kind: BackupKind): Pr
   await assertNotRunning()
   await assertToolMatches()
 
+  const dir = directory()
+  const free = await assertDiskSpace(dir)
+
   const at = new Date()
   const fileName = fileNameFor(kind, at)
-  const path = join(directory(), fileName)
+  const path = join(dir, fileName)
+  // The dump is written under a name that cannot be mistaken for a finished copy
+  // and renamed only once it has been opened and found complete.
+  const part = `${path}.part`
   const started = await queryOne<{ id: string }>(
-    `INSERT INTO backups (kind, status, created_by) VALUES ($1, 'running', $2) RETURNING id`,
-    [kind, actor?.userId ?? null],
+    `INSERT INTO backups (kind, status, created_by, disk_free_bytes) VALUES ($1, 'running', $2, $3) RETURNING id`,
+    [kind, actor?.userId ?? null, free],
   )
   const id = started!.id
 
+  const fail = async (message: string): Promise<BackupRow> => {
+    for (const leftover of [part, `${part}.gz`]) {
+      if (existsSync(leftover)) unlinkSync(leftover)
+    }
+    await query(`UPDATE backups SET status = 'failed', finished_at = now(), error = $2 WHERE id = $1`, [
+      id,
+      message.slice(0, 500),
+    ])
+    logger.error({ kind, message }, 'the database copy failed')
+    const failed = await queryOne<BackupRow>(`${SELECT} WHERE b.id = $1`, [id])
+    return failed!
+  }
+
   const connection = target()
-  const child = spawn(
-    dumpTool(),
-    [...connection.args, '--file', path],
-    { env: { ...process.env, PGPASSWORD: connection.password }, stdio: ['ignore', 'ignore', 'pipe'] },
-  )
+  const child = spawn(dumpTool(), [...connection.args, '--file', part], {
+    env: { ...process.env, PGPASSWORD: connection.password },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
   let stderr = ''
   child.stderr.on('data', (chunk: Buffer) => {
     stderr += chunk.toString()
@@ -212,31 +360,64 @@ export async function runBackup(actor: AuthContext | null, kind: BackupKind): Pr
     child.on('close', (exit) => done(exit ?? -1))
   })
 
-  if (code !== 0 || !existsSync(path)) {
-    await query(
-      `UPDATE backups SET status = 'failed', finished_at = now(), error = $2 WHERE id = $1`,
-      [id, (stderr.trim() || `pg_dump exited with ${code}`).slice(0, 500)],
-    )
-    logger.error({ kind, code }, 'the database copy failed')
-    const failed = await queryOne<BackupRow>(`${SELECT} WHERE b.id = $1`, [id])
-    return failed!
+  if (code !== 0 || !existsSync(part)) {
+    return await fail(stderr.trim() || `pg_dump exited with ${code}`)
+  }
+
+  // What the database held the moment the dump finished. This is the baseline
+  // the drill compares against; without it a restore that lost rows is
+  // indistinguishable from a morning of new ones. A failure here is not a
+  // failed copy, so it is logged and the copy goes ahead without a baseline.
+  let manifest: TableManifest | null = null
+  try {
+    manifest = await manifestOf(env.DATABASE_OWNER_URL ?? env.DATABASE_URL)
+    await query(`UPDATE backups SET manifest = $2::jsonb, manifest_at = now() WHERE id = $1`, [
+      id,
+      JSON.stringify(manifest),
+    ])
+  } catch (error) {
+    logger.warn({ err: error }, 'the copy was written but its manifest was not recorded')
   }
 
   // Gzipped afterwards rather than through the dump's own stream, so the hash is
   // over the exact bytes the owner downloads and can check.
-  await pipeline(createReadStream(path), createGzip({ level: 6 }), createWriteStream(`${path}.gz.tmp`))
-  unlinkSync(path)
-  const gz = `${path}.gz.tmp`
-  const { renameSync } = await import('node:fs')
+  const gz = `${part}.gz`
+  await new Promise<void>((done, rejected) => {
+    const source = createReadStream(part)
+    const sink = createWriteStream(gz)
+    source.pipe(createGzip({ level: 6 })).pipe(sink)
+    sink.on('finish', () => done())
+    sink.on('error', rejected)
+    source.on('error', rejected)
+  })
+  unlinkSync(part)
+
+  try {
+    await assertDumpComplete(gz)
+  } catch (error) {
+    return await fail((error as Error).message)
+  }
+
   renameSync(gz, path)
 
   const hash = createHash('sha256')
-  await pipeline(createReadStream(path), hash)
+  await new Promise<void>((done, rejected) => {
+    createReadStream(path)
+      .on('data', (chunk: string | Buffer) => hash.update(chunk))
+      .on('end', () => done())
+      .on('error', rejected)
+  })
+  const digest = hash.digest('hex')
   const size = statSync(path).size
 
+  const offsite = await copyOffsite(path, digest)
+
   await query(
-    `UPDATE backups SET status = 'done', finished_at = now(), byte_size = $2, sha256 = $3, file_name = $4 WHERE id = $1`,
-    [id, size, hash.digest('hex'), fileName],
+    `UPDATE backups
+        SET status = 'done', finished_at = now(), byte_size = $2, sha256 = $3, file_name = $4,
+            copy_path = $5, copy_at = $6, copy_error = $7
+      WHERE id = $1`,
+    [id, size, digest, fileName, offsite?.path ?? null, offsite?.at ?? null, offsite?.error ?? null],
   )
   if (actor !== null) {
     await withTransaction((tx) =>
@@ -246,7 +427,7 @@ export async function runBackup(actor: AuthContext | null, kind: BackupKind): Pr
         action: 'backup.taken',
         entity: 'backup',
         entityId: id,
-        after: { kind, byteSize: size, fileName },
+        after: { kind, byteSize: size, fileName, copyPath: offsite?.path ?? null },
         requestId: actor.requestId,
         deviceId: actor.deviceId,
       }),
@@ -272,6 +453,11 @@ export async function openFile(id: string): Promise<{ row: BackupRow; path: stri
   return { row, path }
 }
 
+/** The path of a finished copy on disk, for the drill. Throws when it is missing. */
+export async function filePathOf(id: string): Promise<{ row: BackupRow; path: string }> {
+  return await openFile(id)
+}
+
 /** Hours since the newest finished copy, for the health page. */
 export async function latestAgeHours(): Promise<number | null> {
   const row = await queryOne<{ hours: number | null }>(
@@ -281,19 +467,32 @@ export async function latestAgeHours(): Promise<number | null> {
   return row?.hours ?? null
 }
 
-/** Nightly copies are kept for 30 days; the register keeps every row. */
+/**
+ * Nightly copies are kept for 30 days, in both locations; the register keeps
+ * every row. A half-written file left by a crash is removed after a day, so a
+ * dead run cannot fill the folder one attempt at a time.
+ */
 async function pruneNightly(): Promise<void> {
-  try {
-    const dir = resolve(process.cwd(), env.BACKUP_DIR)
-    const cutoff = Date.now() - 30 * 86_400_000
-    for (const name of readdirSync(dir)) {
-      if (!name.includes('-nightly.sql.gz')) continue
-      const path = join(dir, name)
-      if (statSync(path).mtimeMs < cutoff) unlinkSync(path)
+  const cutoff = Date.now() - 30 * 86_400_000
+  const stalePart = Date.now() - 86_400_000
+  const folders = [resolve(process.cwd(), env.BACKUP_DIR), copyDirectory()].filter(
+    (value): value is string => value !== null,
+  )
+  for (const folder of folders) {
+    try {
+      for (const name of readdirSync(folder)) {
+        const path = join(folder, name)
+        if (name.endsWith('.part') || name.endsWith('.part.gz')) {
+          if (statSync(path).mtimeMs < stalePart) unlinkSync(path)
+          continue
+        }
+        if (!name.includes('-nightly.sql.gz')) continue
+        if (statSync(path).mtimeMs < cutoff) unlinkSync(path)
+      }
+    } catch (error) {
+      // Pruning is housekeeping: a full disk is worth a log line, not a failed run.
+      logger.warn({ err: error, folder }, 'could not prune old copies')
     }
-  } catch (error) {
-    // Pruning is housekeeping: a full disk is worth a log line, not a failed run.
-    logger.warn({ err: error }, 'could not prune old nightly copies')
   }
 }
 
@@ -331,4 +530,141 @@ export function startNightly(now: () => Date = () => new Date()): void {
 export function stopNightly(): void {
   if (timer !== null) clearInterval(timer)
   timer = null
+}
+
+/** A restore drill, as the backup screen reads it. */
+export type CheckRow = {
+  id: string
+  backupId: string | null
+  status: 'running' | 'passed' | 'failed'
+  startedAt: string
+  finishedAt: string | null
+  scratchDatabase: string | null
+  tablesCompared: number | null
+  rowsCompared: number | null
+  mismatchedTables: string[]
+  detail: string | null
+}
+
+const CHECK_SELECT = `
+  SELECT c.id, c.backup_id AS "backupId", c.status,
+         c.started_at AS "startedAt", c.finished_at AS "finishedAt",
+         c.scratch_database AS "scratchDatabase",
+         c.tables_compared AS "tablesCompared", c.rows_compared::double precision AS "rowsCompared",
+         c.mismatched_tables AS "mismatchedTables", c.detail
+    FROM backup_checks c`
+
+/** The newest restore drills, newest first. */
+export async function listChecks(limit = 5): Promise<CheckRow[]> {
+  return query<CheckRow>(`${CHECK_SELECT} ORDER BY c.started_at DESC LIMIT $1`, [limit])
+}
+
+/**
+ * The state of the copies, in one object: how old the newest one is, whether the
+ * run after it failed, where the second copy went, and when the last drill
+ * passed. `warnings` is a list of short tokens, so a monitor and the screen can
+ * both read it without parsing sentences.
+ */
+export type BackupState = {
+  state: 'ok' | 'stale' | 'missing' | 'failing'
+  ageHours: number | null
+  lastDoneAt: string | null
+  lastError: { at: string; message: string } | null
+  copy: {
+    state: 'ok' | 'stale' | 'missing' | 'failed' | 'not_configured'
+    ageHours: number | null
+    sameDevice: boolean | null
+    path: string | null
+  }
+  check: CheckRow | null
+  diskFreeBytes: number | null
+  warnings: string[]
+}
+
+export async function state(): Promise<BackupState> {
+  const newest = await queryOne<{
+    finishedAt: string
+    ageHours: number
+    copyPath: string | null
+    copyAt: string | null
+    copyError: string | null
+  }>(
+    `SELECT finished_at AS "finishedAt",
+            floor(extract(epoch FROM now() - finished_at) / 3600)::int AS "ageHours",
+            copy_path AS "copyPath", copy_at AS "copyAt", copy_error AS "copyError"
+       FROM backups WHERE status = 'done' ORDER BY finished_at DESC LIMIT 1`,
+  )
+  const failure = await queryOne<{ startedAt: string; message: string }>(
+    `SELECT started_at AS "startedAt", coalesce(error, 'no reason recorded') AS message
+       FROM backups
+      WHERE status = 'failed'
+        AND started_at > coalesce((SELECT max(finished_at) FROM backups WHERE status = 'done'), '-infinity'::timestamptz)
+      ORDER BY started_at DESC LIMIT 1`,
+  )
+  const check = (await listChecks(1))[0] ?? null
+
+  let backupState: BackupState['state']
+  if (failure !== undefined) backupState = 'failing'
+  else if (newest === undefined) backupState = 'missing'
+  else if (newest.ageHours > env.BACKUP_MAX_AGE_HOURS) backupState = 'stale'
+  else backupState = 'ok'
+
+  let copyState: BackupState['copy'] = { state: 'not_configured', ageHours: null, sameDevice: null, path: null }
+  if (env.BACKUP_COPY_DIR !== undefined) {
+    if (newest === undefined) {
+      copyState = { state: 'missing', ageHours: null, sameDevice: null, path: null }
+    } else if (newest.copyError !== null) {
+      copyState = { state: 'failed', ageHours: null, sameDevice: null, path: newest.copyPath }
+    } else if (newest.copyPath === null) {
+      copyState = { state: 'missing', ageHours: null, sameDevice: null, path: null }
+    } else {
+      const copyAge = Math.floor((Date.now() - new Date(newest.copyAt ?? newest.finishedAt).getTime()) / 3_600_000)
+      copyState = {
+        state: copyAge > env.BACKUP_MAX_AGE_HOURS ? 'stale' : 'ok',
+        ageHours: copyAge,
+        sameDevice: sameDevice(newest.copyPath, resolve(process.cwd(), env.BACKUP_DIR)),
+        path: newest.copyPath,
+      }
+    }
+  }
+
+  const warnings: string[] = []
+  if (backupState === 'missing') warnings.push('backup_missing')
+  if (backupState === 'stale') warnings.push('backup_stale')
+  if (backupState === 'failing') warnings.push('backup_failed')
+  if (copyState.state === 'missing') warnings.push('copy_missing')
+  if (copyState.state === 'stale') warnings.push('copy_stale')
+  if (copyState.state === 'failed') warnings.push('copy_failed')
+  if (copyState.sameDevice === true) warnings.push('copy_same_disk')
+  if (check === null) warnings.push('check_missing')
+  else if (check.status === 'failed') warnings.push('check_failed')
+  else if (
+    check.status === 'passed' &&
+    Date.now() - new Date(check.startedAt).getTime() > env.BACKUP_CHECK_MAX_AGE_DAYS * 86_400_000
+  ) {
+    warnings.push('check_stale')
+  }
+
+  const free = freeBytes(resolve(process.cwd(), env.BACKUP_DIR))
+  if (free !== null && free < env.BACKUP_MIN_FREE_MB * 1024 * 1024) warnings.push('disk_low')
+
+  return {
+    state: backupState,
+    ageHours: newest?.ageHours ?? null,
+    lastDoneAt: newest?.finishedAt ?? null,
+    lastError: failure === undefined ? null : { at: failure.startedAt, message: failure.message },
+    copy: copyState,
+    check,
+    diskFreeBytes: free,
+    warnings,
+  }
+}
+
+/** Whether two paths sit on the same volume, or null when that cannot be told. */
+function sameDevice(a: string, b: string): boolean | null {
+  try {
+    return statSync(a).dev === statSync(b).dev
+  } catch {
+    return null
+  }
 }

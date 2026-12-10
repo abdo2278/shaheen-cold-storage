@@ -15,6 +15,17 @@ export async function create(request: FastifyRequest, reply: FastifyReply) {
 }
 
 /**
+ * The state of the copies, for the screen and for a monitor: how old the newest
+ * one is, whether the run after it failed, where the second copy went, and the
+ * last restore drill. It carries a file path, so it is the admin's, not public
+ * like /health.
+ */
+export async function status(_request: FastifyRequest, reply: FastifyReply) {
+  const [state, checks] = await Promise.all([service.state(), service.listChecks(10)])
+  return reply.status(200).send({ ...state, checks })
+}
+
+/**
  * The copy itself. It is streamed rather than read into memory: a copy of a
  * workshop database is small, but nothing here should depend on that staying
  * true.

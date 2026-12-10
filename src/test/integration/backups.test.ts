@@ -8,7 +8,7 @@
  * has no file to hand out.
  */
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, before, beforeEach, describe, test } from 'node:test'
@@ -34,6 +34,7 @@ let keeperToken: string
  * bytes to --file.
  */
 const stubDump = join(tmpdir(), 'fake-pg_dump.sh')
+const partialDump = join(tmpdir(), 'partial-pg_dump.sh')
 
 function writeStub(): void {
   writeFileSync(
@@ -49,7 +50,13 @@ for arg in "$@"; do
   prev="$arg"
 done
 [ -z "$file" ] && { echo "no --file" >&2; exit 2; }
-printf 'CREATE TABLE stub (id int);\n' > "$file"
+# A dump that looks like the real thing: pg_dump writes this header first and
+# this line last, and the service now opens the file and looks for the last one.
+{
+  printf -- '--\n-- PostgreSQL database dump\n--\n\n'
+  printf 'CREATE TABLE stub (id int);\n'
+  printf -- '--\n-- PostgreSQL database dump complete\n--\n'
+} > "$file"
 exit 0
 `,
   )
@@ -162,6 +169,46 @@ describe('database copies', () => {
         headers: authHeader(adminToken),
       })).json() as { data: Row[] }
       assert.deepEqual(list.data, [], 'a refused run leaves no half-written copy behind')
+    } finally {
+      process.env.PG_DUMP_PATH = stubDump
+    }
+  })
+
+  test('a dump that stops before the end is refused and deleted', async () => {
+    // A dump cut short by a full disk or a killed process still gzips and still
+    // hashes; what it does not have is the line pg_dump writes last.
+    writeFileSync(
+      partialDump,
+      `#!/bin/sh
+case "$1" in
+  --version) echo "pg_dump (PostgreSQL) 99.0"; exit 0 ;;
+esac
+file=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "--file" ]; then file="$arg"; fi
+  prev="$arg"
+done
+printf -- '--\\n-- PostgreSQL database dump\\n--\\n\\nCOPY public.items (id) FROM stdin;\\n' > "$file"
+exit 0
+`,
+    )
+    chmodSync(partialDump, 0o755)
+    process.env.PG_DUMP_PATH = partialDump
+    try {
+      const made = await app.inject({
+        method: 'POST',
+        url: '/api/v1/backups',
+        headers: authHeader(adminToken),
+      })
+      assert.equal(made.statusCode, 201, made.body)
+      const row = made.json() as Row & { error: string | null }
+      assert.equal(row.status, 'failed')
+      assert.match(row.error ?? '', /incomplete/)
+      assert.equal(row.fileName, null, 'a copy that did not finish is not named like one')
+      const dir = resolve(process.cwd(), env.BACKUP_DIR)
+      const leftovers = readdirSync(dir).filter((name) => name.endsWith('.part') || name.endsWith('.part.gz'))
+      assert.deepEqual(leftovers, [], 'the half-written file is removed')
     } finally {
       process.env.PG_DUMP_PATH = stubDump
     }

@@ -2391,6 +2391,14 @@ input[type='radio'] {
   display: none;
 }
 
+/* The state of the copies: three rows, each a label with its value and the
+   detail underneath. .list-plain lays a row out as four columns, which is right
+   for a table of items and wrong here, so these rows are one column. */
+.backups-health li {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
 /* The kind and the size sit on one line each; the gap separates them, so no
    middot has to wrap on its own. */
 .backups-phone .ci-sub {

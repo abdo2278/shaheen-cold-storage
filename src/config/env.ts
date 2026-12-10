@@ -65,9 +65,34 @@ const envSchema = z.object({
   // var/ is ignored by git, so a copy is never committed by accident.
   BACKUP_DIR: z.string().min(1).default('var/backups'),
   BACKUP_HOUR: z.coerce.number().int().min(0).max(23).default(2),
+
+  // The second location every copy is also written to: a USB drive or a folder on
+  // another machine (\\NAS\backups, Z:\shaheen-backups). Unset means the copies
+  // live only beside the database, which survives a bad query and not a dead
+  // disk; the health report says so rather than pretending otherwise.
+  BACKUP_COPY_DIR: z.string().min(1).optional(),
+  // A copy older than this turns the health report's backup warning on. 36 hours
+  // leaves room for one missed night before anyone is told.
+  BACKUP_MAX_AGE_HOURS: z.coerce.number().int().min(1).max(720).default(36),
+  // A restore drill older than this is reported as overdue. A week is long enough
+  // that the drill is not a chore and short enough that a broken restore is found
+  // before it is needed.
+  BACKUP_CHECK_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+  // The run refuses to start when the disk has less than this free, or less than
+  // three times the last copy, whichever is larger: a dump that fills the disk
+  // takes the database down with it.
+  BACKUP_MIN_FREE_MB: z.coerce.number().int().min(0).max(1_000_000).default(512),
+
   // The pg_dump to run. It must be the same major version as the server or newer,
   // and the service says so plainly when it is not.
   PG_DUMP_PATH: z.string().min(1).default('pg_dump'),
+  // The psql that loads a copy back. Unset means "next to pg_dump", which is how
+  // both are installed on the workshop machine.
+  PSQL_PATH: z.string().min(1).optional(),
+  // The connection a restore drill uses to create and drop its scratch database.
+  // It has to be a role with CREATEDB; the owner role is the one, once it is
+  // granted. Unset means DATABASE_OWNER_URL.
+  RESTORE_ADMIN_URL: z.string().min(1).optional(),
 })
 
 const parsed = envSchema.safeParse(process.env)

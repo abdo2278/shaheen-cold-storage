@@ -1980,6 +1980,42 @@ export async function createBackup(): Promise<BackupRow> {
   return await call<BackupRow>('/backups', { method: 'POST' })
 }
 
+/** A restore drill: what was compared and whether it matched. */
+export type BackupCheck = {
+  id: string
+  status: 'running' | 'passed' | 'failed'
+  startedAt: string
+  finishedAt: string | null
+  tablesCompared: number | null
+  rowsCompared: number | null
+  mismatchedTables: string[]
+  detail: string | null
+}
+
+/** The state of the copies: age, the second location, and the last drill. */
+export type BackupStatus = {
+  state: 'ok' | 'stale' | 'missing' | 'failing'
+  ageHours: number | null
+  lastDoneAt: string | null
+  lastError: { at: string; message: string } | null
+  copy: {
+    state: 'ok' | 'stale' | 'missing' | 'failed' | 'not_configured'
+    ageHours: number | null
+    sameDevice: boolean | null
+    path: string | null
+  }
+  check: BackupCheck | null
+  diskFreeBytes: number | null
+  warnings: string[]
+  checks: BackupCheck[]
+}
+
+/** How the copies are doing, for the screen that shows them. */
+export async function fetchBackupStatus(): Promise<BackupStatus | null> {
+  if (isMock()) return null
+  return await call<BackupStatus>('/backups/status')
+}
+
 /** Downloads a copy. The bytes are the dump itself, gzipped. */
 export async function downloadBackup(id: string, fileName: string): Promise<void> {
   await downloadExport(`/backups/${id}/download`, fileName)

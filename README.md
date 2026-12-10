@@ -71,7 +71,7 @@ export TEST_DATABASE_OWNER_URL="postgresql://shaheen_owner:owner_dev_pw@127.0.0.
 npm test
 ```
 
-144 tests, 42 suites, all passing. Each suite migrates the test database, then
+385 tests, 114 suites, all passing. Each suite migrates the test database, then
 empties the tables between tests.
 
 ## Build
@@ -421,36 +421,109 @@ screen from a fixture. Without those parameters the app talks to the real API.
 - A real network drop mid-flush. The outbox logic is unit-tested; the browser
   path was exercised by hand, not by a device going in and out of coverage.
 
-## Restoring a copy
+## The copies: what runs, and how to prove one works
 
 A copy is a plain-SQL dump of the `public` schema, gzipped, with ownership and
-privileges left out (`--no-owner --no-privileges`). That keeps the file portable,
-and it means a restored database needs the app role's grants applied before the
-app can use it.
+privileges left out (`--no-owner --no-privileges`). Plain SQL because it can be
+opened in a text editor and loaded with `psql`, with no second tool of a matching
+version. A copy is only worth having if it restores, so the system also records
+what the database held when each copy was taken and can prove a copy against it.
 
-This procedure was run end to end on 9 December 2026: PostgreSQL 17.12 server,
-`pg_dump` 17.12 (the same major version, which the backup screen enforces), one
-database dumped and restored into a separate empty one.
+### What runs on its own
 
-    # 1. take the copy: the button on النسخ الاحتياطي, or by hand with the same tool
-    pg_dump --format=plain --no-owner --no-privileges --schema=public \
-      --host HOST --port PORT --username OWNER --dbname SOURCE --file copy.sql
-    gzip copy.sql
+- **One copy a night**, at or after `BACKUP_HOUR` (default 02:00, local). A
+  machine that was off at that hour takes its copy when it comes back. Last 30
+  nights are kept; the register keeps every run.
+- **A second copy** in `BACKUP_COPY_DIR`, when that is set: a USB drive, or a
+  folder on another machine. The copy is checked byte for byte against the first.
+- **A check before each run**: `pg_dump` must match the server's major version,
+  and the disk must have room for the copy (three times the last copy, or
+  `BACKUP_MIN_FREE_MB`, whichever is larger).
+- **A check after each run**: the file is opened and must end where `pg_dump`
+  ends. A dump cut short by a full disk is deleted and the night is recorded as
+  failed, because its hash would match itself perfectly.
+- **What the database held** is written down with each copy: per table, the row
+  count and a content digest. That is the baseline the restore check compares
+  against, so a restore that lost rows cannot hide behind "the shop kept working".
 
-    # 2. restore it into a database of its own
-    createdb -h HOST -p PORT -U OWNER restored
-    gunzip -c copy.sql.gz | psql -h HOST -p PORT -U OWNER -d restored
+### Seeing that it happened
 
-    # 3. give the app role its grants back, then start the app against it
-    DATABASE_OWNER_URL=postgres://OWNER@HOST:PORT/restored npm run db:grants
+The screen النسخ الاحتياطي shows three things: the last copy and how old it is,
+whether there is a second copy and where, and the last restore check with what it
+compared. `GET /health` carries the same facts as `backup` and a `warnings` list
+(`backup_missing`, `backup_stale`, `backup_failed`, `copy_missing`, `copy_stale`,
+`copy_failed`, `copy_same_disk`, `check_missing`, `check_failed`, `check_stale`,
+`disk_low`). `GET /api/v1/backups/status` is the admin's version with the paths.
 
-What the drill proved: every row arrived (items, batches, movements, balances,
-users and permits all matched the source), sign-in worked, the ledger opened with
-its movements, and a chamber's stock matched the movements behind it.
+### Proving a copy restores
 
-Two things to know before using this on a real copy:
+    npm run backup:check
 
-- `psql` prints `schema "public" already exists` once, because a fresh database
-  already has it. That line is not a failure.
-- Without step 3 the app fails at sign-in with `permission denied for table
-  backups`. That is the missing grants, not the copy.
+It takes the newest finished copy, creates a scratch database, loads the copy
+into it with `psql`, gives the app role its grants, then compares every table's
+row count and content digest, every sequence, and the list of migrations against
+what was recorded when the copy was taken. The scratch database is dropped at the
+end. Exit code 0 means it matched; 1 means it did not, and the differences are
+printed.
+
+    npm run backup:check -- --id <uuid>        one row from the register
+    npm run backup:check -- --file <path>      a copy you downloaded and copied back
+    npm run backup:check -- --keep             leave the scratch database to look at
+
+Run it once a week, at night when the warehouse is quiet. A copy taken before
+this change carries no record of what it held; the check still loads it and
+compares the live database, but it says `proven NO`, because only the tables were
+checked, not the rows.
+
+The check needs to create a database. If the role cannot, it says so and the fix
+is one line, run once as the postgres user:
+
+    ALTER ROLE shaheen_owner CREATEDB;
+
+### Putting a copy back
+
+    npm run backup:restore -- --db shaheen_restored            # newest copy
+    npm run backup:restore -- --db shaheen_restored --id <uuid>
+    npm run backup:restore -- --db shaheen_restored --file "D:\...\shaheen-....sql.gz"
+
+That creates the database, loads the copy, and applies the app role's grants. Point
+the service at it (`DATABASE_URL` and `DATABASE_OWNER_URL`) and start it.
+
+A restore needs an empty database, because the dump creates its tables. To restore
+over the live one, stop the service first, then:
+
+    npm run backup:restore -- --db shaheen_dev --replace --live
+
+`--replace` drops the database and rebuilds it from the copy; `--live` is the
+second confirmation that the database named is the one the service uses.
+
+### What these copies do not protect against
+
+- A copy in `BACKUP_DIR` sits on the same disk as the database: it survives a bad
+  query, a dropped table or a wrong import, not a dead disk. Set
+  `BACKUP_COPY_DIR` to a USB drive or another machine; the screen says
+  `copy_same_disk` when both are on the same disk.
+- A copy on a machine that is stolen, flooded or burned is gone. Take the USB
+  drive home, or copy `BACKUP_COPY_DIR` to cloud storage, once a month.
+- `var/backups` is not in the repository and never should be.
+
+### Setting the second location on Windows
+
+The service reads its environment from the Windows service (NSSM). Add these two
+to it and restart the service:
+
+    BACKUP_COPY_DIR=E:\shaheen-backups
+    BACKUP_MAX_AGE_HOURS=36
+
+`E:` is whatever the USB drive or the network share is mounted as. The folder is
+created if it is not there. If the drive is unplugged the copy still succeeds and
+the screen shows the second copy as missing, which is the truth.
+
+### What the copy is not
+
+- `psql` prints `schema "public" already exists` once while loading, because a
+  fresh database already has it. The restore check ignores that one line and
+  fails on any other error.
+- Without the grants step the app fails at sign-in with `permission denied for
+  table backups`. That is the missing privileges, not the copy; both commands
+  above apply them for you.

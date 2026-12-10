@@ -37,6 +37,9 @@ const READ_WRITE = [
   // 085: the register of database copies. The app writes a row when a copy runs
   // and updates it when the copy finishes; nothing deletes a row.
   'backups',
+  // 086: the record of the restore drills. Written by the drill, read by the
+  // backup screen; nothing deletes a row.
+  'backup_checks',
   'permits',
   // 077: the lines of a permit that is still being built. A line is updated in
   // place (its conflict code) and can be removed while the permit is a draft, so

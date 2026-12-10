@@ -10,7 +10,14 @@
  */
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createBackup, downloadBackup, fetchBackups, type BackupRow } from './api'
+import {
+  createBackup,
+  downloadBackup,
+  fetchBackupStatus,
+  fetchBackups,
+  type BackupRow,
+  type BackupStatus,
+} from './api'
 import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
 
 function size(bytes: number | null): string {
@@ -26,6 +33,8 @@ export function Backups() {
   const [problem, setProblem] = useState<string | null>(null)
   const load = useCallback(() => fetchBackups(), [])
   const list = useAsync(load)
+  const statusLoad = useCallback(() => fetchBackupStatus(), [])
+  const status = useAsync(statusLoad)
 
   async function take() {
     setBusy(true)
@@ -33,6 +42,7 @@ export function Backups() {
     try {
       await createBackup()
       await list.reload()
+      await status.reload()
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error))
     } finally {
@@ -60,6 +70,16 @@ export function Backups() {
       </PageHeader>
 
       {problem !== null && <p className="form-problem">{problem}</p>}
+
+      <section className="panel">
+        <div className="panel-head">
+          <span className="panel-title">{t('backups.health')}</span>
+        </div>
+        <div className="panel-body">
+          {status.data === null && <p className="hint">{t('backups.healthNeedsServer')}</p>}
+          {status.data !== null && <BackupHealth status={status.data} />}
+        </div>
+      </section>
 
       <section className="panel">
         <div className="panel-head">
@@ -145,5 +165,101 @@ export function Backups() {
         </div>
       </section>
     </div>
+  )
+}
+
+/**
+ * How the copies are doing, in three lines: the last one and how old it is, the
+ * second location, and the last restore drill. The warnings come from the server
+ * as short tokens, so the wording lives here in both languages.
+ */
+export function BackupHealth({ status }: { status: BackupStatus }) {
+  const { t } = useTranslation()
+
+  const age = (hours: number | null): string =>
+    hours === null ? t('backups.never') : t('backups.hours', { count: hours })
+
+  const copyLine =
+    status.copy.state === 'not_configured'
+      ? t('backups.copyOff')
+      : status.copy.state === 'ok'
+        ? status.copy.sameDevice === true
+          ? t('backups.copySameDisk')
+          : t('backups.copyOk')
+        : t('backups.copyProblem')
+
+  const check = status.check
+
+  return (
+    <ul className="list-plain backups-health">
+      <li>
+        <div className="ci-main">
+          <span>{t('backups.lastCopy')}</span>
+          <Pill tone={status.state === 'ok' ? 'ok' : status.state === 'failing' ? 'bad' : 'warn'}>
+            {age(status.ageHours)}
+          </Pill>
+        </div>
+        {status.lastDoneAt !== null && (
+          <div className="ci-sub">
+            <span dir="ltr">{formatDateTime(status.lastDoneAt)}</span>
+          </div>
+        )}
+        {status.lastError !== null && (
+          <div className="ci-sub">
+            <span>{t('backups.lastFailed', { message: status.lastError.message })}</span>
+          </div>
+        )}
+      </li>
+
+      <li>
+        <div className="ci-main">
+          <span>{t('backups.secondCopy')}</span>
+          <Pill
+            tone={
+              status.copy.state === 'ok' && status.copy.sameDevice !== true
+                ? 'ok'
+                : status.copy.state === 'failed' || status.copy.state === 'missing'
+                  ? 'warn'
+                  : 'neutral'
+            }
+          >
+            {copyLine}
+          </Pill>
+        </div>
+        {status.copy.path !== null && (
+          <div className="ci-sub">
+            <span dir="ltr">{status.copy.path}</span>
+          </div>
+        )}
+      </li>
+
+      <li>
+        <div className="ci-main">
+          <span>{t('backups.lastCheck')}</span>
+          <Pill tone={check === null ? 'warn' : check.status === 'passed' ? 'ok' : 'bad'}>
+            {check === null
+              ? t('backups.checkNever')
+              : check.status === 'passed'
+                ? t('backups.checkPassed')
+                : t('backups.checkFailed')}
+          </Pill>
+        </div>
+        {check !== null && (
+          <>
+            <div className="ci-sub">
+              <span dir="ltr">{formatDateTime(check.startedAt)}</span>
+              {check.tablesCompared !== null && (
+                <span>{t('backups.checkCounts', { tables: check.tablesCompared, rows: check.rowsCompared ?? 0 })}</span>
+              )}
+            </div>
+            {check.mismatchedTables.length > 0 && (
+              <div className="ci-sub">
+                <span>{t('backups.checkTables', { tables: check.mismatchedTables.join(', ') })}</span>
+              </div>
+            )}
+          </>
+        )}
+      </li>
+    </ul>
   )
 }

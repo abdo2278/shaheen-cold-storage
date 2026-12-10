@@ -10,6 +10,7 @@ import * as controller from './controller.js'
 
 export async function backupRoutes(app: FastifyInstance): Promise<void> {
   app.get('/backups', { config: { capability: 'backup.read' } }, controller.list)
+  app.get('/backups/status', { config: { capability: 'backup.read' } }, controller.status)
   app.post('/backups', { config: { capability: 'backup.read' } }, controller.create)
   app.get('/backups/:id/download', { config: { capability: 'backup.read' } }, controller.download)
 }
