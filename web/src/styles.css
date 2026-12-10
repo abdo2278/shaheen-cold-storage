@@ -2732,7 +2732,7 @@ input[type='radio'] {
 
 .lines-row {
   display: grid;
-  grid-template-columns: 3.5rem 7rem minmax(8rem, 1fr) 7rem 8rem 6rem auto;
+  grid-template-columns: 3.5rem 7rem minmax(8rem, 1fr) 7rem 8rem 6rem 8rem;
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
@@ -2754,6 +2754,10 @@ input[type='radio'] {
 
 .lines-row .line-code {
   font-variant-numeric: tabular-nums;
+}
+
+.lines-row button {
+  white-space: nowrap;
 }
 
 .lines-row .line-qty {
@@ -2794,28 +2798,25 @@ input[type='radio'] {
     display: none;
   }
 
+  /* One line of a permit on a phone: number, item and quantity on top, then the
+     code and chamber, then the expiry and the remove button. */
   .lines-row {
-    grid-template-columns: auto 1fr;
-    row-gap: 2px;
-    padding: 8px;
+    grid-template-columns: 2rem 1fr 1fr auto;
+    row-gap: 4px;
+    padding: 10px 8px;
+    font-size: var(--f-sm);
   }
 
-  .lines-row > span:nth-child(2)::before {
-    content: '';
-  }
+  .lines-row > :nth-child(1) { grid-column: 1; grid-row: 1; }
+  .lines-row > :nth-child(3) { grid-column: 2 / 4; grid-row: 1; font-weight: 600; }
+  .lines-row > :nth-child(6) { grid-column: 4; grid-row: 1; text-align: end; font-weight: 600; }
+  .lines-row > :nth-child(2) { grid-column: 2; grid-row: 2; color: var(--text-dim); }
+  .lines-row > :nth-child(4) { grid-column: 3 / 5; grid-row: 2; color: var(--text-dim); }
+  .lines-row > :nth-child(5) { grid-column: 2; grid-row: 3; align-self: center; }
+  .lines-row > :nth-child(7) { grid-column: 3 / 5; grid-row: 3; justify-self: end; }
 
-  .lines-row .line-item {
-    grid-column: 1 / -1;
-    font-weight: 600;
-  }
-
-  .lines-row .line-code {
-    grid-column: 1;
-  }
-
-  .lines-row .line-qty {
-    grid-column: 2;
-    text-align: end;
+  .dispatch-item-input::placeholder {
+    font-size: var(--f-sm);
   }
 }
 

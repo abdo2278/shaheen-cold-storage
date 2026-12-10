@@ -22,6 +22,7 @@ function localToday(): string {
 import { LangToggle } from './LangToggle'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { decideKey, matchItems, missingLine, wrapCursor } from './permit-keys'
 import { createOutbox, newClientUuid, openIdbStore, type OutboxItem } from './outbox'
 import {
   decide,
@@ -575,6 +576,10 @@ function DispatchScreen({
      has to answer them. */
   const [stepCursor, setStepCursor] = useState(0)
   const stepRefs = useRef<Array<HTMLButtonElement | null>>([])
+  /* The chamber and batch steps are plain lists, so the screen itself takes the
+     focus when one of them is showing: without that, a key pressed there has no
+     element inside the screen to bubble through and the arrows do nothing. */
+  const stepScreenRef = useRef<HTMLDivElement | null>(null)
   /** A line that was started and not finished, named when he presses Ctrl+Enter. */
   const [incomplete, setIncomplete] = useState('')
   const itemRef = useRef<HTMLInputElement | null>(null)
@@ -857,24 +862,21 @@ function DispatchScreen({
      Ctrl+Enter saves, Ctrl+H reaches the header, Esc comes back to the lines.
      None of it is required: every control here still answers a click. */
   const typed = itemQuery.trim().toLowerCase()
-  const matches = useMemo(() => {
-    if (typed === '') return []
-    return items
-      .filter(
-        (option) =>
-          option.itemCode.toLowerCase().startsWith(typed) ||
-          option.itemName.toLowerCase().includes(typed) ||
-          option.itemNameEn.toLowerCase().includes(typed),
-      )
-      .slice(0, 8)
-  }, [items, typed])
+  const matches = useMemo(() => matchItems(items, typed), [items, typed])
 
   useEffect(() => {
     setItemCursor(0)
   }, [typed])
 
   useEffect(() => {
-    stepRefs.current = []
+    if (itemId !== null && batch === null) {
+      window.setTimeout(() => stepScreenRef.current?.focus(), 0)
+    }
+  }, [itemId, chamberId, batch])
+
+  useEffect(() => {
+    // Only the cursor resets here. The refs are filled by the step's own render
+    // and must not be cleared after it, or Enter has nothing to press.
     setStepCursor(0)
   }, [itemId, chamberId])
 
@@ -915,8 +917,10 @@ function DispatchScreen({
 
   /** Why Ctrl+Enter cannot save yet, in the clerk's words; '' when it can. */
   function missingPiece(): string {
-    if (batch !== null && qty <= 0) return t('dispatch.incompleteQty')
-    if (batch === null && qtyText.trim() !== '') return t('dispatch.incompleteItem')
+    const why = missingLine({ hasBatch: batch !== null, qty, qtyTyped: qtyText.trim() !== '', over: overBalance })
+    if (why === 'over') return t('dispatch.incompleteOver')
+    if (why === 'qty') return t('dispatch.incompleteQty')
+    if (why === 'item') return t('dispatch.incompleteItem')
     if (permit.trim().length < 3) return t('dispatch.incompletePermit')
     return ''
   }
@@ -948,73 +952,57 @@ function DispatchScreen({
 
   function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const target = event.target as HTMLElement
-    const inText = target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA'
-    if (event.ctrlKey && event.key === 'Enter') {
-      event.preventDefault()
-      saveByKeyboard()
-      return
-    }
-    if (event.ctrlKey && (event.key === 'h' || event.key === 'H' || event.key === 'ا')) {
-      event.preventDefault()
-      destinationRef.current?.focus()
-      return
-    }
-    if (event.key === 'Escape') {
-      // Out of a header field, back to the lines; out of the quantity, back to
-      // the item field. The wizard steps behind stay reachable with the mouse.
-      if (inText && target !== itemRef.current) {
-        event.preventDefault()
+    const live =
+      itemId !== null && batch === null
+        ? stepRefs.current.filter(
+            (element): element is HTMLButtonElement => element !== null && element !== undefined && element.isConnected,
+          )
+        : []
+    const action = decideKey({
+      key: event.key,
+      ctrl: event.ctrlKey,
+      inText: target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA',
+      onItemField: target === itemRef.current,
+      itemBoxEmpty: itemQuery.trim() === '',
+      lineCount: lines.length,
+      stepRows: live.length,
+    })
+    if (action === 'none') return
+    event.preventDefault()
+    switch (action) {
+      case 'save':
+        saveByKeyboard()
+        return
+      case 'header':
+        destinationRef.current?.focus()
+        return
+      case 'toItemField':
         itemRef.current?.focus()
+        return
+      case 'editLine':
+        editLine(lineCursor)
+        return
+      case 'removeLine': {
+        const index = Math.min(lineCursor, lines.length - 1)
+        removeLine(index)
+        setLineCursor(Math.max(0, index - 1))
+        return
       }
-      return
-    }
-    // F2 and Delete act on the line the cursor is on. Inside a text field they
-    // would otherwise mean "edit this text", so they take over only in the empty
-    // item box, which is where the cursor rests between lines.
-    const itemBoxEmpty = target === itemRef.current && itemQuery.trim() === ''
-    if (event.key === 'F2') {
-      event.preventDefault()
-      editLine(lineCursor)
-      return
-    }
-    if (event.key === 'Delete' && lines.length > 0 && (!inText || itemBoxEmpty)) {
-      event.preventDefault()
-      const index = Math.min(lineCursor, lines.length - 1)
-      removeLine(index)
-      setLineCursor(Math.max(0, index - 1))
-      return
-    }
-    if (inText) return
-    // The chamber and batch steps are answered with the same two keys as the
-    // item list: arrows move, Enter chooses.
-    if (itemId !== null && batch === null) {
-      const count = stepRefs.current.filter((element) => element !== null && element !== undefined).length
-      if (count > 0) {
-        if (event.key === 'ArrowDown') {
-          event.preventDefault()
-          setStepCursor((current) => (current + 1) % count)
-          return
-        }
-        if (event.key === 'ArrowUp') {
-          event.preventDefault()
-          setStepCursor((current) => (current - 1 + count) % count)
-          return
-        }
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          stepRefs.current[stepCursor]?.click()
-          return
-        }
-      }
-    }
-    if (event.key === 'ArrowDown' && lines.length > 0) {
-      event.preventDefault()
-      setLineCursor((current) => Math.min(current + 1, lines.length - 1))
-      return
-    }
-    if (event.key === 'ArrowUp' && lines.length > 0) {
-      event.preventDefault()
-      setLineCursor((current) => Math.max(current - 1, 0))
+      case 'stepNext':
+        setStepCursor((current) => wrapCursor(current, live.length, 1))
+        return
+      case 'stepPrev':
+        setStepCursor((current) => wrapCursor(current, live.length, -1))
+        return
+      case 'stepChoose':
+        live[Math.min(stepCursor, live.length - 1)]?.click()
+        return
+      case 'lineNext':
+        setLineCursor((current) => Math.min(current + 1, lines.length - 1))
+        return
+      case 'linePrev':
+        setLineCursor((current) => Math.max(current - 1, 0))
+        return
     }
   }
 
@@ -1149,7 +1137,7 @@ function DispatchScreen({
 
   if (itemId !== null && chamberId === null && batch === null) {
     return (
-      <div className="screen screen-dispatch" onKeyDown={onKeyDown}>
+      <div className="screen screen-dispatch" ref={stepScreenRef} tabIndex={-1} onKeyDown={onKeyDown}>
         <h1>{t('dispatch.title')}</h1>
         <div className="row-between batch-head">
           <div className="value-lg">{item === null ? '' : arabic ? item.itemName : item.itemNameEn}</div>
@@ -1210,7 +1198,7 @@ function DispatchScreen({
 
   if (itemId !== null && batch === null) {
     return (
-      <div className="screen screen-dispatch" onKeyDown={onKeyDown}>
+      <div className="screen screen-dispatch" ref={stepScreenRef} tabIndex={-1} onKeyDown={onKeyDown}>
         <h1>{t('dispatch.title')}</h1>
         <div className="row-between batch-head">
           <div className="value-lg">
@@ -1428,7 +1416,7 @@ function DispatchScreen({
                   if (event.key !== 'Enter') return
                   event.preventDefault()
                   if (canAddLine) addLine()
-                  else setIncomplete(t('dispatch.incompleteQty'))
+                  else setIncomplete(overBalance && qty > 0 ? t('dispatch.incompleteOver') : t('dispatch.incompleteQty'))
                 }}
               />
             </label>
