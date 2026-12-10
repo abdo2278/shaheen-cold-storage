@@ -17,6 +17,7 @@ import {
   addPermitLine,
   ApiError,
   createPermit,
+  deletePermit,
   downloadPermitPdf,
   fetchBatches,
   fetchDestinations,
@@ -27,8 +28,10 @@ import {
   fetchPermits,
   rejectPermit,
   removePermitLine,
+  reversePermit,
   setPermitNote,
   submitPermit,
+  updatePermitHeader,
   type BatchView,
   type PermitDirection,
   type PermitLine,
@@ -76,12 +79,15 @@ function statusTone(status: string) {
 export function Permits({
   canWrite = false,
   canDecide = false,
+  canReverse = false,
   focusPermitId = null,
   onFocusConsumed,
 }: {
   canWrite?: boolean
   /** The approver's right to refuse a waiting permit on its own page. */
   canDecide?: boolean
+  /** The admin's right to undo a whole approved permit in one action. */
+  canReverse?: boolean
   /** A permit the search box asked to open, by id. */
   focusPermitId?: string | null
   onFocusConsumed?: () => void
@@ -114,6 +120,16 @@ export function Permits({
   const [noteDraft, setNoteDraft] = useState('')
   const [rejecting, setRejecting] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
+  /* Correcting the document: the header while it is open, the removal of a draft
+     that never reached the ledger, and undoing an approved one in one action. */
+  const [editing, setEditing] = useState(false)
+  const [editNo, setEditNo] = useState('')
+  const [editDate, setEditDate] = useState(todayIso)
+  const [editDestinationId, setEditDestinationId] = useState('')
+  const [editReceiver, setEditReceiver] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [reversing, setReversing] = useState(false)
+  const [reverseReason, setReverseReason] = useState('')
 
   useEffect(() => {
     const timer = window.setTimeout(() => setApplied(search.trim()), 250)
@@ -305,13 +321,21 @@ export function Permits({
   // Unsaved typing on this screen is work the idle lock must wait for.
   useEffect(() => {
     const unsavedNote = detail !== null && noteDraft.trim() !== (detail.permit.notes ?? '')
-    markWork('permits', creating || unsavedNote || rejecting)
+    const unsavedHeader = editing && detail !== null && (editNo !== detail.permit.permitNo || editDate !== (detail.permit.permitDate ?? todayIso()))
+    markWork(
+      'permits',
+      creating || unsavedNote || unsavedHeader || rejecting || deleting || reversing || reverseReason.trim() !== '',
+    )
     return () => markWork('permits', false)
-  }, [creating, noteDraft, detail, rejecting])
+  }, [creating, noteDraft, detail, rejecting, editing, editNo, editDate, deleting, reversing, reverseReason])
 
   useEffect(() => {
     setRejecting(false)
     setRejectReason('')
+    setEditing(false)
+    setDeleting(false)
+    setReversing(false)
+    setReverseReason('')
   }, [detail?.permit.id])
 
   async function confirmReject() {
@@ -352,6 +376,108 @@ export function Permits({
       setNotice(t('permits.note.saved'))
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** The header as it stands, in the fields he corrects it in. */
+  function startEdit() {
+    if (detail === null) return
+    setEditing(true)
+    setDeleting(false)
+    setReversing(false)
+    setProblem(null)
+    setNotice(null)
+    setEditNo(detail.permit.permitNo)
+    setEditDate(detail.permit.permitDate ?? todayIso())
+    setEditDestinationId(detail.permit.destinationId ?? '')
+    setEditReceiver(detail.permit.receiverName ?? '')
+  }
+
+  /**
+   * Saving the header. The server answers which correction was refused, so the
+   * screen can name it in Arabic instead of showing a raw code.
+   */
+  async function saveEdit() {
+    if (detail === null) return
+    if (editNo.trim() === '') {
+      setProblem(t('permits.badNumber'))
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      const saved = await updatePermitHeader(detail.permit.id, {
+        permitNo: editNo.trim(),
+        permitDate: editDate,
+        destinationId: editDestinationId === '' ? null : editDestinationId,
+        receiverName: editReceiver.trim() === '' ? null : editReceiver.trim(),
+      })
+      setDetail(saved)
+      setEditing(false)
+      list.reload()
+      setNotice(t('permits.edit.saved'))
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code : ''
+      if (code === 'PERMIT_DUPLICATE') setProblem(t('permits.edit.duplicate'))
+      else if (code === 'LINE_BEFORE_HEADER') setProblem(t('permits.edit.beforeHeader'))
+      else if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.locked'))
+      else setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** A draft that never reached the ledger goes, and its number is free again. */
+  async function confirmDelete() {
+    if (detail === null) return
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      const removed = await deletePermit(detail.permit.id)
+      setDetail(null)
+      setOpenId(null)
+      setDeleting(false)
+      list.reload()
+      setNotice(t('permits.remove.done', { no: removed.permitNo }))
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code : ''
+      if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.remove.refused'))
+      else setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Undoing every line of an approved permit, with one reason. */
+  async function confirmReverse() {
+    if (detail === null) return
+    if (reverseReason.trim().length < 3) {
+      setProblem(t('permits.reverse.tooShort'))
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      const done = await reversePermit(detail.permit.id, reverseReason.trim())
+      setDetail({ permit: done.permit, lines: done.lines })
+      setReversing(false)
+      setReverseReason('')
+      list.reload()
+      setNotice(
+        done.alreadyReversed > 0
+          ? t('permits.reverse.partial', { done: done.reversalIds.length, skipped: done.alreadyReversed })
+          : t('permits.reverse.done'),
+      )
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code : ''
+      if (code === 'ALREADY_REVERSED') setProblem(t('permits.reverse.already'))
+      else if (code === 'PERMIT_NOT_APPROVED') setProblem(t('permits.reverse.notApproved'))
+      else setProblem(failure instanceof Error ? failure.message : String(failure))
     } finally {
       setBusy(false)
     }
@@ -411,6 +537,13 @@ export function Permits({
    */
   function permitDateLabel(permit: PermitRecord): string {
     return permit.permitDate === null ? '—' : formatDate(permit.permitDate)
+  }
+
+  /* A permit is cancelled when every line of it was undone. There is no status
+     for that: the ledger holds it, so the page reads it from the numbers the
+     server counted. */
+  function isReversed(permit: PermitRecord): boolean {
+    return permit.lineCount > 0 && (permit.reversedLines ?? 0) >= permit.lineCount
   }
 
   function directionLabel(permit: PermitRecord): string {
@@ -712,8 +845,51 @@ export function Permits({
                       {detail.permit.permitNo}
                     </span>
                     <Pill tone={statusTone(detail.permit.status)}>{t(`permits.status.${detail.permit.status}`)}</Pill>
+                    {isReversed(detail.permit) && <Pill tone="bad">{t('permits.reversed.pill')}</Pill>}
                   </div>
                   <div className="panel-body">
+                    {editing && (
+                      <div className="permit-edit">
+                        <h3 className="sub-title">{t('permits.edit.title')}</h3>
+                        <label className="field">
+                          <span>{t('permits.col.number')}</span>
+                          <input dir="ltr" value={editNo} onChange={(event) => setEditNo(event.target.value)} />
+                        </label>
+                        <label className="field">
+                          <span>{t('permits.form.date')}</span>
+                          <DateField value={editDate} onChange={setEditDate} />
+                        </label>
+                        <label className="field">
+                          <span>{t('permits.form.destination')}</span>
+                          <select
+                            value={editDestinationId}
+                            onChange={(event) => setEditDestinationId(event.target.value)}
+                          >
+                            <option value="">{t('permits.form.destinationNone')}</option>
+                            {(destinations.data ?? []).map((destination: DestinationRecord) => (
+                              <option key={destination.id} value={destination.id}>
+                                {destination.nameAr}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="field">
+                          <span>{t('permits.form.receiver')}</span>
+                          <input value={editReceiver} onChange={(event) => setEditReceiver(event.target.value)} />
+                        </label>
+                        <span className="inline-note">{t('permits.edit.hint')}</span>
+                        {problem !== null && <p className="form-error">{problem}</p>}
+                        <div className="row-actions">
+                          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void saveEdit()}>
+                            {t('permits.edit.save')}
+                          </button>
+                          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setEditing(false)}>
+                            {t('common.cancel')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {!editing && (
                     <dl className="kv">
                       <div>
                         <dt>{t('permits.col.date')}</dt>
@@ -752,6 +928,7 @@ export function Permits({
                         </dd>
                       </div>
                     </dl>
+                    )}
 
                     {detail.permit.status === 'rejected' && (
                       <div className="permit-reason" role="note">
@@ -818,6 +995,140 @@ export function Permits({
                             </div>
                           </>
                         )}
+                      </div>
+                    )}
+
+                    {/* What was undone after the decision. A permit keeps its own
+                        status, because it was approved; the reversal is read from
+                        the ledger, so this note cannot disagree with the stock. */}
+                    {(detail.permit.reversedLines ?? 0) > 0 && (
+                      <div className="permit-reason" role="note">
+                        <strong>{t('permits.reversed.title')}</strong>
+                        <p>
+                          {t('permits.reversed.body', {
+                            reversed: detail.permit.reversedLines,
+                            total: detail.permit.lineCount,
+                          })}
+                        </p>
+                        {detail.permit.reversalReason != null && <p>{detail.permit.reversalReason}</p>}
+                        <span className="inline-note">
+                          {detail.permit.reversedBy != null &&
+                            t('permits.reversed.by', { name: roleName(t, detail.permit.reversedBy) })}
+                          {detail.permit.reversedAt != null && (
+                            <>
+                              {' · '}
+                              <span dir="ltr">{formatDate(detail.permit.reversedAt.slice(0, 10))}</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Correcting the document itself: the header while it is open,
+                        and the removal of a draft the ledger never saw. Both are
+                        refused by the server for anything that was decided. */}
+                    {!editing && canWrite && (detail.permit.status === 'draft' || detail.permit.status === 'pending') && (
+                      <div className="permit-correct">
+                        <div className="row-actions">
+                          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={startEdit}>
+                            {t('permits.edit.open')}
+                          </button>
+                          {!deleting &&
+                            (detail.permit.status === 'draft' || detail.permit.lineCount === 0) && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                disabled={busy}
+                                onClick={() => {
+                                  setDeleting(true)
+                                  setProblem(null)
+                                }}
+                              >
+                                {t('permits.remove.open')}
+                              </button>
+                            )}
+                        </div>
+                        {deleting && (
+                          <div className="permit-reject">
+                            <strong>{t('permits.remove.title')}</strong>
+                            <p className="inline-note">{t('permits.remove.body')}</p>
+                            <div className="row">
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                disabled={busy}
+                                onClick={() => void confirmDelete()}
+                              >
+                                {t('permits.remove.confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                disabled={busy}
+                                onClick={() => setDeleting(false)}
+                              >
+                                {t('permits.remove.cancel')}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {problem !== null && !deleting && <p className="form-error">{problem}</p>}
+                      </div>
+                    )}
+
+                    {/* Undoing the whole document: every line reversed in one
+                        transaction, with one reason. The admin's alone. */}
+                    {canReverse && detail.permit.status === 'approved' && !isReversed(detail.permit) && (
+                      <div className="permit-reject">
+                        {!reversing ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            disabled={busy}
+                            onClick={() => {
+                              setReversing(true)
+                              setProblem(null)
+                            }}
+                          >
+                            {t('permits.reverse.open')}
+                          </button>
+                        ) : (
+                          <>
+                            <label className="field">
+                              <span>{t('permits.reverse.title')}</span>
+                              <textarea
+                                rows={3}
+                                maxLength={500}
+                                autoFocus
+                                value={reverseReason}
+                                onChange={(event) => setReverseReason(event.target.value)}
+                              />
+                              <span className="inline-note">{t('permits.reverse.hint')}</span>
+                            </label>
+                            <div className="row">
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                disabled={busy || reverseReason.trim().length < 3}
+                                onClick={() => void confirmReverse()}
+                              >
+                                {t('permits.reverse.confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                disabled={busy}
+                                onClick={() => {
+                                  setReversing(false)
+                                  setReverseReason('')
+                                }}
+                              >
+                                {t('permits.reverse.cancel')}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                        {problem !== null && <p className="form-error">{problem}</p>}
                       </div>
                     )}
 

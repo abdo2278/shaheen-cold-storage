@@ -18,6 +18,16 @@ export async function permitRoutes(app: FastifyInstance): Promise<void> {
   // The note that stays with the permit. Same people who write a permit, same chamber rule.
   app.put('/permits/:id/note', { config: { capability: 'submission.create' } }, controller.setNote)
   app.post('/permits/:id/lines', { config: { capability: 'submission.create' } }, controller.addLine)
+
+  // Correcting a permit that is still open, and removing one the ledger never saw.
+  // Both are the storekeeper's own work: he is the one who reads the number off
+  // the paper and types it, so he is the one who can fix it before it is decided.
+  app.patch('/permits/:id', { config: { capability: 'submission.create' } }, controller.updateHeader)
+  app.delete('/permits/:id', { config: { capability: 'submission.create' } }, controller.remove)
+
+  // Undoing a whole approved permit: the admin's alone, the same capability as
+  // reversing one movement, because it is the same act on every line at once.
+  app.post('/permits/:id/reverse', { config: { capability: 'movement.reverse' } }, controller.reverseWhole)
   // A line the storekeeper wants off a draft. The line's stock only moves when the
   // permit is decided, so this deletes the line and never touches the ledger.
   app.delete('/permits/:id/lines/:lineId', { config: { capability: 'submission.create' } }, controller.removeLine)

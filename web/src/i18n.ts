@@ -3585,3 +3585,96 @@ const enItemDetail = {
 
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enReset)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enItemDetail)
+
+/*
+ * Correcting a permit: the header while it is still open, removing a draft the
+ * ledger never saw, and undoing an approved one in a single action.
+ *
+ * The owner's words (2026-12-11): "الرقم على الورق هو الحقيقة". A number typed
+ * wrong used to hold that number for ever, and undoing a thirty-line permit took
+ * thirty reversals.
+ */
+const arPermitCorrections = {
+  permits: {
+    edit: {
+      open: 'تعديل بيانات الإذن',
+      title: 'تعديل بيانات الإذن',
+      hint: 'التعديل متاح والإذن مسودة أو في الانتظار. بعد الاعتماد لا يُعدَّل الإذن، بل يُلغى. وتاريخ الإذن يسحب معه سطوره.',
+      save: 'حفظ التعديل',
+      saved: 'تم تعديل الإذن.',
+      duplicate: 'الرقم ده مستخدم في إذن تاني في نفس السنة. اختر رقماً غيره.',
+      beforeHeader: 'في سطر على الإذن بتاريخ قبل التاريخ الجديد، فلا يصح تأخير الإذن عنه.',
+    },
+    remove: {
+      open: 'حذف الإذن',
+      title: 'حذف الإذن نهائياً',
+      body: 'الإذن لم يسجل أي حركة مخزنية، فحذفه يحرر رقمه لاستخدامه في الإذن الصح. الإذن يُحفظ كاملاً في سجل التدقيق.',
+      confirm: 'احذف الإذن',
+      cancel: 'تراجع',
+      done: 'حُذف الإذن {{no}} وتحرر رقمه.',
+      refused: 'الإذن اتسجل في المخزن، فلا يُحذف. الغِه بدل ذلك.',
+    },
+    reverse: {
+      open: 'إلغاء الإذن بالكامل',
+      title: 'سبب الإلغاء',
+      hint: 'كل سطور الإذن تُعكس مرة واحدة، والمخزون يرجع زي ما كان قبل الإذن.',
+      confirm: 'الغِ الإذن',
+      cancel: 'تراجع',
+      tooShort: 'اكتب سبب الإلغاء.',
+      done: 'أُلغي الإذن ورجع المخزون.',
+      partial: 'أُلغي {{done}} سطراً، و{{skipped}} كان ملغياً من قبل.',
+      already: 'كل سطور الإذن ملغية بالفعل.',
+      notApproved: 'الإذن لم يُعتمد بعد، فمفيش حركة تتلغي.',
+    },
+    reversed: {
+      pill: 'ملغي',
+      title: 'الإذن ملغي',
+      body: '{{reversed}} من {{total}} سطور معكوسة، والمخزون رجع.',
+      by: 'ألغاه {{name}}',
+    },
+  },
+}
+
+const enPermitCorrections = {
+  permits: {
+    edit: {
+      open: 'Edit the permit',
+      title: 'Edit the permit',
+      hint: 'The header can be corrected while the permit is a draft or waiting for approval. Once it is approved it is not edited, it is cancelled. The permit date carries its lines with it.',
+      save: 'Save',
+      saved: 'Permit updated.',
+      duplicate: 'Another permit already holds that number this year. Pick a different one.',
+      beforeHeader: 'A line on this permit is dated before the new date, so the permit cannot move past it.',
+    },
+    remove: {
+      open: 'Delete the permit',
+      title: 'Delete the permit',
+      body: 'This permit never wrote a movement, so deleting it releases its number for the right one. The whole document is kept in the audit log.',
+      confirm: 'Delete',
+      cancel: 'Keep it',
+      done: 'Permit {{no}} deleted and its number released.',
+      refused: 'This permit is in the ledger, so it is not deleted. Cancel it instead.',
+    },
+    reverse: {
+      open: 'Cancel the whole permit',
+      title: 'Why it is cancelled',
+      hint: 'Every line is reversed in one action and the stock goes back to what it was.',
+      confirm: 'Cancel the permit',
+      cancel: 'Keep it',
+      tooShort: 'Write the reason.',
+      done: 'The permit was cancelled and the stock came back.',
+      partial: '{{done}} lines reversed; {{skipped}} had already been reversed.',
+      already: 'Every line of this permit is already reversed.',
+      notApproved: 'This permit is not approved yet, so there is no movement to undo.',
+    },
+    reversed: {
+      pill: 'Cancelled',
+      title: 'This permit is cancelled',
+      body: '{{reversed}} of {{total}} lines reversed; the stock came back.',
+      by: 'Cancelled by {{name}}',
+    },
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPermitCorrections)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPermitCorrections)

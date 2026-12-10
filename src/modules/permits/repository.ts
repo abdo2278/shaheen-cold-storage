@@ -20,6 +20,8 @@ export type PermitRow = {
   /** The pass number written beside the permit number, when the paper has one. */
   permitPassNo: string | null
   receiverName: string | null
+  /** The destination row the header names, so an edit can start from it. */
+  destinationId: string | null
   destinationName: string | null
   storekeeperName: string | null
   notes: string | null
@@ -37,6 +39,17 @@ export type PermitRow = {
   lastLineDate: string | null
   directions: string[]
   storekeepers: string[]
+  /**
+   * How much of this permit was undone after it was approved.
+   *
+   * A permit has no status of its own for "reversed": the ledger already holds
+   * the truth (each line's movement is either reversed or it is not), so the
+   * answer is read from it instead of stored a second time and left to drift.
+   */
+  reversedLines: number
+  reversedAt: string | null
+  reversedBy: string | null
+  reversalReason: string | null
 }
 
 export type PermitLineRow = {
@@ -67,6 +80,7 @@ const PERMIT_SELECT = `
          p.direction,
          p.status,
          p.receiver_name AS "receiverName",
+         p.destination_id::text AS "destinationId",
          d.name_ar AS "destinationName",
          u.username AS "storekeeperName",
          p.notes,
@@ -81,7 +95,11 @@ const PERMIT_SELECT = `
          l.first_date::text AS "firstLineDate",
          l.last_date::text AS "lastLineDate",
          COALESCE(l.directions, ARRAY[]::text[]) AS directions,
-         COALESCE(s.storekeepers, ARRAY[]::text[]) AS storekeepers
+         COALESCE(s.storekeepers, ARRAY[]::text[]) AS storekeepers,
+         COALESCE(rv.reversed_lines, 0) AS "reversedLines",
+         rv.reversed_at AS "reversedAt",
+         rv.reversed_by AS "reversedBy",
+         rv.reversal_reason AS "reversalReason"
     FROM permits p
     LEFT JOIN destinations d ON d.id = p.destination_id
     LEFT JOIN users u ON u.id = p.storekeeper_user_id
@@ -104,6 +122,20 @@ const PERMIT_SELECT = `
         JOIN users u2 ON u2.id = m.storekeeper_user_id
        WHERE pl2.permit_id = p.id
     ) s ON true
+    /* What was undone, read from the ledger: a line's movement either has a
+       reversal pointing at it or it does not. The newest one names who did it
+       and why, which is what the permit's page says. */
+    LEFT JOIN LATERAL (
+      SELECT count(*)::int AS reversed_lines,
+             max(r.received_at)::text AS reversed_at,
+             (array_agg(u3.username ORDER BY r.received_at DESC))[1] AS reversed_by,
+             (array_agg(r.reason ORDER BY r.received_at DESC))[1] AS reversal_reason
+        FROM permit_lines pl3
+        JOIN movements m3 ON m3.id = pl3.movement_id
+        JOIN movements r ON r.reverses_movement_id = m3.id
+        LEFT JOIN users u3 ON u3.id = r.storekeeper_user_id
+       WHERE pl3.permit_id = p.id
+    ) rv ON true
 `
 
 type ListFilters = {
@@ -533,4 +565,115 @@ export async function deleteLine(tx: Tx, permitId: string, lineId: string): Prom
 /** Every line added while the permit is open bumps its version (migration 077). */
 export async function bumpVersion(tx: Tx, permitId: string): Promise<void> {
   await tx.query(`UPDATE permits SET version = version + 1 WHERE id = $1`, [permitId])
+}
+
+/**
+ * The permit's own header, corrected while the document is still open.
+ *
+ * This is the one place a permit row is updated, and it exists because the
+ * number on the paper is the truth: a mistyped number must be fixable without
+ * throwing the document away and starting again (owner, 2026-12-11).
+ */
+export async function updateHeader(
+  tx: Tx,
+  id: string,
+  input: {
+    permitYear: number
+    permitNo: string
+    permitDate: string
+    destinationId: string | null
+    receiverName: string | null
+  },
+): Promise<void> {
+  await tx.query(
+    `UPDATE permits
+        SET permit_year = $2,
+            permit_no = $3,
+            permit_date = $4::date,
+            destination_id = $5,
+            receiver_name = $6,
+            version = version + 1
+      WHERE id = $1`,
+    [id, input.permitYear, input.permitNo, input.permitDate, input.destinationId, input.receiverName],
+  )
+}
+
+/**
+ * The holder of a permit number, when it is a different permit than this one.
+ *
+ * A number is one document per year (migration 078), so a correction that lands
+ * on a number another permit already holds is refused with the same 409 the
+ * create path gives.
+ */
+export async function findHolderExcept(
+  permitYear: number,
+  permitNo: string,
+  excludeId: string,
+): Promise<{ id: string; status: PermitStatus } | undefined> {
+  return queryOne<{ id: string; status: PermitStatus }>(
+    `SELECT id, status FROM permits WHERE permit_year = $1 AND permit_no = $2 AND id <> $3`,
+    [permitYear, permitNo, excludeId],
+  )
+}
+
+/**
+ * Lines dated on the permit's own day move with the header when its date is
+ * corrected.
+ *
+ * A permit has one day, and a line added through the app takes it. An imported
+ * permit may hold lines on other days (eleven did), and those are not the
+ * header's day: they keep their own date, because that is when the stock moved.
+ */
+export async function shiftLineDates(
+  tx: Tx,
+  permitId: string,
+  fromDate: string | null,
+  toDate: string,
+): Promise<number> {
+  if (fromDate === null) return 0
+  const result = await tx.query(
+    `UPDATE permit_lines SET line_date = $3::date WHERE permit_id = $1 AND line_date = $2::date`,
+    [permitId, fromDate, toDate],
+  )
+  return result.rowCount ?? 0
+}
+
+/**
+ * The earliest line that keeps its own day, for the rule that a line is never
+ * dated before its permit.
+ */
+export async function earliestOtherLineDate(
+  tx: Tx,
+  permitId: string,
+  headerDate: string | null,
+): Promise<string | null> {
+  const result = await tx.query<{ earliest: string | null }>(
+    `SELECT min(line_date)::text AS earliest
+       FROM permit_lines
+      WHERE permit_id = $1
+        AND line_date IS NOT NULL
+        AND line_date IS DISTINCT FROM $2::date`,
+    [permitId, headerDate],
+  )
+  return result.rows[0]?.earliest ?? null
+}
+
+/** How many movements this permit wrote. A draft has none; that is what makes it deletable. */
+export async function postedMovementCount(tx: Tx, permitId: string): Promise<number> {
+  const result = await tx.query<{ n: string }>(
+    `SELECT count(*)::text AS n FROM movements WHERE permit_id = $1`,
+    [permitId],
+  )
+  return Number(result.rows[0]?.n ?? 0)
+}
+
+/**
+ * A permit that never reached the ledger goes away for real.
+ *
+ * Its lines go with it (permit_lines cascades). The document itself is kept in
+ * the audit log, with its header and every line, so the number it held and the
+ * reason it was removed are still answerable.
+ */
+export async function deletePermit(tx: Tx, permitId: string): Promise<void> {
+  await tx.query(`DELETE FROM permits WHERE id = $1`, [permitId])
 }

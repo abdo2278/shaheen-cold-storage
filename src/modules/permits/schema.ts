@@ -32,6 +32,27 @@ export const permitNoteBodySchema = z
   .object({ note: z.string().trim().max(500) })
   .strict()
 
+/**
+ * The header of a permit that is still open (draft or pending).
+ *
+ * Every field is optional: the screen sends what he corrected, and a field left
+ * out keeps the value it had. The destination and the receiver accept null,
+ * because clearing a wrong destination is a correction too.
+ */
+export const permitHeaderBodySchema = z
+  .object({
+    permitNo: permitNoSchema.optional(),
+    permitDate: isoDateSchema.optional(),
+    destinationId: z.string().uuid().nullable().optional(),
+    receiverName: z.string().trim().max(200).nullable().optional(),
+  })
+  .strict()
+
+/** Reversing a whole permit: one reason for every line, in one transaction. */
+export const permitReverseBodySchema = z
+  .object({ reason: z.string().trim().min(3).max(500) })
+  .strict()
+
 export const listPermitsQuerySchema = z
   .object({
     status: z.enum(['draft', 'pending', 'approved', 'rejected', 'conflict']).optional(),

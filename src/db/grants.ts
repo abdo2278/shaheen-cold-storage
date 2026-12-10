@@ -83,6 +83,17 @@ const DELETABLE = [
   'refresh_tokens',
   'user_warehouses',
   'permit_lines',
+  /*
+   * A permit that never reached the ledger (owner, 2026-12-11).
+   *
+   * The number on the paper is one document per year, so a mistyped number used
+   * to hold that number for ever and the right permit was refused. Removing the
+   * draft releases it. This is not a way around the ledger: movements.permit_id
+   * is ON DELETE RESTRICT, so a permit that wrote anything cannot be removed at
+   * all, and the service refuses anything but a draft. The removed document is
+   * kept whole in the audit log.
+   */
+  'permits',
   // A count that is cancelled before it closed: its lines go with it through the
   // cascade. A closed count is never removed.
   'stock_count_lines',

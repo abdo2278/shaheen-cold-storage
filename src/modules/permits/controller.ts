@@ -10,8 +10,10 @@ import {
   bulkRejectPermitsBodySchema,
   dispatchBodySchema,
   permitDecisionBodySchema,
+  permitHeaderBodySchema,
   permitNoteBodySchema,
   permitRejectBodySchema,
+  permitReverseBodySchema,
 } from './schema.js'
 import {
   addPermitLineBodySchema,
@@ -128,4 +130,24 @@ export async function bulkApprove(request: FastifyRequest, reply: FastifyReply) 
 export async function bulkReject(request: FastifyRequest, reply: FastifyReply) {
   const body = parse(bulkRejectPermitsBodySchema, request.body)
   return reply.status(200).send(await service.bulkDecide(request.auth!, body.ids, 'reject', null, body.reason))
+}
+
+/**
+ * Correcting a permit that is still open. The document keeps its identity and
+ * its lines; what changes is the header a mistake was typed into.
+ */
+export async function updateHeader(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  const body = parse(permitHeaderBodySchema, request.body ?? {})
+  return reply.status(200).send(await service.updateHeader(request.auth!, request.params.id, body))
+}
+
+/** A permit that never reached the ledger, removed so its number is free again. */
+export async function remove(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  return reply.status(200).send({ data: await service.remove(request.auth!, request.params.id) })
+}
+
+/** Undoing every line of an approved permit in one action, with one reason. */
+export async function reverseWhole(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  const body = parse(permitReverseBodySchema, request.body ?? {})
+  return reply.status(200).send(await service.reverseWhole(request.auth!, request.params.id, body.reason))
 }

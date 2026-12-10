@@ -569,6 +569,332 @@ export async function removeLine(
   return { permit: fresh, lines: await repo.listLines(permitId) }
 }
 
+export type HeaderChange = {
+  permitNo?: string
+  permitDate?: string
+  /** null clears the destination; leaving the field out keeps it. */
+  destinationId?: string | null
+  receiverName?: string | null
+}
+
+/**
+ * Correcting a permit that is still open: its number, its date, its destination
+ * or its receiver.
+ *
+ * This exists because the paper is the truth. The number is one document per
+ * year, so a mistyped number used to leave a junk draft holding the number the
+ * right permit needed, and there was no way to release it. Only a draft or a
+ * pending permit is corrected: once the document is decided, its figures belong
+ * to the ledger, and what undoes it is a reversal, not an edit.
+ *
+ * A corrected date carries the lines that were on the header's own day with it,
+ * because a permit has one day. A line dated another day (an imported permit may
+ * hold several) keeps its date, and the correction is refused if the header
+ * would move past it.
+ */
+export async function updateHeader(
+  actor: AuthContext,
+  permitId: string,
+  input: HeaderChange,
+): Promise<{ permit: repo.PermitRow; lines: repo.PermitLineRow[] }> {
+  await getForActor(actor, permitId)
+
+  await withTransaction(async (tx) => {
+    const permit = await repo.lockById(tx, permitId)
+    if (permit === undefined) throw errors.notFound('Permit')
+    if (permit.status !== 'draft' && permit.status !== 'pending') {
+      throw errors.conflict('PERMIT_NOT_OPEN', `A ${permit.status} permit's header cannot be changed`, {
+        status: permit.status,
+      })
+    }
+
+    const next = {
+      permitNo: input.permitNo ?? permit.permitNo,
+      permitDate: input.permitDate ?? permit.permitDate,
+      destinationId: input.destinationId === undefined ? permit.destinationId : input.destinationId,
+      receiverName: input.receiverName === undefined ? permit.receiverName : input.receiverName,
+    }
+    if (next.permitDate === null) {
+      throw errors.validationFailed([{ path: 'permitDate', message: 'a permit needs a date' }])
+    }
+    const permitDate: string = next.permitDate
+    const permitYear = Number(permitDate.slice(0, 4))
+
+    // Nothing typed differently is nothing to write: no row, no version bump, no
+    // audit entry claiming a change that did not happen.
+    const unchanged =
+      next.permitNo === permit.permitNo &&
+      permitDate === permit.permitDate &&
+      (next.destinationId ?? null) === (permit.destinationId ?? null) &&
+      (next.receiverName ?? null) === (permit.receiverName ?? null)
+    if (unchanged) return
+
+    if (next.permitNo !== permit.permitNo || permitYear !== permit.permitYear) {
+      const holder = await repo.findHolderExcept(permitYear, next.permitNo, permitId)
+      if (holder !== undefined) {
+        throw errors.conflict('PERMIT_DUPLICATE', `Permit ${next.permitNo} already exists for ${permitYear}`, {
+          permitId: holder.id,
+          status: holder.status,
+        })
+      }
+    }
+
+    if (permitDate !== permit.permitDate) {
+      const earliest = await repo.earliestOtherLineDate(tx, permitId, permit.permitDate)
+      if (earliest !== null && earliest < permitDate) {
+        throw errors.conflict('LINE_BEFORE_HEADER', 'A line on this permit is dated before the new date', {
+          earliestLineDate: earliest,
+          permitDate,
+        })
+      }
+      await repo.shiftLineDates(tx, permitId, permit.permitDate, permitDate)
+    }
+
+    await repo.updateHeader(tx, permitId, {
+      permitYear,
+      permitNo: next.permitNo,
+      permitDate,
+      destinationId: next.destinationId ?? null,
+      receiverName: next.receiverName ?? null,
+    })
+
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'permit.header_changed',
+      entity: 'permit',
+      entityId: permitId,
+      before: {
+        permitNo: permit.permitNo,
+        permitYear: permit.permitYear,
+        permitDate: permit.permitDate,
+        destinationId: permit.destinationId,
+        receiverName: permit.receiverName,
+      },
+      after: {
+        permitNo: next.permitNo,
+        permitYear,
+        permitDate,
+        destinationId: next.destinationId,
+        receiverName: next.receiverName,
+      },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+  })
+
+  return get(permitId)
+}
+
+export type RemovedPermit = { permitNo: string; permitYear: number; lines: number }
+
+/**
+ * A permit that never reached the ledger is removed for real.
+ *
+ * Deleting is what releases a number typed wrong: the number is free again the
+ * moment the row is gone. It is refused for anything the ledger has seen, which
+ * is every approved permit and any permit holding a movement: that stock exists,
+ * and what undoes it is a reversal, never a delete.
+ *
+ * The document is not lost. The audit row carries the whole header and every
+ * line as it stood, so the log still answers what was there and who removed it.
+ */
+export async function remove(actor: AuthContext, permitId: string): Promise<RemovedPermit> {
+  await getForActor(actor, permitId)
+
+  return withTransaction(async (tx) => {
+    const permit = await repo.lockById(tx, permitId)
+    if (permit === undefined) throw errors.notFound('Permit')
+
+    const posted = await repo.postedMovementCount(tx, permitId)
+    const removable = posted === 0 && (permit.status === 'draft' || permit.lineCount === 0)
+    if (!removable) {
+      throw errors.conflict(
+        'PERMIT_NOT_OPEN',
+        `A ${permit.status} permit stays as the record of what happened`,
+        { status: permit.status, movements: posted },
+      )
+    }
+
+    const lines = await repo.listLinesIn(tx, permitId)
+    await repo.deletePermit(tx, permitId)
+
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'permit.deleted',
+      entity: 'permit',
+      entityId: permitId,
+      before: {
+        permitNo: permit.permitNo,
+        permitYear: permit.permitYear,
+        permitDate: permit.permitDate,
+        direction: permit.direction,
+        status: permit.status,
+        destinationId: permit.destinationId,
+        receiverName: permit.receiverName,
+        notes: permit.notes,
+        qtyTotal: permit.qtyTotal,
+        lines: lines.map((line) => ({
+          lineId: line.id,
+          position: line.position,
+          batchId: line.batchId,
+          qty: line.qty,
+          chamberCode: line.chamberCode,
+          itemCode: line.itemCode,
+        })),
+      },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+
+    return { permitNo: permit.permitNo, permitYear: permit.permitYear, lines: lines.length }
+  })
+}
+
+export type PermitReversal = {
+  permit: repo.PermitRow
+  lines: repo.PermitLineRow[]
+  /** The reversal movements this call wrote. */
+  reversalIds: string[]
+  /** Lines that had already been undone one by one, so they were left alone. */
+  alreadyReversed: number
+}
+
+/**
+ * Undoing a whole permit in one action, with one reason.
+ *
+ * A permit of thirty lines used to take thirty reversals, one at a time. This
+ * writes every reversal in the same transaction: either the document is undone
+ * or nothing is. A line that was already reversed individually is skipped and
+ * counted, so asking twice does not double-reverse anything, and asking for a
+ * permit that is entirely undone is answered ALREADY_REVERSED rather than
+ * silently doing nothing.
+ *
+ * The ledger is not edited: each reversal is a new movement pointing at the one
+ * it undoes, exactly as the single reversal writes it. The permit's status stays
+ * approved, because it was approved; what changed is that its stock came back,
+ * and the permit reads that from the ledger.
+ */
+export async function reverseWhole(
+  actor: AuthContext,
+  permitId: string,
+  reason: string,
+): Promise<PermitReversal> {
+  await getForActor(actor, permitId)
+
+  const outcome = await withTransaction(async (tx) => {
+    const permit = await repo.lockById(tx, permitId)
+    if (permit === undefined) throw errors.notFound('Permit')
+    if (permit.status !== 'approved') {
+      throw errors.conflict('PERMIT_NOT_APPROVED', `A ${permit.status} permit has nothing to reverse`, {
+        status: permit.status,
+      })
+    }
+
+    const lines = await repo.listLinesIn(tx, permitId)
+    const posted = lines.filter((line) => line.movementId !== null)
+    if (posted.length === 0) {
+      throw errors.conflict('PERMIT_NOT_APPROVED', 'No line of this permit reached the ledger', {
+        status: permit.status,
+      })
+    }
+
+    const standing: Array<{ line: repo.PermitLineRow; original: movementsRepo.MovementRow }> = []
+    let alreadyReversed = 0
+    for (const line of posted) {
+      const original = await movementsRepo.findByIdInTx(tx, line.movementId!)
+      if (original === undefined) throw errors.notFound('Movement')
+      const existing = await movementsRepo.findReversalOf(tx, original.id)
+      if (existing !== undefined) {
+        alreadyReversed += 1
+        continue
+      }
+      standing.push({ line, original })
+    }
+    if (standing.length === 0) {
+      throw errors.conflict('ALREADY_REVERSED', 'Every line of this permit was already reversed', {
+        permitId,
+        alreadyReversed,
+      })
+    }
+
+    // Balances are locked in batch order, the same rule the decision follows, so
+    // two people reversing overlapping permits cannot deadlock each other.
+    const ordered = [...standing].sort((a, b) =>
+      a.original.batchId < b.original.batchId ? -1 : a.original.batchId > b.original.batchId ? 1 : 0,
+    )
+    const balances = new Map<string, number>()
+    for (const { original } of ordered) {
+      if (balances.has(original.batchId)) continue
+      const balance = await movementsRepo.lockBalance(tx, original.batchId)
+      if (balance === undefined) {
+        throw errors.conflict('BATCH_MISSING', 'A batch on this permit is no longer in the ledger', {
+          batchId: original.batchId,
+        })
+      }
+      balances.set(original.batchId, balance.qtyOnHand)
+    }
+
+    const movementDate = new Date().toISOString().slice(0, 10)
+    const reversalIds: string[] = []
+    for (const { original } of ordered) {
+      // The reversal undoes exactly what the original did, so the delta is the
+      // negative of it rather than a number the caller supplies.
+      const delta = -original.qtyDelta
+      const next = (balances.get(original.batchId) ?? 0) + delta
+      const inserted = await movementsRepo.insertMovement(tx, {
+        batchId: original.batchId,
+        type: 'reversal',
+        qty: Math.abs(delta),
+        qtyDelta: delta,
+        movementDate,
+        permitId,
+        destinationId: null,
+        receiverName: null,
+        storekeeperUserId: actor.userId,
+        approvedBy: actor.userId,
+        reversesMovementId: original.id,
+        reason,
+        deviceId: actor.deviceId,
+      })
+      balances.set(original.batchId, next)
+      await movementsRepo.updateBalance(tx, original.batchId, next)
+      reversalIds.push(inserted.id)
+    }
+
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'permit.reversed',
+      entity: 'permit',
+      entityId: permitId,
+      before: {
+        permitNo: permit.permitNo,
+        status: permit.status,
+        reversed: standing.map(({ line, original }) => ({
+          lineId: line.id,
+          movementId: original.id,
+          qtyDelta: original.qtyDelta,
+        })),
+      },
+      after: { reversalIds, reason, alreadyReversed, skippedLines: alreadyReversed },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+
+    return { reversalIds, alreadyReversed }
+  })
+
+  const fresh = await get(permitId)
+  return {
+    permit: fresh.permit,
+    lines: fresh.lines,
+    reversalIds: outcome.reversalIds,
+    alreadyReversed: outcome.alreadyReversed,
+  }
+}
+
 export type DispatchInput = {
   clientUuid: string
   permitNo: string

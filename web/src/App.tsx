@@ -2242,6 +2242,7 @@ export default function App() {
           <Permits
             canWrite={session.capabilities.includes('submission.create')}
             canDecide={session.capabilities.includes('approval.decide')}
+            canReverse={session.capabilities.includes('movement.reverse')}
             focusPermitId={permitFocus}
             onFocusConsumed={() => setPermitFocus(null)}
           />

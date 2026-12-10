@@ -2651,6 +2651,16 @@ export interface PermitRecord {
   decisionReason?: string | null
   decidedAt?: string | null
   decidedByName?: string | null
+  /** The destination row the header names, so an edit starts from what it has. */
+  destinationId?: string | null
+  /**
+   * How much of an approved permit was undone afterwards. A permit has no status
+   * of its own for that: the ledger holds it, so the server reads it from there.
+   */
+  reversedLines?: number
+  reversedAt?: string | null
+  reversedBy?: string | null
+  reversalReason?: string | null
   version: number
   lineCount: number
   qtyTotal: string
@@ -2731,6 +2741,11 @@ function toPermit(row: Record<string, unknown>): PermitRecord {
     decisionReason: (row.decisionReason as string | null) ?? null,
     decidedAt: (row.decidedAt as string | null) ?? null,
     decidedByName: (row.decidedByName as string | null) ?? null,
+    destinationId: (row.destinationId as string | null) ?? null,
+    reversedLines: Number(row.reversedLines ?? 0),
+    reversedAt: (row.reversedAt as string | null) ?? null,
+    reversedBy: (row.reversedBy as string | null) ?? null,
+    reversalReason: (row.reversalReason as string | null) ?? null,
     version: Number(row.version ?? 1),
     lineCount: Number(row.lineCount ?? 0),
     qtyTotal: String(row.qtyTotal ?? '0'),
@@ -2950,6 +2965,106 @@ export const removePermitLine = (permitId: string, lineId: string) => {
     `/permits/${permitId}/lines/${lineId}`,
     { method: 'DELETE' },
   ).then((result) => ({ permit: toPermit(result.permit), lines: [] }))
+}
+
+function toPermitLine(row: Record<string, unknown>): PermitLine {
+  return {
+    id: String(row.id ?? ''),
+    position: Number(row.position ?? 0),
+    batchId: String(row.batchId ?? ''),
+    qty: String(row.qty ?? '0'),
+    lineDate: (row.lineDate as string | null) ?? null,
+    direction: (row.direction as PermitDirection | null) ?? null,
+    chamberCode: String(row.chamberCode ?? ''),
+    itemCode: String(row.itemCode ?? ''),
+    itemNameAr: String(row.itemNameAr ?? ''),
+    productionDate: (row.productionDate as string | null) ?? null,
+    expiryDate: (row.expiryDate as string | null) ?? null,
+    conflictCode: (row.conflictCode as string | null) ?? null,
+    movementId: (row.movementId as string | null) ?? null,
+    storekeeperName: (row.storekeeperName as string | null) ?? null,
+  }
+}
+
+type PermitDetailBody = { permit: Record<string, unknown>; lines?: Array<Record<string, unknown>> }
+
+function toPermitDetail(body: PermitDetailBody): { permit: PermitRecord; lines: PermitLine[] } {
+  return { permit: toPermit(body.permit), lines: (body.lines ?? []).map(toPermitLine) }
+}
+
+/**
+ * Correcting a permit that is still open.
+ *
+ * Only what he changed is sent: the server keeps every field the request leaves
+ * out. A null destination or receiver clears it, which is a correction too.
+ */
+export const updatePermitHeader = (
+  permitId: string,
+  body: {
+    permitNo?: string
+    permitDate?: string
+    destinationId?: string | null
+    receiverName?: string | null
+  },
+) => {
+  if (isMock()) {
+    const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
+    if (body.permitNo !== undefined) permit.permitNo = body.permitNo
+    if (body.permitDate !== undefined) {
+      permit.permitDate = body.permitDate
+      permit.permitYear = Number(body.permitDate.slice(0, 4))
+    }
+    if (body.receiverName !== undefined) permit.receiverName = body.receiverName
+    return Promise.resolve({ permit, lines: MOCK_PERMIT_LINES[permitId] ?? [] })
+  }
+  return call<PermitDetailBody>(`/permits/${permitId}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then(toPermitDetail)
+}
+
+/**
+ * Removing a permit the ledger never saw, so the number it holds is free again.
+ *
+ * The server refuses anything that wrote a movement; the screen only offers this
+ * on a draft.
+ */
+export const deletePermit = (permitId: string) => {
+  if (isMock()) {
+    const index = MOCK_PERMITS.findIndex((row) => row.id === permitId)
+    const removed = index >= 0 ? MOCK_PERMITS.splice(index, 1)[0] : undefined
+    delete MOCK_PERMIT_LINES[permitId]
+    return Promise.resolve({
+      permitNo: removed?.permitNo ?? '',
+      permitYear: removed?.permitYear ?? 0,
+      lines: 0,
+    })
+  }
+  return call<{ data: { permitNo: string; permitYear: number; lines: number } }>(`/permits/${permitId}`, {
+    method: 'DELETE',
+  }).then((body) => body.data)
+}
+
+/**
+ * Undoing an approved permit in one action: every line reversed, one reason.
+ *
+ * A line already reversed on its own is left alone and counted, so the answer
+ * says how much of the permit this call actually undid.
+ */
+export const reversePermit = (permitId: string, reason: string) => {
+  if (isMock()) {
+    const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
+    return Promise.resolve({ permit, lines: MOCK_PERMIT_LINES[permitId] ?? [], reversalIds: [], alreadyReversed: 0 })
+  }
+  return call<PermitDetailBody & { reversalIds: string[]; alreadyReversed: number }>(
+    `/permits/${permitId}/reverse`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    },
+  ).then((body) => ({ ...toPermitDetail(body), reversalIds: body.reversalIds, alreadyReversed: body.alreadyReversed }))
 }
 
 /**
