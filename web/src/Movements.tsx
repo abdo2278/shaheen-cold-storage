@@ -29,6 +29,7 @@ import {
   type ItemOption,
   type MovementRow,
   fetchMovementPage,
+  downloadExport,
 } from './api'
 import {
   DateField,
@@ -131,6 +132,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   const [action, setAction] = useState<Action>(actions[0] ?? 'return')
   const [problem, setProblem] = useState<string | null>(null)
   const [printProblem, setPrintProblem] = useState<string | null>(null)
+  const [exportProblem, setExportProblem] = useState<string | null>(null)
   const [printing, setPrinting] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -335,6 +337,24 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
     }
   }
 
+  /**
+   * السجل إلى إكسل: the workbook holds the whole ledger with the filters on
+   * screen, not the page in front of him, because the file goes to the office.
+   */
+  async function exportLedger() {
+    setExportProblem(null)
+    const query = new URLSearchParams()
+    if (ledgerItem !== '') query.set('itemId', ledgerItem)
+    if (ledgerExpiry !== '') query.set('expiryDate', ledgerExpiry)
+    if (ledgerTypes.length > 0) query.set('types', ledgerTypes.join(','))
+    const suffix = query.toString() === '' ? '' : `?${query.toString()}`
+    try {
+      await downloadExport(`/exports/ledger.xlsx${suffix}`, 'ledger.xlsx')
+    } catch (failure) {
+      setExportProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
+
   if (ledger.forbidden) return <ForbiddenNotice />
   if (actions.length === 0) return <ForbiddenNotice />
 
@@ -364,6 +384,9 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
         <button type="button" className="btn btn-ghost no-print" onClick={() => window.print()}>
           {t('manual.printLedger')}
         </button>
+        <button type="button" className="btn btn-ghost no-print" onClick={() => void exportLedger()}>
+          {t('manual.exportLedger')}
+        </button>
       </PageHeader>
 
       <div className="seg no-print" role="tablist" aria-label={t('manual.title')}>
@@ -387,6 +410,11 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
       {printProblem && (
         <div className="notice notice-error" role="alert">
           {printProblem}
+        </div>
+      )}
+      {exportProblem && (
+        <div className="notice notice-error" role="alert">
+          {t('manual.exportProblem', { message: exportProblem })}
         </div>
       )}
 
