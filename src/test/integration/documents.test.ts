@@ -262,7 +262,11 @@ describe('the company in the header', () => {
       'daily-report/3',
       { company: NO_COMPANY },
     )
-    assert.ok(html.includes('نسخة مطبوعة من سجل النظام'), 'the system line stands in for the contact line')
+    // The A4 frame prints the document's own subtitle under the company name,
+    // where the old band printed the system line, so that is what stands in when
+    // the owner has given no address yet.
+    assert.ok(html.includes('ثلاجة الإسلامية 1'), 'the company name is in the band')
+    assert.ok(html.includes('حركة المخزون ليوم واحد'), 'the subtitle is in the band')
     assert.ok(!html.includes('— —'), 'no placeholder dashes')
   })
 
