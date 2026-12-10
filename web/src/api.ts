@@ -132,12 +132,27 @@ export async function sendSubmission(item: OutboxItem): Promise<SendResult> {
     return { status: 201, body: { id: 'mock-permit', status: 'approved' } }
   }
   // One request for the whole dispatch: the permit, its lines and the decision.
-  const response = await fetch(`${API}/dispatch`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'content-type': 'application/json', 'idempotency-key': item.clientUuid },
-    body: JSON.stringify(item.payload),
-  })
+  //
+  // It carries the session like every other call. It did not: this was the one
+  // request in the app that went out without the bearer token, so the server
+  // answered 401 and the outbox kept the dispatch waiting forever (2026-12-10).
+  const post = (): Promise<Response> =>
+    fetch(`${API}/dispatch`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: authHeaders({ 'content-type': 'application/json', 'idempotency-key': item.clientUuid }),
+      body: JSON.stringify(item.payload),
+    })
+
+  let response = await post()
+  if (response.status === 401) {
+    // An access token lives 15 minutes; a dispatch typed in a chamber can wait
+    // longer than that, and a password reset ends every session. Refresh once
+    // and send the same uuid again: the server dedupes on it, so a retry can
+    // never post the same movement twice.
+    const refreshed = await refreshSession().catch(() => null)
+    if (refreshed !== null) response = await post()
+  }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
   return { status: response.status, body }
 }

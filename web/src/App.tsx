@@ -111,6 +111,10 @@ type Tab =
  * what to draw, and a screen the server would refuse is never drawn.
  */
 const DESK_TABS: Array<{ id: Tab; capability: string }> = [
+  // The queue is first because it is the one screen that says whether what he
+  // recorded actually reached the ledger. It used to exist only in the phone tab
+  // bar, so at desk width a refused dispatch had no screen at all.
+  { id: 'outbox', capability: 'submission.create' },
   { id: 'overview', capability: 'masterdata.read' },
   { id: 'queue', capability: 'approval.decide' },
   { id: 'reports', capability: 'masterdata.read' },
@@ -170,6 +174,15 @@ function hoursSince(iso: string): number {
 // Only a fallback: the real number is approval.cartonThreshold from settings,
 // carried to the form on the session, so the pill and the server cannot disagree.
 const CARTON_THRESHOLD = 25
+
+/**
+ * What the queue holds for a dispatch the screen just recorded. 'sent' means the
+ * item left the queue because the server took it; nothing else is a success.
+ */
+type OutboxOutcome = 'sent' | 'queued' | 'failed' | 'conflict'
+
+/** The last receiver name typed on this phone, so a repeat trip is not retyped. */
+const RECEIVER_KEY = 'shaheen.receiver'
 
 /**
  * Cartons per tap. 20 is a compromise: the plan's tap budget is five taps from
@@ -242,7 +255,34 @@ function useOutbox() {
     [refresh],
   )
 
-  return { items, ready, enqueue, flush, drop, refresh }
+  /**
+   * Record one dispatch and, when there is a network, send it before answering.
+   *
+   * The answer is what the queue holds afterwards, not what was hoped for: the
+   * screen is allowed to say "تم التسجيل" only when the item is gone because the
+   * server took it. Without this, a refused dispatch cleared the form and showed
+   * a tick while nothing had reached the ledger (2026-12-10).
+   */
+  const submit = useCallback(
+    async (payload: Record<string, unknown>): Promise<{ status: OutboxOutcome; item: OutboxItem | null }> => {
+      if (!outboxRef.current) return { status: 'queued', item: null }
+      const item = await outboxRef.current.enqueue(payload)
+      if (!navigator.onLine) {
+        await refresh()
+        return { status: 'queued', item }
+      }
+      await outboxRef.current.flush(sendSubmission)
+      const after = (await outboxRef.current.list()).find((candidate) => candidate.clientUuid === item.clientUuid)
+      await refresh()
+      if (after === undefined) return { status: 'sent', item }
+      if (after.status === 'conflict') return { status: 'conflict', item: after }
+      if (after.status === 'failed') return { status: 'failed', item: after }
+      return { status: 'queued', item: after }
+    },
+    [refresh],
+  )
+
+  return { items, ready, enqueue, flush, drop, refresh, submit }
 }
 
 
@@ -290,14 +330,37 @@ function formatQty(value: number): string {
   return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)))
 }
 
-function StatusBar({ online, queued }: { online: boolean; queued: number }) {
+function StatusBar({
+  online,
+  queued,
+  failed,
+  onOpenOutbox,
+}: {
+  online: boolean
+  queued: number
+  /** Items the server refused. They stay in the queue until someone acts on them. */
+  failed: number
+  onOpenOutbox: () => void
+}) {
   const { t } = useTranslation()
   return (
     <div className="statusbar" role="status">
       <span className={online ? 'pill pill-ok' : 'pill pill-off'}>
         {online ? t('status.online') : t('status.offline')}
       </span>
-      {queued > 0 && <span className="pill pill-queued">{t('status.queued', { count: queued })}</span>}
+      {/* The count used to be a span: a storekeeper could see that a dispatch had
+          not gone through and had no way to open the queue and read why. It is a
+          button now, on every width. */}
+      {queued > 0 && (
+        <button
+          type="button"
+          className={failed > 0 ? 'pill pill-off pill-queued pill-failed' : 'pill pill-queued'}
+          onClick={onOpenOutbox}
+          title={t('status.openOutbox')}
+        >
+          {failed > 0 ? t('status.failed', { count: failed }) : t('status.queued', { count: queued })}
+        </button>
+      )}
     </div>
   )
 }
@@ -369,16 +432,19 @@ type StockChamber = {
  * were indistinguishable until one was tapped.
  */
 function DispatchScreen({
-  online,
-  onQueued,
-  onFlush,
+  onSubmit,
+  onOpenOutbox,
   cartonThreshold,
   initialItemId = null,
   onInitialConsumed,
 }: {
-  online: boolean
-  onQueued: (payload: Record<string, unknown>) => Promise<unknown>
-  onFlush: () => Promise<void>
+  /**
+   * Queues the dispatch and, when there is a network, sends it before answering.
+   * The answer is what the queue holds afterwards, so the button can never claim
+   * a dispatch that the server refused.
+   */
+  onSubmit: (payload: Record<string, unknown>) => Promise<{ status: OutboxOutcome; item: OutboxItem | null }>
+  onOpenOutbox: () => void
   cartonThreshold: number
   /** The صنف a barcode resolved to, chosen before the screen opened. */
   initialItemId?: string | null
@@ -397,12 +463,14 @@ function DispatchScreen({
   const qty = parseQty(qtyText)
   const [lines, setLines] = useState<DraftLine[]>([])
   const [permit, setPermit] = useState('')
-  // Destination and receiver default to the usual ones so the fast path stays at
-  // five taps; both stay changeable for the trip that is not usual. The lists are
-  // placeholders until the real destinations are collected on the floor.
-  const [destination, setDestination] = useState('chamber-2')
-  const [receiver, setReceiver] = useState('ahmed')
-  const [saved, setSaved] = useState<'none' | 'queued' | 'sent'>('none')
+  // The receiver is the only part of the header the storekeeper writes. The API
+  // takes a name (receiverName), not an id, and the desk's permit form asks for
+  // the same one field, so the phone asks for it the same way. The name he typed
+  // last is remembered on the device, so a repeat trip is not retyped.
+  const [receiver, setReceiver] = useState(() => window.localStorage.getItem(RECEIVER_KEY) ?? '')
+  const [saved, setSaved] = useState<'none' | 'queued' | 'sent' | 'failed'>('none')
+  /** Why the server refused, in Arabic, when it did. */
+  const [failure, setFailure] = useState('')
 
   useEffect(() => {
     let live = true
@@ -576,23 +644,43 @@ function DispatchScreen({
       all.push({ batchId: batch.batchId, chamberName: batch.chamberName, chamberNameEn: batch.chamberNameEn, qty })
     }
     if (all.length === 0) return
-    await onQueued({
+    const name = receiver.trim()
+    const outcome = await onSubmit({
       permitNo: permit.trim(),
       // The day the صرف was made, not the day the phone gets an answer: a
       // dispatch queued at 11pm belongs to that day even if it syncs at 1am.
       permitDate: localToday(),
-      destination,
-      receiver,
+      // The API's own field names. The screen used to send `destination` and
+      // `receiver`, which the strict dispatch schema refuses outright, so every
+      // dispatch from the floor was refused and the form still cleared.
+      ...(name === '' ? {} : { receiverName: name }),
       lines: all.map((line) => ({ batchId: line.batchId, qty: line.qty })),
       // The phone makes the id: a resend after a dropped answer returns the first
       // permit instead of writing the same movements twice.
       clientUuid: newClientUuid(),
     })
-    setSaved(online ? 'sent' : 'queued')
+    if (name !== '') window.localStorage.setItem(RECEIVER_KEY, name)
     setLines([])
     setQtyText('')
     setPermit('')
-    if (online) await onFlush()
+    // A conflict replaces the screen with the decision card, so nothing is said
+    // here; anything else is reported on the button and in the queue.
+    if (outcome.status === 'conflict') {
+      setSaved('none')
+      return
+    }
+    if (outcome.status === 'sent') {
+      setFailure('')
+      setSaved('sent')
+      return
+    }
+    if (outcome.status === 'queued') {
+      setFailure('')
+      setSaved('queued')
+      return
+    }
+    setFailure(outcome.item === null ? t('err.generic') : refusalText(outcome.item, t))
+    setSaved('failed')
   }
 
   function backToItems() {
@@ -904,20 +992,15 @@ function DispatchScreen({
       )}
 
       <label className="card">
-        <span className="label">{t('dispatch.destination')}</span>
-        <select className="tap tap-input" value={destination} onChange={(event) => setDestination(event.target.value)}>
-          <option value="chamber-2">{arabic ? 'عنبر 2' : 'Chamber 2'}</option>
-          <option value="chamber-4">{arabic ? 'عنبر 4' : 'Chamber 4'}</option>
-          <option value="dock">{arabic ? 'منصة التحميل' : 'Loading dock'}</option>
-        </select>
-      </label>
-
-      <label className="card">
         <span className="label">{t('dispatch.receiver')}</span>
-        <select className="tap tap-input" value={receiver} onChange={(event) => setReceiver(event.target.value)}>
-          <option value="ahmed">{arabic ? 'أحمد' : 'Ahmed'}</option>
-          <option value="mahmoud">{arabic ? 'محمود' : 'Mahmoud'}</option>
-        </select>
+        <input
+          className="tap tap-input"
+          inputMode="text"
+          autoComplete="off"
+          placeholder={t('dispatch.receiverHint')}
+          value={receiver}
+          onChange={(event) => setReceiver(event.target.value)}
+        />
       </label>
 
       <label className="card">
@@ -937,6 +1020,17 @@ function DispatchScreen({
           cards scroll underneath it. */}
       <div className="actionbar">
         {saved === 'queued' && <p className="pill pill-queued">{t('dispatch.queuedOffline')}</p>}
+        {saved === 'failed' && (
+          <div className="pill pill-off dispatch-failed" role="alert">
+            <span>
+              {t('dispatch.notRecorded')}
+              {failure !== '' ? ` · ${failure}` : ''}
+            </span>
+            <button type="button" className="link-btn" onClick={onOpenOutbox}>
+              {t('dispatch.openOutbox')}
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className={saved === 'sent' ? 'tap tap-primary submit-sticky is-done' : 'tap tap-primary submit-sticky'}
@@ -1002,8 +1096,35 @@ function refusalText(
   return t('err.generic')
 }
 
-function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[]; online: boolean; onFlush: () => Promise<void>; onDrop: (id: string) => Promise<void> }) {
-  const { t, i18n } = useTranslation()
+/**
+ * What a queued dispatch holds, in the two numbers the storekeeper thinks in.
+ * The payload carries one entry per line and no top-level qty, so reading
+ * `payload.qty` put "undefined" on this card for every multi-line dispatch.
+ */
+function payloadTotals(payload: Record<string, unknown>): { qty: number; lines: number } {
+  const lines = Array.isArray(payload.lines) ? (payload.lines as Array<{ qty?: unknown }>) : []
+  if (lines.length > 0) {
+    return {
+      qty: lines.reduce((sum, line) => sum + Number(line.qty ?? 0), 0),
+      lines: lines.length,
+    }
+  }
+  return { qty: Number(payload.qty ?? 0), lines: 1 }
+}
+
+function OutboxScreen({
+  items,
+  online,
+  onFlush,
+  onDrop,
+}: {
+  items: OutboxItem[]
+  online: boolean
+  onFlush: () => Promise<void>
+  onDrop: (id: string) => Promise<void>
+}) {
+  const { t } = useTranslation()
+  const stuck = items.filter((item) => item.status === 'failed' || item.status === 'conflict').length
   return (
     <div className="screen">
       <h1>{t('nav.outbox')}</h1>
@@ -1015,6 +1136,9 @@ function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[];
         </div>
       )}
 
+      {items.length > 0 && <p className="muted">{t('outbox.help')}</p>}
+      {stuck > 0 && <p className="pill pill-off">{t('outbox.stuck', { count: stuck })}</p>}
+
       {items.length > 0 && (
         <button type="button" className="tap tap-primary" disabled={!online} onClick={() => void onFlush()}>
           {t('outbox.sendAll')} ({items.length})
@@ -1022,23 +1146,48 @@ function OutboxScreen({ items, online, onFlush, onDrop }: { items: OutboxItem[];
       )}
 
       <ul className="list">
-        {items.map((item) => (
-          <li key={item.clientUuid} className="card">
-            <div className="row-between">
-              <span className="value-lg">
-                {String(item.payload.permitNo)} · {String(item.payload.qty)}
-              </span>
-              <span className={`pill pill-${item.status === 'queued' ? 'queued' : item.status === 'conflict' ? 'off' : 'ok'}`}>
-                {t(`outbox.status.${item.status}`)}
-              </span>
-            </div>
-            <div className="muted">{formatStamp(item.createdAt)}</div>
-            {item.status === 'failed' && <p className="muted">{refusalText(item, t)}</p>}
-            <button type="button" className="tap tap-secondary" onClick={() => void onDrop(item.clientUuid)}>
-              {t('conflict.cancel')}
-            </button>
-          </li>
-        ))}
+        {items.map((item) => {
+          const totals = payloadTotals(item.payload)
+          const stuckHere = item.status === 'failed' || item.status === 'conflict'
+          return (
+            <li key={item.clientUuid} className="card">
+              <div className="row-between">
+                <span className="value-lg" dir="ltr">
+                  {String(item.payload.permitNo)}
+                </span>
+                <span className="value-lg">{totals.qty}</span>
+              </div>
+              <div className="row-between">
+                <span className="muted">{t('outbox.lines', { count: totals.lines })}</span>
+                <span className={`pill pill-${stuckHere ? 'off' : item.status === 'queued' ? 'queued' : 'ok'}`}>
+                  {t(`outbox.status.${item.status}`)}
+                </span>
+              </div>
+              <div className="muted">{formatStamp(item.createdAt)}</div>
+              {item.status === 'failed' && (
+                <>
+                  <p className="muted">{refusalText(item, t)}</p>
+                  <p className="muted">{t('outbox.failedHint')}</p>
+                </>
+              )}
+              <div className="row-actions">
+                {item.status !== 'conflict' && (
+                  <button
+                    type="button"
+                    className="tap tap-primary"
+                    disabled={!online}
+                    onClick={() => void onFlush()}
+                  >
+                    {t('outbox.retry')}
+                  </button>
+                )}
+                <button type="button" className="tap tap-danger" onClick={() => void onDrop(item.clientUuid)}>
+                  {t('outbox.delete')}
+                </button>
+              </div>
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
@@ -1248,6 +1397,8 @@ export default function App() {
     [outbox.items],
   )
   const queued = useMemo(() => outbox.items.filter((item) => item.status !== 'done').length, [outbox.items])
+  /** What the server refused: these never leave the queue on their own. */
+  const failed = useMemo(() => outbox.items.filter((item) => item.status === 'failed').length, [outbox.items])
 
   // Send anything left from a previous session as soon as the app opens with a
   // network, so a dispatch recorded in the chamber does not wait for a tap.
@@ -1351,18 +1502,39 @@ export default function App() {
             >
               <span aria-hidden="true">{skin === 'dark' ? '\u263e' : '\u2600'}</span>
             </button>
-            <StatusBar online={online} queued={queued} />
+            <StatusBar online={online} queued={queued} failed={failed} onOpenOutbox={() => setTab('outbox')} />
             {session.role === 'storekeeper' && (
               // A storekeeper only ever sees the chambers assigned to him, so the
               // shell says which one that is. Without it the missing chambers read
               // as missing data; with it they read as someone else's work.
               <span
                 className={`chamber-chip${session.warehouses.length === 0 ? ' chamber-chip-none' : ''}`}
-                title={t('shell.role.storekeeper')}
+                title={
+                  session.warehouses.length === 0
+                    ? t('shell.noChamber')
+                    : t('shell.chamber', { names: session.warehouses.map((chamber) => chamber.nameAr).join('، ') })
+                }
               >
-                {session.warehouses.length === 0
-                  ? t('shell.noChamber')
-                  : t('shell.chamber', { names: session.warehouses.map((chamber) => chamber.nameAr).join('، ') })}
+                {/* The text sits in its own box: ellipsis on a flex container does
+                    nothing, so the chip grew the bar and the phone page scrolled
+                    sideways instead of shortening the names. A phone shows the
+                    chamber codes (C1، C2) rather than the first half of the first
+                    name, which ellipsized into "عنبرك: … 1". */}
+                {session.warehouses.length === 0 ? (
+                  <span className="chamber-chip-text">{t('shell.noChamber')}</span>
+                ) : (
+                  <>
+                    <span className="chamber-chip-text chamber-chip-full">
+                      {t('shell.chamber', { names: session.warehouses.map((chamber) => chamber.nameAr).join('، ') })}
+                    </span>
+                    <span className="chamber-chip-text chamber-chip-codes">
+                      {/* Codes alone on the phone: "عنبرك: C1، C2" in 70px reads as
+                          "عنبرك: …", which says nothing. The chip's title carries
+                          the names, and the desk shows them in full. */}
+                      {session.warehouses.map((chamber) => chamber.code).join('، ')}
+                    </span>
+                  </>
+                )}
               </span>
             )}
             <span className="who">{t('shell.signedInAs', { name: session.user.fullName })}</span>
@@ -1415,9 +1587,8 @@ export default function App() {
           <ConflictScreen item={conflict} onReduce={(qty) => void reduceTo(qty)} onCancel={() => void outbox.drop(conflict.clientUuid)} />
         ) : activeTab === 'dispatch' ? (
           <DispatchScreen
-            online={online}
-            onQueued={outbox.enqueue}
-            onFlush={outbox.flush}
+            onSubmit={outbox.submit}
+            onOpenOutbox={() => setTab('outbox')}
             cartonThreshold={session.cartonThreshold ?? CARTON_THRESHOLD}
             initialItemId={scannedItemId}
             onInitialConsumed={() => setScannedItemId(null)}

@@ -272,8 +272,10 @@ body {
   }
 
   /* The outbox tab already carries the queue count, so the bar's copy of it is
-     the first thing to give way when the row is tight. */
-  .statusbar .pill-queued {
+     the first thing to give way when the row is tight. A refused dispatch keeps
+     its pill: that one is the only sign on the phone that something did not
+     reach the ledger. */
+  .statusbar .pill-queued:not(.pill-failed) {
     display: none;
   }
 
@@ -4459,5 +4461,114 @@ body::before {
     font-size: 7.6pt;
     line-height: 1.35;
     break-inside: avoid;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   2026-12-10: a refused dispatch, and a header that fits a phone.
+
+   The queue count in the bar was a span, so it said "1 في الانتظار" and gave no
+   way in. It is a button now, on every width, and it turns red when an item was
+   refused rather than merely waiting.
+   --------------------------------------------------------------------------- */
+
+.statusbar button.pill {
+  font-family: var(--font);
+  cursor: pointer;
+}
+
+/* The chip's own text needs the ellipsis box: `text-overflow` on a flex
+   container does nothing, so the chip kept its full width, the bar outgrew the
+   screen and the phone page scrolled sideways. */
+.chamber-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* The refusal line on the dispatch screen: the reason, then the way to the
+   queue, wrapping rather than pushing the page wider. */
+.dispatch-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+
+.link-btn {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font);
+  font-size: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A phone keeps the refusal count even though it drops the plain queue count:
+   the tab bar already carries the waiting number, but a refused dispatch is not
+   a waiting one and must not be hidden behind a tab. */
+@media screen and (max-width: 460px) {
+  .statusbar .pill-queued:not(.pill-failed) {
+    display: none;
+  }
+
+  .statusbar .pill-failed {
+    display: inline-flex;
+  }
+}
+
+/* The phone bar has more in it than the row can hold, and `.topbar-end` was
+   `flex: 0 0 auto`, so the row could not give way: at 390 the page was 450 wide
+   and everything before the overflow point was clipped. The end group may now
+   shrink, and the chamber chip is the part that gives: its names ellipsize. */
+@media screen and (max-width: 460px) {
+  .topbar-end {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .chamber-chip {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* The chip carries both spellings of the same fact: the full chamber names on a
+   desk, the codes on a phone, where the names ellipsize into nonsense. */
+.chamber-chip-codes {
+  display: none;
+}
+
+@media screen and (max-width: 460px) {
+  .chamber-chip-full {
+    display: none;
+  }
+
+  .chamber-chip-codes {
+    display: inline;
+  }
+}
+
+/* Language switch: the word on a desk, the two letters on a phone. */
+.lang-toggle-short {
+  display: none;
+}
+
+@media screen and (max-width: 460px) {
+  .lang-toggle-full {
+    display: none;
+  }
+
+  .lang-toggle-short {
+    display: inline;
   }
 }

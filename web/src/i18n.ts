@@ -3057,3 +3057,63 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
     }
   }
 })
+
+// 2026-12-10: a refused dispatch has to be readable, and the receiver is the one
+// header field the floor types. The queue gained its own words because it is the
+// only place a refusal is explained.
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  status: {
+    failed: '{{count}} لم يُسجل',
+    openOutbox: 'افتح قائمة الانتظار',
+  },
+  dispatch: {
+    receiverHint: 'اسم المستلم',
+    notRecorded: 'لم يُسجل الصرف',
+    openOutbox: 'افتح قائمة الانتظار',
+  },
+  outbox: {
+    help: 'كل صرف لم يصل للسجل يظهر هنا. راجع السبب، أعد الإرسال، أو احذفه لو كان خطأً في الكتابة.',
+    stuck: '{{count}} صرف لم يُسجل ولم يصل للسجل',
+    lines: '{{count}} سطر',
+    retry: 'إعادة الإرسال',
+    delete: 'حذف',
+    failedHint: 'الخادم رفض هذا الصرف، فهو لم يصل للسجل بعد. صحّح السبب ثم أعد الإرسال.',
+  },
+  err: {
+    VALIDATION_FAILED: 'بيانات الصرف غير مكتملة أو غير مقبولة. راجع الصنف والكمية ورقم الإذن.',
+    PERMIT_DUPLICATE: 'رقم الإذن هذا مسجل بالفعل في نفس السنة. راجع الرقم في الورقة.',
+    BATCH_EXPIRED: 'هذه الدفعة منتهية الصلاحية، ولا يمكن صرفها.',
+    NOT_FOUND: 'الصنف أو الدفعة لم تعد موجودة في السجل.',
+    DB_UNAVAILABLE: 'قاعدة البيانات غير متاحة الآن. الصرف محفوظ على الجهاز وسيُرسل تلقائياً.',
+    RETRY_LATER: 'الخادم مشغول. الصرف محفوظ على الجهاز وسيُرسل عند إعادة المحاولة.',
+    RATE_LIMITED: 'طلبات كثيرة في وقت قصير. انتظر قليلاً ثم أعد الإرسال.',
+  },
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  status: {
+    failed: '{{count}} not recorded',
+    openOutbox: 'Open the queue',
+  },
+  dispatch: {
+    receiverHint: 'Receiver name',
+    notRecorded: 'The dispatch was not recorded',
+    openOutbox: 'Open the queue',
+  },
+  outbox: {
+    help: 'Anything that has not reached the ledger waits here. Read why, send it again, or delete it if it was typed by mistake.',
+    stuck: '{{count}} dispatch(es) never reached the ledger',
+    lines: '{{count}} line(s)',
+    retry: 'Send again',
+    delete: 'Delete',
+    failedHint: 'The server refused this dispatch, so it is not in the ledger yet. Fix the reason, then send it again.',
+  },
+  err: {
+    VALIDATION_FAILED: 'The dispatch is incomplete or not accepted. Check the item, the quantity and the permit number.',
+    PERMIT_DUPLICATE: 'That permit number is already recorded in this year. Check the number on the paper.',
+    BATCH_EXPIRED: 'This batch is expired and cannot be dispatched.',
+    NOT_FOUND: 'That item or batch is no longer in the register.',
+    DB_UNAVAILABLE: 'The database is not reachable. The dispatch is saved on the device and sends itself.',
+    RETRY_LATER: 'The server is busy. The dispatch is saved on the device and will send on the next try.',
+    RATE_LIMITED: 'Too many requests in a short time. Wait a moment, then send again.',
+  },
+})

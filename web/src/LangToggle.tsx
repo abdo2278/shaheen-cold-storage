@@ -23,7 +23,13 @@ export function LangToggle() {
   }
   return (
     <button type="button" className="btn btn-ghost btn-sm lang-toggle" onClick={switchTo} lang={arabic ? 'en' : 'ar'}>
-      {arabic ? 'English' : 'عربي'}
+      {/* The word on a desk, the two letters on a phone: at 390 the full name
+          took the room the chamber chip needed, and the chip is the one that
+          says which chambers this storekeeper is looking at. */}
+      <span className="lang-toggle-full">{arabic ? 'English' : 'عربي'}</span>
+      <span className="lang-toggle-short" aria-hidden="true">
+        {arabic ? 'EN' : 'ع'}
+      </span>
     </button>
   )
 }
