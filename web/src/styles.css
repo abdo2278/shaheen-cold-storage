@@ -4645,3 +4645,143 @@ body::before {
     font-size: var(--f-md);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   The search box in the top bar.
+
+   It sits in the frame, so it is styled with the frame and not with a screen.
+   The panel floats over the page instead of pushing it down, because a search
+   that reflows the whole screen on every keystroke is unreadable. On a phone the
+   box takes the width it has and the panel becomes a sheet under it.
+--------------------------------------------------------------------------- */
+.search {
+  position: relative;
+  flex: 1 1 320px;
+  min-width: 190px;
+  max-width: 460px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line, #d6d6d6);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  color: inherit;
+}
+
+.search-input:focus-visible {
+  outline: 2px solid var(--accent, #b45309);
+  outline-offset: 1px;
+}
+
+.search-panel {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 0.35rem);
+  /* The box in the bar is short; the answers under it are not. Anchor the panel
+     to the box's start edge and let it run wide, so a batch row reads on one or
+     two lines instead of being squeezed into the width of the input. */
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: min(30rem, calc(100vw - 2rem));
+  max-height: min(70vh, 30rem);
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--line, #d6d6d6);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+  padding: 0.35rem;
+}
+
+.search-group + .search-group {
+  margin-top: 0.35rem;
+  border-top: 1px solid var(--line-soft, #ececec);
+  padding-top: 0.35rem;
+}
+
+.search-group-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted, #6b6b6b);
+  padding: 0.15rem 0.45rem 0.3rem;
+}
+
+.search-row {
+  display: block;
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 0.45rem 0.5rem;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.search-row:hover,
+.search-row:focus-visible {
+  background: var(--surface-2, #f6f3ee);
+  outline: none;
+}
+
+.search-main {
+  display: block;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+/* A label and the value it belongs to stay on one line: a date that wraps away
+   from "إنتاج" reads as a different fact. The dot separator travels with the
+   chunk that follows it. */
+.search-chunk {
+  white-space: nowrap;
+}
+
+.search-chunk + .search-chunk::before {
+  content: ' · ';
+  white-space: nowrap;
+}
+
+.search-code {
+  margin-inline-start: 0.4rem;
+  font-weight: 600;
+  font-size: 0.82rem;
+  color: var(--muted, #6b6b6b);
+}
+
+.search-meta {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted, #6b6b6b);
+  margin-top: 0.1rem;
+}
+
+.search-empty {
+  padding: 0.6rem 0.5rem;
+  color: var(--muted, #6b6b6b);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 720px) {
+  .search {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: none;
+    order: 3;
+  }
+
+  /* Fixed with both insets set, so the width comes from the insets: a width
+     here as well would be over-constrained and push the page sideways. */
+  .search-panel {
+    position: fixed;
+    inset-inline: 0.5rem;
+    width: auto;
+    top: 4.2rem;
+    max-height: 60vh;
+  }
+}
