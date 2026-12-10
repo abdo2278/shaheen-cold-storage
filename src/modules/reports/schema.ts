@@ -21,7 +21,7 @@ export const movementReportQuerySchema = z
   .object({
     from: isoDate,
     to: isoDate,
-    groupBy: z.enum(['day', 'item', 'warehouse', 'type']).default('day'),
+    groupBy: z.enum(['day', 'item', 'warehouse', 'type', 'destination']).default('day'),
     warehouseId: z.string().uuid().optional(),
     itemId: z.string().uuid().optional(),
     storekeeperId: z.string().uuid().optional(),

@@ -166,7 +166,7 @@ export type MovementReportRow = {
 export type MovementReport = {
   from: string
   to: string
-  groupBy: 'day' | 'item' | 'warehouse' | 'type'
+  groupBy: 'day' | 'item' | 'warehouse' | 'type' | 'destination'
   rows: MovementReportRow[]
   totals: Omit<MovementReportRow, 'key' | 'keyLabel'>
 }
@@ -274,7 +274,7 @@ export async function dispatchDailyRange(
 export async function movements(params: {
   from: string
   to: string
-  groupBy: 'day' | 'item' | 'warehouse' | 'type'
+  groupBy: 'day' | 'item' | 'warehouse' | 'type' | 'destination'
   warehouseId?: string
   itemId?: string
   storekeeperId?: string
@@ -286,6 +286,10 @@ export async function movements(params: {
     item: 'b.item_id::text',
     warehouse: 'b.warehouse_id::text',
     type: 'm.type',
+    // Grouping by وجهة answers the owner's question: how much went to one
+    // customer in this period. Inflows and adjustments carry no destination, so
+    // they fall into one row of their own instead of vanishing from the report.
+    destination: `coalesce(m.destination_id::text, '')`,
   }[params.groupBy]
 
   /* What the row is called on screen. The key stays for grouping and for the
@@ -295,6 +299,7 @@ export async function movements(params: {
     item: `i.code || ' — ' || i.name_ar`,
     warehouse: 'w.code',
     type: 'm.type',
+    destination: `coalesce(d.name_ar, '—')`,
   }[params.groupBy]
 
   const filters: string[] = []
@@ -333,6 +338,7 @@ export async function movements(params: {
        JOIN batches b ON b.id = m.batch_id
        LEFT JOIN items i ON i.id = b.item_id
        LEFT JOIN warehouses w ON w.id = b.warehouse_id
+       LEFT JOIN destinations d ON d.id = m.destination_id
       WHERE m.movement_date BETWEEN $1::date AND $2::date
       ${filters.join('\n      ')}
       GROUP BY 1

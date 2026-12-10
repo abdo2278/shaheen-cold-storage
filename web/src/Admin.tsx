@@ -1011,7 +1011,7 @@ export function AdminReports({
                 <label className="field">
                   <span>{t('admin.reports.groupBy')}</span>
                   <select value={groupBy} onChange={(event) => setGroupBy(event.target.value as MovementGroupBy)}>
-                    {(['day', 'item', 'warehouse', 'type'] as MovementGroupBy[]).map((value) => (
+                    {(['day', 'item', 'warehouse', 'type', 'destination'] as MovementGroupBy[]).map((value) => (
                       <option key={value} value={value}>
                         {t(`admin.reports.group.${value}`)}
                       </option>

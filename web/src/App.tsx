@@ -28,6 +28,8 @@ import {
   fetchBatches,
   fetchBatchRecords,
   fetchBatchesFor,
+  fetchDestinations,
+  type DestinationRecord,
   type BatchRecord,
   fetchPendingApprovals,
   getAccessToken,
@@ -43,6 +45,7 @@ import {
 } from './api'
 import { demoConflict, demoOutbox } from './demo'
 import { AdminAudit, AdminQueue, AdminReports } from './Admin'
+import { Destinations } from './Destinations'
 import { Viewer } from './Viewer'
 import { Counts } from './Counts'
 import { Backups } from './Backups'
@@ -104,6 +107,7 @@ type Tab =
   | 'counts'
   | 'backups'
   | 'settings'
+  | 'destinations'
 
 /**
  * Which screens the desk nav offers, and the capability each one needs. The
@@ -134,6 +138,10 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'counts', capability: 'count.post' },
   { id: 'backups', capability: 'backup.read' },
   { id: 'settings', capability: 'settings.read' },
+  // الوجهات: the list the dispatch forms pick from. It is the admin's screen
+  // because he is the one who keeps the list, and `destination.manage` is his
+  // alone in the matrix; a storekeeper still reads the list on the form itself.
+  { id: 'destinations', capability: 'destination.manage' },
 ]
 
 const PHONE_TABS: Array<{ id: Tab; capability: string }> = [
@@ -220,6 +228,8 @@ type OutboxOutcome = 'sent' | 'queued' | 'failed' | 'conflict'
 
 /** The last receiver name typed on this phone, so a repeat trip is not retyped. */
 const RECEIVER_KEY = 'shaheen.receiver'
+/** The destination picked last, so the next trip to the same customer is one tap. */
+const DESTINATION_KEY = 'shaheen.destination'
 
 /**
  * Cartons per tap. 20 is a compromise: the plan's tap budget is five taps from
@@ -500,11 +510,14 @@ function DispatchScreen({
   const qty = parseQty(qtyText)
   const [lines, setLines] = useState<DraftLine[]>([])
   const [permit, setPermit] = useState('')
-  // The receiver is the only part of the header the storekeeper writes. The API
-  // takes a name (receiverName), not an id, and the desk's permit form asks for
-  // the same one field, so the phone asks for it the same way. The name he typed
-  // last is remembered on the device, so a repeat trip is not retyped.
+  // The header of a dispatch is the destination and the receiver. The receiver
+  // is a person, so it stays a name he types; the destination is a place, so it
+  // is picked from the admin's list and sent as an id, which is what lets the
+  // report say how much went to one customer. Both are remembered on the device,
+  // so a repeat trip is not retyped.
   const [receiver, setReceiver] = useState(() => window.localStorage.getItem(RECEIVER_KEY) ?? '')
+  const [destinations, setDestinations] = useState<DestinationRecord[]>([])
+  const [destinationId, setDestinationId] = useState(() => window.localStorage.getItem(DESTINATION_KEY) ?? '')
   const [saved, setSaved] = useState<'none' | 'queued' | 'sent' | 'failed'>('none')
   /** Why the server refused, in Arabic, when it did. */
   const [failure, setFailure] = useState('')
@@ -542,6 +555,23 @@ function DispatchScreen({
       live = false
     }
   }, [attempt, initialItemId, onInitialConsumed])
+
+  // The destination list is read once when the screen opens. If it cannot be
+  // read the select is simply empty and the dispatch still records: a customer
+  // list is not worth blocking the floor for.
+  useEffect(() => {
+    let live = true
+    fetchDestinations(true)
+      .then((rows) => {
+        if (live) setDestinations(rows)
+      })
+      .catch(() => {
+        if (live) setDestinations([])
+      })
+    return () => {
+      live = false
+    }
+  }, [attempt])
 
   const items = useMemo<StockItem[]>(() => {
     const map = new Map<string, StockItem & { chamberIds: Set<string> }>()
@@ -694,12 +724,14 @@ function DispatchScreen({
       // `receiver`, which the strict dispatch schema refuses outright, so every
       // dispatch from the floor was refused and the form still cleared.
       ...(name === '' ? {} : { receiverName: name }),
+      ...(destinationId === '' ? {} : { destinationId }),
       lines: all.map((line) => ({ batchId: line.batchId, qty: line.qty })),
       // The phone makes the id: a resend after a dropped answer returns the first
       // permit instead of writing the same movements twice.
       clientUuid: newClientUuid(),
     })
     if (name !== '') window.localStorage.setItem(RECEIVER_KEY, name)
+    if (destinationId !== '') window.localStorage.setItem(DESTINATION_KEY, destinationId)
     setLines([])
     setQtyText('')
     setPermit('')
@@ -1039,6 +1071,22 @@ function DispatchScreen({
           </div>
         </div>
       )}
+
+      <label className="card">
+        <span className="label">{t('dispatch.destination')}</span>
+        <select
+          className="tap tap-input"
+          value={destinationId}
+          onChange={(event) => setDestinationId(event.target.value)}
+        >
+          <option value="">{t('dispatch.destinationNone')}</option>
+          {destinations.map((destination) => (
+            <option key={destination.id} value={destination.id}>
+              {arabic ? destination.nameAr : (destination.nameEn ?? destination.nameAr)}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <label className="card">
         <span className="label">{t('dispatch.receiver')}</span>
@@ -1433,6 +1481,7 @@ export default function App() {
       'counts',
       'backups',
       'settings',
+      'destinations',
     ]
     return known.includes(asked as Tab) ? (asked as Tab) : 'dispatch'
   })
@@ -1707,6 +1756,8 @@ export default function App() {
           <Users />
         ) : activeTab === 'settings' ? (
           <Settings />
+        ) : activeTab === 'destinations' ? (
+          <Destinations />
         ) : (
           <Viewer />
         )}

@@ -121,17 +121,12 @@ export interface SendResult {
   body: Record<string, unknown>
 }
 
-/** 
- * Where a real destination list would come from.
+/**
+ * The destination list, read once and offered on the forms.
  *
- * The dispatch screen used to offer a short list of chamber names as "الوجهة",
- * and no choice in it could ever match a destination id, so the field was
- * removed rather than left guessing. destinationId is still an optional field of
- * the dispatch and permit bodies, and the permission matrix already holds
- * destination.manage for the admin, so the list is one read away: a
- * GET /destinations route behind masterdata.read, and a select on the form that
- * sends the chosen id. Nothing is invented in the interface until that exists,
- * because a made-up list is what recorded the wrong place to begin with.
+ * `GET /destinations` is the one list every screen picks from, so a destination
+ * recorded on a dispatch is the same row a report groups by. The forms send the
+ * id; nothing types a name into the ledger any more.
  */
 
 /**
@@ -503,6 +498,7 @@ export const me = () =>
           'settings.read',
           'settings.manage',
           'masterdata.manage',
+          'destination.manage',
           'movement.create',
           'submission.create',
           'import.run',
@@ -2307,6 +2303,41 @@ function toVersion(row: Record<string, unknown>): ShelfLifeVersion {
   }
 }
 
+/** A destination: where the goods went, as one row the admin curates. */
+export interface DestinationRecord {
+  id: string
+  nameAr: string
+  nameEn: string | null
+  isActive: boolean
+  /** How many movements already name it, which is why it is retired, not deleted. */
+  movementCount: number
+}
+
+const MOCK_DESTINATIONS: DestinationRecord[] = [
+  { id: 'dst-1', nameAr: 'محمد عبد الرحمن', nameEn: 'Mohamed Abdelrahman', isActive: true, movementCount: 12 },
+  { id: 'dst-2', nameAr: 'سوق العبور', nameEn: 'Obour market', isActive: true, movementCount: 7 },
+  { id: 'dst-3', nameAr: 'محل قديم', nameEn: null, isActive: false, movementCount: 3 },
+]
+
+/**
+ * @param active `true` is the list a form offers; nothing is the admin's list,
+ *        retired destinations included.
+ */
+export const fetchDestinations = (active?: boolean): Promise<DestinationRecord[]> =>
+  isMock()
+    ? Promise.resolve(active === undefined ? MOCK_DESTINATIONS : MOCK_DESTINATIONS.filter((row) => row.isActive === active))
+    : call<{ data?: Array<Record<string, unknown>> }>(
+        `/destinations${active === undefined ? '' : `?active=${active ? 'true' : 'false'}`}`,
+      ).then((body) =>
+        (body.data ?? []).map((row) => ({
+          id: String(row.id ?? ''),
+          nameAr: String(row.nameAr ?? ''),
+          nameEn: (row.nameEn as string | null) ?? null,
+          isActive: Boolean(row.isActive ?? true),
+          movementCount: Number(row.movementCount ?? 0),
+        })),
+      )
+
 export const fetchCategories = () =>
   isMock()
     ? Promise.resolve(MOCK_CATEGORIES)
@@ -2735,6 +2766,8 @@ export const createPermit = (body: {
   permitNo: string
   permitDate: string
   direction: PermitDirection
+  /** The destination row the header names, picked from the admin's list. */
+  destinationId?: string
   receiverName?: string
 }) => {
   if (isMock()) {
@@ -3320,7 +3353,7 @@ export const discardImportRun = (runId: string) => {
  * storekeeper report is counts by person over a period, written by user id so it
  * still answers for someone who has since been deactivated.
  */
-export type MovementGroupBy = 'day' | 'item' | 'warehouse' | 'type'
+export type MovementGroupBy = 'day' | 'item' | 'warehouse' | 'type' | 'destination'
 
 export interface MovementReportRow {
   key: string
@@ -3562,6 +3595,27 @@ export async function dismissNotification(key: string): Promise<void> {
   }
 
 /** Adds a category. A fresh install has none, and items cannot be made without one. */
+export const createDestination = (input: { nameAr: string; nameEn?: string }) =>
+  isMock()
+    ? Promise.resolve({})
+    : call<unknown>('/destinations', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+
+export const updateDestination = (
+  id: string,
+  patch: { nameAr?: string; nameEn?: string | null; isActive?: boolean },
+) =>
+  isMock()
+    ? Promise.resolve({})
+    : call<unknown>(`/destinations/${id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+
 export const createCategory = (nameAr: string) =>
   isMock()
     ? Promise.resolve({})

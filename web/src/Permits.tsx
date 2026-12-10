@@ -18,6 +18,8 @@ import {
   createPermit,
   downloadPermitPdf,
   fetchBatches,
+  fetchDestinations,
+  type DestinationRecord,
   fetchItemBatches,
   fetchItems,
   fetchPermit,
@@ -82,6 +84,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
   const [newDate, setNewDate] = useState(todayIso)
   const [newDirection, setNewDirection] = useState<PermitDirection>('outflow')
   const [newReceiver, setNewReceiver] = useState('')
+  const [newDestinationId, setNewDestinationId] = useState('')
 
   const [itemId, setItemId] = useState('')
   const [batchId, setBatchId] = useState('')
@@ -145,6 +148,10 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
   const pageSize = list.data?.pageSize ?? 30
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
   const batches = useAsync(useCallback(() => fetchBatches(), []))
+  /* الوجهة: the list the permit header picks from. It is the same list the
+     dispatch screen offers, so a permit and a phone dispatch name the same row
+     and the movement report can group by it. */
+  const destinations = useAsync(useCallback(() => fetchDestinations(true), []))
   /* The picker follows the paper's direction. وارد is how stock arrives, so it
      offers every item and then every chamber that holds that item even at zero,
      because a chamber that has run out is where the next cartons go. صادر keeps
@@ -188,6 +195,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
     setNewDate(todayIso())
     setNewDirection('outflow')
     setNewReceiver('')
+    setNewDestinationId('')
   }
 
   async function submitCreate() {
@@ -202,6 +210,7 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
         permitNo: newNo.trim(),
         permitDate: newDate,
         direction: newDirection,
+        destinationId: newDestinationId === '' ? undefined : newDestinationId,
         receiverName: newReceiver.trim() === '' ? undefined : newReceiver.trim(),
       })
       setCreating(false)
@@ -570,6 +579,17 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                     </select>
                   </label>
                   <label className="field">
+                    <span>{t('permits.form.destination')}</span>
+                    <select value={newDestinationId} onChange={(event) => setNewDestinationId(event.target.value)}>
+                      <option value="">{t('permits.form.destinationNone')}</option>
+                      {(destinations.data ?? []).map((destination: DestinationRecord) => (
+                        <option key={destination.id} value={destination.id}>
+                          {destination.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
                     <span>{t('permits.form.receiver')}</span>
                     <input value={newReceiver} onChange={(event) => setNewReceiver(event.target.value)} />
                   </label>
@@ -630,8 +650,12 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                         </dd>
                       </div>
                       <div>
+                        <dt>{t('permits.col.destination')}</dt>
+                        <dd>{detail.permit.destinationName ?? '—'}</dd>
+                      </div>
+                      <div>
                         <dt>{t('permits.col.receiver')}</dt>
-                        <dd>{detail.permit.receiverName ?? detail.permit.destinationName ?? '—'}</dd>
+                        <dd>{detail.permit.receiverName ?? '—'}</dd>
                       </div>
                       <div>
                         <dt>{t('permits.col.lines')}</dt>

@@ -33,6 +33,7 @@ import { reportRoutes } from './modules/reports/routes.js'
 import { movementRoutes } from './modules/movements/routes.js'
 import { notificationRoutes } from './modules/notifications/routes.js'
 import { countRoutes } from './modules/counts/routes.js'
+import { destinationRoutes } from './modules/destinations/routes.js'
 import { permitRoutes } from './modules/permits/routes.js'
 import { authRoutes } from './modules/auth/routes.js'
 import { categoryRoutes } from './modules/categories/routes.js'
@@ -106,6 +107,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       await api.register(authRoutes)
       await api.register(userRoutes)
       await api.register(categoryRoutes)
+      await api.register(destinationRoutes)
       await api.register(itemRoutes)
       await api.register(warehouseRoutes)
       await api.register(batchRoutes)

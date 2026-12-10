@@ -3141,3 +3141,93 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
     RATE_LIMITED: 'Too many requests in a short time. Wait a moment, then send again.',
   },
 })
+
+
+// ---------------------------------------------------------------------------
+// الوجهات: the destination list (2026-12-10). A destination was free text, so a
+// report could not say how much one customer took; it is now a list the admin
+// keeps and every form picks from.
+// ---------------------------------------------------------------------------
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  nav: { destinations: 'الوجهات' },
+  destinations: {
+    title: 'الوجهات',
+    sub: '{{count}} وجهة',
+    addTitle: 'إضافة وجهة',
+    addHint: 'الوجهة هي الجهة اللي بتخرج لها البضاعة: عميل أو محل أو فرع.',
+    nameAr: 'الاسم بالعربي',
+    nameEn: 'الاسم بالإنجليزي',
+    nameArHint: 'مثال: محمد عبد الرحمن',
+    nameEnHint: 'اختياري، بيطلع في الورق الإنجليزي',
+    add: 'إضافة',
+    added: 'اتضافت {{name}}',
+    saved: 'الاسم اتعدل',
+    rename: 'تعديل',
+    save: 'حفظ',
+    retire: 'إيقاف',
+    restore: 'إرجاع',
+    retired: '{{name}} اتوقفت ومش هتظهر في النماذج',
+    restored: '{{name}} رجعت للقايمة',
+    active: 'شغالة',
+    inactive: 'موقوفة',
+    used: 'حركات',
+    state: 'الحالة',
+    empty: 'مفيش وجهات لسه',
+    emptyHint: 'ضيف أول وجهة من الفورم فوق. الوجهة اللي بتتسجل هنا هي اللي هتظهر في الصرف والكشف والتقارير.',
+    error: 'الوجهات مش راضية تحمل',
+    retireHint: 'الوجهة اللي اتوقفت بتفضل في التقارير القديمة زي ما هي؛ الإيقاف بيمنع اختيارها في الجديد بس.',
+  },
+  dispatch: { destinationNone: 'بدون وجهة' },
+  permits: {
+    col: { destination: 'الوجهة' },
+    form: { destination: 'الوجهة', destinationNone: 'بدون وجهة' },
+  },
+  admin: {
+    reports: {
+      group: { destination: 'بالوجهة' },
+      movementCol: { destination: 'الوجهة' },
+    },
+  },
+})
+
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  nav: { destinations: 'Destinations' },
+  destinations: {
+    title: 'Destinations',
+    sub: '{{count}} destination(s)',
+    addTitle: 'Add a destination',
+    addHint: 'A destination is where the goods went: a customer, a shop, a branch.',
+    nameAr: 'Name in Arabic',
+    nameEn: 'Name in English',
+    nameArHint: 'For example: Mohamed Abdelrahman',
+    nameEnHint: 'Optional; it prints on the English paper',
+    add: 'Add',
+    added: '{{name}} was added',
+    saved: 'The name was changed',
+    rename: 'Rename',
+    save: 'Save',
+    retire: 'Retire',
+    restore: 'Bring back',
+    retired: '{{name}} is retired and no longer offered on the forms',
+    restored: '{{name}} is back on the list',
+    active: 'In use',
+    inactive: 'Retired',
+    used: 'Movements',
+    state: 'State',
+    empty: 'No destinations yet',
+    emptyHint: 'Add the first one above. What is recorded here is what the dispatch, the permit and the reports offer.',
+    error: 'The destinations did not load',
+    retireHint: 'A retired destination stays on the reports it is already in. Retiring only takes it off the forms.',
+  },
+  dispatch: { destinationNone: 'No destination' },
+  permits: {
+    col: { destination: 'Destination' },
+    form: { destination: 'Destination', destinationNone: 'No destination' },
+  },
+  admin: {
+    reports: {
+      group: { destination: 'By destination' },
+      movementCol: { destination: 'Destination' },
+    },
+  },
+})

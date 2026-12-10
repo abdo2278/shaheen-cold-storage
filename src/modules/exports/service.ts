@@ -138,7 +138,7 @@ async function bytes(wb: ExcelJS.Workbook): Promise<Buffer> {
 export async function movementsXlsx(params: {
   from: string
   to: string
-  groupBy: 'day' | 'item' | 'warehouse' | 'type'
+  groupBy: 'day' | 'item' | 'warehouse' | 'type' | 'destination'
   warehouseId?: string
   itemId?: string
   storekeeperId?: string
