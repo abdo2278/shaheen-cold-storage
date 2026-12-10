@@ -3,6 +3,8 @@
  */
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
+import { originOf } from '../../lib/http-origin.js'
+import { isPrintLanguage } from '../../lib/print-words.js'
 import {
   bulkApprovePermitsBodySchema,
   bulkRejectPermitsBodySchema,
@@ -31,9 +33,13 @@ export async function get(request: FastifyRequest<{ Params: { id: string } }>, r
  * The permit as a document. The file name carries the permit's own number and
  * year, so ten downloads in a folder still say which إذن is which.
  */
-export async function pdf(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+export async function pdf(
+  request: FastifyRequest<{ Params: { id: string }; Querystring: { lang?: string } }>,
+  reply: FastifyReply,
+) {
   const permit = await service.getForActor(request.auth!, request.params.id)
-  const buffer = await service.permitSheetPdf(request.params.id)
+  const lang = isPrintLanguage(request.query?.lang) ? request.query.lang : undefined
+  const buffer = await service.permitSheetPdf(request.params.id, { lang, baseUrl: originOf(request) })
   const name = `permit-${permit.permit.permitYear}-${permit.permit.permitNo}.pdf`
   return reply
     .status(200)

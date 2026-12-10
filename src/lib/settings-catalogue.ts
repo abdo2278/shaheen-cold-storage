@@ -24,6 +24,9 @@ export type SettingDefinition = {
   values?: readonly string[]
   /** Pattern for type 'string'. */
   pattern?: RegExp
+  /** A string that may be cleared. An address or a logo can be unset; a name
+   * cannot, because a page with no name on it is a mistake, not a setting. */
+  allowEmpty?: boolean
   /** A locked setting is visible but cannot be changed through the API. */
   locked?: boolean
   description: string
@@ -196,6 +199,50 @@ export const SETTINGS_CATALOGUE: readonly SettingDefinition[] = [
     max: 23,
     description: 'Hour of the day the daily report is generated',
   },
+  // The company on the paper (migration 086). Typed once here and printed in the
+  // header band of every document, so a sheet that leaves the warehouse carries
+  // the name, the address, the phone and the commercial register it should.
+  {
+    key: 'company.nameAr',
+    type: 'string',
+    default: 'مخزن شاهين',
+    description: 'The company name printed on every document in Arabic',
+  },
+  {
+    key: 'company.nameEn',
+    type: 'string',
+    default: 'shaheen group',
+    description: 'The company name printed on every document in English',
+  },
+  {
+    key: 'company.address',
+    type: 'string',
+    default: '',
+    allowEmpty: true,
+    description: 'The address printed under the name; empty means the line is not drawn',
+  },
+  {
+    key: 'company.phone',
+    type: 'string',
+    default: '',
+    allowEmpty: true,
+    description: 'The phone printed under the name',
+  },
+  {
+    key: 'company.registerNo',
+    type: 'string',
+    default: '',
+    allowEmpty: true,
+    description: 'The commercial register number printed under the name',
+  },
+  {
+    key: 'company.logoPath',
+    type: 'string',
+    default: '',
+    allowEmpty: true,
+    locked: true,
+    description: 'Set by uploading the logo, never typed',
+  },
 ]
 
 const BY_KEY = new Map(SETTINGS_CATALOGUE.map((definition) => [definition.key, definition]))
@@ -251,7 +298,10 @@ export function validateSettingValue(definition: SettingDefinition, value: unkno
     }
 
     case 'string': {
-      if (typeof value !== 'string' || value.length === 0) {
+      if (typeof value !== 'string') {
+        throw errors.validationFailed([{ path: 'value', message: 'value must be a non-empty string' }])
+      }
+      if (value.length === 0 && definition.allowEmpty !== true) {
         throw errors.validationFailed([{ path: 'value', message: 'value must be a non-empty string' }])
       }
       if (definition.pattern && !definition.pattern.test(value)) {

@@ -3,7 +3,23 @@ import { z } from 'zod'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
 
-export const dailyQuerySchema = z.object({ date: isoDate }).strict()
-export const asOfQuerySchema = z.object({ asOf: isoDate }).strict()
-export const dispatchNoteQuerySchema = z.object({ movementId: z.string().uuid() }).strict()
+/** Arabic unless asked for English: the same page, the direction turned. */
+const printLanguage = z.enum(['ar', 'en']).optional()
+
+export const dailyQuerySchema = z.object({ date: isoDate, lang: printLanguage }).strict()
+export const asOfQuerySchema = z.object({ asOf: isoDate, lang: printLanguage }).strict()
+export const dispatchNoteQuerySchema = z
+  .object({ movementId: z.string().uuid(), lang: printLanguage })
+  .strict()
+export const inboundNoteQuerySchema = dispatchNoteQuerySchema
 export const listQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }).strict()
+
+/** The public page a printed sheet's code opens. */
+export const verifyParamsSchema = z
+  .object({
+    kind: z.string().min(1).max(40),
+    ref: z.string().min(1).max(80),
+    token: z.string().min(1).max(64),
+  })
+  .strict()
+export const verifyQuerySchema = z.object({ lang: printLanguage }).strict()

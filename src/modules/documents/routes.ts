@@ -7,6 +7,13 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
   app.get('/documents/stock-report.pdf', { config: { capability: 'masterdata.read' } }, controller.stock)
   app.get('/documents/expiry-report.pdf', { config: { capability: 'masterdata.read' } }, controller.expiry)
   app.get('/documents/dispatch-note.pdf', { config: { capability: 'masterdata.read' } }, controller.dispatchNote)
+  // The goods received note: the delivery note's other half, printed when stock
+  // comes in so the deliverer signs for it.
+  app.get('/documents/receipt-note.pdf', { config: { capability: 'masterdata.read' } }, controller.inboundNote)
   app.get('/documents', { config: { capability: 'audit.read' } }, controller.list)
   app.get('/documents/wording', { config: { capability: 'masterdata.read' } }, controller.wording)
+
+  // The page a printed sheet's code opens. Public: a phone at the gate has no
+  // session, and the token in the address is what authorises the read.
+  app.get('/documents/verify/:kind/:ref/:token', { config: { public: true } }, controller.verifyPage)
 }

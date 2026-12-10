@@ -3,20 +3,26 @@
  *
  * Chromium prints these, so the rules that matter are the print rules: one font
  * that travels inside the page (lib/paper.ts carries Cairo as a data URI, so a
- * warehouse with no internet prints what the desk shows), `dir="rtl"` on the
- * document, `lang="ar"`, a table header that repeats instead of orphaning, no
- * row cut across a page, and a footer band that numbers the pages. The dates are
- * printed as DD-MM-YYYY by hand, exactly like the phone, because a date left to
- * the bidi algorithm reads differently depending on what surrounds it.
+ * warehouse with no internet prints what the desk shows), `dir` and `lang` on the
+ * document, a table header that repeats instead of orphaning, no row cut across a
+ * page, and a footer band that numbers the pages. The dates are printed as
+ * DD-MM-YYYY by hand, exactly like the phone, because a date left to the bidi
+ * algorithm reads differently depending on what surrounds it.
  *
  * Every word on the page comes from strings.ts, and every piece of furniture
- * (the band, the strip, the table, the footer) from lib/paper.ts: a template
- * here is only the fields its document carries.
+ * (the band, the strip, the table, the footer, the code) from lib/paper.ts: a
+ * template here is only the fields its document carries.
  */
-import { escapeHtml, formatDate, isolate, ltr, paperDocument } from '../../lib/paper.js'
-import { DOCUMENT_STRINGS as S } from './strings.js'
+import { escapeHtml, formatDate, isolate, ltr, paperDocument, type PaperContext } from '../../lib/paper.js'
+import { documentStrings } from './strings.js'
 
 export { escapeHtml, formatDate, ltr }
+export type { PaperContext }
+
+/** A figure in a numeric cell: isolated, so it prints left to right. */
+function num(value: string | number): string {
+  return `<td class="num" dir="ltr">${escapeHtml(value)}</td>`
+}
 
 export type DailyReportData = {
   date: string
@@ -45,13 +51,13 @@ export type DailyReportData = {
   expiredCartons: number
 }
 
-/** A figure in a numeric cell: isolated, so it prints left to right. */
-function num(value: string | number): string {
-  return `<td class="num" dir="ltr">${escapeHtml(value)}</td>`
-}
-
 /** The owner's one page (plan table 92): the day's movements and the backlog. */
-export function renderDailyReport(data: DailyReportData, templateVersion: string): string {
+export function renderDailyReport(
+  data: DailyReportData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
   const body = `
   <table class="cards">
     <tr>
@@ -112,6 +118,7 @@ export function renderDailyReport(data: DailyReportData, templateVersion: string
     body,
     templateVersion,
     generatedAt: data.generatedAt,
+    ...context,
   })
 }
 
@@ -121,7 +128,12 @@ export type StockReportData = {
   rows: { chamber: string; item: string; band: string; cartons: number; batches: number }[]
 }
 
-export function renderStockReport(data: StockReportData, templateVersion: string): string {
+export function renderStockReport(
+  data: StockReportData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
   const bandLabel = (band: string) => (S.bands as Record<string, string>)[band] ?? band
   const body = `
   <table class="grid">
@@ -164,6 +176,7 @@ export function renderStockReport(data: StockReportData, templateVersion: string
     body,
     templateVersion,
     generatedAt: data.generatedAt,
+    ...context,
   })
 }
 
@@ -173,7 +186,12 @@ export type ExpiryReportData = {
   rows: { chamber: string; item: string; productionDate: string; expiryDate: string; daysRemaining: number; band: string; qty: number }[]
 }
 
-export function renderExpiryReport(data: ExpiryReportData, templateVersion: string): string {
+export function renderExpiryReport(
+  data: ExpiryReportData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
   const bandLabel = (band: string) => (S.bands as Record<string, string>)[band] ?? band
   const body = `
   <table class="grid">
@@ -219,6 +237,7 @@ export function renderExpiryReport(data: ExpiryReportData, templateVersion: stri
     body,
     templateVersion,
     generatedAt: data.generatedAt,
+    ...context,
   })
 }
 
@@ -241,11 +260,18 @@ export type DispatchNoteData = {
   destinationName: string | null
   receiverName: string | null
   storekeeperName: string
-  recordedAt: string
+  /** Null when the phone never stamped the moment (an approved submission has
+   * the server's time instead), which prints as a dash rather than a blank. */
+  recordedAt: string | null
 }
 
 /** The note that goes with the cartons, on A5 so it fits a pocket. */
-export function renderDispatchNote(data: DispatchNoteData, templateVersion: string): string {
+export function renderDispatchNote(
+  data: DispatchNoteData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
   const row = (label: string, value: string) =>
     `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`
   /** A row whose value is a date, a time or a number, printed left to right. */
@@ -265,7 +291,7 @@ export function renderDispatchNote(data: DispatchNoteData, templateVersion: stri
     ${row(S.dispatchNote.destination, data.destinationName ?? '-')}
     ${row(S.dispatchNote.receiver, data.receiverName ?? '-')}
     ${row(S.dispatchNote.storekeeper, data.storekeeperName)}
-    ${rowLtr(S.dispatchNote.recordedAt, data.recordedAt)}
+    ${rowLtr(S.dispatchNote.recordedAt, data.recordedAt ?? '-')}
   </table>
   <table class="sign">
     <tr>
@@ -282,5 +308,84 @@ export function renderDispatchNote(data: DispatchNoteData, templateVersion: stri
     body,
     templateVersion,
     generatedAt: data.generatedAt,
+    ...context,
+  })
+}
+
+export type InboundNoteData = {
+  generatedAt: string
+  /** The number a person reads out loud (M-2026-000417), never the uuid. */
+  movementNo: string
+  /** An inflow carries no permit, so the row prints a dash; a return may. */
+  permitNo: string | null
+  movementDate: string
+  itemName: string
+  productionDate: string | null
+  expiryDate: string | null
+  qty: number
+  chamber: string
+  storekeeperName: string
+  recordedAt: string | null
+  /** The movement's own note, when the storekeeper wrote one. */
+  note: string | null
+}
+
+/**
+ * The paper for goods coming in.
+ *
+ * The delivery note covers stock leaving the warehouse; nothing was signed when
+ * stock arrived, which left the chamber's increase resting on the app alone. This
+ * is the other half: the same sheet, the same A5 pocket size, with the two
+ * signatures that make an arrival a fact two people agree on. Who delivered is
+ * not in the record for an inflow (the movement has no supplier), so the sheet
+ * carries a line to write that name on rather than a field the system pretends
+ * to know.
+ */
+export function renderInboundNote(
+  data: InboundNoteData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
+  const row = (label: string, value: string) =>
+    `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`
+  const rowLtr = (label: string, value: string) =>
+    `<tr><th>${escapeHtml(label)}</th><td>${ltr(value)}</td></tr>`
+
+  const body = `
+  <table class="facts">
+    ${rowLtr(S.receiptNote.movementNo, data.movementNo)}
+    ${rowLtr(S.receiptNote.permitNo, data.permitNo ?? '-')}
+    ${rowLtr(S.common.date, formatDate(data.movementDate))}
+    ${row(S.common.item, data.itemName)}
+    ${rowLtr(S.receiptNote.productionDate, formatDate(data.productionDate))}
+    ${rowLtr(S.receiptNote.expiryDate, formatDate(data.expiryDate))}
+    ${rowLtr(S.receiptNote.qty, String(data.qty))}
+    ${row(S.common.chamber, data.chamber)}
+    ${row(S.receiptNote.storekeeper, data.storekeeperName)}
+    ${rowLtr(S.receiptNote.recordedAt, data.recordedAt ?? '-')}
+    ${row(S.receiptNote.deliveredBy, '')}
+  </table>
+  ${
+    data.note === null || data.note === ''
+      ? ''
+      : `<div class="note">${escapeHtml(S.receiptNote.note)}: ${escapeHtml(data.note)}</div>`
+  }
+  <table class="sign">
+    <tr>
+      <td>${escapeHtml(S.receiptNote.deliveredBySign)}</td>
+      <td>${escapeHtml(S.receiptNote.storekeeperSign)}</td>
+    </tr>
+  </table>`
+
+  return paperDocument({
+    size: 'A5',
+    title: S.receiptNote.title,
+    subtitle: S.receiptNote.subtitle,
+    footerNote: `${S.receiptNote.title} — ${isolate(data.movementNo)}`,
+    body,
+    templateVersion,
+    generatedAt: data.generatedAt,
+    ...context,
   })
 }

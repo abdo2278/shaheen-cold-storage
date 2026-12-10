@@ -9,6 +9,11 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
 
   app.patch('/settings', { config: { capability: 'settings.manage' } }, controller.update)
 
+  // The one setting that is a file rather than a word: the mark printed in the
+  // header band of every document.
+  app.get('/settings/company-logo', { config: { capability: 'settings.read' } }, controller.companyLogo)
+  app.post('/settings/company-logo', { config: { capability: 'settings.manage' } }, controller.uploadLogo)
+
   app.get(
     '/settings/approval-rules',
     { config: { capability: 'settings.read' } },

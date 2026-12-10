@@ -15,6 +15,8 @@ import {
   ApiError,
   fetchBatches,
   fetchPermitPdf,
+  fetchReceiptNotePdf,
+  type PrintLang,
   fetchChamberRows,
   fetchItemOptions,
   fetchMovements,
@@ -157,6 +159,10 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   const [reverseTarget, setReverseTarget] = useState<MovementRow | null>(null)
   const [reverseReason, setReverseReason] = useState('')
 
+  // Which face the next printed sheet is drawn in. Arabic unless the counter is
+  // handing the paper to an inspector or a client who does not read it.
+  const [printLang, setPrintLang] = useState<PrintLang>('ar')
+
   useEffect(() => {
     if (!actions.includes(action) && actions.length > 0) setAction(actions[0]!)
   }, [actions, action])
@@ -177,21 +183,28 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   }
 
   /**
-   * Opens the permit in a tab and lets the browser's own print dialog take it
+   * Opens the paper in a tab and lets the browser's own print dialog take it
    * from there. The tab is opened before the request because a popup blocker
    * only allows the click itself to open one.
+   *
+   * Two papers hang off one movement: the permit that releases stock, and the
+   * goods received note that records stock arriving. Both print in the language
+   * chosen beside the ledger.
    */
-  async function printPermit(row: MovementRow) {
+  async function printMovement(row: MovementRow, kind: 'permit' | 'receipt' = 'permit') {
     setPrintProblem(null)
     setPrinting(row.id)
     const tab = window.open('', '_blank')
     try {
-      const blob = await fetchPermitPdf(row.id)
+      const blob =
+        kind === 'receipt' ? await fetchReceiptNotePdf(row.id, printLang) : await fetchPermitPdf(row.id, printLang)
       const url = URL.createObjectURL(blob)
       if (tab === null) {
         const link = document.createElement('a')
         link.href = url
-        link.download = `permit-${row.permitNo ?? row.id}.pdf`
+        link.download = `${kind === 'receipt' ? 'receipt' : 'permit'}-${row.permitNo ?? row.id}${
+          printLang === 'en' ? '-en' : ''
+        }.pdf`
         link.click()
       } else {
         tab.location.href = url
@@ -404,6 +417,22 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   onChange={(event) => setLedgerExpiry(event.target.value)}
                 />
               </label>
+              <div className="field">
+                <span>{t('manual.printLang')}</span>
+                <div className="chips-inline" role="group" aria-label={t('manual.printLang')}>
+                  {(['ar', 'en'] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      aria-pressed={printLang === lang}
+                      className="chip-btn"
+                      onClick={() => setPrintLang(lang)}
+                    >
+                      {t(`manual.printLang.${lang}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="field ledger-types">
                 <span>{t('manual.filterType')}</span>
                 <div className="chips-inline" role="group" aria-label={t('manual.filterType')}>
@@ -495,9 +524,19 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                                   type="button"
                                   className="btn btn-ghost btn-sm"
                                   disabled={printing === row.id}
-                                  onClick={() => void printPermit(row)}
+                                  onClick={() => void printMovement(row, 'permit')}
                                 >
                                   {t('manual.printPermit')}
+                                </button>
+                              )}
+                              {canPrint && (row.type === 'inflow' || row.type === 'return') && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  disabled={printing === row.id}
+                                  onClick={() => void printMovement(row, 'receipt')}
+                                >
+                                  {t('manual.printReceipt')}
                                 </button>
                               )}
                               {canReverse &&
@@ -577,9 +616,19 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                             type="button"
                             className="btn btn-ghost btn-sm"
                             disabled={printing === row.id}
-                            onClick={() => void printPermit(row)}
+                            onClick={() => void printMovement(row, 'permit')}
                           >
                             {t('manual.printPermit')}
+                          </button>
+                        )}
+                        {canPrint && (row.type === 'inflow' || row.type === 'return') && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            disabled={printing === row.id}
+                            onClick={() => void printMovement(row, 'receipt')}
+                          >
+                            {t('manual.printReceipt')}
                           </button>
                         )}
                         {canReverse &&

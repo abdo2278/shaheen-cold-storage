@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchSettings, updateSetting, type SettingRow } from './api'
+import { fetchCompanyLogo, fetchSettings, updateSetting, uploadCompanyLogo, type SettingRow } from './api'
 import { ErrorState, ForbiddenNotice, PageHeader, Skeleton, useAsync } from './ui'
 
 export function Settings() {
@@ -19,6 +19,42 @@ export function Settings() {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [savedKey, setSavedKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // The logo is the one setting that is a picture, so it gets its own card: a
+  // preview of what the header band will carry, and one button to replace it.
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const [logoNote, setLogoNote] = useState<string | null>(null)
+  const [logoBusy, setLogoBusy] = useState(false)
+
+  const loadLogo = useCallback(() => {
+    void fetchCompanyLogo()
+      .then((blob) => {
+        setLogoUrl(blob === null ? null : URL.createObjectURL(blob))
+      })
+      .catch(() => setLogoUrl(null))
+  }, [])
+
+  useEffect(() => {
+    loadLogo()
+  }, [loadLogo])
+
+  async function upload(file: File) {
+    setLogoBusy(true)
+    setLogoNote(null)
+    try {
+      if (file.size > 2 * 1024 * 1024) {
+        setLogoNote(t('settings.company.tooBig'))
+        return
+      }
+      await uploadCompanyLogo(file)
+      setLogoNote(t('settings.company.uploaded'))
+      loadLogo()
+    } catch {
+      setLogoNote(t('settings.company.failed'))
+    } finally {
+      setLogoBusy(false)
+    }
+  }
 
   useEffect(() => {
     if (!savedKey) return
@@ -81,6 +117,50 @@ export function Settings() {
       {settings.loading && <Skeleton rows={3} />}
       {settings.error && <ErrorState title={t('settings.error')} body={settings.error} onRetry={settings.reload} />}
       {error && <ErrorState title={t('settings.error')} body={error} />}
+
+      <section className="panel">
+        <div className="panel-body" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              width: 96,
+              height: 96,
+              flex: 'none',
+              borderRadius: 12,
+              background: '#0a2233',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+            }}
+          >
+            {logoUrl === null ? (
+              <span style={{ color: '#a9bccd', fontSize: 11, padding: 8, textAlign: 'center' }}>
+                {t('settings.company.none')}
+              </span>
+            ) : (
+              <img src={logoUrl} alt="" style={{ maxWidth: '82%', maxHeight: '82%', background: '#fff', borderRadius: 6 }} />
+            )}
+          </div>
+          <div style={{ minWidth: 220, flex: 1 }}>
+            <div style={{ fontWeight: 600 }}>{t('settings.company.title')}</div>
+            <div className="inline-note">{t('settings.company.hint')}</div>
+            {logoNote !== null && <div className="inline-note">{logoNote}</div>}
+          </div>
+          <label className={logoBusy ? 'btn btn-primary is-busy' : 'btn btn-ghost'} style={{ cursor: 'pointer' }}>
+            {t('settings.company.upload')}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              style={{ display: 'none' }}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file !== undefined) void upload(file)
+                event.target.value = ''
+              }}
+            />
+          </label>
+        </div>
+      </section>
 
       {!settings.loading && rows.length > 0 && (
         <section className="panel">

@@ -1018,6 +1018,11 @@ const arPhase6 = {
     needBatch: 'لا توجد دفعات فيها مخزون الآن.',
     reverseAction: 'عكس',
     printPermit: 'طباعة الإذن',
+    printEn: 'English',
+    printReceipt: 'إذن استلام',
+    printLang: 'لغة الطباعة',
+    'printLang.ar': 'عربي',
+    'printLang.en': 'English',
     printFailed: 'تعذر تجهيز ملف الإذن. جرّب مرة أخرى.',
     printNoBrowser: 'الطباعة تحتاج متصفح Chrome أو Edge على الجهاز اللي شغّال عليه النظام. ثبّته، أو حدّد مساره في ملف .env باسم CHROME_BIN.',
     printRenderFailed: 'المتصفح موجود لكن الإذن ما خرجش. جرّب تاني، ولو كرر ابعت لنا آخر سطر في نافذة الأوامر.',
@@ -1205,6 +1210,11 @@ const enPhase6 = {
     needBatch: 'No batch holds stock right now.',
     reverseAction: 'Reverse',
     printPermit: 'Print permit',
+    printEn: 'English',
+    printReceipt: 'Goods received note',
+    printLang: 'Print language',
+    'printLang.ar': 'عربي',
+    'printLang.en': 'English',
     printFailed: 'The permit file could not be prepared. Try again.',
     printNoBrowser: 'Printing needs Chrome or Edge on the machine running the system. Install one, or point CHROME_BIN in .env at it.',
     printRenderFailed: 'The browser is there but the permit did not come out. Try again, and send us the last line in the command window if it repeats.',
@@ -2613,6 +2623,15 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
 // entry falls back to the description rather than showing nothing.
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
   settings: {
+    company: {
+      title: 'الشركة على الورق',
+      hint: 'الاسم والعنوان والتليفون ورقم السجل بيتطبعوا في ترويسة كل مستند. اللوجو صورة بترفعها هنا.',
+      upload: 'ارفع اللوجو',
+      none: 'مفيش لوجو مرفوع، والورق بيرسم العلامة الافتراضية.',
+      uploaded: 'اللوجو اتحفظ.',
+      tooBig: 'الصورة أكبر من ٢ ميجابايت. صغّرها وارفعها تاني.',
+      failed: 'اللوجو ما اترفعش. جرّب صورة PNG أو JPEG.',
+    },
     items: {
       'expiry__thresholds__red': { label: 'حد النطاق الأحمر (أيام قبل الانتهاء)', hint: '' },
       'expiry__notifyDays': { label: 'التنبيه قبل الانتهاء (أيام)', hint: 'يظهر في الجرس قبل انتهاء الدفعة بهذا العدد من الأيام' },
@@ -2636,6 +2655,12 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
       'sync__minAppVersion': { label: 'أقل إصدار مسموح للتطبيق', hint: 'الأجهزة الأقدم بتتطلب تحديث.' },
       'ui__defaultLocale': { label: 'لغة الواجهة الافتراضية', hint: '' },
       'report__dailyHour': { label: 'ساعة إصدار التقرير اليومي', hint: '' },
+      'company__nameAr': { label: 'اسم الشركة على الورق (بالعربي)', hint: 'بيطبع في ترويسة كل مستند.' },
+      'company__nameEn': { label: 'اسم الشركة على الورق (بالإنجليزي)', hint: 'بيطبع في النسخة الإنجليزية.' },
+      'company__address': { label: 'العنوان', hint: 'سطر واحد تحت الاسم. لو فاضي مفيش سطر بيتطبع.' },
+      'company__phone': { label: 'التليفون', hint: '' },
+      'company__registerNo': { label: 'رقم السجل التجاري', hint: '' },
+      'company__logoPath': { label: 'اللوجو', hint: 'بيتحط من صورة بترفعها، مش بالكتابة.' },
     },
     choice: {
       per_warehouse_year: 'لكل عنبر في السنة',
@@ -2649,6 +2674,15 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
 
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
   settings: {
+    company: {
+      title: 'The company on the paper',
+      hint: 'The name, address, phone and register print in the header of every document. The logo is an image you upload here.',
+      upload: 'Upload the logo',
+      none: 'No logo uploaded; the page draws its own mark.',
+      uploaded: 'The logo is saved.',
+      tooBig: 'The image is larger than 2 MB. Shrink it and upload it again.',
+      failed: 'The logo was not uploaded. Try a PNG or a JPEG.',
+    },
     items: {
       'expiry__thresholds__red': { label: 'Red band upper bound, in days before expiry' },
       'expiry__notifyDays': { label: 'Warn about expiry this many days ahead', hint: 'The bell shows a batch this many days before its expiry date' },
@@ -2672,6 +2706,12 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
       'sync__minAppVersion': { label: 'Phones below this version are told to update' },
       'ui__defaultLocale': { label: 'Default interface language' },
       'report__dailyHour': { label: 'Hour of the day the daily report is generated' },
+      'company__nameAr': { label: 'Company name on the paper (Arabic)', hint: 'Printed in the header of every document' },
+      'company__nameEn': { label: 'Company name on the paper (English)', hint: 'Printed on the English copy' },
+      'company__address': { label: 'Address', hint: 'One line under the name; empty draws no line' },
+      'company__phone': { label: 'Phone' },
+      'company__registerNo': { label: 'Commercial register number' },
+      'company__logoPath': { label: 'Logo', hint: 'Set by uploading an image, not by typing' },
     },
     choice: {
       per_warehouse_year: 'Per chamber, per year',

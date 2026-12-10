@@ -15,7 +15,16 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { errors } from './errors.js'
-import { escapeHtml, formatDate, formatDateTime, isolate, ltr, paperDocument } from './paper.js'
+import {
+  escapeHtml,
+  formatDate,
+  formatDateTime,
+  isolate,
+  ltr,
+  paperDocument,
+  type PaperContext,
+} from './paper.js'
+import { printWords } from './print-words.js'
 import { directionLabel } from './permit-words.js'
 
 export type PermitData = {
@@ -55,8 +64,14 @@ function batchLine(batchCode: string): string {
  * The permit sheet: header, the movement's facts in a table, and two signature
  * lines (storekeeper and receiver), which is what the paper permit in the
  * workshop already has. A5, because it is folded into a pocket, not filed.
+ *
+ * It prints in the language the caller asks for, carries the company in its band
+ * and the code that proves it, exactly as the documents in modules/documents do:
+ * one paper, one identity, whichever template draws it.
  */
-export function renderPermitHtml(data: PermitData): string {
+export function renderPermitHtml(data: PermitData, context: PaperContext = {}): string {
+  const S = printWords(context.lang).permit
+  const C = printWords(context.lang).common
   const row = (label: string, value: string) =>
     `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`
   /** A row whose value is a date, a time, a code or a number: printed LTR. */
@@ -65,39 +80,40 @@ export function renderPermitHtml(data: PermitData): string {
 
   const body = `
   <table class="facts">
-    ${rowLtr('رقم الحركة', data.movementNo)}
-    ${rowLtr('رقم الإذن', data.permitNo ?? '-')}
-    ${rowLtr('سنة الإذن', data.permitYear ? String(data.permitYear) : '-')}
-    ${row('نوع الحركة', directionLabel(data.movementType))}
-    ${rowLtr('التاريخ', formatDate(data.movementDate))}
-    ${row('الصنف', data.itemName)}
-    ${rowLtr('الدفعة', batchLine(data.batchCode))}
-    ${rowLtr('عدد الكراتين', String(data.qty))}
-    ${row('العنبر', data.warehouseName)}
-    ${row('الوجهة', data.destinationName ?? '-')}
-    ${row('المستلم', data.receiverName ?? '-')}
-    ${row('أمين المخزن', data.storekeeperName)}
-    ${rowLtr('وقت التسجيل', formatDateTime(data.receivedAt))}
+    ${rowLtr(S.movementNo, data.movementNo)}
+    ${rowLtr(S.permitNo, data.permitNo ?? '-')}
+    ${rowLtr(S.permitYear, data.permitYear ? String(data.permitYear) : '-')}
+    ${row(S.direction, directionLabel(data.movementType, context.lang))}
+    ${rowLtr(C.date, formatDate(data.movementDate))}
+    ${row(S.item, data.itemName)}
+    ${rowLtr(S.batch, batchLine(data.batchCode))}
+    ${rowLtr(S.qty, String(data.qty))}
+    ${row(C.chamber, data.warehouseName)}
+    ${row(S.destination, data.destinationName ?? '-')}
+    ${row(S.receiver, data.receiverName ?? '-')}
+    ${row(S.storekeeper, data.storekeeperName)}
+    ${rowLtr(S.recordedAt, formatDateTime(data.receivedAt))}
   </table>
   <table class="sign">
     <tr>
-      <td>توقيع أمين المخزن</td>
-      <td>توقيع المستلم</td>
+      <td>${escapeHtml(S.storekeeperSign)}</td>
+      <td>${escapeHtml(S.receiverSign)}</td>
     </tr>
   </table>`
 
   return paperDocument({
     size: 'A5',
-    title: 'إذن صرف من المخزن',
-    subtitle: 'نسخة مطبوعة من سجل الحركة',
+    title: S.title,
+    subtitle: S.subtitle,
     footerNote:
       data.permitNo === null
-        ? 'إذن صرف'
-        : `إذن صرف — إذن ${isolate(`${data.permitNo} / ${data.permitYear ?? ''}`)}`.trim(),
+        ? S.title
+        : `${S.title} — ${isolate(`${data.permitNo} / ${data.permitYear ?? ''}`)}`.trim(),
     body,
     // A permit is printed from a stored record, not generated as a document, so
     // it carries no template stamp and no print time: the page already says
     // when the movement was recorded.
+    ...context,
   })
 }
 

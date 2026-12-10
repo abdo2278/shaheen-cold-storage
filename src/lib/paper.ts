@@ -1,13 +1,14 @@
 /**
  * The paper every printed document is made of.
  *
- * The app, the count sheet and the six printed documents (the four reports, the
- * dispatch note, the movement permit and the permit sheet) all read one face:
- * Cairo, served from this repository, never from a CDN. The screen got Cairo
- * first; this module is what carries it onto paper, so a document printed in a
- * warehouse with no internet is the same document as the one on the desk.
+ * The app, the count sheet and the seven printed documents (the four reports, the
+ * dispatch note, the goods received note, the movement permit and the permit
+ * sheet) all read one face: Cairo, served from this repository, never from a CDN.
+ * The screen got Cairo first; this module is what carries it onto paper, so a
+ * document printed in a warehouse with no internet is the same document as the
+ * one on the desk.
  *
- * Three things this file owns, so no template has to invent them again:
+ * Four things this file owns, so no template has to invent them again:
  *
  *  1. The font. `cairo.css` in web/public/fonts is the one stylesheet the app
  *     links and the browser downloads. Here the same file is read, and every
@@ -15,16 +16,24 @@
  *     PDF is printed from a temporary directory by a Chrome that has no origin
  *     to resolve `/fonts` against. One stylesheet, two ways of reaching the
  *     same bytes, so the paper can never drift from the screen.
- *  2. The page: A4 and A5 geometry, the navy header band, the footer band with
+ *  2. The page: A4 and A5 geometry, the header band, the footer band with
  *     `صفحة X من Y`, and a table that repeats its header and never splits a row
  *     across a page.
  *  3. The bidi rule: a date, a code or a number inside Arabic text is wrapped in
  *     `<bdi dir="ltr">`, or the bidi algorithm reorders it and prints a
  *     plausible, wrong date.
+ *  4. The language. A page prints in Arabic or in English, and the difference is
+ *     not a translation of the labels only: the page direction, the side the
+ *     footer bands sit on and the side the numbers hug all follow the language.
+ *     Every rule below is written in logical terms (start/end) for that reason,
+ *     so there is one layout and two directions rather than two layouts that
+ *     drift apart.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { companyContactLine, companyName, type CompanyIdentity } from './company.js'
+import { printWords, type PrintLanguage } from './print-words.js'
 
 /** The two papers the system prints on: a report sheet, and a pocket note. */
 export type PaperSize = 'A4' | 'A5'
@@ -45,6 +54,31 @@ export const PAPER_WORDS = {
   page: 'صفحة',
   pageOf: 'من',
 } as const
+
+/** The same furniture in English, for the English print. */
+export const PAPER_WORDS_EN = {
+  systemName: 'shaheen group',
+  printedFrom: 'Printed from the system record',
+  printedAt: 'Printed at',
+  templateVersion: 'Template version',
+  page: 'Page',
+  pageOf: 'of',
+} as const
+
+/** The furniture's words, in one language. */
+export type PaperWords = {
+  systemName: string
+  printedFrom: string
+  printedAt: string
+  templateVersion: string
+  page: string
+  pageOf: string
+}
+
+/** The furniture of one language. */
+export function paperWords(language: PrintLanguage | undefined): PaperWords {
+  return language === 'en' ? PAPER_WORDS_EN : PAPER_WORDS
+}
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -148,14 +182,16 @@ function cssString(value: string): string {
 }
 
 /**
- * The geometry and the furniture, once for both papers.
+ * The geometry and the furniture, once for both papers and both languages.
  *
  * `@page` margin boxes are how a page numbers itself: Chrome renders
  * `counter(page)` and `counter(pages)` there, so the footer can say
  * `صفحة 3 من 7` without any template knowing how many pages the table made.
  */
-function paperCss(size: PaperSize, footerNote: string): string {
+function paperCss(size: PaperSize, footerNote: string, language: PrintLanguage | undefined, owner: string): string {
   const a5 = size === 'A5'
+  const rtl = language !== 'en'
+  const words = paperWords(language)
   // A5 is a pocket note: the same furniture at a smaller scale, because 148mm
   // does not hold an A4 header or an A4 footer.
   // The bottom margin is the footer band's height, so the band fills it and
@@ -166,25 +202,32 @@ function paperCss(size: PaperSize, footerNote: string): string {
   const base = a5 ? '9pt' : '10.2pt'
   const bandFont = a5 ? '6.6pt' : '7.4pt'
   const gold = '1.4px solid #ffd23f'
-  const footerText = cssString(`${PAPER_WORDS.systemName} — ${footerNote}`)
+  const footerText = cssString(`${owner} — ${footerNote}`)
+  // The note sits at the reading end of the band and the page count at the far
+  // end: on an Arabic sheet that is right and left, on an English one the other
+  // way round. One rule, two directions.
+  const noteBox = rtl ? 'bottom-right' : 'bottom-left'
+  const pageBox = rtl ? 'bottom-left' : 'bottom-right'
+  const noteAlign = rtl ? 'right' : 'left'
+  const pageAlign = rtl ? 'left' : 'right'
 
   return `
   @page {
     size: ${size};
     margin: ${margin};
-    @bottom-right {
+    @${noteBox} {
       content: "${footerText}";
       width: ${a5 ? '58%' : '62%'};
       background: #0a2233; color: #dce8f2; border-top: ${gold};
       padding: ${bandPad}; font-family: 'Cairo', sans-serif; font-size: ${bandFont};
-      direction: rtl; text-align: right; vertical-align: middle;
+      direction: ${rtl ? 'rtl' : 'ltr'}; text-align: ${noteAlign}; vertical-align: middle;
     }
-    @bottom-left {
-      content: "${cssString(PAPER_WORDS.page)} " counter(page) " ${cssString(PAPER_WORDS.pageOf)} " counter(pages);
+    @${pageBox} {
+      content: "${cssString(words.page)} " counter(page) " ${cssString(words.pageOf)} " counter(pages);
       width: ${a5 ? '42%' : '38%'};
       background: #0a2233; color: #ffd23f; border-top: ${gold};
       padding: ${bandPad}; font-family: 'Cairo', sans-serif; font-size: ${bandFont};
-      font-weight: 600; direction: rtl; text-align: left; vertical-align: middle;
+      font-weight: 600; direction: ${rtl ? 'rtl' : 'ltr'}; text-align: ${pageAlign}; vertical-align: middle;
     }
   }
 
@@ -196,21 +239,53 @@ function paperCss(size: PaperSize, footerNote: string): string {
   }
   bdi { unicode-bidi: isolate; }
 
-  /* The header band: the app's navy, a gold rule under it, the mark at the
-     start of the line and the document's name at the end. */
+  /* The header band: the app's navy, a gold rule under it, the mark and the
+     company at the start of the line, the document's name at the end, and the
+     code that proves the sheet at the very end. */
   .doc-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 6mm;
+    display: flex; align-items: center; justify-content: space-between; gap: ${a5 ? '4mm' : '6mm'};
     background: #0a2233; color: #f2f7fb;
     border-bottom: 1.6px solid #ffd23f;
     padding: ${a5 ? '3.5mm 4mm' : '4.5mm 5mm'};
   }
-  .doc-brand { display: flex; align-items: center; gap: ${a5 ? '2.5mm' : '3.5mm'}; }
-  .doc-mark { width: ${a5 ? '8mm' : '11mm'}; height: ${a5 ? '8mm' : '11mm'}; flex: none; }
+  .doc-brand { display: flex; align-items: center; gap: ${a5 ? '2.5mm' : '3.5mm'}; min-width: 0; }
+  /* The logo tile: a white card, because the owner's mark is a JPEG on white and
+     a white rectangle laid straight on the navy band reads as a printing fault. */
+  .doc-mark {
+    width: ${a5 ? '11mm' : '14mm'}; height: ${a5 ? '11mm' : '14mm'}; flex: none;
+    background: #ffffff; border-radius: 1.6mm; padding: 0.7mm;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .doc-mark svg, .doc-mark img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .doc-name { font-size: ${a5 ? '11pt' : '13pt'}; font-weight: 800; color: #ffd23f; line-height: 1.2; }
   .doc-from { font-size: ${a5 ? '6.4pt' : '7.2pt'}; color: #a9bccd; margin-top: 0.6mm; }
-  .doc-kind { text-align: left; }
-  .doc-title { font-size: ${a5 ? '10.5pt' : '12.5pt'}; font-weight: 700; line-height: 1.25; }
-  .doc-sub { font-size: ${a5 ? '6.8pt' : '7.8pt'}; color: #a9bccd; margin-top: 0.8mm; }
+  .doc-kind { text-align: end; }
+  .doc-title { font-size: ${a5 ? '10.5pt' : '12.5pt'}; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+  .doc-sub {
+    font-size: ${a5 ? '6.8pt' : '7.8pt'}; color: #a9bccd; margin-top: 0.8mm;
+    text-wrap: balance;
+  }
+  /* A5 is 148mm wide: the mark, the company and the document's name cannot share
+     one line without squeezing the subtitle into two words a line. The name and
+     the mark keep the first row, the document's name takes the second, and the
+     code stays at the far end of the first. */
+  ${a5 ? `.doc-head { flex-wrap: wrap; row-gap: 2.4mm; }
+  .doc-brand { flex: 1 1 auto; }
+  .doc-kind { flex: 0 0 100%; order: 3; text-align: start; }
+  .doc-qr { order: 2; }` : ''}
+
+  /* The code. A white tile again, with the padding that is the quiet zone a
+     phone camera needs, and its words under it in the band's muted grey. */
+  .doc-qr { flex: none; text-align: center; }
+  .doc-qr-box {
+    width: ${a5 ? '13mm' : '16mm'}; height: ${a5 ? '13mm' : '16mm'};
+    background: #ffffff; border-radius: 1.2mm; padding: 0.9mm;
+  }
+  .doc-qr-box svg { width: 100%; height: 100%; display: block; }
+  .doc-qr span {
+    display: block; font-size: ${a5 ? '5.6pt' : '6.4pt'}; color: #a9bccd;
+    margin-top: 0.7mm; line-height: 1.1;
+  }
 
   /* The strip under the band: what a reader checks before reading the table. */
   .doc-facts {
@@ -229,7 +304,7 @@ function paperCss(size: PaperSize, footerNote: string): string {
   table.grid thead { display: table-header-group; }
   table.grid thead th {
     background: #0a2233; color: #ffffff; font-weight: 600;
-    font-size: ${a5 ? '7.4pt' : '8.2pt'}; text-align: right;
+    font-size: ${a5 ? '7.4pt' : '8.2pt'}; text-align: start;
     padding: ${a5 ? '1.8mm 2mm' : '2.2mm 2.6mm'};
     border-bottom: 1.4px solid #ffd23f; break-after: avoid;
   }
@@ -249,18 +324,18 @@ function paperCss(size: PaperSize, footerNote: string): string {
   table.grid tfoot tr { break-inside: avoid; }
   /* Numbers sit on the leading edge of their column, in tabular figures, so a
      column of cartons can be added up with a finger. */
-  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; text-align: start; white-space: nowrap; }
   .center { text-align: center; }
   th.center { text-align: center; }
   /* A spanned total label belongs beside its figure, which in a right-to-left
      sheet is the far edge of the cell. */
-  .total-label { text-align: left; }
+  .total-label { text-align: end; }
 
   /* A permit's facts: the label column is a tint, the value is the page. */
   table.facts { width: 100%; border-collapse: collapse; }
   table.facts th, table.facts td {
     border-bottom: 1px solid #e3e9f0; padding: ${a5 ? '1.7mm 2.5mm' : '2mm 3mm'};
-    text-align: right; vertical-align: top;
+    text-align: start; vertical-align: top;
   }
   table.facts th {
     width: ${a5 ? '36%' : '30%'}; background: #f6f8fb; color: #3c4c5c;
@@ -318,6 +393,37 @@ function paperCss(size: PaperSize, footerNote: string): string {
 `
 }
 
+/**
+ * The mark the page draws when the owner has not uploaded a logo: the install
+ * icon's own geometry, as SVG, so the paper carries the same mark as the phone
+ * and the browser tab with no image file to lose.
+ */
+const DRAWN_MARK = `<svg viewBox="0 0 512 512" role="presentation">
+        <rect x="4" y="4" width="504" height="504" rx="96" fill="#0a2233" stroke="#ffd23f" stroke-width="26" />
+        <rect x="132" y="248" width="56" height="136" fill="#ffd23f" />
+        <rect x="228" y="248" width="56" height="136" fill="#ffd23f" />
+        <rect x="324" y="248" width="56" height="136" fill="#ffd23f" />
+        <rect x="132" y="168" width="248" height="40" fill="#ffd23f" />
+      </svg>`
+
+/** The code a page carries, already drawn, with its caption. */
+export type PaperQr = {
+  svg: string
+  caption: string
+}
+
+/**
+ * What every page needs beyond its own fields: the language it prints in, the
+ * company in the band, and the code that proves the sheet. One type for the
+ * documents, the movement permit and the permit sheet, so all three carry the
+ * same three things and none of them invents a fourth.
+ */
+export type PaperContext = {
+  lang?: PrintLanguage
+  company?: CompanyIdentity
+  qr?: PaperQr
+}
+
 export type PaperOptions = {
   size?: PaperSize
   /** The document's name in the header band, e.g. تقرير المخزون. */
@@ -337,54 +443,65 @@ export type PaperOptions = {
   /** The template stamp, for the documents the system generates and keeps. A
    * permit is printed from a stored record and has no template of its own. */
   templateVersion?: string
+  /** Arabic unless asked for English; the whole page turns with it. */
+  lang?: PrintLanguage
+  /** The company in the band and in the footer. Unset draws the app's own mark. */
+  company?: CompanyIdentity
+  /** The square that proves the sheet, when the caller could build one. */
+  qr?: PaperQr
 }
 
-/**
- * One page of the system, ready for Chrome to print.
- *
- * The brand mark is the install icon's own geometry, drawn here as SVG so the
- * paper carries the same mark as the phone and the browser tab, with no image
- * file to lose.
- */
+/** One page of the system, ready for Chrome to print. */
 export function paperDocument(options: PaperOptions): string {
   const size = options.size ?? 'A4'
+  const language = options.lang
+  const words = paperWords(language)
+  const company = options.company
+  const owner = company === undefined ? words.systemName : companyName(company, language)
+  const contact = company === undefined ? '' : companyContactLine(company)
   const facts = [
     ...(options.facts ?? []),
-    ...(options.generatedAt === undefined ? [] : [{ label: PAPER_WORDS.printedAt, value: ltr(options.generatedAt) }]),
+    ...(options.generatedAt === undefined ? [] : [{ label: words.printedAt, value: ltr(options.generatedAt) }]),
     ...(options.templateVersion === undefined || options.templateVersion === ''
       ? []
-      : [{ label: PAPER_WORDS.templateVersion, value: escapeHtml(options.templateVersion) }]),
+      : [{ label: words.templateVersion, value: escapeHtml(options.templateVersion) }]),
   ]
+  const mark =
+    company?.logoDataUri === null || company?.logoDataUri === undefined
+      ? DRAWN_MARK
+      : `<img src="${company.logoDataUri}" alt="${escapeHtml(owner)}" />`
 
   return `<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="${language === 'en' ? 'en' : 'ar'}" dir="${language === 'en' ? 'ltr' : 'rtl'}">
 <head>
 <meta charset="utf-8" />
 <title>${escapeHtml(options.title)}</title>
 <style>
 ${paperFontFaceCss()}
-${paperCss(size, options.footerNote)}
+${paperCss(size, options.footerNote, language, owner)}
 </style>
 </head>
 <body>
   <header class="doc-head">
     <div class="doc-brand">
-      <svg class="doc-mark" viewBox="0 0 512 512" role="presentation">
-        <rect x="4" y="4" width="504" height="504" rx="96" fill="#0a2233" stroke="#ffd23f" stroke-width="26" />
-        <rect x="132" y="248" width="56" height="136" fill="#ffd23f" />
-        <rect x="228" y="248" width="56" height="136" fill="#ffd23f" />
-        <rect x="324" y="248" width="56" height="136" fill="#ffd23f" />
-        <rect x="132" y="168" width="248" height="40" fill="#ffd23f" />
-      </svg>
+      <div class="doc-mark">${mark}</div>
       <div>
-        <div class="doc-name">${escapeHtml(PAPER_WORDS.systemName)}</div>
-        <div class="doc-from">${escapeHtml(PAPER_WORDS.printedFrom)}</div>
+        <div class="doc-name">${escapeHtml(owner)}</div>
+        <div class="doc-from">${escapeHtml(contact === '' ? words.printedFrom : contact)}</div>
       </div>
     </div>
     <div class="doc-kind">
       <div class="doc-title">${escapeHtml(options.title)}</div>
       <div class="doc-sub">${escapeHtml(options.subtitle)}</div>
     </div>
+    ${
+      options.qr === undefined
+        ? ''
+        : `<div class="doc-qr">
+      <div class="doc-qr-box">${options.qr.svg}</div>
+      <span>${escapeHtml(options.qr.caption)}</span>
+    </div>`
+    }
   </header>
   ${
     facts.length === 0
@@ -398,4 +515,9 @@ ${options.body}
   </div>
 </body>
 </html>`
+}
+
+/** The caption under the code, in the page's language. */
+export function qrCaption(language: PrintLanguage | undefined): string {
+  return printWords(language).qr.caption
 }

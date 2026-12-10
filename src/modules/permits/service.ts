@@ -21,6 +21,7 @@ import type { AuthContext } from '../../types/fastify.js'
 import { chamberScope, mayUseChamber } from '../../lib/scope.js'
 import * as repo from './repository.js'
 import { renderPermitSheetPdf } from '../../lib/permit-sheet-pdf.js'
+import { printContext, type PrintContextOptions } from '../../lib/paper-context.js'
 
 export type Direction = repo.Direction
 
@@ -702,8 +703,9 @@ export async function bulkDecide(
  * sheet says so rather than refusing. Nothing here reads the ledger, so a line
  * that never became a movement is still on the paper it was written on.
  */
-export async function permitSheetPdf(permitId: string): Promise<Buffer> {
+export async function permitSheetPdf(permitId: string, options: PrintContextOptions = {}): Promise<Buffer> {
   const { permit, lines } = await get(permitId)
+  const context = await printContext('permit', permitId, options)
   return renderPermitSheetPdf({
     permitNo: permit.permitNo,
     permitYear: permit.permitYear,
@@ -725,5 +727,5 @@ export async function permitSheetPdf(permitId: string): Promise<Buffer> {
       expiryDate: line.expiryDate,
       qty: line.qty,
     })),
-  })
+  }, context)
 }

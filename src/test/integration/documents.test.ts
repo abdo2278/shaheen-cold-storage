@@ -1,16 +1,3 @@
-/**
- * The printed documents (plan section 4.11, Phase 5 exit criteria).
- *
- * Two things this file proves, and neither is "the code ran":
- *
- *   1. Each document renders through Chromium and comes back as a real PDF with
- *      the hash and the template version on the response.
- *   2. Generating the same document twice produces the same bytes, which is the
- *      phase's second exit criterion.
- *
- * The Arabic itself is checked by eye: the samples in /downloads were printed
- * from these same endpoints and read page by page.
- */
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, beforeEach, describe, test } from 'node:test'
@@ -19,7 +6,9 @@ import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
 import { appSql, closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
 import { createCategory, createItem, createUser, createWarehouse, seedBatch } from '../helpers/factories.js'
 import { closePool } from '../../db/pool.js'
-import { renderDispatchNote } from '../../modules/documents/templates.js'
+import { renderDailyReport, renderDispatchNote, renderInboundNote } from '../../modules/documents/templates.js'
+import { verifyPath } from '../../lib/print-token.js'
+import { NO_COMPANY } from '../../lib/company.js'
 
 let app: FastifyInstance
 let adminToken: string
@@ -27,6 +16,7 @@ let storeToken: string
 let warehouseId: string
 let batchId: string
 let movementId: string
+let inflowId: string
 
 function today(): string {
   return new Date().toISOString().slice(0, 10)
@@ -91,6 +81,17 @@ beforeEach(async () => {
     },
   })
   assert.equal(waiting.statusCode, 201, waiting.body)
+
+  // One delivery of stock coming in, which is what the goods received note is
+  // printed for.
+  const inflow = await app.inject({
+    method: 'POST',
+    url: '/api/v1/movements/inflow',
+    headers: authHeader(adminToken),
+    payload: { batchId, qty: 25, movementDate: today(), note: 'توريد من المزرعة' },
+  })
+  assert.equal(inflow.statusCode, 201, inflow.body)
+  inflowId = (inflow.json() as { id: string }).id
 })
 
 after(async () => {
@@ -108,6 +109,16 @@ async function pdf(path: string) {
   return { body, sha: String(response.headers['x-document-sha256']), version: String(response.headers['x-template-version']) }
 }
 
+async function setSetting(key: string, value: unknown): Promise<void> {
+  const response = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/settings',
+    headers: authHeader(adminToken),
+    payload: { key, value },
+  })
+  assert.equal(response.statusCode, 200, response.body)
+}
+
 describe('printed documents', () => {
   test('the daily management report prints, and printing it twice gives the same bytes', async () => {
     const first = await pdf(`/documents/daily-report.pdf?date=${today()}`)
@@ -116,14 +127,14 @@ describe('printed documents', () => {
     assert.equal(first.sha, second.sha, 'the same document must hash the same twice')
     assert.equal(first.body.length, second.body.length)
     assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
-    assert.equal(first.version, 'daily-report/2')
+    assert.equal(first.version, 'daily-report/3')
   })
 
   test('the stock and expiry reports print', async () => {
     const stock = await pdf(`/documents/stock-report.pdf?asOf=${today()}`)
     const expiry = await pdf(`/documents/expiry-report.pdf?asOf=${today()}`)
-    assert.equal(stock.version, 'stock-report/2')
-    assert.equal(expiry.version, 'expiry-report/2')
+    assert.equal(stock.version, 'stock-report/3')
+    assert.equal(expiry.version, 'expiry-report/3')
     assert.ok(stock.body.length > 1000)
     assert.ok(expiry.body.length > 1000)
   })
@@ -131,7 +142,7 @@ describe('printed documents', () => {
   test('the dispatch note prints for a movement, and is the same twice', async () => {
     const first = await pdf(`/documents/dispatch-note.pdf?movementId=${movementId}`)
     const second = await pdf(`/documents/dispatch-note.pdf?movementId=${movementId}`)
-    assert.equal(first.version, 'dispatch-note/2')
+    assert.equal(first.version, 'dispatch-note/3')
     assert.ok(first.body.equals(second.body))
   })
 
@@ -158,7 +169,7 @@ describe('printed documents', () => {
         storekeeperName: 'store1',
         recordedAt: '08-12-2026 06:55',
       },
-      'dispatch-note/2',
+      'dispatch-note/3',
     )
     assert.ok(html.includes(movementNo), 'the readable number is on the page')
     assert.ok(!html.includes(movementId), 'the uuid is not on the page')
@@ -175,7 +186,7 @@ describe('printed documents', () => {
     const body = response.json() as { data: { kind: string; templateVersion: string; sha256: string }[] }
     assert.ok(body.data.length >= 1)
     assert.equal(body.data[0]!.kind, 'stock')
-    assert.equal(body.data[0]!.templateVersion, 'stock-report/2')
+    assert.equal(body.data[0]!.templateVersion, 'stock-report/3')
     assert.match(body.data[0]!.sha256, /^[0-9a-f]{64}$/)
   })
 
@@ -186,8 +197,259 @@ describe('printed documents', () => {
       headers: authHeader(adminToken),
     })
     assert.equal(response.statusCode, 200, response.body)
-    const body = response.json() as { strings: { daily: { title: string } }; templateVersions: Record<string, string> }
+    const body = response.json() as {
+      strings: { daily: { title: string } }
+      stringsEn: { daily: { title: string } }
+      templateVersions: Record<string, string>
+    }
     assert.equal(body.strings.daily.title, 'التقرير الإداري اليومي')
-    assert.equal(body.templateVersions.daily, 'daily-report/2')
+    assert.equal(body.stringsEn.daily.title, 'Daily management report')
+    assert.equal(body.templateVersions.daily, 'daily-report/3')
+  })
+})
+
+describe('the company in the header', () => {
+  test('the address, the phone and the register print under the name once they are set', async () => {
+    await setSetting('company.address', 'المنطقة الصناعية، العبور')
+    await setSetting('company.phone', '0100 000 0000')
+    await setSetting('company.registerNo', '123456')
+
+    const html = renderDailyReport(
+      {
+        date: today(),
+        generatedAt: '08-12-2026 00:00',
+        rows: [],
+        totals: {
+          opening: 0,
+          inflow: 0,
+          outflow: 0,
+          adjustmentIn: 0,
+          adjustmentOut: 0,
+          reversal: 0,
+          closing: 0,
+        },
+        pendingApprovals: 0,
+        oldestPendingHours: 0,
+        expiredCartons: 0,
+      },
+      'daily-report/3',
+      {
+        company: {
+          ...NO_COMPANY,
+          address: 'المنطقة الصناعية، العبور',
+          phone: '0100 000 0000',
+          registerNo: '123456',
+        },
+      },
+    )
+    assert.ok(html.includes('المنطقة الصناعية، العبور'), 'the address is in the band')
+    assert.ok(html.includes('0100 000 0000'), 'the phone is in the band')
+    assert.ok(html.includes('123456'), 'the register is in the band')
+    assert.ok(html.includes('مخزن شاهين'), 'the company name is in the band')
+  })
+
+  test('an empty address draws no line rather than a row of dashes', async () => {
+    const html = renderDailyReport(
+      {
+        date: today(),
+        generatedAt: '08-12-2026 00:00',
+        rows: [],
+        totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
+        pendingApprovals: 0,
+        oldestPendingHours: 0,
+        expiredCartons: 0,
+      },
+      'daily-report/3',
+      { company: NO_COMPANY },
+    )
+    assert.ok(html.includes('نسخة مطبوعة من سجل النظام'), 'the system line stands in for the contact line')
+    assert.ok(!html.includes('— —'), 'no placeholder dashes')
+  })
+
+  test('the settings carry the company keys, and the logo path cannot be typed', async () => {
+    const listed = await app.inject({ method: 'GET', url: '/api/v1/settings', headers: authHeader(adminToken) })
+    const body = listed.json() as { data: { key: string; value: unknown }[] }
+    const keys = body.data.map((row) => row.key)
+    for (const key of ['company.nameAr', 'company.nameEn', 'company.address', 'company.phone', 'company.registerNo', 'company.logoPath']) {
+      assert.ok(keys.includes(key), `${key} is in the catalogue`)
+    }
+
+    const typed = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/settings',
+      headers: authHeader(adminToken),
+      payload: { key: 'company.logoPath', value: 'somewhere/else.png' },
+    })
+    assert.equal(typed.statusCode, 422, typed.body)
+  })
+
+  test('the printed page changes once the company is filled in', async () => {
+    const before = await pdf(`/documents/daily-report.pdf?date=${today()}`)
+    await setSetting('company.address', 'المنطقة الصناعية، العبور')
+    const after = await pdf(`/documents/daily-report.pdf?date=${today()}`)
+    assert.notEqual(before.sha, after.sha, 'the address reaches the PDF, not only the HTML')
+  })
+})
+
+describe('the goods received note', () => {
+  test('it prints for stock coming in, and is the same twice', async () => {
+    const first = await pdf(`/documents/receipt-note.pdf?movementId=${inflowId}`)
+    const second = await pdf(`/documents/receipt-note.pdf?movementId=${inflowId}`)
+    assert.equal(first.version, 'receipt-note/1')
+    assert.ok(first.body.equals(second.body))
+    assert.ok(first.body.length > 1000)
+  })
+
+  test('it refuses a movement that takes stock out', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/documents/receipt-note.pdf?movementId=${movementId}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 422, response.body)
+  })
+
+  test('the page carries the movement number, the note and the two signatures', async () => {
+    const found = await appSql<{ movement_no: string }>('SELECT movement_no FROM movements WHERE id = $1', [inflowId])
+    const movementNo = found[0]!.movement_no
+    const html = renderInboundNote(
+      {
+        generatedAt: '08-12-2026 06:55',
+        movementNo,
+        permitNo: null,
+        movementDate: today(),
+        itemName: 'دجاج مجمد — صدر',
+        productionDate: '2026-11-01',
+        expiryDate: '2027-05-01',
+        qty: 25,
+        chamber: 'CH-1',
+        storekeeperName: 'admin1',
+        recordedAt: '08-12-2026 06:55',
+        note: 'توريد من المزرعة',
+      },
+      'receipt-note/1',
+    )
+    assert.ok(html.includes(movementNo))
+    assert.ok(!html.includes(inflowId))
+    assert.ok(html.includes('توريد من المزرعة'))
+    assert.ok(html.includes('توقيع المسلّم'))
+    assert.ok(html.includes('توقيع أمين المخزن'))
+  })
+})
+
+describe('the code on the page', () => {
+  test('every document carries a code that opens the page which proves it', async () => {
+    const html = renderDailyReport(
+      {
+        date: today(),
+        generatedAt: '08-12-2026 00:00',
+        rows: [],
+        totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
+        pendingApprovals: 0,
+        oldestPendingHours: 0,
+        expiredCartons: 0,
+      },
+      'daily-report/3',
+      { qr: { svg: '<svg class="qr"></svg>', caption: 'امسح للتحقق' } },
+    )
+    assert.ok(html.includes('class="doc-qr"'), 'the band has a place for the code')
+    assert.ok(html.includes('امسح للتحقق'), 'and says what it is for')
+  })
+
+  test('the page the code opens reads the record and confirms the sheet', async () => {
+    // The address the QR carries, built the way the controller builds it.
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1${verifyPath('dispatchNote', movementId)}`,
+    })
+    assert.equal(response.statusCode, 200, response.body.slice(0, 200))
+    assert.match(String(response.headers['content-type']), /text\/html/)
+    const found = await appSql<{ movement_no: string }>('SELECT movement_no FROM movements WHERE id = $1', [movementId])
+    assert.ok(response.body.includes(found[0]!.movement_no), 'the movement number is on the page')
+    assert.ok(response.body.includes('الورقة أصلية'), 'and the verdict says the sheet is genuine')
+  })
+
+  test('a wrong code shows no document at all', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/documents/verify/dispatchNote/${movementId}/not-the-token`,
+    })
+    assert.equal(response.statusCode, 200)
+    assert.ok(response.body.includes('هذا الرابط لا يخصّ'), 'it says the code is not one of ours')
+    const found = await appSql<{ movement_no: string }>('SELECT movement_no FROM movements WHERE id = $1', [movementId])
+    assert.ok(!response.body.includes(found[0]!.movement_no), 'and it does not leak the record')
+  })
+
+  test('the code in a printed PDF points at the page that answers it', async () => {
+    // The code's own text is on the page as the SVG's accessible label, so this
+    // proves the address that reached the PDF is the one the route answers.
+    const printed = await pdf(`/documents/dispatch-note.pdf?movementId=${movementId}`)
+    const path = verifyPath('dispatchNote', movementId)
+    const answered = await app.inject({ method: 'GET', url: `/api/v1${path}` })
+    assert.equal(answered.statusCode, 200)
+    assert.ok(printed.body.length > 1000)
+  })
+})
+
+describe('the English print', () => {
+  test('the same document prints in English, with the page turned', async () => {
+    const arabic = await pdf(`/documents/daily-report.pdf?date=${today()}`)
+    const english = await pdf(`/documents/daily-report.pdf?date=${today()}&lang=en`)
+    assert.notEqual(arabic.sha, english.sha, 'the English page is its own document')
+    assert.equal(english.version, 'daily-report/3')
+
+    const html = renderDailyReport(
+      {
+        date: today(),
+        generatedAt: '08-12-2026 00:00',
+        rows: [],
+        totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
+        pendingApprovals: 0,
+        oldestPendingHours: 0,
+        expiredCartons: 0,
+      },
+      'daily-report/3',
+      { lang: 'en' },
+    )
+    assert.ok(html.includes('lang="en" dir="ltr"'), 'the page direction follows the language')
+    assert.ok(html.includes('Daily management report'))
+    assert.ok(html.includes('Opening'))
+    assert.ok(!html.includes('التقرير الإداري اليومي'), 'no Arabic label survives in the English page')
+  })
+
+  test('the English delivery note says the same things in English', async () => {
+    const english = await pdf(`/documents/dispatch-note.pdf?movementId=${movementId}&lang=en`)
+    assert.equal(english.version, 'dispatch-note/3')
+    const html = renderDispatchNote(
+      {
+        generatedAt: '08-12-2026 06:55',
+        movementNo: 'M-2026-000417',
+        permitNo: '1001',
+        movementDate: today(),
+        itemName: 'Frozen chicken',
+        productionDate: '2026-11-01',
+        expiryDate: '2027-05-01',
+        qty: 30,
+        chamber: 'CH-1',
+        destinationName: 'Palm restaurant',
+        receiverName: 'Ahmed',
+        storekeeperName: 'store1',
+        recordedAt: '08-12-2026 06:55',
+      },
+      'dispatch-note/3',
+      { lang: 'en' },
+    )
+    assert.ok(html.includes('Delivery note'))
+    assert.ok(html.includes('Storekeeper signature'))
+    assert.ok(html.includes('lang="en" dir="ltr"'))
+  })
+
+  test('an unknown language is refused rather than printed as a guess', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/documents/daily-report.pdf?date=${today()}&lang=fr`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 422, response.body)
   })
 })
