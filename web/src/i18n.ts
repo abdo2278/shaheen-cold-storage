@@ -13,7 +13,7 @@ import { initReactI18next } from 'react-i18next'
 export const resources = {
   ar: {
     translation: {
-      app: { name: 'مخزن شاهين', subtitle: 'صرف من العنابر' },
+      app: { name: 'الإسلامية 1', subtitle: 'صرف من العنابر' },
       nav: { dispatch: 'صرف', outbox: 'قائمة الانتظار', approvals: 'الموافقات' },
       outbox: {
         sendAll: 'إرسال الآن',
@@ -92,7 +92,7 @@ export const resources = {
   },
   en: {
     translation: {
-      app: { name: 'Shaheen Cold Storage', subtitle: 'Chamber dispatch' },
+      app: { name: 'Al-Islamiya 1', subtitle: 'Chamber dispatch' },
       nav: { dispatch: 'Dispatch', outbox: 'Outbox', approvals: 'Approvals' },
       outbox: {
         sendAll: 'Send now',
@@ -1163,7 +1163,7 @@ const arPhase6 = {
   },
   settings: { label: { companyName: 'اسم الشركة', cartonThreshold: 'حد الموافقة (كراتين)' } },
   common: { errorServer: 'تعذر قراءة رد الخادم.' },
-  app: { short: 'شاهين' },
+  app: { short: 'الإسلامية 1' },
   audit: {
     action: {
       loginSucceeded: 'دخول',
@@ -1352,7 +1352,7 @@ const enPhase6 = {
   },
   settings: { label: { companyName: 'Company name', cartonThreshold: 'Approval threshold (cartons)' } },
   common: { errorServer: "The server's reply could not be read." },
-  app: { short: 'Shaheen' },
+  app: { short: 'Al-Islamiya 1' },
   audit: {
     action: {
       loginSucceeded: 'Signed in',

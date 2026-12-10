@@ -1,4 +1,4 @@
-# Shaheen Cold Storage (مخزن شاهين)
+# Al-Islamiya Cold Storage 1 (الإسلامية 1)
 
 Inventory, dispatch and paperwork for Al-Islamiya Cold Storage 1. The API, the
 phone app the storekeepers use in the chambers, and the desk screens the admin
@@ -102,7 +102,7 @@ front of it.
    username, not a common password, not the same as the temporary one, and the
    app signs in by itself.
 
-What a working install looks like: the header مخزن شاهين with the signed-in name
+What a working install looks like: the header الإسلامية 1 with the signed-in name
 and a green متصل (connected), and the screens نظرة عامة, قائمة الموافقات, التقارير,
 المخزون, العنابر, الأصناف, الأذون, الدفعات, الاستيراد, الحركات اليدوية, سجل التدقيق,
 المستخدمون والصلاحيات, الجرد الفعلي, النسخ الاحتياطي, الإعدادات.

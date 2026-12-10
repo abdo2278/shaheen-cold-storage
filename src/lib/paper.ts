@@ -47,7 +47,7 @@ export type PaperSize = 'A4' | 'A5'
  * there, never written twice.
  */
 export const PAPER_WORDS = {
-  systemName: 'مخزن شاهين',
+  systemName: 'الإسلامية 1',
   printedFrom: 'نسخة مطبوعة من سجل النظام',
   printedAt: 'وقت الطباعة',
   templateVersion: 'إصدار القالب',
@@ -57,7 +57,7 @@ export const PAPER_WORDS = {
 
 /** The same furniture in English, for the English print. */
 export const PAPER_WORDS_EN = {
-  systemName: 'shaheen group',
+  systemName: 'Al-Islamiya 1',
   printedFrom: 'Printed from the system record',
   printedAt: 'Printed at',
   templateVersion: 'Template version',

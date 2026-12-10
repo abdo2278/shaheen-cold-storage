@@ -91,7 +91,7 @@ const QTY = '#,##0.###'
 
 function book(sheetName: string): { wb: ExcelJS.Workbook; ws: ExcelJS.Worksheet } {
   const wb = new ExcelJS.Workbook()
-  wb.creator = 'مخزن شاهين'
+  wb.creator = 'الإسلامية 1'
   const ws = wb.addWorksheet(sheetName, {
     views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }],
   })
