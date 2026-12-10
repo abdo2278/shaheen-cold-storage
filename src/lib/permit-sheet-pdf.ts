@@ -10,13 +10,23 @@
  * permit and its lines.
  *
  * Arabic shaping is why this goes through Chrome, exactly as the movement permit
- * does: renderPdf is shared, and the page is built from lib/paper.ts so it wears
- * the same band, the same table and the same footer as every other paper.
+ * does: renderPdf is shared, and so is the A4 frame in print-layout.ts. A long
+ * permit runs onto more pages with the lines header repeated on each one.
  */
-import { escapeHtml, formatDate, isolate, ltr, paperDocument, type PaperContext } from './paper.js'
+import { type PaperContext } from './paper.js'
 import { renderPdf } from './permit-pdf.js'
-import { printWords } from './print-words.js'
 import { directionLabel, statusLabel } from './permit-words.js'
+import { printWords } from './print-words.js'
+import {
+  dateOrDash,
+  escapeHtml,
+  factsTable,
+  ltr,
+  orDash,
+  renderA4Page,
+  section,
+  type Fact,
+} from './print-layout.js'
 
 export type PermitSheetLine = {
   position: number
@@ -50,115 +60,84 @@ function trimQty(value: string): string {
 }
 
 /**
- * The permit's own facts, two to a line.
- *
- * A label-and-value table with one pair per row runs thirteen lines deep on A4
- * and pushes the lines table onto a second page for no reason. Two pairs a line
- * keeps the head a head: the reader still finds رقم الإذن where he expects it.
- */
-function factGrid(facts: [string, string][]): string {
-  const rows: string[] = []
-  for (let index = 0; index < facts.length; index += 2) {
-    const first = facts[index]!
-    const second = facts[index + 1]
-    const firstCell = `<th>${escapeHtml(first[0])}</th><td>${first[1]}</td>`
-    if (second === undefined) {
-      // An odd number of facts: the last value takes the rest of the line
-      // rather than leaving an empty bordered cell beside it.
-      rows.push(`<tr><th>${escapeHtml(first[0])}</th><td colspan="3">${first[1]}</td></tr>`)
-    } else {
-      rows.push(`<tr>${firstCell}<th>${escapeHtml(second[0])}</th><td>${second[1]}</td></tr>`)
-    }
-  }
-  return `<table class="facts pairs"><tbody>${rows.join('')}</tbody></table>`
-}
-
-/**
  * The sheet. An empty permit still prints: a draft with no lines is a real
  * document the storekeeper may want to look at, and refusing to print it would
  * hide the reason it is empty.
  */
 export function renderPermitSheetHtml(sheet: PermitSheet, context: PaperContext = {}): string {
-  const words = printWords(context.lang)
-  const S = words.permitSheet
-  const C = words.common
-  const title =
-    sheet.direction === null
-      ? S.titlePlain
-      : sheet.direction === 'inflow'
-        ? S.titleIn
-        : S.titleOut
+  const W = printWords(context.lang)
+  const S = W.permitSheet
+  const C = W.common
+  const L = W.layout
+  const direction = directionLabel(sheet.direction, context.lang)
+  const title = sheet.direction === null ? S.titlePlain : sheet.direction === 'inflow' ? S.titleIn : S.titleOut
+  const status = statusLabel(sheet.status, context.lang)
+  const ref = `${sheet.permitNo} / ${sheet.permitYear}`
 
-  const lines = sheet.lines
-    .map(
-      (line) => `<tr>
-      <td class="num center">${line.position}</td>
-      <td>${escapeHtml(line.chamberCode)}</td>
-      <td>${ltr(line.itemCode)}</td>
-      <td>${escapeHtml(line.itemNameAr)}</td>
-      <td class="num">${ltr(formatDate(line.productionDate))}</td>
-      <td class="num">${ltr(formatDate(line.expiryDate))}</td>
-      <td class="num">${ltr(trimQty(line.qty))}</td>
-    </tr>`,
-    )
-    .join('')
-
-  const facts: [string, string][] = [
-    [S.permitNo, ltr(`${sheet.permitNo} / ${sheet.permitYear}`)],
-    [S.date, ltr(formatDate(sheet.permitDate))],
-    [S.direction, escapeHtml(directionLabel(sheet.direction, context.lang) || '-')],
-    [S.status, escapeHtml(statusLabel(sheet.status, context.lang))],
-    [S.storekeeper, escapeHtml(sheet.storekeeperName ?? '-')],
-    [S.destination, escapeHtml(sheet.destinationName ?? '-')],
-    [S.receiver, escapeHtml(sheet.receiverName ?? '-')],
+  const facts: Fact[] = [
+    { label: S.date, html: dateOrDash(sheet.permitDate) },
+    { label: S.direction, html: orDash(direction) },
+    { label: S.storekeeper, html: orDash(sheet.storekeeperName) },
+    { label: S.destination, html: orDash(sheet.destinationName) },
+    { label: S.receiver, html: orDash(sheet.receiverName) },
+    { label: L.lineCount, html: ltr(String(sheet.lines.length)) },
   ]
   if (sheet.permitPassNo !== null && sheet.permitPassNo !== '') {
-    facts.push([S.passNo, ltr(sheet.permitPassNo)])
+    facts.push({ label: S.passNo, html: ltr(sheet.permitPassNo) })
   }
 
-  const body = `
-  ${factGrid(facts)}
-  <table class="grid lines">
+  const rows =
+    sheet.lines.length === 0
+      ? `<tr class="empty"><td colspan="7">${escapeHtml(S.empty)}</td></tr>`
+      : sheet.lines
+          .map(
+            (line) => `<tr>
+        <td class="c">${line.position}</td>
+        <td class="c">${escapeHtml(line.chamberCode)}</td>
+        <td class="num">${escapeHtml(line.itemCode)}</td>
+        <td>${escapeHtml(line.itemNameAr)}</td>
+        <td class="num">${dateOrDash(line.productionDate)}</td>
+        <td class="num">${dateOrDash(line.expiryDate)}</td>
+        <td class="num">${escapeHtml(trimQty(line.qty))}</td>
+      </tr>`,
+          )
+          .join('')
+
+  const linesTable = `<table class="lines">
+    <colgroup>
+      <col style="width:6%" /><col style="width:10%" /><col style="width:12%" /><col style="width:32%" />
+      <col style="width:14%" /><col style="width:14%" /><col style="width:12%" />
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 6%" class="center">${escapeHtml(C.position)}</th>
-        <th style="width: 10%">${escapeHtml(C.chamber)}</th>
-        <th style="width: 12%">${escapeHtml(C.itemCode)}</th>
-        <th>${escapeHtml(C.item)}</th>
-        <th style="width: 14%">${escapeHtml(S.produced)}</th>
-        <th style="width: 14%">${escapeHtml(S.expires)}</th>
-        <th style="width: 11%">${escapeHtml(S.qty)}</th>
+        <th>${escapeHtml(C.position)}</th><th>${escapeHtml(C.chamber)}</th><th>${escapeHtml(C.itemCode)}</th><th>${escapeHtml(C.item)}</th>
+        <th>${escapeHtml(S.produced)}</th><th>${escapeHtml(S.expires)}</th><th>${escapeHtml(S.qty)}</th>
       </tr>
     </thead>
     <tbody>
-      ${lines}
-    </tbody>
-    <tfoot>
-      <tr>
-        <td colspan="6" class="total-label">${escapeHtml(C.total)}</td>
-        <td class="num">${ltr(trimQty(sheet.qtyTotal))}</td>
+      ${rows}
+      <tr class="total">
+        <td colspan="6">${escapeHtml(C.total)}</td>
+        <td class="num">${escapeHtml(trimQty(sheet.qtyTotal))}</td>
       </tr>
-    </tfoot>
-  </table>
-  ${sheet.lines.length === 0 ? `<div class="empty">${escapeHtml(S.empty)}</div>` : ''}
-  ${
-    sheet.notes !== null && sheet.notes !== ''
-      ? `<div class="note">${escapeHtml(S.notes)}: ${escapeHtml(sheet.notes)}</div>`
-      : ''
-  }
-  <table class="sign">
-    <tr>
-      <td>${escapeHtml(S.storekeeperSign)}</td>
-      <td>${escapeHtml(S.receiverSign)}</td>
-      <td>${escapeHtml(S.approval)}</td>
-    </tr>
+    </tbody>
   </table>`
 
-  return paperDocument({
-    title,
-    subtitle: S.subtitle,
-    footerNote: `${title} — ${isolate(`${sheet.permitNo} / ${sheet.permitYear}`)}`,
-    body,
+  return renderA4Page({
+    docTitle: `${title} ${ref}`,
+    heading: title,
+    subheading: S.subtitle,
+    refLabel: S.permitNo,
+    refValue: ref,
+    badge: `${S.status}: ${status}`,
+    body: section(L.permitSection, factsTable(facts)) + section(L.itemsSection, linesTable),
+    notes: sheet.notes,
+    signatures: [
+      { role: S.storekeeper, name: sheet.storekeeperName },
+      { role: S.receiver, name: sheet.receiverName },
+      { role: L.approval },
+    ],
+    footer: { label: S.permitNo, value: ref },
     ...context,
   })
 }

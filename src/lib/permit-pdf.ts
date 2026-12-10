@@ -8,24 +8,31 @@
  * work. So this file builds an HTML page and asks the installed Chrome to print
  * it to PDF. Nothing is fetched from the network: the HTML is self-contained,
  * Cairo included (lib/paper.ts carries the font as a data URI).
+ *
+ * The page itself (A4, header, facts grid, signatures at the foot) is the
+ * shared frame in print-layout.ts, so this permit and the full permit sheet
+ * look like the same form.
  */
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { errors } from './errors.js'
-import {
-  escapeHtml,
-  formatDate,
-  formatDateTime,
-  isolate,
-  ltr,
-  paperDocument,
-  type PaperContext,
-} from './paper.js'
-import { printWords } from './print-words.js'
+import { formatDate, formatDateTime, type PaperContext } from './paper.js'
 import { directionLabel } from './permit-words.js'
+import { printWords } from './print-words.js'
+import {
+  DASH,
+  escapeHtml,
+  factsTable,
+  ltr,
+  orDash,
+  renderA4Page,
+  section,
+  type Fact,
+} from './print-layout.js'
 
 export type PermitData = {
   /** The row's key, for the caller; it is never printed. */
@@ -61,58 +68,74 @@ function batchLine(batchCode: string): string {
 }
 
 /**
- * The permit sheet: header, the movement's facts in a table, and two signature
- * lines (storekeeper and receiver), which is what the paper permit in the
- * workshop already has. A5, because it is folded into a pocket, not filed.
+ * One movement on one A4 sheet: who, when and where in a facts grid, the item
+ * as a one-row lines table (the same table the full permit uses), a notes box
+ * to write on, and three signature boxes at the foot of the page.
  *
  * It prints in the language the caller asks for, carries the company in its band
  * and the code that proves it, exactly as the documents in modules/documents do:
  * one paper, one identity, whichever template draws it.
  */
 export function renderPermitHtml(data: PermitData, context: PaperContext = {}): string {
-  const S = printWords(context.lang).permit
-  const C = printWords(context.lang).common
-  const row = (label: string, value: string) =>
-    `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`
-  /** A row whose value is a date, a time, a code or a number: printed LTR. */
-  const rowLtr = (label: string, value: string) =>
-    `<tr><th>${escapeHtml(label)}</th><td>${ltr(value)}</td></tr>`
+  const W = printWords(context.lang)
+  const S = W.permit
+  const C = W.common
+  const L = W.layout
+  const label = directionLabel(data.movementType, context.lang)
+  const ref =
+    data.permitNo === null || data.permitNo === ''
+      ? null
+      : data.permitYear
+        ? `${data.permitNo} / ${data.permitYear}`
+        : data.permitNo
+  const heading = context.lang === 'en' ? S.title : `إذن ${label}`
 
-  const body = `
-  <table class="facts">
-    ${rowLtr(S.movementNo, data.movementNo)}
-    ${rowLtr(S.permitNo, data.permitNo ?? '-')}
-    ${rowLtr(S.permitYear, data.permitYear ? String(data.permitYear) : '-')}
-    ${row(S.direction, directionLabel(data.movementType, context.lang))}
-    ${rowLtr(C.date, formatDate(data.movementDate))}
-    ${row(S.item, data.itemName)}
-    ${rowLtr(S.batch, batchLine(data.batchCode))}
-    ${rowLtr(S.qty, String(data.qty))}
-    ${row(C.chamber, data.warehouseName)}
-    ${row(S.destination, data.destinationName ?? '-')}
-    ${row(S.receiver, data.receiverName ?? '-')}
-    ${row(S.storekeeper, data.storekeeperName)}
-    ${rowLtr(S.recordedAt, formatDateTime(data.receivedAt))}
-  </table>
-  <table class="sign">
-    <tr>
-      <td>${escapeHtml(S.storekeeperSign)}</td>
-      <td>${escapeHtml(S.receiverSign)}</td>
-    </tr>
+  const facts: Fact[] = [
+    { label: S.movementNo, html: ltr(data.movementNo) },
+    { label: L.movementDate, html: ltr(formatDate(data.movementDate)) },
+    { label: S.direction, html: orDash(label) },
+    { label: S.recordedAt, html: ltr(formatDateTime(data.receivedAt)) },
+    { label: C.chamber, html: escapeHtml(data.warehouseName) },
+    { label: S.destination, html: orDash(data.destinationName) },
+    { label: S.receiver, html: orDash(data.receiverName) },
+    { label: S.storekeeper, html: orDash(data.storekeeperName) },
+  ]
+
+  const item = `<table class="lines">
+    <colgroup>
+      <col style="width:7%" /><col style="width:41%" /><col style="width:24%" /><col style="width:12%" /><col style="width:16%" />
+    </colgroup>
+    <thead>
+      <tr><th>${escapeHtml(C.position)}</th><th>${escapeHtml(C.item)}</th><th>${escapeHtml(S.batch)}</th><th>${escapeHtml(C.chamber)}</th><th>${escapeHtml(S.qty)}</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="c">1</td>
+        <td>${escapeHtml(data.itemName)}</td>
+        <td class="num">${escapeHtml(batchLine(data.batchCode))}</td>
+        <td class="c">${escapeHtml(data.warehouseName)}</td>
+        <td class="num"><strong>${escapeHtml(String(data.qty))}</strong></td>
+      </tr>
+    </tbody>
   </table>`
 
-  return paperDocument({
-    size: 'A5',
-    title: S.title,
-    subtitle: S.subtitle,
-    footerNote:
-      data.permitNo === null
-        ? S.title
-        : `${S.title} — ${isolate(`${data.permitNo} / ${data.permitYear ?? ''}`)}`.trim(),
-    body,
-    // A permit is printed from a stored record, not generated as a document, so
-    // it carries no template stamp and no print time: the page already says
-    // when the movement was recorded.
+  return renderA4Page({
+    docTitle: `${heading} ${ref ?? data.movementNo}`,
+    heading,
+    subheading: S.subtitle,
+    refLabel: S.permitNo,
+    refValue: ref,
+    body: section(L.movementSection, factsTable(facts)) + section(C.item, item),
+    notes: null,
+    signatures: [
+      { role: S.storekeeper, name: data.storekeeperName === DASH ? null : data.storekeeperName },
+      { role: S.receiver, name: data.receiverName },
+      { role: L.approval },
+    ],
+    // A loose permit has to find its way back to its file: the permit number
+    // when it has one, and the movement number when it does not. The uuid stays
+    // the internal key and never reaches the paper.
+    footer: ref === null ? { label: S.movementNo, value: data.movementNo } : { label: S.permitNo, value: ref },
     ...context,
   })
 }
@@ -156,8 +179,10 @@ function chromeBinary(): string {
 /**
  * Prints the HTML to PDF with Chrome's headless mode.
  *
- * The throw on a non-zero exit carries Chrome's stderr, because the usual
- * failure is a missing binary or a bad flag and both are unhelpful without it.
+ * The paper size comes from the page's own `@page { size: A4 }`, so every
+ * sheet decides its paper in one place. The throw on a non-zero exit carries
+ * Chrome's stderr, because the usual failure is a missing binary or a bad flag
+ * and both are unhelpful without it.
  */
 export async function renderPdf(html: string): Promise<Buffer> {
   const workDir = await mkdtemp(join(tmpdir(), 'shaheen-pdf-'))
@@ -177,7 +202,9 @@ export async function renderPdf(html: string): Promise<Buffer> {
           '--no-pdf-header-footer',
           '--virtual-time-budget=3000',
           `--print-to-pdf=${pdfPath}`,
-          `file://${htmlPath}`,
+          // pathToFileURL, not `file://${path}`: on Windows the path is
+          // C:\Users\…, and "file://C:\Users\…" is not a valid URL.
+          pathToFileURL(htmlPath).href,
         ],
         { stdio: ['ignore', 'ignore', 'pipe'] },
       )

@@ -398,7 +398,7 @@ function paperCss(size: PaperSize, footerNote: string, language: PrintLanguage |
  * icon's own geometry, as SVG, so the paper carries the same mark as the phone
  * and the browser tab with no image file to lose.
  */
-const DRAWN_MARK = `<svg viewBox="0 0 512 512" role="presentation">
+export const DRAWN_MARK = `<svg viewBox="0 0 512 512" role="presentation">
         <rect x="4" y="4" width="504" height="504" rx="96" fill="#0a2233" stroke="#ffd23f" stroke-width="26" />
         <rect x="132" y="248" width="56" height="136" fill="#ffd23f" />
         <rect x="228" y="248" width="56" height="136" fill="#ffd23f" />
