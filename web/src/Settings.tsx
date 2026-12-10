@@ -4,7 +4,16 @@
  * The screen does not know what a setting means beyond that: a number gets a
  * number field with the catalogue's own min and max, an enum gets its own
  * choices, a boolean gets a checkbox, and a locked setting is shown but not
- * editable. Every save is one PATCH and the row says who changed it last.
+ * editable. The row says who changed it last.
+ *
+ * One save for the page, not one per row. Eight buttons beside eight fields
+ * made him hunt for the one that belonged to the field he had just edited, and
+ * a save he could not see was a save he could not trust. The bar sits at the
+ * bottom, stays in reach down a long page, and says how many fields are unsaved;
+ * pressing it sends a PATCH for each changed row and nothing for the rest.
+ *
+ * It never saves on its own. A half-typed company name that prints on a permit
+ * is worse than a save he has not pressed yet.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -25,8 +34,8 @@ export function Settings() {
   const load = useCallback(() => fetchSettings(), [])
   const settings = useAsync(load)
   const [draft, setDraft] = useState<Record<string, string>>({})
-  const [busyKey, setBusyKey] = useState<string | null>(null)
-  const [savedKey, setSavedKey] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [savedCount, setSavedCount] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // The logo is the one setting that is a picture, so it gets its own card: a
@@ -66,10 +75,10 @@ export function Settings() {
   }
 
   useEffect(() => {
-    if (!savedKey) return
-    const timer = window.setTimeout(() => setSavedKey(null), 2000)
+    if (savedCount === null) return
+    const timer = window.setTimeout(() => setSavedCount(null), 3000)
     return () => window.clearTimeout(timer)
-  }, [savedKey])
+  }, [savedCount])
 
   function valueOf(row: SettingRow): string {
     const raw = draft[row.key]
@@ -77,25 +86,50 @@ export function Settings() {
     return String(row.value)
   }
 
-  async function save(row: SettingRow) {
-    const raw = valueOf(row)
-    const value: unknown =
-      row.type === 'number' ? Number(raw) : row.type === 'boolean' ? raw === 'true' : raw
-    setBusyKey(row.key)
+  /** True when this row's draft differs from what the server last sent. */
+  function isDirty(row: SettingRow): boolean {
+    const raw = draft[row.key]
+    return raw !== undefined && raw !== String(row.value)
+  }
+
+  /** A number field the server would refuse: empty, not a number, or outside its bounds. */
+  function isInvalid(row: SettingRow): boolean {
+    if (row.type !== 'number' || !isDirty(row)) return false
+    const raw = (draft[row.key] ?? '').trim()
+    if (raw === '') return true
+    const value = Number(raw)
+    if (!Number.isFinite(value)) return true
+    if (row.min !== null && value < row.min) return true
+    if (row.max !== null && value > row.max) return true
+    return false
+  }
+
+  async function saveAll() {
+    const changed = rows.filter((row) => !row.locked && isDirty(row))
+    if (changed.length === 0) return
+    setSaving(true)
     setError(null)
+    const saved: string[] = []
     try {
-      await updateSetting(row.key, value)
-      setSavedKey(row.key)
-      setDraft((current) => {
-        const next = { ...current }
-        delete next[row.key]
-        return next
-      })
-      settings.reload()
+      for (const row of changed) {
+        const raw = draft[row.key]!
+        const value: unknown =
+          row.type === 'number' ? Number(raw) : row.type === 'boolean' ? raw === 'true' : raw
+        await updateSetting(row.key, value)
+        saved.push(row.key)
+      }
+      setSavedCount(saved.length)
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : String(problem))
     } finally {
-      setBusyKey(null)
+      // Whatever did save leaves the draft, so a retry sends only the rest.
+      setDraft((current) => {
+        const next = { ...current }
+        for (const key of saved) delete next[key]
+        return next
+      })
+      setSaving(false)
+      if (saved.length > 0) settings.reload()
     }
   }
 
@@ -112,9 +146,58 @@ export function Settings() {
     return t(`settings.items.${row.key.replaceAll('.', '__')}.hint`, { defaultValue: '' })
   }
 
+  /** The control for one row: locked notice, yes/no, choices, number or text. */
+  function controlOf(row: SettingRow) {
+    if (row.locked) return <span className="pill">{t('settings.locked')}</span>
+    if (row.type === 'boolean') {
+      return (
+        <select
+          className="tap-input"
+          value={valueOf(row)}
+          onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
+          style={{ fontSize: 14, minWidth: 120, maxWidth: 200 }}
+        >
+          <option value="true">{t('settings.yes')}</option>
+          <option value="false">{t('settings.no')}</option>
+        </select>
+      )
+    }
+    if (row.type === 'enum' && row.values) {
+      return (
+        <select
+          className="tap-input"
+          value={valueOf(row)}
+          onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
+          style={{ fontSize: 14, minWidth: 120, maxWidth: 200 }}
+        >
+          {row.values.map((choice) => (
+            <option key={choice} value={choice}>
+              {t(`settings.choice.${choice}`, { defaultValue: choice })}
+            </option>
+          ))}
+        </select>
+      )
+    }
+    return (
+      <input
+        className="tap-input"
+        type={row.type === 'number' ? 'number' : 'text'}
+        min={row.min ?? undefined}
+        max={row.max ?? undefined}
+        value={valueOf(row)}
+        onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
+        dir={row.type === 'number' ? 'ltr' : undefined}
+        style={{ fontSize: 14, maxWidth: 200 }}
+      />
+    )
+  }
+
   if (settings.forbidden) return <ForbiddenNotice />
 
   const rows = settings.data ?? []
+  const dirty = rows.filter((row) => !row.locked && isDirty(row))
+  const dirtyCount = dirty.length
+  const hasInvalid = dirty.some((row) => isInvalid(row))
 
   return (
     <div className="page">
@@ -172,7 +255,7 @@ export function Settings() {
       </section>
 
       {!settings.loading && rows.length > 0 && (
-        <section className="panel">
+        <section className="panel settings-tables">
           <table className="data-table">
             <tbody>
               {rows.map((row) => (
@@ -193,55 +276,12 @@ export function Settings() {
                       </div>
                     )}
                   </td>
-                  <td>
-                    {row.locked ? (
-                      <span className="pill">{t('settings.locked')}</span>
-                    ) : row.type === 'boolean' ? (
-                      <select
-                        className="tap-input"
-                        value={valueOf(row)}
-                        onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
-                        style={{ fontSize: 14, minWidth: 120, maxWidth: 200 }}
-                      >
-                        <option value="true">{t('settings.yes')}</option>
-                        <option value="false">{t('settings.no')}</option>
-                      </select>
-                    ) : row.type === 'enum' && row.values ? (
-                      <select
-                        className="tap-input"
-                        value={valueOf(row)}
-                        onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
-                        style={{ fontSize: 14, minWidth: 120, maxWidth: 200 }}
-                      >
-                        {row.values.map((choice) => (
-                          <option key={choice} value={choice}>
-                            {t(`settings.choice.${choice}`, { defaultValue: choice })}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        className="tap-input"
-                        type={row.type === 'number' ? 'number' : 'text'}
-                        min={row.min ?? undefined}
-                        max={row.max ?? undefined}
-                        value={valueOf(row)}
-                        onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
-                        dir={row.type === 'number' ? 'ltr' : undefined}
-                        style={{ fontSize: 14, maxWidth: 200 }}
-                      />
-                    )}
-                  </td>
-                  <td style={{ width: 150, textAlign: 'end' }}>
-                    {!row.locked && (
-                      <button
-                        type="button"
-                        className={busyKey === row.key ? 'btn btn-primary is-busy' : 'btn btn-ghost'}
-                        disabled={busyKey === row.key}
-                        onClick={() => void save(row)}
-                      >
-                        {savedKey === row.key ? `\u2713 ${t('settings.saved')}` : t('settings.save')}
-                      </button>
+                  <td>{controlOf(row)}</td>
+                  <td style={{ width: 130, textAlign: 'end' }}>
+                    {!row.locked && isDirty(row) && (
+                      <span className={isInvalid(row) ? 'pill pill-off' : 'pill pill-queued'}>
+                        {isInvalid(row) ? t('settings.badNumber') : t('settings.unsavedMark')}
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -249,6 +289,54 @@ export function Settings() {
             </tbody>
           </table>
         </section>
+      )}
+
+      {/* The same rows as cards, for a phone: the desk table has a 340px label
+          column and a control beside it, which on 390 either shrinks to nothing
+          or pushes the page sideways. */}
+      {!settings.loading && rows.length > 0 && (
+        <ul className="list-plain settings-phone">
+          {rows.map((row) => (
+            <li key={row.key}>
+              <div className="sp-head">
+                <span>{labelOf(row)}</span>
+                {!row.locked && isDirty(row) && (
+                  <span className={isInvalid(row) ? 'pill pill-off' : 'pill pill-queued'}>
+                    {isInvalid(row) ? t('settings.badNumber') : t('settings.unsavedMark')}
+                  </span>
+                )}
+              </div>
+              {hintOf(row) !== '' && <div className="inline-note">{hintOf(row)}</div>}
+              <div className="sp-control">{controlOf(row)}</div>
+              <div className="sp-key" dir="ltr">
+                {row.key}
+              </div>
+              {row.updatedByName && (
+                <div className="inline-note">{t('settings.updatedBy', { name: row.updatedByName })}</div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {rows.length > 0 && (
+        <div className="settings-savebar" role="region" aria-label={t('settings.saveBar')}>
+          <span className="settings-savebar-note">
+            {savedCount !== null && dirtyCount === 0
+              ? `\u2713 ${t('settings.savedCount', { count: savedCount })}`
+              : dirtyCount === 0
+                ? t('settings.allSaved')
+                : t('settings.unsaved', { count: dirtyCount })}
+          </span>
+          <button
+            type="button"
+            className={saving ? 'btn btn-primary is-busy' : 'btn btn-primary'}
+            disabled={dirtyCount === 0 || saving || hasInvalid}
+            onClick={() => void saveAll()}
+          >
+            {saving ? t('settings.saving') : t('settings.saveAll')}
+          </button>
+        </div>
       )}
 
       <ResetPanel />
