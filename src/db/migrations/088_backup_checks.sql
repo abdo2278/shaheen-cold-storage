@@ -1,4 +1,4 @@
--- 086_backup_checks.sql
+-- 088_backup_checks.sql
 -- Whether a copy can be restored, not only whether it was written.
 --
 -- 085 gave the copies a register: a row per run, with its size and hash. A hash
@@ -18,19 +18,25 @@
 --
 -- The row is written before the restore starts, for the same reason the backup
 -- row is: a drill that dies leaves 'running' behind, which is the truth.
+--
+-- Every statement is IF NOT EXISTS: the runner tracks migrations by filename, so
+-- a file that is renamed is a file it has not seen, and it runs it again. Being
+-- idempotent means a renamed file is a no-op on a database that already applied
+-- it under the old name, instead of a failed migration run and a service that
+-- will not start.
 
 ALTER TABLE backups
-  ADD COLUMN disk_free_bytes bigint CHECK (disk_free_bytes IS NULL OR disk_free_bytes >= 0),
-  ADD COLUMN copy_path text,
-  ADD COLUMN copy_at timestamptz,
-  ADD COLUMN copy_error text CHECK (copy_error IS NULL OR length(copy_error) <= 500),
+  ADD COLUMN IF NOT EXISTS disk_free_bytes bigint CHECK (disk_free_bytes IS NULL OR disk_free_bytes >= 0),
+  ADD COLUMN IF NOT EXISTS copy_path text,
+  ADD COLUMN IF NOT EXISTS copy_at timestamptz,
+  ADD COLUMN IF NOT EXISTS copy_error text CHECK (copy_error IS NULL OR length(copy_error) <= 500),
   -- What the database held when the dump finished: table -> {rows, digest}. The
   -- drill compares the restored copy against this, so a restore that lost rows
   -- cannot hide behind "the shop kept working".
-  ADD COLUMN manifest jsonb,
-  ADD COLUMN manifest_at timestamptz;
+  ADD COLUMN IF NOT EXISTS manifest jsonb,
+  ADD COLUMN IF NOT EXISTS manifest_at timestamptz;
 
-CREATE TABLE backup_checks (
+CREATE TABLE IF NOT EXISTS backup_checks (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   -- Nullable on purpose: a drill can also be run against a file that was
   -- downloaded and copied back, and that file has no row in the register.
@@ -47,5 +53,5 @@ CREATE TABLE backup_checks (
   CHECK (status = 'running' OR finished_at IS NOT NULL)
 );
 
-CREATE INDEX backup_checks_started_idx ON backup_checks (started_at DESC);
-CREATE INDEX backup_checks_status_idx ON backup_checks (status, started_at DESC);
+CREATE INDEX IF NOT EXISTS backup_checks_started_idx ON backup_checks (started_at DESC);
+CREATE INDEX IF NOT EXISTS backup_checks_status_idx ON backup_checks (status, started_at DESC);
