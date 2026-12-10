@@ -1696,6 +1696,13 @@ h1.danger {
   align-self: start;
 }
 
+/* The three figures above the items: three columns, so the third one does not
+   drop onto its own row under a 41px label. */
+.chamber-totals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px var(--s3);
+}
+
 .sub-title {
   font-size: var(--f-sm);
   font-weight: 700;
@@ -1734,44 +1741,69 @@ h1.danger {
   color: var(--danger);
 }
 
-/* A five-column table cannot hold an item row on a 390px phone: the phone gets
-   the same facts stacked instead, so the name, the code and the whole date stay
-   readable. */
+/* A wide screen's table is a table; anything narrower gets its own layout. */
 .desk-only {
   display: none;
-}
-
-.chamber-items-phone {
-  display: block;
-}
-
-.chamber-items-phone li {
-  display: block;
-}
-
-.chamber-items-phone .ci-main {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: baseline;
-}
-
-.chamber-items-phone .ci-sub {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: center;
-  margin-block-start: 3px;
-  color: var(--muted);
 }
 
 @media (min-width: 900px) {
   .desk-only {
     display: block;
   }
+}
 
-  .chamber-items-phone {
-    display: none;
+/* The chamber detail's items. The panel holding them is 312px on a phone and
+   480px at its widest, narrower than the six columns the table needed, so the
+   row stacks at every width: the name, then the four facts under the column
+   headings they came from, then the actions. No column is dropped and nothing
+   scrolls sideways. */
+.chamber-items {
+  margin-block: 12px;
+  gap: 0;
+}
+
+.chamber-items li {
+  display: block;
+  padding-block: 10px;
+}
+
+.chamber-items .ci-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+/* The code sits with the name it belongs to, the way the table put it under
+   the name, and never breaks across lines. */
+.chamber-items .ci-code {
+  white-space: nowrap;
+}
+
+.chamber-items .ci-name {
+  font-weight: 600;
+}
+
+.chamber-items .ci-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px var(--s3);
+  margin: 6px 0 0;
+}
+
+.chamber-items .ci-facts dt {
+  font-size: var(--f-xs);
+  color: var(--text-dim);
+}
+
+.chamber-items .ci-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+@media (min-width: 900px) {
+  .chamber-items .ci-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -2971,13 +3003,6 @@ input[type='radio'] {
 
 /* A chamber item's two actions sit in their own cell, side by side and right
    aligned, instead of stacking under the item name and running into the cartons. */
-.chamber-item-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
 /* The line's removal sits under its date, inside the same cell. */
 .permits-lines .line-drop {
   display: block;

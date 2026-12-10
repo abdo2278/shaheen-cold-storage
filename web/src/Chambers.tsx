@@ -699,7 +699,10 @@ export function Chambers({
                       )}
                       {detail.data && (
                         <>
-                          <div className="kv">
+                          {/* Three figures, three columns: as a two-column grid
+                              the third one dropped to its own row under a
+                              41px label, which read as a broken table. */}
+                          <dl className="kv chamber-totals">
                             <div>
                               <dt>{t('chambers.col.cartons')}</dt>
                               <dd className="num">{cartons(detail.data[0]?.totals.cartons)}</dd>
@@ -712,7 +715,7 @@ export function Chambers({
                               <dt>{t('chambers.col.batches')}</dt>
                               <dd className="num">{detail.data[0]?.totals.batches ?? 0}</dd>
                             </div>
-                          </div>
+                          </dl>
 
                           {canManage && (
                             <div className="row-actions" style={{ marginBlockStart: 12 }}>
@@ -738,100 +741,52 @@ export function Chambers({
                             </div>
                           ) : (
                             <>
-                            <div className="desk-only table-scroll">
-                            <table className="data-table" style={{ marginBlock: 12 }}>
-                              <thead>
-                                <tr>
-                                  {/* The actions come first so a narrow drawer shows them
-                                      without a sideways scroll: he acts on the row he is
-                                      looking at, not on one he has to go find. */}
-                                  <th className="no-print">{t('chambers.col.actions')}</th>
-                                  <th>{t('chambers.col.item')}</th>
-                                  <th className="num">{t('chambers.col.cartons')}</th>
-                                  <th className="num">{t('chambers.col.batches')}</th>
-                                  <th>{t('chambers.col.freshness')}</th>
-                                  <th>{t('chambers.col.nearest')}</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {detail.data[0]?.items.map((item: ChamberItem) => {
-                                  const band = worstBand(item.bands)
-                                  return (
-                                    <tr key={item.itemId} style={{ cursor: 'default' }}>
-                                      {/* The two actions get their own cell: inside the
-                                          item cell they stacked under the name and ran
-                                          into the cartons column. */}
-                                      <td className="no-print">
-                                        {canManage && (
-                                          <div className="chamber-item-actions">
-                                            <button
-                                              type="button"
-                                              className="btn btn-ghost btn-sm"
-                                              onClick={() => void startAdjust(item)}
-                                            >
-                                              {t('chambers.adjust.action')}
-                                            </button>
-                                            {onEditItem !== undefined && (
-                                              <button
-                                                type="button"
-                                                className="btn btn-ghost btn-sm"
-                                                onClick={() => onEditItem(item.itemId)}
-                                              >
-                                                {t('chambers.itemEdit.action')}
-                                              </button>
-                                            )}
-                                          </div>
-                                        )}
-                                      </td>
-                                      <td style={{ minWidth: 160, whiteSpace: 'normal' }}>
-                                        <div>{item.itemNameAr}</div>
-                                        <div className="inline-note" dir="ltr">
-                                          {item.itemCode}
-                                        </div>
-                                      </td>
-                                      <td className="num">
-                                        <Qty value={item.cartons} />
-                                      </td>
-                                      <td className="num">{item.batches}</td>
-                                      <td>
-                                        <Pill tone={bandTone(band)}>
-                                          {t(`bandValue.${band}`, { defaultValue: band ?? '' })}
-                                        </Pill>
-                                      </td>
-                                      <td className="num" dir="ltr">
-                                        {item.nearestExpiry ? formatDate(item.nearestExpiry) : '—'}
-                                      </td>
-                                    </tr>
-                                  )
-                                })}
-                              </tbody>
-                            </table>
-                            </div>
-                            <ul className="list-plain chamber-items-phone" style={{ marginBlock: 12 }}>
+                            {/* One list at every width. The panel this sits in
+                                is 312px on a phone and 480px at its widest, which
+                                is narrower than the six columns the table needed:
+                                the table was cut off at the panel's edge with no
+                                way to reach the last two columns. The same facts
+                                now stack under their own column headings, so
+                                nothing is hidden and nothing scrolls sideways. */}
+                            <ul className="list-plain chamber-items">
                               {detail.data[0]?.items.map((item: ChamberItem) => {
                                 const band = worstBand(item.bands)
                                 return (
                                   <li key={item.itemId}>
-                                    <div className="ci-main">
-                                      <span>{item.itemNameAr}</span>
-                                      <span className="num">
-                                        <Qty value={item.cartons} />
-                                      </span>
-                                    </div>
-                                    <div className="ci-sub">
-                                      <span dir="ltr" className="inline-note">
+                                    <div className="ci-head">
+                                      <span className="ci-name">{item.itemNameAr}</span>
+                                      <span className="ci-code inline-note" dir="ltr">
                                         {item.itemCode}
                                       </span>
-                                      <span>
-                                        {t('chambers.col.batches')} {item.batches}
-                                      </span>
-                                      <Pill tone={bandTone(band)}>
-                                        {t(`bandValue.${band}`, { defaultValue: band ?? '' })}
-                                      </Pill>
-                                      <span dir="ltr">{item.nearestExpiry ? formatDate(item.nearestExpiry) : '—'}</span>
                                     </div>
+                                    <dl className="ci-facts">
+                                      <div>
+                                        <dt>{t('chambers.col.cartons')}</dt>
+                                        <dd className="num">
+                                          <Qty value={item.cartons} />
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt>{t('chambers.col.batches')}</dt>
+                                        <dd className="num">{item.batches}</dd>
+                                      </div>
+                                      <div>
+                                        <dt>{t('chambers.col.freshness')}</dt>
+                                        <dd>
+                                          <Pill tone={bandTone(band)}>
+                                            {t(`bandValue.${band}`, { defaultValue: band ?? '' })}
+                                          </Pill>
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt>{t('chambers.col.nearest')}</dt>
+                                        <dd className="num" dir="ltr">
+                                          {item.nearestExpiry ? formatDate(item.nearestExpiry) : '—'}
+                                        </dd>
+                                      </div>
+                                    </dl>
                                     {canManage && (
-                                      <div className="row-actions">
+                                      <div className="row-actions no-print">
                                         <button
                                           type="button"
                                           className="btn btn-ghost btn-sm"
