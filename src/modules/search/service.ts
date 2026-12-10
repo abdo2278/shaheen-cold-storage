@@ -48,10 +48,20 @@ export async function search(
   if (needle === '') return { query: '', permits: [], items: [], batches: [] }
 
   const scope = chamberScope(actor)
-  const [permits, items, batches] = await Promise.all([
+  // A date typed into the box is a batch search by production date; anything
+  // else is a batch search through the item. The two are separate reads because
+  // one condition spanning both tables costs a scan of every batch.
+  const asDate = /^\d{4}-\d{2}-\d{2}$/.test(needle) ? needle : null
+  const [permits, items, byItem, byDate] = await Promise.all([
     repo.permits(needle, params.limit, scope),
     repo.items(needle, params.limit),
-    repo.batches(needle, params.limit, scope),
+    repo.batchesByItems(needle, params.limit, scope),
+    asDate === null ? Promise.resolve([]) : repo.batchesByDate(asDate, params.limit, scope),
   ])
+  const seen = new Set<string>()
+  const batches = [...byItem, ...byDate]
+    .filter((batch) => (seen.has(batch.id) ? false : seen.add(batch.id)))
+    .sort((a, b) => (a.expiryDate < b.expiryDate ? -1 : a.expiryDate > b.expiryDate ? 1 : 0))
+    .slice(0, params.limit)
   return { query: needle, permits, items, batches }
 }
