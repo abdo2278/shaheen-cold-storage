@@ -15,4 +15,10 @@ export async function exportRoutes(app: FastifyInstance): Promise<void> {
   app.get('/exports/stock.xlsx', { config: { capability: 'masterdata.read' } }, controller.stock)
   app.get('/exports/expiry.xlsx', { config: { capability: 'masterdata.read' } }, controller.expiry)
   app.get('/exports/storekeeper/:id.xlsx', { config: { capability: 'audit.read' } }, controller.storekeeper)
+  app.get('/exports/ledger.xlsx', { config: { capability: 'masterdata.read' } }, controller.ledger)
+  app.get(
+    '/exports/daily-management.xlsx',
+    { config: { capability: 'masterdata.read' } },
+    controller.dailyManagement,
+  )
 }
