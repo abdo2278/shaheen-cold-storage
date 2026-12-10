@@ -27,3 +27,11 @@ export const approvalRulesBodySchema = z
   .strict()
 
 export type ApprovalRulesBody = z.infer<typeof approvalRulesBodySchema>
+
+/**
+ * The reset's one field: the password of the account pressing it. The server
+ * checks it against that account's own row; the browser is never the judge.
+ */
+export const resetBodySchema = z.object({
+  password: z.string().min(1, 'Enter your password'),
+})

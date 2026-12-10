@@ -20,6 +20,11 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
     controller.approvalRules,
   )
 
+  // The reset. Admin only on the server, not by hiding the button: a storekeeper
+  // or a supervisor who calls it is refused by the capability check below.
+  app.get('/settings/reset', { config: { capability: 'settings.reset' } }, controller.resetScope)
+  app.post('/settings/reset', { config: { capability: 'settings.reset' } }, controller.reset)
+
   app.put(
     '/settings/approval-rules',
     { config: { capability: 'settings.manage' } },

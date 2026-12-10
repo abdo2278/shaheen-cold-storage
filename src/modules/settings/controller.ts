@@ -4,9 +4,10 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
 import { errors } from '../../lib/errors.js'
-import { approvalRulesBodySchema, patchSettingBodySchema } from './schema.js'
+import { approvalRulesBodySchema, patchSettingBodySchema, resetBodySchema } from './schema.js'
 import * as logo from './logo.js'
 import * as service from './service.js'
+import * as resetService from './reset.js'
 
 export async function list(_request: FastifyRequest, reply: FastifyReply) {
   return reply.status(200).send({ data: await service.list() })
@@ -52,4 +53,22 @@ export async function companyLogo(_request: FastifyRequest, reply: FastifyReply)
     .header('content-type', stored.mimeType)
     .header('cache-control', 'no-store')
     .send(stored.bytes)
+}
+
+/**
+ * POST /settings/reset - the wipe.
+ *
+ * Two deliberate steps on the screen (press, then the password), and the
+ * password is checked here against the account that is asking, so a stolen
+ * session alone cannot empty the warehouse.
+ */
+export async function reset(request: FastifyRequest, reply: FastifyReply) {
+  const body = parse(resetBodySchema, request.body)
+  const result = await resetService.runReset(request.auth!, body.password, request.auth!.requestId ?? null)
+  return reply.status(200).send(result)
+}
+
+/** GET /settings/reset - what the screen names before anybody presses. */
+export async function resetScope(_request: FastifyRequest, reply: FastifyReply) {
+  return reply.status(200).send(resetService.describe())
 }

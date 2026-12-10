@@ -24,6 +24,7 @@ export type Capability =
   | 'users.deactivate'
   | 'settings.read'
   | 'settings.manage'
+  | 'settings.reset'
   | 'audit.read'
   | 'health.read'
   // Phase 2 and later. The names are here because table 31 defines them; the
@@ -69,6 +70,9 @@ export const CAPABILITIES: Record<Capability, readonly Role[]> = {
 
   'settings.read': ADMIN,
   'settings.manage': ADMIN,
+  // The reset wipes the warehouse. It is the one button that can lose a day's
+  // work, so it is the admin's alone and the server checks it, not the screen.
+  'settings.reset': ADMIN,
   'audit.read': ADMIN,
   'health.read': ALL,
 
