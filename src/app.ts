@@ -30,6 +30,7 @@ import { backupRoutes } from './modules/backups/routes.js'
 import { importRoutes } from './modules/import/routes.js'
 import { inventoryRoutes } from './modules/inventory/routes.js'
 import { reportRoutes } from './modules/reports/routes.js'
+import { searchRoutes } from './modules/search/routes.js'
 import { movementRoutes } from './modules/movements/routes.js'
 import { notificationRoutes } from './modules/notifications/routes.js'
 import { countRoutes } from './modules/counts/routes.js'
@@ -114,6 +115,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
       await api.register(reportRoutes)
       await api.register(documentRoutes)
       await api.register(exportRoutes)
+      await api.register(searchRoutes)
       await api.register(backupRoutes)
       await api.register(importRoutes)
       await api.register(movementRoutes)
