@@ -121,6 +121,19 @@ export interface SendResult {
   body: Record<string, unknown>
 }
 
+/** 
+ * Where a real destination list would come from.
+ *
+ * The dispatch screen used to offer a short list of chamber names as "الوجهة",
+ * and no choice in it could ever match a destination id, so the field was
+ * removed rather than left guessing. destinationId is still an optional field of
+ * the dispatch and permit bodies, and the permission matrix already holds
+ * destination.manage for the admin, so the list is one read away: a
+ * GET /destinations route behind masterdata.read, and a select on the form that
+ * sends the chosen id. Nothing is invented in the interface until that exists,
+ * because a made-up list is what recorded the wrong place to begin with.
+ */
+
 /**
  * Sends one outbox item. Returns the status and body so the outbox can tell a
  * conflict (409) from a network failure (throw) from success.
