@@ -853,6 +853,23 @@ export function AdminReports({
     void exportWorkbook(`/exports/dispatch-daily.xlsx?from=${from}&to=${to}`, `daily-${from}-${to}.xlsx`)
   }
 
+  /** التقرير الإداري اليومي as a workbook: the same day the page is showing. */
+  function exportDailyManagement() {
+    void exportWorkbook(
+      `/exports/daily-management.xlsx?date=${dayDate}`,
+      `daily-management-${dayDate}.xlsx`,
+    )
+  }
+
+  /** The ledger for the period chosen here, line by line rather than grouped. */
+  function exportLedger() {
+    if (rangeProblem(period.from, period.to)) return
+    void exportWorkbook(
+      `/exports/ledger.xlsx?from=${period.from}&to=${period.to}`,
+      `ledger-${period.from}-${period.to}.xlsx`,
+    )
+  }
+
   function exportMovements() {
     if (rangeProblem(period.from, period.to)) return
     void exportWorkbook(
@@ -970,6 +987,13 @@ export function AdminReports({
                 <button type="button" className="btn btn-ghost" onClick={() => void exportDaily()}>
                   {t('admin.reports.excel')}
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => void exportDailyManagement()}
+                >
+                  {t('admin.reports.excelDailyManagement')}
+                </button>
               </div>
             </div>
           </section>
@@ -1023,6 +1047,9 @@ export function AdminReports({
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={() => void exportMovements()}>
                   {t('admin.reports.excel')}
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => void exportLedger()}>
+                  {t('manual.exportLedger')}
                 </button>
               </div>
             </div>
@@ -1767,4 +1794,4 @@ export function AdminAudit() {
       )}
     </div>
   )
-    }
+                }
