@@ -2719,6 +2719,106 @@ input[type='radio'] {
   white-space: nowrap;
 }
 
+/* The lines grid: a permit being typed reads as a table of what has been
+   entered so far, with the row the keyboard cursor is on marked by a bar and a
+   weight change rather than by colour alone. On a phone it stacks into rows of
+   labelled facts, the same way the other tables do. */
+.lines-grid {
+  margin-block-start: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lines-row {
+  display: grid;
+  grid-template-columns: 3.5rem 7rem minmax(8rem, 1fr) 7rem 8rem 6rem auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-block-start: 1px solid var(--hair);
+  font-size: var(--f-sm);
+}
+
+.lines-row.lines-head {
+  border-block-start: 0;
+  color: var(--text-dim);
+  font-size: var(--f-xs);
+}
+
+.lines-row.is-current {
+  background: var(--surface-2, rgba(0, 0, 0, 0.04));
+  box-shadow: inset 3px 0 0 var(--accent);
+  font-weight: 600;
+}
+
+.lines-row .line-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.lines-row .line-qty {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.lines-row .line-num {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The item field the cursor opens in, and the short list it opens. */
+.dispatch-item-input {
+  width: 100%;
+  margin-block-start: 4px;
+}
+
+.dispatch-matches {
+  margin-block-start: 6px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-2, 10px);
+  padding: 4px;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.dispatch-match.is-current {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.dispatch-incomplete {
+  margin-block: 4px 8px;
+}
+
+@media (max-width: 720px) {
+  .lines-row.lines-head {
+    display: none;
+  }
+
+  .lines-row {
+    grid-template-columns: auto 1fr;
+    row-gap: 2px;
+    padding: 8px;
+  }
+
+  .lines-row > span:nth-child(2)::before {
+    content: '';
+  }
+
+  .lines-row .line-item {
+    grid-column: 1 / -1;
+    font-weight: 600;
+  }
+
+  .lines-row .line-code {
+    grid-column: 1;
+  }
+
+  .lines-row .line-qty {
+    grid-column: 2;
+    text-align: end;
+  }
+}
+
 /* The approval queue on a phone: cards, not the desk table. The table clipped
    its leftmost columns at 360, which hid the permit number and the checkbox. */
 .queue-phone {

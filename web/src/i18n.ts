@@ -2260,6 +2260,17 @@ const arPermitLines = {
     lineHint: 'أضف سطراً لكل عنبر، ثم سجّل الإذن مرة واحدة.',
     line: 'عنبر {{chamber}} · {{qty}} كرتونة',
     noLines: 'لم تُضف سطوراً بعد',
+    // Entry by keyboard: the field the cursor opens in, the grid's columns, and
+    // the words that name a line left half-written instead of dropping it.
+    itemPlaceholder: 'كود الصنف أو أول حروف الاسم',
+    nextLine: 'السطر التالي',
+    colLine: 'السطر',
+    colCode: 'الكود',
+    colItem: 'الصنف',
+    colExpiry: 'الانتهاء',
+    incompleteQty: 'الكمية على السطر ده لسه صفر',
+    incompleteItem: 'في كمية مكتوبة من غير صنف',
+    incompletePermit: 'رقم الإذن لسه ناقص',
   },
   approvals: {
     lines_one: 'سطر واحد',
@@ -2293,6 +2304,15 @@ const enPermitLines = {
     lineHint: 'Add one line per chamber, then record the permit once.',
     line: '{{chamber}} · {{qty}}',
     noLines: 'No lines added yet',
+    itemPlaceholder: 'Item code or the first letters of a name',
+    nextLine: 'Next line',
+    colLine: 'Line',
+    colCode: 'Code',
+    colItem: 'Item',
+    colExpiry: 'Expiry',
+    incompleteQty: 'The quantity on this line is still zero',
+    incompleteItem: 'A quantity is typed but no item is chosen',
+    incompletePermit: 'The permit number is still missing',
   },
   approvals: {
     lines_one: '{{count}} line',

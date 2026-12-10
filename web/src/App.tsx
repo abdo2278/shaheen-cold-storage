@@ -492,6 +492,16 @@ type DraftLine = {
   chamberName: string
   chamberNameEn: string
   qty: number
+  /* What the grid shows on the row, and what F2 needs to put the line back in
+     the entry row. Optional so a line built before this change still draws. */
+  chamberId?: string
+  itemCode?: string
+  itemName?: string
+  itemNameEn?: string
+  expiryDate?: string
+  /* The batch itself, so F2 can restore the row he is editing without asking
+     the server for something the screen already has. */
+  batch?: BatchView
 }
 
 type StockChamber = {
@@ -552,6 +562,24 @@ function DispatchScreen({
   const [destinations, setDestinations] = useState<DestinationRecord[]>([])
   const [destinationId, setDestinationId] = useState(() => window.localStorage.getItem(DESTINATION_KEY) ?? '')
   const [saved, setSaved] = useState<'none' | 'queued' | 'sent' | 'failed'>('none')
+  /* --- The keyboard entry row -------------------------------------------
+     A clerk types thirty lines without the mouse, so the screen keeps one
+     entry row: the item field, then the quantity, and Enter on a complete line
+     writes it and comes back to the item field. The wizard steps the mouse
+     uses are the same steps this row walks, so the two cannot disagree. */
+  const [itemQuery, setItemQuery] = useState('')
+  const [itemCursor, setItemCursor] = useState(0)
+  const [lineCursor, setLineCursor] = useState(0)
+  /* Which item on the chamber or batch step the keyboard is pointing at. Those
+     steps are lists of buttons, and a clerk who never touches the mouse still
+     has to answer them. */
+  const [stepCursor, setStepCursor] = useState(0)
+  const stepRefs = useRef<Array<HTMLButtonElement | null>>([])
+  /** A line that was started and not finished, named when he presses Ctrl+Enter. */
+  const [incomplete, setIncomplete] = useState('')
+  const itemRef = useRef<HTMLInputElement | null>(null)
+  const qtyRef = useRef<HTMLInputElement | null>(null)
+  const destinationRef = useRef<HTMLSelectElement | null>(null)
   /** Why the server refused, in Arabic, when it did. */
   const [failure, setFailure] = useState('')
 
@@ -731,9 +759,29 @@ function DispatchScreen({
     if (batch === null || !canAddLine) return
     setLines((current) => [
       ...current,
-      { batchId: batch.batchId, chamberName: batch.chamberName, chamberNameEn: batch.chamberNameEn, qty },
+      {
+        batchId: batch.batchId,
+        chamberId: chamberId ?? undefined,
+        chamberName: batch.chamberName,
+        chamberNameEn: batch.chamberNameEn,
+        qty,
+        itemCode: batch.itemCode,
+        itemName: batch.itemName,
+        itemNameEn: batch.itemNameEn,
+        expiryDate: batch.expiryDate,
+        batch,
+      },
     ])
     setQtyText('')
+    setIncomplete('')
+    // The batch and the quantity belong to the line just written; the item does
+    // not, because the next line usually comes from the same product. The cursor
+    // goes back to the item field on the same screen, so nothing flashes past.
+    setItemId(null)
+    setChamberId(null)
+    setBatch(null)
+    setItemQuery('')
+    window.setTimeout(() => itemRef.current?.focus(), 0)
   }
 
   function removeLine(index: number) {
@@ -802,6 +850,174 @@ function DispatchScreen({
     setQtyText('')
   }
 
+  /* --- The entry row's keyboard model -------------------------------------
+     Item field: type a code or the first letters of a name, arrow keys move,
+     Enter picks. Quantity: Enter on a complete line writes it and comes back
+     to the item field. F2 edits the line the cursor is on, Delete removes it,
+     Ctrl+Enter saves, Ctrl+H reaches the header, Esc comes back to the lines.
+     None of it is required: every control here still answers a click. */
+  const typed = itemQuery.trim().toLowerCase()
+  const matches = useMemo(() => {
+    if (typed === '') return []
+    return items
+      .filter(
+        (option) =>
+          option.itemCode.toLowerCase().startsWith(typed) ||
+          option.itemName.toLowerCase().includes(typed) ||
+          option.itemNameEn.toLowerCase().includes(typed),
+      )
+      .slice(0, 8)
+  }, [items, typed])
+
+  useEffect(() => {
+    setItemCursor(0)
+  }, [typed])
+
+  useEffect(() => {
+    stepRefs.current = []
+    setStepCursor(0)
+  }, [itemId, chamberId])
+
+  // The cursor starts in the item field whenever the entry row is empty, which
+  // is where a clerk's hands already are when the screen opens.
+  useEffect(() => {
+    if (load !== 'ready') return
+    if (itemId === null) itemRef.current?.focus()
+  }, [load, itemId, lines.length])
+
+  useEffect(() => {
+    if (load !== 'ready') return
+    if (itemId === null && lines.length > 0) itemRef.current?.focus()
+  }, [load, itemId, lines.length])
+
+  // One chamber and one batch are not choices: picking the item lands the cursor
+  // in the quantity, which is the next thing he would have typed anyway.
+  useEffect(() => {
+    if (itemId !== null && chamberId === null && chambers.length === 1) setChamberId(chambers[0]!.warehouseId)
+  }, [itemId, chamberId, chambers])
+
+  useEffect(() => {
+    if (chamberId !== null && batch === null && chamberBatches.length === 1) setBatch(chamberBatches[0]!)
+  }, [chamberId, batch, chamberBatches])
+
+  useEffect(() => {
+    if (batch !== null) qtyRef.current?.focus()
+    else if (itemId !== null) itemRef.current?.focus()
+  }, [batch, itemId])
+
+  function pickItem(option: StockItem) {
+    setItemId(option.itemId)
+    setChamberId(null)
+    setBatch(null)
+    setQtyText('')
+    setItemQuery('')
+  }
+
+  /** Why Ctrl+Enter cannot save yet, in the clerk's words; '' when it can. */
+  function missingPiece(): string {
+    if (batch !== null && qty <= 0) return t('dispatch.incompleteQty')
+    if (batch === null && qtyText.trim() !== '') return t('dispatch.incompleteItem')
+    if (permit.trim().length < 3) return t('dispatch.incompletePermit')
+    return ''
+  }
+
+  function saveByKeyboard() {
+    const missing = missingPiece()
+    if (missing !== '') {
+      setIncomplete(missing)
+      return
+    }
+    setIncomplete('')
+    void submit()
+  }
+
+  /** F2: put the line the cursor is on back into the entry row. */
+  function editLine(index: number) {
+    const line = lines[index]
+    if (line === undefined) return
+    setLines((current) => current.filter((_, position) => position !== index))
+    if (line.batch !== undefined) {
+      setItemId(line.batch.itemId)
+      setChamberId(line.chamberId ?? null)
+      setBatch(line.batch)
+      setQtyText(formatQty(line.qty))
+      qtyRef.current?.focus()
+    }
+    setIncomplete('')
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement
+    const inText = target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA'
+    if (event.ctrlKey && event.key === 'Enter') {
+      event.preventDefault()
+      saveByKeyboard()
+      return
+    }
+    if (event.ctrlKey && (event.key === 'h' || event.key === 'H' || event.key === 'ا')) {
+      event.preventDefault()
+      destinationRef.current?.focus()
+      return
+    }
+    if (event.key === 'Escape') {
+      // Out of a header field, back to the lines; out of the quantity, back to
+      // the item field. The wizard steps behind stay reachable with the mouse.
+      if (inText && target !== itemRef.current) {
+        event.preventDefault()
+        itemRef.current?.focus()
+      }
+      return
+    }
+    // F2 and Delete act on the line the cursor is on. Inside a text field they
+    // would otherwise mean "edit this text", so they take over only in the empty
+    // item box, which is where the cursor rests between lines.
+    const itemBoxEmpty = target === itemRef.current && itemQuery.trim() === ''
+    if (event.key === 'F2') {
+      event.preventDefault()
+      editLine(lineCursor)
+      return
+    }
+    if (event.key === 'Delete' && lines.length > 0 && (!inText || itemBoxEmpty)) {
+      event.preventDefault()
+      const index = Math.min(lineCursor, lines.length - 1)
+      removeLine(index)
+      setLineCursor(Math.max(0, index - 1))
+      return
+    }
+    if (inText) return
+    // The chamber and batch steps are answered with the same two keys as the
+    // item list: arrows move, Enter chooses.
+    if (itemId !== null && batch === null) {
+      const count = stepRefs.current.filter((element) => element !== null && element !== undefined).length
+      if (count > 0) {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          setStepCursor((current) => (current + 1) % count)
+          return
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          setStepCursor((current) => (current - 1 + count) % count)
+          return
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          stepRefs.current[stepCursor]?.click()
+          return
+        }
+      }
+    }
+    if (event.key === 'ArrowDown' && lines.length > 0) {
+      event.preventDefault()
+      setLineCursor((current) => Math.min(current + 1, lines.length - 1))
+      return
+    }
+    if (event.key === 'ArrowUp' && lines.length > 0) {
+      event.preventDefault()
+      setLineCursor((current) => Math.max(current - 1, 0))
+    }
+  }
+
   if (load !== 'ready' || records.length === 0) {
     return (
       <div className="screen screen-dispatch">
@@ -838,22 +1054,55 @@ function DispatchScreen({
     )
   }
 
-  if (itemId === null) {
-    return (
-      <div className="screen screen-dispatch">
-        <h1>{t('dispatch.title')}</h1>
-        <p className="muted">{t('dispatch.chooseItem')}</p>
-        <ul className="list">
-          {items.map((option) => (
-            <li key={option.itemId}>
+  /* The item field: the cursor opens here, a code or the first letters of a name
+     narrows the list, the arrow keys move through it and Enter picks. It is drawn
+     on the item step and again on the form step, so a clerk who has just written
+     a line does not have to leave the screen to start the next one. */
+  const itemField = (showAll: boolean) => (
+    <>
+      <input
+        id="dispatch-item-field"
+        ref={itemRef}
+        className="tap tap-input dispatch-item-input"
+        type="text"
+        autoComplete="off"
+        dir="auto"
+        placeholder={t('dispatch.itemPlaceholder')}
+        aria-label={t('dispatch.itemPlaceholder')}
+        aria-expanded={matches.length > 0}
+        aria-controls="dispatch-item-matches"
+        value={itemQuery}
+        onChange={(event) => setItemQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && matches.length > 0) {
+            event.preventDefault()
+            setItemCursor((current) => (current + 1) % matches.length)
+            return
+          }
+          if (event.key === 'ArrowUp' && matches.length > 0) {
+            event.preventDefault()
+            setItemCursor((current) => (current - 1 + matches.length) % matches.length)
+            return
+          }
+          if (event.key === 'Enter' && matches.length > 0) {
+            event.preventDefault()
+            const option = matches[Math.min(itemCursor, matches.length - 1)]
+            if (option !== undefined) pickItem(option)
+          }
+        }}
+      />
+      {matches.length > 0 && (
+        <ul className="list dispatch-matches" id="dispatch-item-matches" role="listbox">
+          {matches.map((option, index) => (
+            <li key={option.itemId} role="option" aria-selected={index === itemCursor}>
               <button
                 type="button"
-                className="tap tap-secondary batch-row"
-                onClick={() => {
-                  setItemId(option.itemId)
-                  setChamberId(null)
-                  setBatch(null)
-                }}
+                className={
+                  index === itemCursor
+                    ? 'tap tap-secondary batch-row dispatch-match is-current'
+                    : 'tap tap-secondary batch-row dispatch-match'
+                }
+                onClick={() => pickItem(option)}
               >
                 <span className="batch-name">{arabic ? option.itemName : option.itemNameEn}</span>
                 <span className="batch-meta">
@@ -866,13 +1115,41 @@ function DispatchScreen({
             </li>
           ))}
         </ul>
+      )}
+      {typed !== '' && matches.length === 0 && <p className="muted">{t('search.nothing')}</p>}
+      {showAll && typed === '' && (
+        <ul className="list">
+          {items.map((option) => (
+            <li key={option.itemId}>
+              <button type="button" className="tap tap-secondary batch-row" onClick={() => pickItem(option)}>
+                <span className="batch-name">{arabic ? option.itemName : option.itemNameEn}</span>
+                <span className="batch-meta">
+                  <span dir="ltr">{option.itemCode}</span> · {t('dispatch.chambersCount', { count: option.chambers })}
+                </span>
+                <span className="batch-qty">
+                  {formatQty(option.qty)} {t('dispatch.cartons')}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+
+  if (itemId === null && lines.length === 0) {
+    return (
+      <div className="screen screen-dispatch" onKeyDown={onKeyDown}>
+        <h1>{t('dispatch.title')}</h1>
+        <p className="muted">{t('dispatch.chooseItem')}</p>
+        {itemField(true)}
       </div>
     )
   }
 
-  if (chamberId === null) {
+  if (itemId !== null && chamberId === null && batch === null) {
     return (
-      <div className="screen screen-dispatch">
+      <div className="screen screen-dispatch" onKeyDown={onKeyDown}>
         <h1>{t('dispatch.title')}</h1>
         <div className="row-between batch-head">
           <div className="value-lg">{item === null ? '' : arabic ? item.itemName : item.itemNameEn}</div>
@@ -889,11 +1166,18 @@ function DispatchScreen({
           <>
             <p className="muted">{t('dispatch.chooseChamber')}</p>
             <ul className="list">
-              {chambers.map((option) => (
+              {chambers.map((option, index) => (
                 <li key={option.warehouseId}>
                   <button
                     type="button"
-                    className="tap tap-secondary batch-row"
+                    ref={(element) => {
+                      stepRefs.current[index] = element
+                    }}
+                    className={
+                      index === stepCursor
+                        ? 'tap tap-secondary batch-row dispatch-match is-current'
+                        : 'tap tap-secondary batch-row dispatch-match'
+                    }
                     onClick={() => {
                       setChamberId(option.warehouseId)
                       setBatch(null)
@@ -924,9 +1208,9 @@ function DispatchScreen({
     )
   }
 
-  if (batch === null) {
+  if (itemId !== null && batch === null) {
     return (
-      <div className="screen screen-dispatch">
+      <div className="screen screen-dispatch" onKeyDown={onKeyDown}>
         <h1>{t('dispatch.title')}</h1>
         <div className="row-between batch-head">
           <div className="value-lg">
@@ -938,9 +1222,20 @@ function DispatchScreen({
         </div>
         <p className="muted">{t('dispatch.chooseBatch')}</p>
         <ul className="list">
-          {chamberBatches.map((option) => (
+          {chamberBatches.map((option, index) => (
             <li key={option.batchId}>
-              <button type="button" className="tap tap-secondary batch-row" onClick={() => setBatch(option)}>
+              <button
+                type="button"
+                ref={(element) => {
+                  stepRefs.current[index] = element
+                }}
+                className={
+                  index === stepCursor
+                    ? 'tap tap-secondary batch-row dispatch-match is-current'
+                    : 'tap tap-secondary batch-row dispatch-match'
+                }
+                onClick={() => setBatch(option)}
+              >
                 <span className="batch-name">
                   {t('dispatch.produced')} <span className="stamp">{formatDate(option.productionDate)}</span>
                 </span>
@@ -961,10 +1256,26 @@ function DispatchScreen({
   }
 
   return (
-    <div className="screen screen-dispatch">
+    <div className="screen screen-dispatch" onKeyDown={onKeyDown}>
       <h1>{t('dispatch.title')}</h1>
 
-      <div className="card">
+      {/* A line started and not finished is named here, in the words of the
+          thing that is missing, instead of being saved or quietly dropped. */}
+      {incomplete !== '' && (
+        <div className="pill pill-off dispatch-incomplete" role="alert">
+          {incomplete}
+        </div>
+      )}
+
+      <div className="card dispatch-entry">
+        <label className="label" htmlFor="dispatch-item-field">
+          {t('dispatch.nextLine')}
+        </label>
+        {itemField(false)}
+      </div>
+
+      {batch !== null && (
+        <div className="card">
         {/* One compact block: the item, where it is, its two dates and what is
             left. Three separate rows here pushed the quantity block under the
             footer on a 640-tall phone, which is a real Android size. */}
@@ -999,7 +1310,8 @@ function DispatchScreen({
           <span className="label">{t('dispatch.available')}</span>
           <span className="value-lg">{formatQty(batch.availableQty)}</span>
         </div>
-      </div>
+        </div>
+      )}
 
       {lines.length > 0 && (
         <div className="card">
@@ -1007,25 +1319,61 @@ function DispatchScreen({
             <span className="label">{t('dispatch.lines')}</span>
             <span className="value-lg">{formatQty(lineTotal)}</span>
           </div>
-          <ul className="lines-list">
+          <div className="lines-grid" role="table" aria-label={t('dispatch.lines')}>
+            <div className="lines-row lines-head" role="row">
+              <span role="columnheader">{t('dispatch.colLine')}</span>
+              <span role="columnheader">{t('dispatch.colCode')}</span>
+              <span role="columnheader">{t('dispatch.colItem')}</span>
+              <span role="columnheader">{t('dispatch.chamber')}</span>
+              <span role="columnheader">{t('dispatch.colExpiry')}</span>
+              <span role="columnheader">{t('dispatch.cartons')}</span>
+              <span role="columnheader" aria-label={t('dispatch.remove')} />
+            </div>
             {lines.map((line, index) => (
-              <li key={`${line.batchId}-${index}`}>
-                <span>
-                  {t('dispatch.line', {
-                    chamber: arabic ? line.chamberName : line.chamberNameEn,
-                    qty: formatQty(line.qty),
-                  })}
+              <div
+                key={`${line.batchId}-${index}`}
+                role="row"
+                tabIndex={-1}
+                aria-current={index === lineCursor ? 'true' : undefined}
+                className={index === lineCursor ? 'lines-row is-current' : 'lines-row'}
+                onClick={() => setLineCursor(index)}
+              >
+                <span className="line-num" role="cell">
+                  <span dir="ltr">{index + 1}</span>
                 </span>
-                <button type="button" className="tap tap-secondary tap-small" onClick={() => removeLine(index)}>
+                <span className="line-code" role="cell" dir="ltr">
+                  {line.itemCode ?? ''}
+                </span>
+                <span className="line-item" role="cell">
+                  {arabic ? line.itemName ?? '' : line.itemNameEn ?? ''}
+                </span>
+                <span role="cell">{arabic ? line.chamberName : line.chamberNameEn}</span>
+                <span className="stamp" role="cell">
+                  {line.expiryDate === undefined ? '' : formatDate(line.expiryDate)}
+                </span>
+                <span className="line-qty" role="cell">
+                  {formatQty(line.qty)}
+                </span>
+                <button
+                  type="button"
+                  className="tap tap-secondary tap-small"
+                  aria-label={t('dispatch.remove')}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    removeLine(index)
+                    setLineCursor((current) => (current >= index ? Math.max(0, current - 1) : current))
+                  }}
+                >
                   {t('dispatch.remove')}
                 </button>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
           <p className="muted">{t('dispatch.lineHint')}</p>
         </div>
       )}
 
+      {batch !== null && (
       <div className="card">
         <div className="row-between">
           <span className="label">
@@ -1066,6 +1414,7 @@ function DispatchScreen({
             <label className="qty-field">
               <span className="label">{t('dispatch.decimal')}</span>
               <input
+                ref={qtyRef}
                 className="tap tap-input qty-decimal"
                 type="text"
                 dir="ltr"
@@ -1075,6 +1424,12 @@ function DispatchScreen({
                 placeholder="0"
                 aria-label={t('dispatch.decimal')}
                 onChange={(event) => setQtyText(sanitiseQtyInput(event.target.value))}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return
+                  event.preventDefault()
+                  if (canAddLine) addLine()
+                  else setIncomplete(t('dispatch.incompleteQty'))
+                }}
               />
             </label>
             <div className="chips">
@@ -1091,6 +1446,7 @@ function DispatchScreen({
           </div>
         </div>
       </div>
+      )}
 
       <button type="button" className="tap tap-secondary" disabled={!canAddLine} onClick={addLine}>
         {t('dispatch.addLine')}
@@ -1108,6 +1464,7 @@ function DispatchScreen({
       <label className="card">
         <span className="label">{t('dispatch.destination')}</span>
         <select
+          ref={destinationRef}
           className="tap tap-input"
           value={destinationId}
           onChange={(event) => setDestinationId(event.target.value)}
