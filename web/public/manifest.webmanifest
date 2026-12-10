@@ -4,8 +4,8 @@
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b2a3b",
-  "theme_color": "#0b2a3b",
+  "background_color": "#0a2233",
+  "theme_color": "#0a2233",
   "lang": "ar",
   "dir": "rtl",
   "icons": [

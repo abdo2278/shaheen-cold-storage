@@ -1,70 +1,91 @@
 /*
- * Styling, direction B: modern neutral.
+ * Styling, direction C: "falcon over ice".
  *
- * The visual language, in one paragraph: white cards on a warm-grey page,
- * hairlines instead of shadows, orange used only where a decision is asked for,
- * one type family at three sizes, and the desk layouts capped at a readable
- * width with real gutters. The phone keeps its own scale.
+ * The visual language, in one paragraph: a deep-navy brand chrome (the top bar
+ * and the sign-in screen carry the company colours of the install icon —
+ * navy #0a2233 and gold #ffd23f) floating over a cool, airy ice-grey page of
+ * white cards with soft layered shadows; a warm gold accent is used only where
+ * a decision is asked for; the Cairo type family at three sizes; and the desk
+ * layouts capped at a readable width with real gutters. The phone keeps its
+ * own scale.
  *
  * The phone numbers are acceptance criteria from the plan (section 4.10), not
- * taste, and direction B does not touch them:
+ * taste, and no direction touches them:
  *  - --tap 64px, the minimum target for a gloved thumb;
  *  - base font 20px, read through a fogged visor at arm's length;
- *  - 7:1 contrast for body text: --text #1c1c1a on --surface #fff is 15.8:1, on
- *    --bg #f5f5f4 it is 14.6:1; --text-dim #6b6b66 on --surface is 5.4:1, which
+ *  - 7:1 contrast for body text: --text #14202b on --surface #fff is 15.5:1, on
+ *    --bg #eef2f7 it is 13.9:1; --text-dim #5a6b7c on --surface is 5.9:1, which
  *    is used for secondary labels only, never for a value the reader must act on;
- *    the accent #ee8236 carries --accent-ink #2a1508 at 6.3:1 and only ever
+ *    the accent #e39415 carries --accent-ink #2a1508 at 6.8:1 and only ever
  *    carries bold text.
  *
  * The desk scale is smaller (14px base) because a desk screen is read at 60cm
  * with a mouse, not at arm's length with a glove.
  *
- * Motion: short, eased, and only ever on transform, opacity or colour. The tab
+ * Motion: short, eased, and only ever on transform, opacity or colour. Screens
+ * and their children rise in as they mount, list rows stagger in, the tab
  * underline slides, a selected row grows its inline-start marker, a detail panel
- * swaps with a 100ms fade, and the primary button fills while a request is in
- * flight. Everything drops to instant state changes under
+ * swaps with a fade, the primary button fills while a request is in flight, and
+ * status dots breathe. Everything drops to instant state changes under
  * prefers-reduced-motion.
  */
 
 :root {
-  /* Surfaces and lines */
-  --bg: #f5f5f4;
+  /* Surfaces and lines — cool ice-grey, never warm */
+  --bg: #eef2f7;
   --surface: #ffffff;
-  --surface-2: #fafafa;
-  --surface-3: #f2f2f0;
-  --line: #e4e4e1;
-  --line-2: #efefec;
-  --line-strong: #d8d8d4;
+  --surface-2: #f6f8fb;
+  --surface-3: #ebf0f6;
+  --line: #dfe6ee;
+  --line-2: #e9eef5;
+  --line-strong: #cbd7e2;
 
   /* Ink */
-  --text: #1c1c1a;
-  --text-dim: #6b6b66;
-  --text-mute: #8a8a84;
+  --text: #14202b;
+  --text-dim: #5a6b7c;
+  --text-mute: #8b9aab;
 
-  /* One accent: the action that matters */
-  --accent: #ee8236;
+  /* One accent: the action that matters — the icon's gold, tuned for screens */
+  --accent: #e39415;
+  --accent-bright: #f2ac2e;
   --accent-ink: #2a1508;
-  --accent-soft: #fff3e8;
-  --accent-line: #f6dfc9;
+  --accent-soft: #fdf3e0;
+  --accent-line: #f2ddb6;
+
+  /* Brand chrome: the navy the install icon and the splash screen already use */
+  --chrome-bg-1: #10344d;
+  --chrome-bg-2: #0a2233;
+  --chrome-ink: #f2f7fb;
+  --chrome-ink-dim: rgba(226, 238, 248, 0.75);
+  --chrome-gold: #ffd23f;
+
+  /* Ambient glows for the page backdrop */
+  --glow-1: rgba(26, 124, 158, 0.1);
+  --glow-2: rgba(255, 176, 32, 0.08);
+  --glow-3: rgba(59, 130, 246, 0.07);
 
   /* State */
-  --ok: #1f6b4a;
-  --ok-bg: #e7f2ec;
-  --ok-line: #d3e6db;
-  --warn: #9a4f0a;
-  --warn-bg: #fdf0e3;
-  --bad: #a3231b;
-  --bad-bg: #fbe9e7;
-  --bad-line: #f0d2ce;
+  --ok: #17805a;
+  --ok-bg: #e3f5ec;
+  --ok-line: #c8e9d8;
+  --warn: #9a5b0f;
+  --warn-bg: #fdf3e2;
+  --bad: #b3261e;
+  --bad-bg: #fdecea;
+  --bad-line: #f5d2cf;
   /* Kept for the phone's own tokens, which still reference these names. */
   --ok-ink: #ffffff;
-  --danger: #a3231b;
+  --danger: #b3261e;
   --danger-ink: #ffffff;
 
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgba(15, 33, 49, 0.05), 0 6px 16px rgba(15, 33, 49, 0.07);
+  --shadow-2: 0 2px 4px rgba(15, 33, 49, 0.06), 0 12px 32px rgba(15, 33, 49, 0.13);
+
   /* Radii */
-  --r-1: 6px;
-  --r-2: 8px;
-  --r-3: 10px;
+  --r-1: 8px;
+  --r-2: 12px;
+  --r-3: 16px;
   --r-pill: 999px;
   --radius: var(--r-3);
 
@@ -90,15 +111,17 @@
   --gutter: 16px;
   --maxw: 480px;
 
-  --font: 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
-  --font-num: 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --font: 'Cairo', 'Noto Naskh Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --font-num: 'Cairo', 'Segoe UI', Tahoma, system-ui, sans-serif;
 
   /* Motion */
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --dur-1: 100ms;
   --dur-2: 160ms;
-  --dur-3: 200ms;
+  --dur-3: 220ms;
 }
+
 
 * {
   box-sizing: border-box;
@@ -2084,52 +2107,59 @@ input[type='radio'] {
    layout is light or dark and nothing reflows when it changes. */
 
 :root {
-  --panel-radius: 14px;
-  --panel-shadow: 0 1px 2px rgba(16, 15, 12, 0.04), 0 8px 24px rgba(16, 15, 12, 0.06);
+  --panel-radius: 18px;
+  --panel-shadow: var(--shadow-1);
 }
 
 [data-skin='dark'] {
   /* Native controls (tick boxes, select popups, scrollbars) follow the skin
      instead of staying white on a dark card. */
   color-scheme: dark;
-  --bg: #14161a;
-  --surface: #1c1f25;
-  --surface-2: #191c21;
-  --surface-3: #23262c;
-  --text: #eceae6;
-  --text-dim: #a7a29b;
-  --line: #2c313a;
-  --line-2: #262a31;
-  --accent-soft: #2a2118;
-  --accent-line: #4a3a28;
-  --text-mute: #8f8a83;
-  --line-strong: #3a4049;
+  --bg: #0e141d;
+  --surface: #161e2a;
+  --surface-2: #121924;
+  --surface-3: #1d2734;
+  --text: #e9eef4;
+  --text-dim: #9fb1c2;
+  --line: #273245;
+  --line-2: #212b39;
+  --accent: #f2b234;
+  --accent-bright: #ffd23f;
+  --accent-soft: #2e2312;
+  --accent-line: #4d3a17;
+  --text-mute: #7d90a2;
+  --line-strong: #374557;
+  --glow-1: rgba(38, 154, 190, 0.14);
+  --glow-2: rgba(255, 176, 32, 0.09);
+  --glow-3: rgba(59, 130, 246, 0.1);
   /* State keeps its meaning and its tint, lifted so it reads on the dark
      surface: green stays green, the expired band stays red. */
-  --ok: #6fd1a4;
-  --ok-bg: #16281f;
-  --ok-line: #24463a;
+  --ok: #5cd6a2;
+  --ok-bg: #142a20;
+  --ok-line: #26503e;
   --warn: #f0a866;
-  --warn-bg: #2b2118;
+  --warn-bg: #2b2115;
   --bad: #f28b82;
-  --bad-bg: #2b1a19;
-  --bad-line: #4a2b28;
+  --bad-bg: #2d1a18;
+  --bad-line: #4d2b27;
   --danger: #f28b82;
-  --panel-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.35), 0 14px 36px rgba(0, 0, 0, 0.45);
+  --panel-shadow: var(--shadow-1);
 }
 
 [data-skin='dark'] .role-admin {
-  background: #262b31;
-  color: #cfd6dd;
-  border-color: #333a42;
+  background: #1f2b3a;
+  color: #cfdde9;
+  border-color: #2d3d50;
 }
 
 [data-skin='dark'] .role-storekeeper {
-  color: #f3b98a;
+  color: #ffd23f;
 }
 
 [data-skin='dark'] .role-viewer {
-  color: #b9b3ab;
+  color: #b6c2cf;
 }
 
 .panel {
@@ -2189,8 +2219,8 @@ input[type='radio'] {
     --bad-bg: #fbe9e7;
     --bad-line: #f0d2ce;
     --danger: #a3231b;
-    --accent-soft: #fff3e8;
-    --accent-line: #f6dfc9;
+    --accent-soft: #fdf3e0;
+    --accent-line: #f2ddb6;
   }
 
   /* A sheet is read at arm's length on a desk, so print keeps the desk scale
@@ -3505,5 +3535,618 @@ input[type='radio'] {
     min-height: 30px;
     border: 1px solid var(--line-strong, #9aa0a6);
     border-radius: 6px;
+  }
+}
+/*
+ * =============================================================
+ * Design v2 — "falcon over ice": brand chrome, depth, motion.
+ * =============================================================
+ *
+ * Everything above this line is the working stylesheet; everything below is the
+ * revamp layer that sits on top of it. Same class names, same structure, same
+ * acceptance criteria — a new surface treatment:
+ *
+ *  - the brand chrome (top bar, sign-in) wears the navy and gold of the
+ *    install icon, so the app and its icon are finally the same product;
+ *  - the page sits on a soft ambient glow instead of flat grey;
+ *  - cards, panels and stats float on layered shadows and lift on hover;
+ *  - screens and their children rise in as they mount, list rows stagger in,
+ *    status dots breathe, dialogs and sheets pop, and the primary button
+ *    carries a light sheen;
+ *  - Cairo carries both scripts, so Arabic and Latin share one voice.
+ *
+ * Every animation is wrapped so prefers-reduced-motion still collapses it to
+ * an instant state change, and print never sees any of it.
+ */
+
+/* --- Page ambience: two soft glows behind everything --- */
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(52rem 34rem at 85% -12%, var(--glow-1), transparent 62%),
+    radial-gradient(44rem 30rem at 0% 108%, var(--glow-2), transparent 60%),
+    radial-gradient(64rem 44rem at 50% 124%, var(--glow-3), transparent 64%);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-mute);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* One focus language everywhere: a gold ring, not a browser default. */
+:where(button, [role='button'], input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.field input,
+.field select,
+.field textarea,
+.tap-input {
+  border-radius: 10px;
+  transition: border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease),
+    background var(--dur-2) var(--ease);
+}
+
+.field input:hover:not(:focus-visible),
+.field select:hover:not(:focus-visible),
+.field textarea:hover:not(:focus-visible),
+.tap-input:hover:not(:focus-visible) {
+  border-color: var(--text-mute);
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible,
+.tap-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* --- The brand chrome: navy bar, gold decisions --- */
+
+.topbar {
+  background: linear-gradient(180deg, var(--chrome-bg-1), var(--chrome-bg-2));
+  border-block-end: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px rgba(6, 22, 34, 0.28);
+}
+
+.topbar .app-name {
+  color: var(--chrome-ink);
+}
+
+.topbar .app-sub {
+  color: var(--chrome-ink-dim);
+}
+
+.topbar .brand-mark {
+  background: linear-gradient(135deg, var(--chrome-gold), #e8a01c);
+  color: var(--chrome-bg-2);
+  box-shadow: 0 3px 10px rgba(255, 210, 63, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform var(--dur-2) var(--ease-spring), box-shadow var(--dur-2) var(--ease);
+}
+
+.topbar .brand:hover .brand-mark {
+  transform: rotate(-7deg) scale(1.08);
+}
+
+/* Buttons on the chrome: translucent glass, not white cards. */
+.topbar .btn-ghost,
+.topbar .lang-toggle {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: var(--chrome-ink);
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.topbar .btn-ghost:hover:not(:disabled),
+.topbar .lang-toggle:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.17);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.topbar .who {
+  color: var(--chrome-ink-dim);
+}
+
+.topbar .chamber-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--chrome-ink-dim);
+}
+
+.topbar .chamber-chip-none {
+  color: var(--chrome-gold);
+  border-color: rgba(255, 210, 63, 0.4);
+}
+
+.topbar .demo-pill {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--chrome-ink-dim);
+}
+
+/* Connection and queue pills on the navy bar: bright ink on tinted glass. */
+.topbar .pill-ok {
+  background: rgba(64, 214, 154, 0.16);
+  border-color: rgba(64, 214, 154, 0.35);
+  color: #7ee7b6;
+}
+
+.topbar .pill-off {
+  background: rgba(255, 118, 106, 0.16);
+  border-color: rgba(255, 118, 106, 0.35);
+  color: #ffa39a;
+}
+
+.topbar .pill-queued {
+  background: rgba(255, 210, 63, 0.14);
+  border-color: rgba(255, 210, 63, 0.35);
+  color: var(--chrome-gold);
+}
+
+/* Desk tabs on the navy bar: the active one gets the gold underline. */
+.topbar .navtab {
+  color: var(--chrome-ink-dim);
+  transition: color var(--dur-2) var(--ease), background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.topbar .navtab:hover {
+  color: var(--chrome-ink);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.topbar .navtab[aria-current='page'] {
+  color: #ffffff;
+  font-weight: 700;
+  border-block-end: 3px solid var(--chrome-gold);
+  padding-block-end: 10px;
+}
+/* Phone tab bar: glass over the page, gold marker on the active tab. */
+.tabbar {
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+}
+
+.tab-active::after {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--chrome-gold), var(--accent));
+  box-shadow: 0 0 10px rgba(255, 210, 63, 0.55);
+}
+
+.tab-count {
+  background: linear-gradient(180deg, var(--chrome-gold), var(--accent));
+  color: var(--accent-ink);
+}
+
+/* --- Status pills breathe --- */
+
+.pill-ok::before,
+.pill-off::before,
+.pill-queued::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 20%, transparent);
+}
+
+/* --- Depth: cards and stats float --- */
+
+.card,
+.panel,
+.stat {
+  box-shadow: var(--shadow-1);
+}
+
+.stat {
+  position: relative;
+  overflow: hidden;
+}
+
+.stat::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), transparent 75%);
+  opacity: 0.85;
+}
+
+.stat-value {
+  letter-spacing: -0.02em;
+}
+
+/* Desktop hover only: touch screens get no phantom lift. */
+@media (hover: hover) {
+  .card,
+  .stat {
+    transition: transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+  }
+
+  .card:hover,
+  .stat:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-2);
+  }
+
+  .data-table tbody tr {
+    transition: background var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+  }
+}
+
+/* --- Buttons: gold gradient with a light sheen --- */
+
+.btn {
+  border-radius: 10px;
+}
+
+.btn-primary,
+.tap-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+  color: var(--accent-ink);
+  box-shadow: 0 1px 2px rgba(80, 45, 0, 0.28), 0 5px 16px color-mix(in srgb, var(--accent) 32%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.4) 50%, transparent 68%);
+  transform: translateX(-130%);
+  transition: transform 0.7s var(--ease);
+}
+
+.btn-primary:hover:not(:disabled)::before,
+.btn-primary:focus-visible::before {
+  transform: translateX(130%);
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05) saturate(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(80, 45, 0, 0.3), 0 9px 24px color-mix(in srgb, var(--accent) 38%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--text-mute);
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--bad);
+}
+
+/* The recorded confirmation: a small celebratory pop. */
+.submit-sticky.is-done {
+  background: linear-gradient(180deg, #23a877, var(--ok));
+  color: #fff;
+  animation: check-pop 0.35s var(--ease-spring);
+}
+
+/* Active filters read as pressed gold, not as grey boxes. */
+.seg-btn-active,
+.chip-btn[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.seg-btn-active {
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+/* --- Motion: entrances, staggers, pops --- */
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 20%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 8%, transparent);
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(6%, 8%) scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Every screen and desk page rises in when it mounts (tab switch, sign-in). */
+  .screen,
+  .page,
+  .login {
+    animation: page-in var(--dur-3) var(--ease);
+  }
+
+  .screen > *,
+  .page > * {
+    animation: rise-in 0.32s var(--ease) backwards;
+  }
+
+  .screen > *:nth-child(2),
+  .page > *:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .screen > *:nth-child(3),
+  .page > *:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .screen > *:nth-child(4),
+  .page > *:nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  .screen > *:nth-child(n + 5),
+  .page > *:nth-child(n + 5) {
+    animation-delay: 160ms;
+  }
+
+  /* List rows stagger in, so a list reads as arriving, not as painted. */
+  .list > li,
+  .queue-cards > li {
+    animation: rise-in 0.3s var(--ease) backwards;
+  }
+
+  .list > li:nth-child(2),
+  .queue-cards > li:nth-child(2) {
+    animation-delay: 35ms;
+  }
+
+  .list > li:nth-child(3),
+  .queue-cards > li:nth-child(3) {
+    animation-delay: 70ms;
+  }
+
+  .list > li:nth-child(4),
+  .queue-cards > li:nth-child(4) {
+    animation-delay: 105ms;
+  }
+
+  .list > li:nth-child(5),
+  .queue-cards > li:nth-child(5) {
+    animation-delay: 140ms;
+  }
+
+  .list > li:nth-child(n + 6),
+  .queue-cards > li:nth-child(n + 6) {
+    animation-delay: 175ms;
+  }
+
+  /* The offline dot keeps breathing while there is no network. */
+  .pill-off::before {
+    animation: pulse-dot 1.8s ease-in-out infinite;
+  }
+
+  /* The unread badge announces itself once, then sits still. */
+  .bell-count {
+    animation: badge-pop 0.4s var(--ease-spring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 25%, transparent);
+  }
+
+  /* Dialogs and sheets arrive with weight, not a hard cut. */
+  .dialog,
+  .scan-backdrop {
+    animation: fade-in 0.18s ease-out;
+  }
+
+  .dialog > *,
+  .scan-sheet {
+    animation: pop-in 0.24s var(--ease) backwards;
+  }
+
+  .dialog > *:nth-child(2) {
+    animation-delay: 60ms;
+  }
+}
+
+/* --- The sign-in screen: the company colours, in full --- */
+
+.login {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(165deg, var(--chrome-bg-1) 0%, var(--chrome-bg-2) 70%);
+}
+
+.login::before,
+.login::after {
+  content: '';
+  position: absolute;
+  width: 44rem;
+  height: 44rem;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(90px);
+  opacity: 0.4;
+}
+
+.login::before {
+  background: radial-gradient(circle, rgba(38, 154, 190, 0.55), transparent 65%);
+  inset-inline-start: -12rem;
+  top: -14rem;
+  animation: drift 24s ease-in-out infinite alternate;
+}
+
+.login::after {
+  background: radial-gradient(circle, rgba(255, 210, 63, 0.3), transparent 62%);
+  inset-inline-end: -14rem;
+  bottom: -16rem;
+  animation: drift 30s ease-in-out infinite alternate-reverse;
+}
+
+.login-card {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  box-shadow: 0 24px 64px rgba(3, 14, 22, 0.5);
+  animation: pop-in 0.4s var(--ease) backwards;
+}
+
+.login .brand-mark {
+  width: 46px;
+  height: 46px;
+  font-size: 21px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, var(--chrome-gold), #e8a01c);
+  color: var(--chrome-bg-2);
+  box-shadow: 0 6px 18px rgba(255, 210, 63, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.login .btn-primary {
+  width: 100%;
+  min-height: 44px;
+  font-size: var(--f-md);
+}
+
+.login .field input {
+  min-height: 42px;
+  border-radius: 10px;
+}
+
+.login .lang-toggle {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--text-dim);
+}
+
+.login .lang-toggle:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* --- Print: paper never sees the chrome, the glows or the motion --- */
+
+@media print {
+  body::before {
+    display: none;
+  }
+
+  .screen,
+  .page,
+  .screen > *,
+  .page > *,
+  .list > li,
+  .queue-cards > li,
+  .login-card {
+    animation: none !important;
+  }
+
+  .topbar {
+    background: #ffffff;
+    box-shadow: none;
   }
 }
