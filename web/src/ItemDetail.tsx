@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchItemOverview, type ItemPageBody } from './api'
-import { ErrorState, PageHeader, Qty, Skeleton, formatDate, formatQty } from './ui'
+import { DateField, ErrorState, PageHeader, Qty, Skeleton, formatDate, formatQty } from './ui'
 
 const BAND_KEY: Record<string, string> = {
   expired: 'expired',
@@ -73,21 +73,11 @@ export function ItemDetail({ itemId, onBack }: { itemId: string; onBack: () => v
             <div className="date-filter-row">
               <label className="field">
                 <span>{t('itemDetail.from')}</span>
-                <input
-                  className="tap-input"
-                  type="date"
-                  value={from}
-                  onChange={(event) => setFrom(event.target.value)}
-                />
+                <DateField value={from} onChange={setFrom} label={t('itemDetail.from')} />
               </label>
               <label className="field">
                 <span>{t('itemDetail.to')}</span>
-                <input
-                  className="tap-input"
-                  type="date"
-                  value={to}
-                  onChange={(event) => setTo(event.target.value)}
-                />
+                <DateField value={to} onChange={setTo} label={t('itemDetail.to')} />
               </label>
             </div>
           </div>

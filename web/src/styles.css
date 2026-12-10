@@ -5027,3 +5027,75 @@ body::before {
   background: var(--accent);
   font-weight: 600;
 }
+
+/* --- Date fields: DD-MM-YYYY in the field, the calendar for whoever wants it ---
+   The visible control is text, because a native date input follows the browser
+   and would print 12/01/2026 beside a table of 01-12-2026. The native picker is
+   still there, hidden behind the calendar button, and what it returns is written
+   back in DD-MM-YYYY. */
+.datefield {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.datefield-text {
+  inline-size: 132px;
+  font-variant-numeric: tabular-nums;
+}
+
+.datefield-cal {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  flex: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.datefield-cal:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+/* Hidden, not display:none: showPicker() needs a rendered field. */
+.datefield-picker {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+}
+
+.datefield-bad {
+  font-size: var(--f-xs);
+  color: var(--bad);
+  white-space: nowrap;
+}
+
+@media screen and (max-width: 899px) {
+  .datefield {
+    inline-size: 100%;
+  }
+
+  .datefield-text {
+    inline-size: 100%;
+  }
+
+  .datefield-cal {
+    inline-size: 40px;
+    block-size: 40px;
+  }
+}

@@ -23,6 +23,7 @@ import {
   type BatchRecord,
 } from './api'
 import {
+  DateField,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -204,7 +205,7 @@ export function Batches({
         </label>
         <label className="field">
           <span>{t('batches.filterExpiry')}</span>
-          <input dir="ltr" type="date" value={expiryDate} onChange={(event) => setExpiryDate(event.target.value)} />
+          <DateField value={expiryDate} onChange={setExpiryDate} label={t('batches.filterExpiry')} />
         </label>
         <label className="field">
           <span>{t('batches.col.band')}</span>

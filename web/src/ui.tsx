@@ -7,7 +7,7 @@
  * screen never jumps when one replaces another; and one hook that owns the
  * fetch, the retry and the "not for your role" answer.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Forbidden } from './api'
 
@@ -346,42 +346,119 @@ function isoToDisplay(iso: string): string {
 function displayToIso(text: string): string | null {
   const match = text.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/)
   if (!match) return null
+  const day = Number(match[1])
+  const month = Number(match[2])
+  const year = Number(match[3])
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900) return null
+  // 31-02 is the shape of a date and not a date; the calendar would have
+  // refused it, and so does this.
+  const when = new Date(Date.UTC(year, month - 1, day))
+  if (when.getUTCFullYear() !== year || when.getUTCMonth() !== month - 1 || when.getUTCDate() !== day) return null
   return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`
 }
 
-/** DD-MM-YYYY in the field too. The browser's own date picker writes
- * 12/01/2026, which reads as January next to a table of 01-12-2026. */
+/**
+ * A date field that says DD-MM-YYYY, always.
+ *
+ * A native <input type="date"> follows the browser's locale, so the same field
+ * read 12/01/2026 on one machine and 01-12-2026 in the table beside it. Here the
+ * visible field is text: it shows DD-MM-YYYY, accepts a typed DD-MM-YYYY, and
+ * keeps the calendar for anyone who would rather pick. The picker is still the
+ * browser's own, hidden, and what it returns is written back in DD-MM-YYYY.
+ *
+ * The value in and out is ISO (YYYY-MM-DD), because that is what the server
+ * takes and what every other screen passes around.
+ */
 export function DateField({
   value,
   onChange,
   label,
+  className,
 }: {
   value: string
   onChange: (iso: string) => void
   label?: string
+  className?: string
 }) {
+  const { t } = useTranslation()
   const [text, setText] = useState(isoToDisplay(value))
+  const [bad, setBad] = useState(false)
+  const picker = useRef<HTMLInputElement | null>(null)
+
   useEffect(() => {
     setText(isoToDisplay(value))
+    setBad(false)
   }, [value])
+
   return (
-    <input
-      dir="ltr"
-      inputMode="numeric"
-      placeholder="DD-MM-YYYY"
-      aria-label={label}
-      value={text}
-      onChange={(event) => {
-        const next = event.target.value
-        setText(next)
-        if (next.trim() === '') {
-          onChange('')
-          return
-        }
-        const iso = displayToIso(next)
-        if (iso !== null) onChange(iso)
-      }}
-      onBlur={() => setText(isoToDisplay(value))}
-    />
+    <span className={className === undefined ? 'datefield' : `datefield ${className}`}>
+      <input
+        dir="ltr"
+        inputMode="numeric"
+        placeholder="DD-MM-YYYY"
+        aria-label={label}
+        aria-invalid={bad ? true : undefined}
+        className="datefield-text"
+        value={text}
+        onChange={(event) => {
+          const next = event.target.value
+          setText(next)
+          if (next.trim() === '') {
+            setBad(false)
+            onChange('')
+            return
+          }
+          const iso = displayToIso(next)
+          // Half-typed text is not an error yet; it is when he leaves the field.
+          setBad(iso === null && /^\d{1,2}-\d{1,2}-\d{4}$/.test(next.trim()))
+          if (iso !== null) onChange(iso)
+        }}
+        onBlur={() => {
+          const iso = displayToIso(text)
+          setText(isoToDisplay(iso ?? value))
+          setBad(iso === null && text.trim() !== '')
+        }}
+      />
+      <button
+        type="button"
+        className="datefield-cal"
+        aria-label={t('common.pickDate')}
+        title={t('common.pickDate')}
+        onClick={() => {
+          const element = picker.current
+          if (element === null) return
+          // showPicker is the only way to open the calendar without also
+          // drawing the browser's own field; where it is missing, a click on
+          // the hidden field still opens it on most browsers.
+          if (typeof element.showPicker === 'function') {
+            try {
+              element.showPicker()
+              return
+            } catch {
+              /* falls through to click */
+            }
+          }
+          element.click()
+        }}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M3 10h18M8 3v4M16 3v4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </button>
+      <input
+        ref={picker}
+        type="date"
+        className="datefield-picker"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={value}
+        onChange={(event) => {
+          // The picker hands back ISO; the visible field shows it as DD-MM-YYYY.
+          onChange(event.target.value)
+        }}
+      />
+      {bad && <span className="datefield-bad">{t('common.badDate')}</span>}
+    </span>
   )
 }

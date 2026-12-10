@@ -438,12 +438,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
               </label>
               <label className="field">
                 <span>{t('manual.filterExpiry')}</span>
-                <input
-                  dir="ltr"
-                  type="date"
-                  value={ledgerExpiry}
-                  onChange={(event) => setLedgerExpiry(event.target.value)}
-                />
+                <DateField value={ledgerExpiry} onChange={setLedgerExpiry} label={t('manual.filterExpiry')} />
               </label>
               <div className="field">
                 <span>{t('manual.printLang')}</span>

@@ -500,6 +500,8 @@ const arPhase5 = {
     skin: { switch: 'تبديل المظهر' },
   },
   common: {
+    pickDate: 'اختيار من التقويم',
+    badDate: 'اكتب التاريخ هكذا: يوم-شهر-سنة',
     negativeQty: 'بالسالب',
     negativeQtyHint: 'الرصيد بالسالب: خرج من العنبر أكثر مما كان فيه. صحّحه بتسوية أو تصفير.',
     cancel: 'إلغاء',
@@ -817,6 +819,8 @@ const enPhase5 = {
     skin: { switch: 'Switch theme' },
   },
   common: {
+    pickDate: 'Pick from a calendar',
+    badDate: 'Write the date as day-month-year',
     negativeQty: 'negative',
     negativeQtyHint: 'This balance is below zero: more left the chamber than it held. Correct it with an adjustment or a zeroing.',
     cancel: 'Cancel',
