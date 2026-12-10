@@ -55,6 +55,7 @@ import { Users } from './Users'
 import { Login } from './Login'
 import { ChangePassword } from './ChangePassword'
 import { Bell } from './Bell'
+import { Search } from './Search'
 import { Scan } from './Scan'
 import { Chambers } from './Chambers'
 import { Items } from './Items'
@@ -1459,6 +1460,8 @@ export default function App() {
   const [scanOpen, setScanOpen] = useState(false)
   /** The batch an expiry row asked to open, handed to the stock screen. */
   const [batchFocus, setBatchFocus] = useState<{ itemId: string; expiryDate: string } | null>(null)
+  /** A permit the search box asked to open, by id. */
+  const [permitFocus, setPermitFocus] = useState<string | null>(null)
 
   const [tab, setTab] = useState<Tab>(() => {
     const asked = new URLSearchParams(window.location.search).get('tab')
@@ -1570,6 +1573,22 @@ export default function App() {
             </div>
           </div>
           <div className="topbar-end">
+            {/* The search box belongs to the frame, not to a screen: a permit
+                number is looked for from wherever he happens to be standing. */}
+            <Search
+              onPick={(hit) => {
+                if ('permitNo' in hit) {
+                  setPermitFocus(hit.id)
+                  setTab('permits')
+                } else if ('categoryName' in hit) {
+                  setEditItemId(hit.id)
+                  setTab('items')
+                } else {
+                  setBatchFocus({ itemId: hit.itemId, expiryDate: hit.expiryDate })
+                  setTab('batches')
+                }
+              }}
+            />
             {isMock() && <span className="pill demo-pill">{t('shell.demo')}</span>}
             <button
               type="button"
@@ -1735,7 +1754,11 @@ export default function App() {
             onFocusConsumed={() => setEditItemId(null)}
           />
         ) : activeTab === 'permits' ? (
-          <Permits canWrite={session.capabilities.includes('submission.create')} />
+          <Permits
+            canWrite={session.capabilities.includes('submission.create')}
+            focusPermitId={permitFocus}
+            onFocusConsumed={() => setPermitFocus(null)}
+          />
         ) : activeTab === 'batches' ? (
           <Batches focus={batchFocus} onFocusConsumed={() => setBatchFocus(null)} />
         ) : activeTab === 'import' ? (
@@ -1783,4 +1806,4 @@ export default function App() {
       </nav>
     </div>
   )
-              }
+                  }
