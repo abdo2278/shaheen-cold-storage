@@ -4,6 +4,8 @@ import { parse } from '../../lib/validate.js'
 import { chamberScope } from '../../lib/scope.js'
 import {
   dailyExportQuerySchema,
+  dailyManagementExportQuerySchema,
+  ledgerExportQuerySchema,
   expiryExportQuerySchema,
   keeperExportQuerySchema,
   movementExportQuerySchema,
@@ -65,4 +67,17 @@ export async function storekeeper(
     reply,
     await service.storekeeperXlsx({ userId: request.params.id, from: query.from, to: query.to }),
   )
+}
+
+export async function ledger(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(ledgerExportQuerySchema, request.query)
+  return sendSheet(
+    reply,
+    await service.ledgerXlsx({ ...query, scopeWarehouseIds: chamberScope(request.auth!) }),
+  )
+}
+
+export async function dailyManagement(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(dailyManagementExportQuerySchema, request.query)
+  return sendSheet(reply, await service.dailyManagementXlsx(query))
 }
