@@ -280,6 +280,7 @@ const arPhase4 = {
     },
     audit: {
       title: 'سجل التدقيق',
+      filterBy: 'فلترة بتاريخ السجل',
       from: 'من',
       to: 'إلى',
       refresh: 'تحديث',
@@ -406,6 +407,7 @@ const enPhase4 = {
     },
     audit: {
       title: 'Audit log',
+      filterBy: 'Filter by date',
       from: 'From',
       to: 'To',
       refresh: 'Refresh',

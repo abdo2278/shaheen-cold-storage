@@ -1688,14 +1688,21 @@ export function AdminAudit() {
   return (
     <div className="page">
       <PageHeader title={t('admin.audit.title')} sub={t('admin.audit.count', { count: audit.data?.page.total ?? rows.length })}>
-        <label className="field">
-          <span>{t('admin.audit.from')}</span>
-          <DateField value={from} onChange={setFrom} label={t('admin.audit.from')} />
-        </label>
-        <label className="field">
-          <span>{t('admin.audit.to')}</span>
-          <DateField value={to} onChange={setTo} label={t('admin.audit.to')} />
-        </label>
+        {/* من and إلى on their own say nothing about what they filter by, so the
+            heading names the control and the fields stay two words. */}
+        <div className="date-filter">
+          <span className="date-filter-title">{t('admin.audit.filterBy')}</span>
+          <div className="date-filter-row">
+            <label className="field">
+              <span>{t('admin.audit.from')}</span>
+              <DateField value={from} onChange={setFrom} label={t('admin.audit.from')} />
+            </label>
+            <label className="field">
+              <span>{t('admin.audit.to')}</span>
+              <DateField value={to} onChange={setTo} label={t('admin.audit.to')} />
+            </label>
+          </div>
+        </div>
         <button type="button" className="btn btn-ghost" onClick={audit.reload}>
           {t('admin.audit.refresh')}
         </button>
