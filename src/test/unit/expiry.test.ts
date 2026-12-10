@@ -4,6 +4,7 @@
  * The boundary days are the whole point: a batch that expires today is red, not
  * expired, and a batch 31 days out is orange when red stops at 30.
  */
+import '../helpers/env.js'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { bandFor, bandSql, daysUntil, DEFAULT_THRESHOLDS } from '../../lib/expiry.js'
