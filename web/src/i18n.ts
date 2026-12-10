@@ -490,6 +490,8 @@ const arPhase5 = {
     copy: 'نسخ',
     copied: 'تم النسخ',
     optional: 'اختياري',
+    showPassword: 'إظهار كلمة المرور',
+    hidePassword: 'إخفاء كلمة المرور',
   },
   login: {
     title: 'الدخول',
@@ -781,6 +783,8 @@ const enPhase5 = {
     copy: 'Copy',
     copied: 'Copied',
     optional: 'optional',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
   },
   login: {
     title: 'Sign in',

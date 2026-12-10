@@ -35,6 +35,7 @@ import {
 import {
   CopyButton,
   ErrorState,
+  PasswordField,
   ForbiddenNotice,
   PageHeader,
   Pill,
@@ -610,16 +611,14 @@ export function Users() {
                 </div>
               </div>
               {resetMode === 'typed' && (
-                <label className="field">
-                  <span>{t('users.resetDialog.password')}</span>
-                  <input
-                    dir="ltr"
-                    autoComplete="new-password"
-                    value={resetTyped}
-                    onChange={(event) => setResetTyped(event.target.value)}
-                  />
-                  <span className="inline-note">{t('users.resetDialog.hint')}</span>
-                </label>
+                <PasswordField
+                  id="reset-password"
+                  label={t('users.resetDialog.password')}
+                  value={resetTyped}
+                  onChange={setResetTyped}
+                  autoComplete="new-password"
+                  note={t('users.resetDialog.hint')}
+                />
               )}
               <div className="dialog-actions">
                 <button

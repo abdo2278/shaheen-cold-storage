@@ -270,6 +270,73 @@ export function roleName(t: ReturnType<typeof useTranslation>['t'], value: strin
   return t(`shell.role.${value}`, { defaultValue: value })
 }
 
+/**
+ * A password field with its own show/hide control.
+ *
+ * The control sits inside the field on the trailing edge of the page's own
+ * direction: the right in English, the left in Arabic. Space is reserved for it
+ * on both sides of the value, so pressing it changes nothing about the layout,
+ * and the value starts hidden: the screen only ever reveals what the person
+ * typed there themselves.
+ */
+export function PasswordField({
+  id,
+  label,
+  value,
+  onChange,
+  autoComplete,
+  required,
+  note,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  autoComplete?: string
+  required?: boolean
+  note?: string
+}) {
+  const { t } = useTranslation()
+  const [shown, setShown] = useState(false)
+  const action = shown ? t('common.hidePassword') : t('common.showPassword')
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <span className="pw-wrap">
+        <input
+          id={id}
+          type={shown ? 'text' : 'password'}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          autoComplete={autoComplete}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          dir="ltr"
+          required={required}
+        />
+        <button
+          type="button"
+          className="pw-eye"
+          aria-controls={id}
+          aria-label={action}
+          title={action}
+          onClick={() => setShown((was) => !was)}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M1.9 12S5.6 5.6 12 5.6 22.1 12 22.1 12 18.4 18.4 12 18.4 1.9 12 1.9 12Z" />
+              <circle cx="12" cy="12" r="3.1" />
+              {shown && <path d="M4.2 4.2 19.8 19.8" />}
+            </g>
+          </svg>
+        </button>
+      </span>
+      {note !== undefined && <span className="inline-note">{note}</span>}
+    </div>
+  )
+}
+
 function isoToDisplay(iso: string): string {
   if (!iso) return ''
   const [year, month, day] = iso.slice(0, 10).split('-')

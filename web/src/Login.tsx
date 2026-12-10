@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LangToggle } from './LangToggle'
 import { ApiError, login, PasswordChangeRequired, type Me } from './api'
+import { PasswordField } from './ui'
 
 export function Login({
   onSignedIn,
@@ -77,17 +78,14 @@ export function Login({
           />
         </label>
 
-        <label className="field">
-          <span>{t('login.password')}</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
-            dir="ltr"
-            required
-          />
-        </label>
+        <PasswordField
+          id="login-password"
+          label={t('login.password')}
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          required
+        />
 
         {notice && !error && (
           <p className="login-notice" role="status">

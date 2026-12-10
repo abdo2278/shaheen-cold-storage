@@ -959,7 +959,8 @@ h1.danger {
   min-width: 0;
 }
 
-.field > span {
+.field > span,
+.field > label {
   font-size: var(--f-xs);
   color: var(--text-dim);
 }
@@ -4134,6 +4135,66 @@ body::before {
 .login .lang-toggle:hover:not(:disabled) {
   background: var(--surface-2);
   color: var(--text);
+}
+
+/* --- A password field and its show/hide control --------------------------
+   The control sits inside the field, on the trailing edge of the page's own
+   direction: the right in English, the left in Arabic. The value in the field
+   is always a left-to-right run, so the room it needs is written physically and
+   flipped by the page direction rather than by the input's own `dir`. Room is
+   held on the eye's side whether the value is shown or hidden, so pressing the
+   control moves nothing on the card. */
+
+.pw-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.pw-wrap > input {
+  width: 100%;
+  padding-left: 10px;
+  padding-right: 2.5rem;
+}
+
+[dir='rtl'] .pw-wrap > input {
+  padding-left: 2.5rem;
+  padding-right: 10px;
+}
+
+.pw-eye {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 3px;
+  bottom: 3px;
+  width: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.pw-eye:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.pw-eye:active {
+  transform: scale(0.96);
+}
+
+.pw-eye svg {
+  display: block;
+}
+
+@media print {
+  .pw-eye {
+    display: none;
+  }
 }
 
 /* --- Print: paper never sees the chrome, the glows or the motion --- */

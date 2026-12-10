@@ -6,6 +6,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { changePassword, login, WeakPassword, type Me } from './api'
+import { PasswordField } from './ui'
 
 const MIN_LENGTH = 10
 
@@ -95,41 +96,32 @@ export function ChangePassword({
           </div>
         </div>
 
-        <label className="field">
-          <span>{t('forcePw.current')}</span>
-          <input
-            type="password"
-            value={current}
-            onChange={(event) => setCurrent(event.target.value)}
-            autoComplete="current-password"
-            dir="ltr"
-            required
-          />
-        </label>
+        <PasswordField
+          id="pw-current"
+          label={t('forcePw.current')}
+          value={current}
+          onChange={setCurrent}
+          autoComplete="current-password"
+          required
+        />
 
-        <label className="field">
-          <span>{t('forcePw.next')}</span>
-          <input
-            type="password"
-            value={next}
-            onChange={(event) => setNext(event.target.value)}
-            autoComplete="new-password"
-            dir="ltr"
-            required
-          />
-        </label>
+        <PasswordField
+          id="pw-next"
+          label={t('forcePw.next')}
+          value={next}
+          onChange={setNext}
+          autoComplete="new-password"
+          required
+        />
 
-        <label className="field">
-          <span>{t('forcePw.confirm')}</span>
-          <input
-            type="password"
-            value={again}
-            onChange={(event) => setAgain(event.target.value)}
-            autoComplete="new-password"
-            dir="ltr"
-            required
-          />
-        </label>
+        <PasswordField
+          id="pw-again"
+          label={t('forcePw.confirm')}
+          value={again}
+          onChange={setAgain}
+          autoComplete="new-password"
+          required
+        />
 
         <div className="pw-rules">
           <div className="pw-rules-title">{t('forcePw.rulesTitle')}</div>
