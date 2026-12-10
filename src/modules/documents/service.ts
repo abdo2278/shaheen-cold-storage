@@ -22,7 +22,7 @@ import { bandFor, loadThresholds } from '../../lib/expiry.js'
 import { printContext } from '../../lib/paper-context.js'
 import type { PrintLanguage } from '../../lib/print-words.js'
 import { errors } from '../../lib/errors.js'
-import { reconciliation } from '../reports/service.js'
+import * as reports from '../reports/service.js'
 import {
   renderDailyReport,
   renderDispatchNote,
@@ -103,55 +103,15 @@ export async function dailyReport(
   actorUserId: string,
   options: PrintOptions = {},
 ): Promise<GeneratedDocument> {
-  const sheet = await reconciliation(date)
-
-  const chambers = await query<{ code: string }>(`SELECT code FROM warehouses ORDER BY code`)
-  const batchChamber = await query<{ batchId: string; code: string }>(
-    `SELECT b.id AS "batchId", w.code FROM batches b JOIN warehouses w ON w.id = b.warehouse_id`,
-  )
-  const chamberOf = new Map(batchChamber.map((row) => [row.batchId, row.code]))
-
-  const lines = new Map<string, DailyReportData['rows'][number]>()
-  for (const chamber of chambers) {
-    lines.set(chamber.code, {
-      chamber: chamber.code,
-      opening: 0,
-      inflow: 0,
-      outflow: 0,
-      adjustmentIn: 0,
-      adjustmentOut: 0,
-      reversal: 0,
-      closing: 0,
-    })
-  }
-  for (const row of sheet.rows) {
-    const code = chamberOf.get(row.batchId)
-    const line = code === undefined ? undefined : lines.get(code)
-    if (line === undefined) continue
-    line.opening += row.opening
-    line.inflow += row.inflow
-    line.outflow += row.outflow
-    line.adjustmentIn += row.adjustmentIn
-    line.adjustmentOut += row.adjustmentOut
-    line.reversal += row.reversal
-    line.closing += row.closing
-  }
-
-  const pending = await query<{ count: number; oldestHours: number }>(
-    `SELECT count(*)::int AS count,
-            coalesce(round(max(extract(epoch FROM (now() - received_at)) / 3600))::int, 0) AS "oldestHours"
-       FROM dispatch_submissions WHERE status = 'pending'`,
-  )
+  const daily = await reports.dailyManagement(date)
 
   const data: DailyReportData = {
     date,
     generatedAt: printedAt(date),
-    rows: [...lines.values()].filter(
-      (line) => line.opening !== 0 || line.inflow !== 0 || line.outflow !== 0 || line.closing !== 0,
-    ),
-    totals: sheet.totals,
-    pendingApprovals: pending[0]?.count ?? 0,
-    oldestPendingHours: pending[0]?.oldestHours ?? 0,
+    rows: daily.rows,
+    totals: daily.totals,
+    pendingApprovals: daily.pendingApprovals,
+    oldestPendingHours: daily.oldestPendingHours,
   }
 
   const context = await printContext('daily', date, options)
