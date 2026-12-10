@@ -132,6 +132,7 @@ export function renderPermitHtml(data: PermitData, context: PaperContext = {}): 
     refValue: ref,
     body: section(L.movementSection, factsTable(facts)) + section(C.item, item),
     notes: null,
+    notesBox: true,
     signatures: [
       { role: S.storekeeper, name: data.storekeeperName === DASH ? null : data.storekeeperName },
       { role: S.receiver, name: data.receiverName },

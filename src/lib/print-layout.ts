@@ -147,6 +147,9 @@ export type PageSpec = {
   /** The page's sections, already HTML. */
   body: string
   notes: string | null
+  /** Draw the notes box even when there is nothing to write in it (a permit
+   * leaves it empty on purpose, for the storekeeper's pen). */
+  notesBox?: boolean
   signatures: Signature[]
   footer?: { label: string; value: string }
   /** Arabic unless asked for English; the whole page turns with it. */
@@ -299,10 +302,14 @@ export function renderA4Page(spec: PageSpec): string {
   </header>
   <div class="rule"></div>
   ${spec.body}
-  <section class="block">
+  ${
+    spec.notesBox === true || (spec.notes !== null && spec.notes !== '')
+      ? `<section class="block">
     <h2 class="block-title">${escapeHtml(words.common.notes)}</h2>
     <div class="notes-box">${spec.notes ? escapeHtml(spec.notes) : ''}</div>
-  </section>
+  </section>`
+      : ''
+  }
   <div class="grow"></div>
   <div class="closing">
     ${signatureBlock(spec.signatures, language)}

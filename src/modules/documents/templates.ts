@@ -14,6 +14,13 @@
  * template here is only the fields its document carries.
  */
 import { escapeHtml, formatDate, isolate, ltr, paperDocument, type PaperContext } from '../../lib/paper.js'
+import { printWords } from '../../lib/print-words.js'
+import {
+  factsTable,
+  renderA4Page,
+  section,
+  type Fact,
+} from '../../lib/print-layout.js'
 import { documentStrings } from './strings.js'
 
 export { escapeHtml, formatDate, ltr }
@@ -51,25 +58,39 @@ export type DailyReportData = {
   expiredCartons: number
 }
 
-/** The owner's one page (plan table 92): the day's movements and the backlog. */
+/**
+ * The owner's one page (plan table 92): the day's movements and the backlog.
+ *
+ * It wears the same A4 frame as the permit (lib/print-layout.ts): the company
+ * and its mark in the header, the code that proves the sheet, the day the report
+ * covers stated in the header box, the table under a section bar, and the print
+ * time and page number in the footer. The date is the day reported on, never the
+ * day it was printed: the two are different facts and a report reprinted a week
+ * later must still say which day it is about.
+ *
+ * The three figures the old sheet put in a strip above the table were not all
+ * the same kind of fact. The two approval figures belong to the day's work and
+ * stay, as facts beside the date. The expired cartons belong to the expiry
+ * report and are not a movement figure, so they are not printed here.
+ */
 export function renderDailyReport(
   data: DailyReportData,
   templateVersion: string,
   context: PaperContext = {},
 ): string {
   const S = documentStrings(context.lang)
-  const body = `
-  <table class="cards">
-    <tr>
-      <td><span class="label">${escapeHtml(S.daily.pending)}</span><span class="value">${escapeHtml(data.pendingApprovals)}</span></td>
-      <td><span class="label">${escapeHtml(S.daily.oldest)}</span><span class="value">${escapeHtml(data.oldestPendingHours)}</span></td>
-      <td><span class="label">${escapeHtml(S.daily.expired)}</span><span class="value">${escapeHtml(data.expiredCartons)}</span></td>
-    </tr>
-  </table>
-  <table class="grid">
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const money = (value: number) => ltr(String(value))
+
+  const table = `<table class="lines">
+    <colgroup>
+      <col style="width:17%" /><col style="width:11%" /><col style="width:10%" /><col style="width:10%" />
+      <col style="width:13%" /><col style="width:13%" /><col style="width:10%" /><col style="width:16%" />
+    </colgroup>
     <thead>
       <tr>
-        <th style="width: 17%">${escapeHtml(S.common.chamber)}</th>
+        <th>${escapeHtml(S.common.chamber)}</th>
         <th>${escapeHtml(S.daily.opening)}</th>
         <th>${escapeHtml(S.daily.inflow)}</th>
         <th>${escapeHtml(S.daily.outflow)}</th>
@@ -80,44 +101,58 @@ export function renderDailyReport(
       </tr>
     </thead>
     <tbody>
-      ${data.rows
-        .map(
-          (row) => `<tr>
-        <td>${escapeHtml(row.chamber)}</td>
-        ${num(row.opening)}
-        ${num(row.inflow)}
-        ${num(row.outflow)}
-        ${num(row.adjustmentIn)}
-        ${num(row.adjustmentOut)}
-        ${num(row.reversal)}
-        ${num(row.closing)}
-      </tr>`,
-        )
-        .join('')}
-    </tbody>
-    <tfoot>
-      <tr>
-        <td>${escapeHtml(S.common.total)}</td>
-        ${num(data.totals.opening)}
-        ${num(data.totals.inflow)}
-        ${num(data.totals.outflow)}
-        ${num(data.totals.adjustmentIn)}
-        ${num(data.totals.adjustmentOut)}
-        ${num(data.totals.reversal)}
-        ${num(data.totals.closing)}
+      ${
+        data.rows.length === 0
+          ? `<tr class="empty"><td colspan="8">${escapeHtml(L.emptyDay)}</td></tr>`
+          : data.rows
+              .map(
+                (entry) =>
+                  `<tr><td class="c">${escapeHtml(entry.chamber)}</td>${[
+                    entry.opening,
+                    entry.inflow,
+                    entry.outflow,
+                    entry.adjustmentIn,
+                    entry.adjustmentOut,
+                    entry.reversal,
+                    entry.closing,
+                  ]
+                    .map((value) => `<td class="num">${money(value)}</td>`)
+                    .join('')}</tr>`,
+              )
+              .join('')
+      }
+      <tr class="total">
+        <td class="c">${escapeHtml(C.total)}</td>
+        ${[
+          data.totals.opening,
+          data.totals.inflow,
+          data.totals.outflow,
+          data.totals.adjustmentIn,
+          data.totals.adjustmentOut,
+          data.totals.reversal,
+          data.totals.closing,
+        ]
+          .map((value) => `<td class="num">${money(value)}</td>`)
+          .join('')}
       </tr>
-    </tfoot>
-  </table>
-  <table class="sign"><tr><td>${escapeHtml(S.daily.signature)}</td></tr></table>`
+    </tbody>
+  </table>`
 
-  return paperDocument({
-    title: S.daily.title,
-    subtitle: S.daily.subtitle,
-    footerNote: `${S.daily.title} — ${isolate(formatDate(data.date))}`,
-    facts: [{ label: S.common.date, value: ltr(formatDate(data.date)) }],
-    body,
-    templateVersion,
-    generatedAt: data.generatedAt,
+  const facts: Fact[] = [
+    { label: S.daily.pending, html: escapeHtml(String(data.pendingApprovals)) },
+    { label: S.daily.oldest, html: escapeHtml(String(data.oldestPendingHours)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${S.daily.title} ${formatDate(data.date)}`,
+    heading: S.daily.title,
+    subheading: S.daily.subtitle,
+    refLabel: C.date,
+    refValue: formatDate(data.date),
+    body: section(L.reportSection, factsTable(facts)) + section(L.dailySection, table),
+    notes: null,
+    signatures: [{ role: S.daily.signature }],
+    footer: { label: L.templateVersion, value: templateVersion },
     ...context,
   })
 }

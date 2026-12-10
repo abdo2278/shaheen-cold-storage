@@ -140,6 +140,10 @@ const ar = {
     movementDate: 'تاريخ الحركة',
     lineCount: 'عدد السطور',
     approval: 'الاعتماد',
+    dailySection: 'الحركة اليومية',
+    reportSection: 'بيانات التقرير',
+    emptyDay: 'لا توجد حركة مسجلة في هذا اليوم.',
+    templateVersion: 'إصدار القالب',
   },
   qr: { caption: 'امسح للتحقق' },
   verify: {
@@ -289,6 +293,10 @@ const en: Words = {
     movementDate: 'Movement date',
     lineCount: 'Lines',
     approval: 'Approved by',
+    dailySection: 'Daily movement',
+    reportSection: 'Report',
+    emptyDay: 'No movement was recorded on this day.',
+    templateVersion: 'Template version',
   },
   qr: { caption: 'Scan to check' },
   verify: {
