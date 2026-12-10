@@ -879,6 +879,24 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
                         >
                           {t('permits.print')}
                         </button>
+                        {/* The same permit for an inspector or a client who does
+                            not read Arabic: one more click, not another screen. */}
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          disabled={printing}
+                          onClick={() => {
+                            setPrinting(true)
+                            setProblem(null)
+                            void downloadPermitPdf(detail.permit.id, 'en')
+                              .catch((error: unknown) => {
+                                setProblem(error instanceof Error ? error.message : String(error))
+                              })
+                              .finally(() => setPrinting(false))
+                          }}
+                        >
+                          {t('permits.printEn')}
+                        </button>
                         {canWrite && detail.permit.status === 'draft' && (
                           <button
                             type="button"

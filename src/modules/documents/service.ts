@@ -1,29 +1,39 @@
 /**
  * The printed documents (plan section 4.11 and Phase 5): the daily management
- * report, the stock report, the expiry report and the dispatch note.
+ * report, the stock report, the expiry report, the delivery note and the goods
+ * received note.
  *
- * Two properties matter here and both are tested:
+ * Three properties matter here and all three are tested:
  *
  *  1. Arabic prints correctly, because the page is rendered by Chromium with an
- *     Arabic font on the machine, not drawn by a PDF library.
+ *     Arabic font on the machine, not drawn by a PDF library. English prints the
+ *     same page with the direction turned, for an inspector or a client.
  *  2. The same document prints the same bytes twice. Chromium writes the wall
  *     clock and a random document id into every PDF, so those two fields are
  *     rewritten to fixed values before the bytes are hashed and stored. Without
  *     that step "generate it again" would produce a different file every time.
+ *  3. Every page carries the company it belongs to (settings, typed once) and the
+ *     code that proves the sheet, so a printed page can be checked from a phone.
  */
 import { createHash } from 'node:crypto'
 import { query } from '../../db/pool.js'
 import { renderPdf } from '../../lib/permit-pdf.js'
 import { loadThresholds } from '../../lib/expiry.js'
+import { printContext } from '../../lib/paper-context.js'
+import type { PrintLanguage } from '../../lib/print-words.js'
+import { errors } from '../../lib/errors.js'
 import { reconciliation } from '../reports/service.js'
 import {
   renderDailyReport,
   renderDispatchNote,
   renderExpiryReport,
+  renderInboundNote,
   renderStockReport,
   type DailyReportData,
   type DispatchNoteData,
   type ExpiryReportData,
+  type InboundNoteData,
+  type PaperContext,
   type StockReportData,
 } from './templates.js'
 import { TEMPLATE_VERSIONS, type DocumentKind } from './strings.js'
@@ -52,6 +62,17 @@ export type GeneratedDocument = {
   sha256: string
   byteSize: number
   pdf: Buffer
+}
+
+/**
+ * What the caller can say about a print beyond the document's own fields: the
+ * language it is wanted in, and the address a phone should reach the check page
+ * at. Both are optional so a test can print a page with no server around it.
+ */
+export type PrintOptions = {
+  lang?: PrintLanguage
+  /** The site's own origin, e.g. `https://shaheen.example`; empty means no code. */
+  baseUrl?: string
 }
 
 async function generate(
@@ -84,7 +105,11 @@ function bandFor(days: number, thresholds: { red: number; orange: number; yellow
   return 'green'
 }
 
-export async function dailyReport(date: string, actorUserId: string): Promise<GeneratedDocument> {
+export async function dailyReport(
+  date: string,
+  actorUserId: string,
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
   const sheet = await reconciliation(date)
 
   const chambers = await query<{ code: string }>(`SELECT code FROM warehouses ORDER BY code`)
@@ -144,13 +169,20 @@ export async function dailyReport(date: string, actorUserId: string): Promise<Ge
     expiredCartons: expired[0]?.cartons ?? 0,
   }
 
-  return generate('daily', renderDailyReport(data, TEMPLATE_VERSIONS.daily), { date }, actorUserId)
+  const context = await printContext('daily', date, options)
+  return generate(
+    'daily',
+    renderDailyReport(data, TEMPLATE_VERSIONS.daily, context),
+    { date, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
 }
 
 export async function stockReport(
   asOf: string,
   actorUserId: string,
   scopeWarehouseIds?: string[],
+  options: PrintOptions = {},
 ): Promise<GeneratedDocument> {
   const thresholds = await loadThresholds()
   const rows = await query<{ chamber: string; item: string; days: number; cartons: number; batches: number }>(
@@ -180,13 +212,20 @@ export async function stockReport(
     })),
   }
 
-  return generate('stock', renderStockReport(data, TEMPLATE_VERSIONS.stock), { asOf }, actorUserId)
+  const context = await printContext('stock', asOf, options)
+  return generate(
+    'stock',
+    renderStockReport(data, TEMPLATE_VERSIONS.stock, context),
+    { asOf, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
 }
 
 export async function expiryReport(
   asOf: string,
   actorUserId: string,
   scopeWarehouseIds?: string[],
+  options: PrintOptions = {},
 ): Promise<GeneratedDocument> {
   const thresholds = await loadThresholds()
   const rows = await query<{
@@ -225,31 +264,43 @@ export async function expiryReport(
     })),
   }
 
-  return generate('expiry', renderExpiryReport(data, TEMPLATE_VERSIONS.expiry), { asOf }, actorUserId)
+  const context = await printContext('expiry', asOf, options)
+  return generate(
+    'expiry',
+    renderExpiryReport(data, TEMPLATE_VERSIONS.expiry, context),
+    { asOf, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
 }
 
-export async function dispatchNote(movementId: string, actorUserId: string): Promise<GeneratedDocument> {
-  const rows = await query<{
-    id: string
-    movementNo: string
-    permitNo: string | null
-    movementDate: string
-    itemName: string
-    productionDate: string
-    expiryDate: string
-    qty: number
-    chamber: string
-    destinationName: string | null
-    receiverName: string | null
-    storekeeperName: string
-    recordedAt: string
-  }>(
-    `SELECT m.id, m.movement_no AS "movementNo", p.permit_no AS "permitNo", m.movement_date::text AS "movementDate",
+/** The facts a movement note prints, whichever way the stock is going. */
+type MovementNoteRow = {
+  id: string
+  movementNo: string
+  type: string
+  permitNo: string | null
+  movementDate: string
+  itemName: string
+  productionDate: string
+  expiryDate: string
+  qty: number
+  chamber: string
+  destinationName: string | null
+  receiverName: string | null
+  storekeeperName: string
+  recordedAt: string | null
+  reason: string | null
+}
+
+async function loadMovementNote(movementId: string): Promise<MovementNoteRow | undefined> {
+  const rows = await query<MovementNoteRow>(
+    `SELECT m.id, m.movement_no AS "movementNo", m.type::text AS "type",
+            p.permit_no AS "permitNo", m.movement_date::text AS "movementDate",
             i.name_ar AS "itemName", b.production_date::text AS "productionDate",
             b.expiry_date::text AS "expiryDate", m.qty,
             w.code AS chamber, d.name_ar AS "destinationName",
             m.receiver_name AS "receiverName", u.username AS "storekeeperName",
-            m.recorded_at_device::text AS "recordedAt"
+            m.recorded_at_device::text AS "recordedAt", m.reason
        FROM movements m
        JOIN batches b ON b.id = m.batch_id
        JOIN warehouses w ON w.id = b.warehouse_id
@@ -260,7 +311,15 @@ export async function dispatchNote(movementId: string, actorUserId: string): Pro
       WHERE m.id = $1`,
     [movementId],
   )
-  const row = rows[0]
+  return rows[0]
+}
+
+export async function dispatchNote(
+  movementId: string,
+  actorUserId: string,
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const row = await loadMovementNote(movementId)
   if (row === undefined) throw new Error('movement not found')
 
   const data: DispatchNoteData = {
@@ -279,7 +338,58 @@ export async function dispatchNote(movementId: string, actorUserId: string): Pro
     recordedAt: row.recordedAt,
   }
 
-  return generate('dispatchNote', renderDispatchNote(data, TEMPLATE_VERSIONS.dispatchNote), { movementId }, actorUserId)
+  const context = await printContext('dispatchNote', movementId, options)
+  return generate(
+    'dispatchNote',
+    renderDispatchNote(data, TEMPLATE_VERSIONS.dispatchNote, context),
+    { movementId, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
+}
+
+/**
+ * The paper for goods coming in.
+ *
+ * Only a movement that adds stock has a receipt to sign: an inflow, or a return
+ * coming back from a destination. Asking for the note on an outflow is a mistake
+ * in the caller, and it says so instead of printing a sheet with the wrong
+ * meaning on it.
+ */
+export async function inboundNote(
+  movementId: string,
+  actorUserId: string,
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const row = await loadMovementNote(movementId)
+  if (row === undefined) throw errors.notFound('movement')
+  if (row.type !== 'inflow' && row.type !== 'return') {
+    throw errors.validationFailed([
+      { path: 'movementId', message: 'a goods received note is printed for stock coming in, not going out' },
+    ])
+  }
+
+  const data: InboundNoteData = {
+    generatedAt: printedAt(row.movementDate),
+    movementNo: row.movementNo,
+    permitNo: row.permitNo,
+    movementDate: row.movementDate,
+    itemName: row.itemName,
+    productionDate: row.productionDate,
+    expiryDate: row.expiryDate,
+    qty: row.qty,
+    chamber: row.chamber,
+    storekeeperName: row.storekeeperName,
+    recordedAt: row.recordedAt,
+    note: row.reason,
+  }
+
+  const context = await printContext('inboundNote', movementId, options)
+  return generate(
+    'inboundNote',
+    renderInboundNote(data, TEMPLATE_VERSIONS.inboundNote, context),
+    { movementId, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
 }
 
 /** What has been printed, newest first, so the record is browsable. */

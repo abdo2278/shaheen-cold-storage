@@ -1,89 +1,75 @@
 /**
- * Every Arabic word that appears on a printed document, in one place (plan
- * section 4.11 and the Phase 5 note that the owner approves the printed output).
+ * Every word that appears on a printed document, in both languages it prints in
+ * (plan section 4.11 and the Phase 5 note that the owner approves the printed
+ * output).
  *
  * The owner reads this file, not the templates. If a label is wrong, it is wrong
- * here and only here. The English column beside each string is for the developer
- * and the reviewer, and is never printed.
+ * here and only here. The two dictionaries are the same rows in two languages:
+ * the Arabic one is the original, the English one is what an inspector or a
+ * client who does not read Arabic gets handed. The English column beside each
+ * string in lib/print-words.ts is for the developer and the reviewer.
  */
 import { PAPER_WORDS } from '../../lib/paper.js'
+import { PRINT_WORDS, type PrintLanguage } from '../../lib/print-words.js'
+
+/**
+ * The furniture the page draws itself (the header band, the footer band and the
+ * page number) says these words in lib/paper.ts, so they are owned there and
+ * read here: the wording endpoint and the paper cannot disagree.
+ */
+const furniture = {
+  systemName: PAPER_WORDS.systemName,
+  printedFrom: PAPER_WORDS.printedFrom,
+  generatedAt: PAPER_WORDS.printedAt,
+  templateVersion: PAPER_WORDS.templateVersion,
+  page: PAPER_WORDS.page,
+  of: PAPER_WORDS.pageOf,
+}
 
 export const DOCUMENT_STRINGS = {
-  common: {
-    /* The furniture the page draws itself (the header band, the footer band and
-       the page number) says these words in lib/paper.ts, so they are owned
-       there and read here: the wording endpoint and the paper cannot disagree. */
-    systemName: PAPER_WORDS.systemName,
-    printedFrom: PAPER_WORDS.printedFrom,
-    date: 'التاريخ',
-    chamber: 'العنبر',
-    item: 'الصنف',
-    cartons: 'الكراتين',
-    batches: 'الدفعات',
-    band: 'النطاق',
-    total: 'الإجمالي',
-    generatedAt: PAPER_WORDS.printedAt,
-    templateVersion: PAPER_WORDS.templateVersion,
-    page: PAPER_WORDS.page,
-    of: PAPER_WORDS.pageOf,
-  },
-  bands: { red: 'أحمر', orange: 'برتقالي', yellow: 'أصفر', green: 'أخضر' },
-  daily: {
-    title: 'التقرير الإداري اليومي',
-    subtitle: 'حركة المخزون ليوم واحد، مطابقة لورقة الإكسل',
-    opening: 'الرصيد الافتتاحي',
-    inflow: 'وارد',
-    outflow: 'صادر',
-    adjustmentIn: 'تسوية وارد',
-    adjustmentOut: 'تسوية صادر',
-    reversal: 'عكس',
-    closing: 'الرصيد الختامي',
-    pending: 'طلبات في انتظار الموافقة',
-    oldest: 'أقدمها (ساعة)',
-    expired: 'كراتين منتهية الصلاحية',
-    signature: 'توقيع المسؤول',
-  },
-  stock: {
-    title: 'تقرير المخزون',
-    subtitle: 'الكميات الموجودة في كل عنبر لكل صنف',
-    asOf: 'كما في نهاية يوم',
-  },
-  expiry: {
-    title: 'تقرير الصلاحية',
-    subtitle: 'الدفعات القريبة من الانتهاء والمنتهية',
-    produced: 'الإنتاج',
-    expires: 'الانتهاء',
-    daysLeft: 'الأيام المتبقية',
-    qty: 'الكمية',
-  },
-  dispatchNote: {
-    title: 'إذن تسليم',
-    subtitle: 'نسخة من سجل الحركة، توقّع عند التسليم',
-    movementNo: 'رقم الحركة',
-    permitNo: 'رقم الإذن',
-    productionDate: 'تاريخ الإنتاج',
-    expiryDate: 'تاريخ الانتهاء',
-    qty: 'عدد الكراتين',
-    destination: 'الوجهة',
-    receiver: 'المستلم',
-    storekeeper: 'أمين المخزن',
-    recordedAt: 'وقت التسجيل',
-    storekeeperSign: 'توقيع أمين المخزن',
-    receiverSign: 'توقيع المستلم',
-  },
+  common: { ...furniture, ...PRINT_WORDS.ar.common },
+  bands: PRINT_WORDS.ar.bands,
+  daily: PRINT_WORDS.ar.daily,
+  stock: PRINT_WORDS.ar.stock,
+  expiry: PRINT_WORDS.ar.expiry,
+  dispatchNote: PRINT_WORDS.ar.dispatchNote,
+  receiptNote: PRINT_WORDS.ar.receiptNote,
+  permit: PRINT_WORDS.ar.permit,
+  permitSheet: PRINT_WORDS.ar.permitSheet,
 } as const
+
+export const DOCUMENT_STRINGS_EN = {
+  common: { ...furniture, ...PRINT_WORDS.en.common },
+  bands: PRINT_WORDS.en.bands,
+  daily: PRINT_WORDS.en.daily,
+  stock: PRINT_WORDS.en.stock,
+  expiry: PRINT_WORDS.en.expiry,
+  dispatchNote: PRINT_WORDS.en.dispatchNote,
+  receiptNote: PRINT_WORDS.en.receiptNote,
+  permit: PRINT_WORDS.en.permit,
+  permitSheet: PRINT_WORDS.en.permitSheet,
+} as const
+
+/** The dictionary a page prints from; Arabic unless English was asked for. */
+export function documentStrings(language: PrintLanguage | undefined): typeof DOCUMENT_STRINGS {
+  return language === 'en' ? (DOCUMENT_STRINGS_EN as unknown as typeof DOCUMENT_STRINGS) : DOCUMENT_STRINGS
+}
 
 /**
  * The version of each document's layout and wording. A printed page carries it,
  * so a document on paper can always be traced to the template that made it, and
  * a change to a label is a version bump rather than a silent difference.
+ *
+ * /3 is the round that put the company in the header, the code on the page and
+ * the English face beside the Arabic one.
  */
 export const TEMPLATE_VERSIONS = {
-  daily: 'daily-report/2',
-  stock: 'stock-report/2',
-  expiry: 'expiry-report/2',
-  dispatchNote: 'dispatch-note/2',
-  permit: 'permit/2',
+  daily: 'daily-report/3',
+  stock: 'stock-report/3',
+  expiry: 'expiry-report/3',
+  dispatchNote: 'dispatch-note/3',
+  inboundNote: 'receipt-note/1',
+  permit: 'permit/3',
 } as const
 
 export type DocumentKind = keyof typeof TEMPLATE_VERSIONS

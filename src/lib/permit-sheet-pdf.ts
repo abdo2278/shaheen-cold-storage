@@ -13,8 +13,9 @@
  * does: renderPdf is shared, and the page is built from lib/paper.ts so it wears
  * the same band, the same table and the same footer as every other paper.
  */
-import { escapeHtml, formatDate, isolate, ltr, paperDocument } from './paper.js'
+import { escapeHtml, formatDate, isolate, ltr, paperDocument, type PaperContext } from './paper.js'
 import { renderPdf } from './permit-pdf.js'
+import { printWords } from './print-words.js'
 import { directionLabel, statusLabel } from './permit-words.js'
 
 export type PermitSheetLine = {
@@ -77,8 +78,17 @@ function factGrid(facts: [string, string][]): string {
  * document the storekeeper may want to look at, and refusing to print it would
  * hide the reason it is empty.
  */
-export function renderPermitSheetHtml(sheet: PermitSheet): string {
-  const title = sheet.direction === null ? 'إذن' : `إذن ${directionLabel(sheet.direction)}`
+export function renderPermitSheetHtml(sheet: PermitSheet, context: PaperContext = {}): string {
+  const words = printWords(context.lang)
+  const S = words.permitSheet
+  const C = words.common
+  const title =
+    sheet.direction === null
+      ? S.titlePlain
+      : sheet.direction === 'inflow'
+        ? S.titleIn
+        : S.titleOut
+
   const lines = sheet.lines
     .map(
       (line) => `<tr>
@@ -94,16 +104,16 @@ export function renderPermitSheetHtml(sheet: PermitSheet): string {
     .join('')
 
   const facts: [string, string][] = [
-    ['رقم الإذن', ltr(`${sheet.permitNo} / ${sheet.permitYear}`)],
-    ['التاريخ', ltr(formatDate(sheet.permitDate))],
-    ['الاتجاه', escapeHtml(directionLabel(sheet.direction) || '-')],
-    ['الحالة', escapeHtml(statusLabel(sheet.status))],
-    ['أمين المخزن', escapeHtml(sheet.storekeeperName ?? '-')],
-    ['الوجهة', escapeHtml(sheet.destinationName ?? '-')],
-    ['المستلم', escapeHtml(sheet.receiverName ?? '-')],
+    [S.permitNo, ltr(`${sheet.permitNo} / ${sheet.permitYear}`)],
+    [S.date, ltr(formatDate(sheet.permitDate))],
+    [S.direction, escapeHtml(directionLabel(sheet.direction, context.lang) || '-')],
+    [S.status, escapeHtml(statusLabel(sheet.status, context.lang))],
+    [S.storekeeper, escapeHtml(sheet.storekeeperName ?? '-')],
+    [S.destination, escapeHtml(sheet.destinationName ?? '-')],
+    [S.receiver, escapeHtml(sheet.receiverName ?? '-')],
   ]
   if (sheet.permitPassNo !== null && sheet.permitPassNo !== '') {
-    facts.push(['رقم العبور', ltr(sheet.permitPassNo)])
+    facts.push([S.passNo, ltr(sheet.permitPassNo)])
   }
 
   const body = `
@@ -111,13 +121,13 @@ export function renderPermitSheetHtml(sheet: PermitSheet): string {
   <table class="grid lines">
     <thead>
       <tr>
-        <th style="width: 6%" class="center">م</th>
-        <th style="width: 10%">العنبر</th>
-        <th style="width: 12%">كود الصنف</th>
-        <th>الصنف</th>
-        <th style="width: 14%">الإنتاج</th>
-        <th style="width: 14%">الانتهاء</th>
-        <th style="width: 11%">الكمية</th>
+        <th style="width: 6%" class="center">${escapeHtml(C.position)}</th>
+        <th style="width: 10%">${escapeHtml(C.chamber)}</th>
+        <th style="width: 12%">${escapeHtml(C.itemCode)}</th>
+        <th>${escapeHtml(C.item)}</th>
+        <th style="width: 14%">${escapeHtml(S.produced)}</th>
+        <th style="width: 14%">${escapeHtml(S.expires)}</th>
+        <th style="width: 11%">${escapeHtml(S.qty)}</th>
       </tr>
     </thead>
     <tbody>
@@ -125,29 +135,34 @@ export function renderPermitSheetHtml(sheet: PermitSheet): string {
     </tbody>
     <tfoot>
       <tr>
-        <td colspan="6" class="total-label">الإجمالي</td>
+        <td colspan="6" class="total-label">${escapeHtml(C.total)}</td>
         <td class="num">${ltr(trimQty(sheet.qtyTotal))}</td>
       </tr>
     </tfoot>
   </table>
-  ${sheet.lines.length === 0 ? '<div class="empty">لا توجد سطور على هذا الإذن بعد.</div>' : ''}
-  ${sheet.notes !== null && sheet.notes !== '' ? `<div class="note">ملاحظات: ${escapeHtml(sheet.notes)}</div>` : ''}
+  ${sheet.lines.length === 0 ? `<div class="empty">${escapeHtml(S.empty)}</div>` : ''}
+  ${
+    sheet.notes !== null && sheet.notes !== ''
+      ? `<div class="note">${escapeHtml(S.notes)}: ${escapeHtml(sheet.notes)}</div>`
+      : ''
+  }
   <table class="sign">
     <tr>
-      <td>توقيع أمين المخزن</td>
-      <td>توقيع المستلم</td>
-      <td>الاعتماد</td>
+      <td>${escapeHtml(S.storekeeperSign)}</td>
+      <td>${escapeHtml(S.receiverSign)}</td>
+      <td>${escapeHtml(S.approval)}</td>
     </tr>
   </table>`
 
   return paperDocument({
     title,
-    subtitle: 'نسخة مطبوعة من الإذن',
-    footerNote: `${title} — إذن ${isolate(`${sheet.permitNo} / ${sheet.permitYear}`)}`,
+    subtitle: S.subtitle,
+    footerNote: `${title} — ${isolate(`${sheet.permitNo} / ${sheet.permitYear}`)}`,
     body,
+    ...context,
   })
 }
 
-export async function renderPermitSheetPdf(sheet: PermitSheet): Promise<Buffer> {
-  return renderPdf(renderPermitSheetHtml(sheet))
+export async function renderPermitSheetPdf(sheet: PermitSheet, context: PaperContext = {}): Promise<Buffer> {
+  return renderPdf(renderPermitSheetHtml(sheet, context))
 }

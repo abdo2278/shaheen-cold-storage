@@ -1,11 +1,22 @@
 /** Document controllers (plan section 4.11). */
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
-import { asOfQuerySchema, dailyQuerySchema, dispatchNoteQuerySchema, listQuerySchema } from './schema.js'
+import {
+  asOfQuerySchema,
+  dailyQuerySchema,
+  dispatchNoteQuerySchema,
+  inboundNoteQuerySchema,
+  listQuerySchema,
+  verifyParamsSchema,
+  verifyQuerySchema,
+} from './schema.js'
 import { chamberScope } from '../../lib/scope.js'
+import { originOf } from '../../lib/http-origin.js'
+import type { PrintLanguage } from '../../lib/print-words.js'
 import * as movementsService from '../movements/service.js'
 import * as service from './service.js'
-import { DOCUMENT_STRINGS, TEMPLATE_VERSIONS } from './strings.js'
+import * as verify from './verify.js'
+import { DOCUMENT_STRINGS, DOCUMENT_STRINGS_EN, TEMPLATE_VERSIONS } from './strings.js'
 
 function sendPdf(reply: FastifyReply, document: service.GeneratedDocument, filename: string) {
   return reply
@@ -21,27 +32,54 @@ function sendPdf(reply: FastifyReply, document: service.GeneratedDocument, filen
 
 export async function daily(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(dailyQuerySchema, request.query)
-  const document = await service.dailyReport(query.date, request.auth!.userId)
-  return sendPdf(reply, document, `daily-${query.date}.pdf`)
+  const document = await service.dailyReport(query.date, request.auth!.userId, {
+    lang: query.lang,
+    baseUrl: originOf(request),
+  })
+  return sendPdf(reply, document, `daily-${query.date}${suffix(query.lang)}.pdf`)
 }
 
 export async function stock(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(asOfQuerySchema, request.query)
-  const document = await service.stockReport(query.asOf, request.auth!.userId, chamberScope(request.auth!))
-  return sendPdf(reply, document, `stock-${query.asOf}.pdf`)
+  const document = await service.stockReport(query.asOf, request.auth!.userId, chamberScope(request.auth!), {
+    lang: query.lang,
+    baseUrl: originOf(request),
+  })
+  return sendPdf(reply, document, `stock-${query.asOf}${suffix(query.lang)}.pdf`)
 }
 
 export async function expiry(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(asOfQuerySchema, request.query)
-  const document = await service.expiryReport(query.asOf, request.auth!.userId, chamberScope(request.auth!))
-  return sendPdf(reply, document, `expiry-${query.asOf}.pdf`)
+  const document = await service.expiryReport(query.asOf, request.auth!.userId, chamberScope(request.auth!), {
+    lang: query.lang,
+    baseUrl: originOf(request),
+  })
+  return sendPdf(reply, document, `expiry-${query.asOf}${suffix(query.lang)}.pdf`)
 }
 
 export async function dispatchNote(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(dispatchNoteQuerySchema, request.query)
   await movementsService.getForActor(request.auth!, query.movementId)
-  const document = await service.dispatchNote(query.movementId, request.auth!.userId)
-  return sendPdf(reply, document, `note-${query.movementId}.pdf`)
+  const document = await service.dispatchNote(query.movementId, request.auth!.userId, {
+    lang: query.lang,
+    baseUrl: originOf(request),
+  })
+  return sendPdf(reply, document, `note-${query.movementId}${suffix(query.lang)}.pdf`)
+}
+
+/** The other half of the delivery note: goods coming in, signed on arrival. */
+export async function inboundNote(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(inboundNoteQuerySchema, request.query)
+  await movementsService.getForActor(request.auth!, query.movementId)
+  const document = await service.inboundNote(query.movementId, request.auth!.userId, {
+    lang: query.lang,
+    baseUrl: originOf(request),
+  })
+  return sendPdf(reply, document, `receipt-${query.movementId}${suffix(query.lang)}.pdf`)
+}
+
+function suffix(language: PrintLanguage | undefined): string {
+  return language === 'en' ? '-en' : ''
 }
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
@@ -51,8 +89,37 @@ export async function list(request: FastifyRequest, reply: FastifyReply) {
 
 /**
  * The wording of every printed document and the version of each template, in one
- * response, so the owner can read the Arabic without opening a PDF.
+ * response, so the owner can read the Arabic without opening a PDF. The English
+ * column travels beside it, because the same file owns both faces.
  */
 export async function wording(_request: FastifyRequest, reply: FastifyReply) {
-  return reply.status(200).send({ strings: DOCUMENT_STRINGS, templateVersions: TEMPLATE_VERSIONS })
+  return reply.status(200).send({
+    strings: DOCUMENT_STRINGS,
+    stringsEn: DOCUMENT_STRINGS_EN,
+    templateVersions: TEMPLATE_VERSIONS,
+  })
+}
+
+/**
+ * The public page a printed sheet's code opens (lib/print-token.ts).
+ *
+ * Public on purpose: the phone at the gate has no session. The token is checked
+ * before the record is read, and an unknown or wrong code gets the same page
+ * saying the sheet could not be confirmed, so the address cannot be used to test
+ * whether a document exists.
+ */
+export async function verifyPage(request: FastifyRequest, reply: FastifyReply) {
+  const params = parse(verifyParamsSchema, request.params)
+  const query = parse(verifyQuerySchema, request.query)
+  // The narrowing is what lets the reader take a kind it knows: a wrong code is
+  // never handed to the query at all.
+  const kind = params.kind
+  const page = verify.tokenAccepted(kind, params.ref, params.token)
+    ? await verify.verification(kind, params.ref)
+    : undefined
+  return reply
+    .status(200)
+    .header('content-type', 'text/html; charset=utf-8')
+    .header('cache-control', 'no-store')
+    .send(verify.renderVerifyHtml(page, query.lang))
 }

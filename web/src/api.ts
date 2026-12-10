@@ -527,8 +527,16 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
  * not the browser's print of the page. A draft prints too, which is the point:
  * the storekeeper signs the paper before the stock moves.
  */
-export async function downloadPermitPdf(permitId: string): Promise<void> {
-  const response = await fetch(`${API}/permits/${encodeURIComponent(permitId)}/pdf`, {
+/** Which face a printout is drawn in: the Arabic one, or the English one. */
+export type PrintLang = 'ar' | 'en'
+
+/** The query suffix that asks for a language, empty for the Arabic default. */
+function langQuery(lang: PrintLang): string {
+  return lang === 'en' ? '?lang=en' : ''
+}
+
+export async function downloadPermitPdf(permitId: string, lang: PrintLang = 'ar'): Promise<void> {
+  const response = await fetch(`${API}/permits/${encodeURIComponent(permitId)}/pdf${langQuery(lang)}`, {
     credentials: 'include',
     headers: authHeaders(),
   })
@@ -551,7 +559,7 @@ export async function downloadPermitPdf(permitId: string): Promise<void> {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `permit-${permitId}.pdf`
+  link.download = `permit-${permitId}${lang === 'en' ? '-en' : ''}.pdf`
   document.body.appendChild(link)
   link.click()
   link.remove()
@@ -2015,9 +2023,9 @@ export async function downloadExport(path: string, fallbackName: string): Promis
  * this only carries the bytes to the tab, so a permit that fails to render says
  * so instead of opening a blank page.
  */
-export async function fetchPermitPdf(movementId: string): Promise<Blob> {
+export async function fetchPermitPdf(movementId: string, lang: PrintLang = 'ar'): Promise<Blob> {
   if (isMock()) throw new Error('PERMIT_NEEDS_SERVER')
-  const response = await fetch(`${API}/movements/${movementId}/permit.pdf`, {
+  const response = await fetch(`${API}/movements/${movementId}/permit.pdf${langQuery(lang)}`, {
     method: 'POST',
     credentials: 'include',
     headers: authHeaders(),
@@ -2040,6 +2048,78 @@ export async function fetchPermitPdf(movementId: string): Promise<Blob> {
   return await response.blob()
 }
 
+
+/**
+ * The goods received note: the delivery note's other half.
+ *
+ * Stock coming in used to leave no paper at all, so the chamber's increase rested
+ * on the app alone. This is the sheet the deliverer signs. It is generated and
+ * stored like the delivery note, so the same movement printed twice is the same
+ * bytes.
+ */
+export async function fetchReceiptNotePdf(movementId: string, lang: PrintLang = 'ar'): Promise<Blob> {
+  if (isMock()) throw new Error('PERMIT_NEEDS_SERVER')
+  const response = await fetch(`${API}/documents/receipt-note.pdf?movementId=${encodeURIComponent(movementId)}${lang === 'en' ? '&lang=en' : ''}`, {
+    credentials: 'include',
+    headers: authHeaders(),
+  })
+  if (response.status === 403) throw new Forbidden('forbidden')
+  if (!response.ok) {
+    const raw = await response.text()
+    try {
+      const body = JSON.parse(raw) as { error?: { code?: string; message?: string } }
+      if (body.error?.code !== undefined) {
+        throw new ApiError(response.status, body.error.code, body.error.message ?? body.error.code)
+      }
+    } catch (failure) {
+      if (failure instanceof ApiError) throw failure
+    }
+    throw new ApiError(response.status, 'UNKNOWN', raw)
+  }
+  return await response.blob()
+}
+
+/**
+ * The company logo, as the bytes to preview. Null means none is set, which is a
+ * normal state: the page draws its own mark until the owner uploads one.
+ */
+export async function fetchCompanyLogo(): Promise<Blob | null> {
+  if (isMock()) return null
+  const response = await fetch(`${API}/settings/company-logo`, {
+    credentials: 'include',
+    headers: authHeaders(),
+  })
+  if (response.status === 404) return null
+  if (!response.ok) throw new ApiError(response.status, 'LOGO_FAILED', 'the logo could not be read')
+  return await response.blob()
+}
+
+/** Uploads the logo; the server points the setting at the stored file. */
+export async function uploadCompanyLogo(file: File): Promise<void> {
+  const body = new FormData()
+  body.append('file', file)
+  const response = await fetch(`${API}/settings/company-logo`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: authHeaders(),
+    body,
+  })
+  if (!response.ok) {
+    const raw = await response.text()
+    let message = raw
+    let code = 'LOGO_FAILED'
+    try {
+      const parsed = JSON.parse(raw) as { error?: { code?: string; message?: string } }
+      if (parsed.error?.code !== undefined) {
+        code = parsed.error.code
+        message = parsed.error.message ?? code
+      }
+    } catch {
+      /* not our error shape: keep the plain body */
+    }
+    throw new ApiError(response.status, code, message)
+  }
+}
 
 /**
  * الأصناف: the list an admin curates, and the one place a shelf life changes.

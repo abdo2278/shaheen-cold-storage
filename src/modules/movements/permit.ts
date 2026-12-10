@@ -13,6 +13,9 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { query, queryOne } from '../../db/pool.js'
 import { errors } from '../../lib/errors.js'
 import { renderPdf, renderPermitHtml, type PermitData } from '../../lib/permit-pdf.js'
+import { originOf } from '../../lib/http-origin.js'
+import { printContext, type PrintContextOptions } from '../../lib/paper-context.js'
+import { isPrintLanguage } from '../../lib/print-words.js'
 import { readStored, storeBytes } from '../../lib/uploads.js'
 import type { AuthContext } from '../../types/fastify.js'
 
@@ -88,8 +91,18 @@ async function loadPermitData(movementId: string): Promise<PermitData | undefine
   }
 }
 
-/** Renders, stores, and records the job. Returns the PDF bytes. */
-export async function generatePermitPdf(auth: AuthContext, movementId: string): Promise<Buffer> {
+/**
+ * Renders, stores, and records the job. Returns the PDF bytes.
+ *
+ * `options` carries the two things the paper needs from the request rather than
+ * from the record: the language it is wanted in, and the address its code should
+ * reach this system on.
+ */
+export async function generatePermitPdf(
+  auth: AuthContext,
+  movementId: string,
+  options: PrintContextOptions = {},
+): Promise<Buffer> {
   const data = await loadPermitData(movementId)
   if (!data) throw errors.notFound('movement')
 
@@ -101,7 +114,7 @@ export async function generatePermitPdf(auth: AuthContext, movementId: string): 
   )
 
   try {
-    const pdf = await renderPdf(renderPermitHtml(data))
+    const pdf = await renderPdf(renderPermitHtml(data, await printContext('movement', movementId, options)))
     const { relativePath, sha256 } = await storeBytes(pdf, 'pdf')
     await query(
       `UPDATE pdf_jobs
@@ -121,8 +134,15 @@ export async function generatePermitPdf(auth: AuthContext, movementId: string): 
   }
 }
 
-export async function generate(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
-  const pdf = await generatePermitPdf(request.auth!, request.params.id)
+export async function generate(
+  request: FastifyRequest<{ Params: { id: string }; Querystring: { lang?: string } }>,
+  reply: FastifyReply,
+) {
+  const query = request.query ?? {}
+  const pdf = await generatePermitPdf(request.auth!, request.params.id, {
+    lang: isPrintLanguage(query.lang) ? query.lang : undefined,
+    baseUrl: originOf(request),
+  })
   return reply
     .status(201)
     .header('content-type', 'application/pdf')
