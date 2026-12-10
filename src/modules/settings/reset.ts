@@ -118,8 +118,11 @@ export async function runReset(actor: AuthContext, password: string, requestId: 
   try {
     await client.query('BEGIN')
     await client.query(`TRUNCATE TABLE ${RESET_TABLES.join(', ')} RESTART IDENTITY CASCADE`)
-    await client.query('DELETE FROM users WHERE id <> $1', [actor.userId])
+    // Sessions first: refresh_tokens points at users, so deleting the accounts
+    // before their rows would fail the whole transaction. His own session stays,
+    // so the screen that pressed the button is still signed in afterwards.
     await client.query('DELETE FROM refresh_tokens WHERE user_id <> $1', [actor.userId])
+    await client.query('DELETE FROM users WHERE id <> $1', [actor.userId])
     await client.query('COMMIT')
   } catch (failure) {
     await client.query('ROLLBACK').catch(() => undefined)
