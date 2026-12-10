@@ -70,7 +70,16 @@ function statusTone(status: string) {
  * It sits between the desk table and the phone list so both widths get the same
  * control, and it is one row at 360 so it never widens the page.
  */
-export function Permits({ canWrite = false }: { canWrite?: boolean }) {
+export function Permits({
+  canWrite = false,
+  focusPermitId = null,
+  onFocusConsumed,
+}: {
+  canWrite?: boolean
+  /** A permit the search box asked to open, by id. */
+  focusPermitId?: string | null
+  onFocusConsumed?: () => void
+}) {
   const { t } = useTranslation()
 
   const [search, setSearch] = useState('')
@@ -184,6 +193,15 @@ export function Permits({ canWrite = false }: { canWrite?: boolean }) {
       setDetailProblem(failure instanceof Error ? failure.message : String(failure))
     }
   }, [])
+
+  // A permit picked from the search box opens itself, once, and then the screen
+  // is the screen again: the id is handed back so a second visit to the tab does
+  // not reopen a permit he closed.
+  useEffect(() => {
+    if (focusPermitId === null || focusPermitId === '') return
+    void open(focusPermitId)
+    onFocusConsumed?.()
+  }, [focusPermitId, open, onFocusConsumed])
 
   function startCreate() {
     setCreating(true)
