@@ -880,9 +880,8 @@ function DispatchScreen({
                   {t('dispatch.produced')} <span className="stamp">{formatDate(option.productionDate)}</span>
                 </span>
                 <span className="batch-meta">
-                  {t('dispatch.expires')} <span className="stamp">{formatDate(option.expiryDate)}</span>
-                  {' · '}
-                  {leftLabel(t, option.expiryDate)}
+                  {t('dispatch.expires')} <span className="stamp">{formatDate(option.expiryDate)}</span>{' '}
+                  <span className="nowrap">{leftLabel(t, option.expiryDate)}</span>
                 </span>
                 <span className={bandPill(option.band ?? 'ok')}>{t(`bandValue.${option.band ?? 'ok'}`, { defaultValue: option.band ?? 'ok' })}</span>
                 <span className="batch-qty">
@@ -918,9 +917,8 @@ function DispatchScreen({
             {t('dispatch.produced')} <span className="stamp">{formatDate(batch.productionDate)}</span>
           </span>
           <span>
-            {t('dispatch.expires')} <span className="stamp">{formatDate(batch.expiryDate)}</span>
-            {' · '}
-            {leftLabel(t, batch.expiryDate)}
+            {t('dispatch.expires')} <span className="stamp">{formatDate(batch.expiryDate)}</span>{' '}
+            <span className="nowrap">{leftLabel(t, batch.expiryDate)}</span>
           </span>
           {/* The chamber total is a fact about the chamber, so it belongs on this
               line and not as a second big figure over the quantity box: two

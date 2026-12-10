@@ -1954,6 +1954,22 @@ export const postOpeningInventory = (body: {
  * chamber detail opens. An item row there is a total across batches, so the
  * form has to name the batch it is correcting.
  */
+/**
+ * The band the server would give this expiry date, for the mock only.
+ *
+ * The real numbers come from settings (30/60/90 until an admin changes them,
+ * src/lib/expiry.ts), so this mirrors the default and nothing else: a demo
+ * without an API should not disagree with the product about a date.
+ */
+function mockBand(expiryDate: string): BatchBand {
+  const days = Math.round((Date.parse(`${expiryDate}T00:00:00Z`) - Date.now()) / 86_400_000)
+  if (days < 0) return 'expired'
+  if (days <= 30) return 'red'
+  if (days <= 60) return 'orange'
+  if (days <= 90) return 'yellow'
+  return 'ok'
+}
+
 export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
   isMock()
     ? Promise.resolve(
@@ -1970,6 +1986,7 @@ export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
           productionDate: record.productionDate,
           expiryDate: record.expiryDate,
           availableQty: record.qtyOnHand,
+          band: mockBand(record.expiryDate),
         })),
       )
     : call<{ data?: Array<Record<string, unknown>> }>(
@@ -1986,6 +2003,11 @@ export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
           productionDate: String(row.productionDate ?? ''),
           expiryDate: String(row.expiryDate ?? ''),
           availableQty: Number(row.qtyOnHand ?? 0),
+          // The server ranks every batch it returns. This mapping used to build
+          // its own object and drop the rank, so the dispatch picker showed a
+          // batch with 26 days left as طازج while the batches screen showed the
+          // same batch as قريب الانتهاء.
+          band: (row.band as BatchBand | undefined) ?? 'ok',
         })),
       )
 
