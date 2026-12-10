@@ -8,6 +8,7 @@ import {
   movementReportQuerySchema,
   permitGapQuerySchema,
   reconciliationQuerySchema,
+  slowMovingQuerySchema,
   stockAsOfQuerySchema,
   storekeeperReportQuerySchema,
 } from './schema.js'
@@ -55,6 +56,13 @@ export async function dispatchDaily(request: FastifyRequest, reply: FastifyReply
 export async function expiry(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(expiryReportQuerySchema, request.query)
   return reply.status(200).send({ data: await service.expiryReport({ ...query, scopeWarehouseIds: chamberScope(request.auth!) }) })
+}
+
+/** الأصناف الراكدة: read-only, and a storekeeper sees only his own chambers. */
+export async function slowMoving(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(slowMovingQuerySchema, request.query)
+  const report = await service.slowMovingReport({ ...query, scopeWarehouseIds: chamberScope(request.auth!) })
+  return reply.status(200).send({ days: report.days, data: report.rows })
 }
 
 export async function reconciliation(request: FastifyRequest, reply: FastifyReply) {

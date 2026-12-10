@@ -3,8 +3,9 @@
  * (table 49). Everything here is a read over the ledger; nothing is stored twice,
  * so a number can never disagree with the movements that produced it.
  */
-import { query } from '../../db/pool.js'
+import { query, queryOne } from '../../db/pool.js'
 import { bandFor, loadThresholds } from '../../lib/expiry.js'
+import { findSetting } from '../../lib/settings-catalogue.js'
 
 export type Kpis = {
   from: string
@@ -421,6 +422,131 @@ export async function stockAsOf(params: {
       ORDER BY b.production_date, b.id`,
     values,
   )
+}
+
+/**
+ * الأصناف الراكدة: batches that still hold stock and have had nothing leave them
+ * for N days, read next to their expiry.
+ *
+ * The point is the pair. A batch that has not moved for two months and expires in
+ * three weeks is a decision this week; the same batch with a year of life left is
+ * not. So the row carries both, and nothing here decides anything: the list is
+ * read-only and names what sits.
+ *
+ * "Days without outflow" counts from the last day stock left the batch, or from
+ * the day the batch was created when nothing ever left it. A reversal is stock
+ * coming back, not leaving, so it does not reset the count.
+ */
+export type SlowMovingRow = {
+  batchId: string
+  itemId: string
+  chamberCode: string
+  itemCode: string
+  itemNameAr: string
+  productionDate: string
+  expiryDate: string
+  qty: number
+  /** The last day stock left this batch; null when nothing ever left it. */
+  lastOutflowDate: string | null
+  daysWithoutOutflow: number
+  daysToExpiry: number
+}
+
+export type SlowMovingReport = {
+  /** The N the list was read with, so the screen can say what it means. */
+  days: number
+  rows: SlowMovingRow[]
+}
+
+/** The setting, with the catalogue's default when it has never been written. */
+async function loadSlowMovingDays(): Promise<number> {
+  const row = await queryOne<{ value: number | string }>(
+    `SELECT value_json AS "value" FROM settings WHERE key = 'stock.slowMovingDays'`,
+  )
+  const fromCatalogue = findSetting('stock.slowMovingDays')
+  const fallback = typeof fromCatalogue?.default === 'number' ? fromCatalogue.default : 60
+  const stored = row === undefined ? Number.NaN : Number(row.value)
+  return Number.isFinite(stored) && stored >= 1 ? Math.trunc(stored) : fallback
+}
+
+export async function slowMovingReport(params: {
+  asOf: string
+  warehouseId?: string
+  scopeWarehouseIds?: string[]
+}): Promise<SlowMovingReport> {
+  const days = await loadSlowMovingDays()
+  const filters: string[] = []
+  const values: unknown[] = []
+  if (params.warehouseId !== undefined) {
+    values.push(params.warehouseId)
+    filters.push(`AND b.warehouse_id = $${values.length}::uuid`)
+  }
+  if (params.scopeWarehouseIds !== undefined) {
+    values.push(params.scopeWarehouseIds)
+    filters.push(`AND b.warehouse_id = ANY($${values.length}::uuid[])`)
+  }
+
+  const rows = await query<{
+    batchId: string
+    itemId: string
+    chamberCode: string
+    itemCode: string
+    itemNameAr: string
+    productionDate: string
+    expiryDate: string
+    qty: string
+    lastOutflowDate: string | null
+    idleSince: string
+  }>(
+    `SELECT b.id AS "batchId",
+            b.item_id AS "itemId",
+            w.code AS "chamberCode",
+            i.code AS "itemCode",
+            i.name_ar AS "itemNameAr",
+            b.production_date::text AS "productionDate",
+            b.expiry_date::text AS "expiryDate",
+            coalesce(sum(m.qty_delta), 0)::numeric(14,3)::text AS qty,
+            max(m.movement_date) FILTER (WHERE m.type = 'outflow')::text AS "lastOutflowDate",
+            coalesce(max(m.movement_date) FILTER (WHERE m.type = 'outflow'), b.created_at::date)::text AS "idleSince"
+       FROM batches b
+       JOIN warehouses w ON w.id = b.warehouse_id
+       JOIN items i ON i.id = b.item_id
+       LEFT JOIN movements m ON m.batch_id = b.id
+      WHERE true
+      ${filters.join('\n      ')}
+      GROUP BY b.id, w.code, i.code, i.name_ar
+     HAVING coalesce(sum(m.qty_delta), 0) > 0
+      ORDER BY "idleSince", b.expiry_date, b.id`,
+    values,
+  )
+
+  const day = 86_400_000
+  const slow = rows
+    .map((row) => ({
+      ...row,
+      daysWithoutOutflow: Math.floor((Date.parse(params.asOf) - Date.parse(row.idleSince)) / day),
+      daysToExpiry: Math.round((Date.parse(row.expiryDate) - Date.parse(params.asOf)) / day),
+    }))
+    .filter((row) => row.daysWithoutOutflow >= days)
+    .sort((a, b) => b.daysWithoutOutflow - a.daysWithoutOutflow)
+    .slice(0, 200)
+
+  return {
+    days,
+    rows: slow.map((row) => ({
+      batchId: row.batchId,
+      itemId: row.itemId,
+      chamberCode: row.chamberCode,
+      itemCode: row.itemCode,
+      itemNameAr: row.itemNameAr,
+      productionDate: row.productionDate,
+      expiryDate: row.expiryDate,
+      qty: Number(row.qty),
+      lastOutflowDate: row.lastOutflowDate,
+      daysWithoutOutflow: row.daysWithoutOutflow,
+      daysToExpiry: row.daysToExpiry,
+    })),
+  }
 }
 
 export type StorekeeperReport = {

@@ -3724,3 +3724,36 @@ const enBatchCorrections = {
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBatchCorrections)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBatchCorrections)
+
+/**
+ * الأصناف الراكدة: stock that still sits with nothing leaving it, next to its
+ * expiry. The N comes from the setting, so the words never fix a number.
+ */
+const arSlowStock = {
+  admin: {
+    reports: {
+      slowTitle: 'أصناف راكدة',
+      slowLead: 'دفعات عليها رصيد ومافيش صادر منها من {{days}} يوم أو أكثر، جنب تاريخ انتهائها. القائمة للقراءة فقط، ومدة الركود إعداد في الإعدادات.',
+      slowEmpty: 'مفيش دفعة عليها رصيد وراكدة {{days}} يوم أو أكثر.',
+      slowLastOut: 'آخر صادر',
+      slowNever: 'مفيش صادر',
+      slowIdle: 'أيام بلا صادر',
+    },
+  },
+}
+
+const enSlowStock = {
+  admin: {
+    reports: {
+      slowTitle: 'Slow-moving stock',
+      slowLead: 'Batches that still hold stock and have had nothing leave them for {{days}} days or more, next to their expiry. The list is read-only, and the number of days is a setting.',
+      slowEmpty: 'No batch with stock has sat for {{days}} days or more.',
+      slowLastOut: 'Last outflow',
+      slowNever: 'Never left',
+      slowIdle: 'Days without outflow',
+    },
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arSlowStock)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enSlowStock)

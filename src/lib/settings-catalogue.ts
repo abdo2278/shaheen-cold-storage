@@ -68,6 +68,18 @@ export const SETTINGS_CATALOGUE: readonly SettingDefinition[] = [
     description: 'Days before expiry the bell warns about a batch',
   },
   {
+    // الأصناف الراكدة: a batch with stock still on it and no outflow for this many
+    // days is named on the slow-moving list, next to its expiry date. Sixty days
+    // is two months of nothing leaving, which in a cold store is a decision, not
+    // a quiet week.
+    key: 'stock.slowMovingDays',
+    type: 'integer',
+    default: 60,
+    min: 1,
+    max: 365,
+    description: 'Days with no outflow before a batch is named on the slow-moving list',
+  },
+  {
     // The idle lock. The screen covers itself after this many minutes with no
     // touch, key or scroll, and the password opens it again. 0 turns it off.
     key: 'session.idleLockMinutes',

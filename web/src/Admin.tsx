@@ -24,6 +24,7 @@ import {
   type AuditVerify,
   type Chamber,
   fetchExpiry,
+  fetchSlowMoving,
   fetchKpis,
   fetchDispatchDaily,
   fetchDispatchDailyRange,
@@ -34,6 +35,7 @@ import {
   type MovementGroupBy,
   type MovementReport,
   type StorekeeperReport,
+  type SlowMovingReport,
   fetchPermitGaps,
   decide as decideOne,
   fetchPermit,
@@ -725,10 +727,12 @@ export function AdminReports({
   const loadKpis = useCallback(() => fetchKpis(monthAgo, today), [monthAgo, today])
   const loadAging = useCallback(() => fetchAging(24), [])
   const loadExpiry = useCallback(() => fetchExpiry(today), [today])
+  const loadSlow = useCallback(() => fetchSlowMoving(today), [today])
   const loadReconciliation = useCallback(() => fetchReconciliation(today), [today])
   const kpis = useAsync(loadKpis)
   const aging = useAsync(loadAging)
   const expiry = useAsync(loadExpiry)
+  const slow = useAsync(loadSlow)
   const reconciliation = useAsync(loadReconciliation)
   const [warehouseId, setWarehouseId] = useState('')
   const chambers = useAsync(useCallback(() => fetchChambers(), []))
@@ -753,6 +757,7 @@ export function AdminReports({
   // reads as a field waiting to be filled, not as "there is nothing here".
   const expiryRows = (expiry.data as ExpiryRow[] | null) ?? []
   const agingRows = (aging.data as AgingBucket[] | null) ?? []
+  const slowReport = (slow.data as SlowMovingReport | null) ?? { days: 60, rows: [] }
 
   // The movement report and the storekeeper report are read on demand: they take
   // a range the admin chooses, so nothing is fetched until it is asked for.
@@ -1150,6 +1155,116 @@ export function AdminReports({
       </section>
 
       <div className="split">
+        {/* الأصناف الراكدة: stock that still sits and has not moved for N days,
+            next to its expiry. Read-only: the list names what sits, it never
+            picks a batch for anyone. */}
+        <section className="panel">
+          <div className="panel-head">
+            <span className="panel-title">{t('admin.reports.slowTitle')}</span>
+          </div>
+          <p className="inline-note" style={{ padding: '10px 16px 0', margin: 0 }}>
+            {t('admin.reports.slowLead', { days: slowReport.days })}
+          </p>
+          {slowReport.rows.length === 0 && (
+            <p className="muted" style={{ padding: '8px 16px 12px', margin: 0 }}>
+              {t('admin.reports.slowEmpty', { days: slowReport.days })}
+            </p>
+          )}
+          {slowReport.rows.length > 0 && (
+            <>
+              <div className="table-scroll desk-only">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{t('admin.reports.chamber')}</th>
+                      <th>{t('admin.reports.item')}</th>
+                      <th className="num">{t('admin.reports.cartons')}</th>
+                      <th>{t('admin.reports.slowLastOut')}</th>
+                      <th className="num">{t('admin.reports.slowIdle')}</th>
+                      <th>{t('admin.reports.expires')}</th>
+                      <th className="num">{t('admin.reports.daysLeft')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {slowReport.rows.map((row) => (
+                      <tr
+                        key={row.batchId}
+                        style={onOpenBatch === undefined ? { cursor: 'default' } : { cursor: 'pointer' }}
+                        title={onOpenBatch === undefined ? undefined : t('admin.reports.openBatch')}
+                        onClick={
+                          onOpenBatch === undefined
+                            ? undefined
+                            : () => onOpenBatch({ itemId: row.itemId, expiryDate: row.expiryDate })
+                        }
+                      >
+                        <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                          {row.chamberCode}
+                        </td>
+                        <td style={{ minWidth: 96 }}>
+                          <div>{row.itemNameAr}</div>
+                          <div className="inline-note" dir="ltr">
+                            {row.itemCode}
+                          </div>
+                        </td>
+                        <td className="num" dir="ltr">
+                          {formatQty(row.qty)}
+                        </td>
+                        <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                          {row.lastOutflowDate === null
+                            ? t('admin.reports.slowNever')
+                            : formatDate(row.lastOutflowDate)}
+                        </td>
+                        <td className="num" dir="ltr">
+                          {row.daysWithoutOutflow}
+                        </td>
+                        <td dir="ltr">{formatDate(row.expiryDate)}</td>
+                        <td className="num" dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                          {row.daysToExpiry < 0
+                            ? t('admin.reports.daysOverdue', { days: Math.abs(row.daysToExpiry) })
+                            : row.daysToExpiry}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ul className="list-plain expiry-phone">
+                {slowReport.rows.map((row) => (
+                  <li key={row.batchId}>
+                    <div className="ci-main">
+                      <span>{row.itemNameAr}</span>
+                      <span className="num" dir="ltr">
+                        {formatQty(row.qty)}
+                      </span>
+                    </div>
+                    <div className="ci-sub">
+                      <span dir="ltr">{row.chamberCode}</span>
+                      <span dir="ltr">{row.itemCode}</span>
+                      <span>
+                        {t('admin.reports.slowIdle')}{' '}
+                        <span dir="ltr">{row.daysWithoutOutflow}</span>
+                      </span>
+                    </div>
+                    <div className="ap-meta">
+                      <span>
+                        {t('admin.reports.expires')} <span dir="ltr">{formatDate(row.expiryDate)}</span>
+                      </span>
+                      <span>
+                        {t('admin.reports.daysLeft')}{' '}
+                        <span dir="ltr">
+                          {row.daysToExpiry < 0
+                            ? t('admin.reports.daysOverdue', { days: Math.abs(row.daysToExpiry) })
+                            : row.daysToExpiry}
+                        </span>
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+
         <section className={expiryRows.length === 0 ? 'panel no-print' : 'panel'}>
           <div className="panel-head">
             <span className="panel-title">{t('admin.reports.expiry')}</span>

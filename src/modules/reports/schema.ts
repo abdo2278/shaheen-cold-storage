@@ -87,3 +87,11 @@ export const reconciliationQuerySchema = z
     warehouseId: z.string().uuid().optional(),
   })
   .strict()
+
+/** الأصناف الراكدة: read as of one day, optionally for one chamber. */
+export const slowMovingQuerySchema = z
+  .object({
+    asOf: isoDate,
+    warehouseId: z.string().uuid().optional(),
+  })
+  .strict()

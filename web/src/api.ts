@@ -3259,6 +3259,54 @@ export const correctBatch = (
   }).then(() => undefined)
 }
 
+/**
+ * الأصناف الراكدة: the batches that still hold stock and have had nothing leave
+ * them for N days, read next to their expiry. Read-only, and N is a setting the
+ * server applies, so the screen never picks the number itself.
+ */
+export interface SlowMovingRow {
+  batchId: string
+  itemId: string
+  chamberCode: string
+  itemCode: string
+  itemNameAr: string
+  productionDate: string
+  expiryDate: string
+  qty: number
+  /** The last day stock left this batch; null when nothing ever left it. */
+  lastOutflowDate: string | null
+  daysWithoutOutflow: number
+  daysToExpiry: number
+}
+
+export interface SlowMovingReport {
+  /** The N the list was read with, so the screen can say what it means. */
+  days: number
+  rows: SlowMovingRow[]
+}
+
+export const fetchSlowMoving = (asOf: string): Promise<SlowMovingReport> => {
+  if (isMock()) return Promise.resolve({ days: 60, rows: [] })
+  return call<{ days?: number; data?: Array<Record<string, unknown>> }>(
+    `/reports/slow-stock?asOf=${asOf}`,
+  ).then((body) => ({
+    days: Number(body.days ?? 60),
+    rows: (body.data ?? []).map((row) => ({
+      batchId: String(row.batchId ?? ''),
+      itemId: String(row.itemId ?? ''),
+      chamberCode: String(row.chamberCode ?? ''),
+      itemCode: String(row.itemCode ?? ''),
+      itemNameAr: String(row.itemNameAr ?? ''),
+      productionDate: String(row.productionDate ?? ''),
+      expiryDate: String(row.expiryDate ?? ''),
+      qty: Number(row.qty ?? 0),
+      lastOutflowDate: (row.lastOutflowDate as string | null) ?? null,
+      daysWithoutOutflow: Number(row.daysWithoutOutflow ?? 0),
+      daysToExpiry: Number(row.daysToExpiry ?? 0),
+    })),
+  }))
+}
+
 /** One page of a batch's movements, newest first. */
 export interface BatchMovementPage {
   rows: BatchMovement[]
