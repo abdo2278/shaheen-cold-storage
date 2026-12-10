@@ -51,6 +51,9 @@ export type CheckOutcome = {
   result: CheckResult | null
   scratch: string | null
   passed: boolean
+  /** True when the scratch database was dropped; false when it is still there. */
+  scratchDropped: boolean
+  dropError: string | null
 }
 
 export async function runCheck(options: RunCheckOptions = {}): Promise<CheckOutcome> {
@@ -95,7 +98,7 @@ export async function runCheck(options: RunCheckOptions = {}): Promise<CheckOutc
       manifest: backup?.manifest ?? null,
       onProgress: say,
     })
-    const detail =
+    const detail = withScratchNote(
       outcome.result.mismatches.length === 0
         ? `${outcome.result.tables} tables, ${outcome.result.sequences} sequences and ` +
           `${outcome.result.migrations} migrations came back; ` +
@@ -105,7 +108,9 @@ export async function runCheck(options: RunCheckOptions = {}): Promise<CheckOutc
               : `${outcome.result.changed.length} table(s) have moved since the copy was taken`
             : 'the copy loaded and every table is present, but it carries no record of what it held, ' +
               'so the rows themselves were not proven')
-        : outcome.result.mismatches.slice(0, 5).join('; ').slice(0, 1000)
+        : outcome.result.mismatches.slice(0, 5).join('; ').slice(0, 1000),
+      outcome,
+    )
     if (checkId !== null) {
       await query(
         `UPDATE backup_checks
@@ -129,7 +134,15 @@ export async function runCheck(options: RunCheckOptions = {}): Promise<CheckOutc
       checkId === null
         ? synthetic(outcome, detail)
         : (await queryOne<CheckRow>(`${CHECK_SELECT} WHERE c.id = $1`, [checkId]))!
-    return { check, backup, result: outcome.result, scratch: outcome.scratch, passed: outcome.passed }
+    return {
+      check,
+      backup,
+      result: outcome.result,
+      scratch: outcome.scratch,
+      passed: outcome.passed,
+      scratchDropped: outcome.scratchDropped,
+      dropError: outcome.dropError,
+    }
   } catch (error) {
     const message = (error as Error).message.slice(0, 1000)
     if (checkId !== null) {
@@ -142,8 +155,14 @@ export async function runCheck(options: RunCheckOptions = {}): Promise<CheckOutc
       checkId === null
         ? synthetic(null, message)
         : (await queryOne<CheckRow>(`${CHECK_SELECT} WHERE c.id = $1`, [checkId]))!
-    return { check, backup, result: null, scratch: null, passed: false }
+    return { check, backup, result: null, scratch: null, passed: false, scratchDropped: false, dropError: null }
   }
+}
+
+/** The detail line, with a note when the scratch database is still there. */
+function withScratchNote(detail: string, outcome: DrillOutcome): string {
+  if (outcome.scratchDropped || outcome.dropError === null) return detail
+  return `${detail} (the scratch database ${outcome.scratch} could not be dropped: ${outcome.dropError})`.slice(0, 1000)
 }
 
 /** A result for a file that is not in the register: nothing is written down. */

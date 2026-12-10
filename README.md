@@ -71,7 +71,7 @@ export TEST_DATABASE_OWNER_URL="postgresql://shaheen_owner:owner_dev_pw@127.0.0.
 npm test
 ```
 
-385 tests, 114 suites, all passing. Each suite migrates the test database, then
+400 tests, 119 suites, all passing. Each suite migrates the test database, then
 empties the tables between tests.
 
 ## Build

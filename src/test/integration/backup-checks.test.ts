@@ -23,7 +23,15 @@ import { closePool } from '../../db/pool.js'
 import { env } from '../../config/env.js'
 import { assertDumpComplete, requiredBytes, state } from '../../modules/backups/service.js'
 import { manifestOf } from '../../modules/backups/manifest.js'
-import { compareDatabases, createScratch, dropScratch, restoreFile, scratchName } from '../../modules/backups/restore.js'
+import {
+  compareDatabases,
+  createScratch,
+  drill,
+  dropScratch,
+  restoreFile,
+  scratchDatabases,
+  scratchName,
+} from '../../modules/backups/restore.js'
 
 let app: FastifyInstance
 let adminToken: string
@@ -234,6 +242,28 @@ describe('restoring a real copy', () => {
     } finally {
       await dropScratch(scratch)
     }
+  })
+})
+
+describe('the scratch database', () => {
+  test('a drill that fails still drops its scratch database', async (t) => {
+    const dump = realDump()
+    if (dump === null || dump.major < (await serverMajor())) {
+      t.skip('no pg_dump matching the server on this machine')
+      return
+    }
+    const before = await scratchDatabases().catch(() => null)
+    if (before === null) {
+      t.skip('cannot create a scratch database with this role')
+      return
+    }
+
+    // A copy that cannot load: the drill throws, and the database it had already
+    // created must not be left behind.
+    const broken = join(folder, 'broken.sql.gz')
+    writeFileSync(broken, gzipSync('CREATE TABLE t (id int);\n'))
+    await assert.rejects(drill({ path: broken }))
+    assert.deepEqual(await scratchDatabases(), before, 'nothing is left behind after a failed drill')
   })
 })
 

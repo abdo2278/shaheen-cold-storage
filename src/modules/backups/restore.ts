@@ -384,6 +384,9 @@ export type DrillOutcome = {
   result: CheckResult
   appRoleError: string | null
   passed: boolean
+  /** False when the scratch database could not be dropped: it is still there. */
+  scratchDropped: boolean
+  dropError: string | null
 }
 
 /**
@@ -393,10 +396,18 @@ export type DrillOutcome = {
 export async function drill(options: DrillOptions): Promise<DrillOutcome> {
   const say = options.onProgress ?? (() => {})
   const sourceUrl = options.sourceUrl ?? env.DATABASE_OWNER_URL ?? env.DATABASE_URL
-  const scratch = scratchName()
 
+  // A drill that was killed leaves its scratch database behind. They are swept
+  // before a new one is made, so a machine that has crashed in the middle of a
+  // few drills does not slowly fill its disk with old copies of the database.
+  const swept = await sweepOldScratch().catch(() => 0)
+  if (swept > 0) say(`dropped ${swept} scratch database(s) left by earlier drills`)
+
+  const scratch = scratchName()
   say(`creating ${scratch}`)
   await createScratch(scratch)
+
+  let outcome: DrillOutcome | null = null
   try {
     say(`restoring ${options.path} into ${scratch}`)
     await restoreFile(options.path, scratch)
@@ -410,19 +421,67 @@ export async function drill(options: DrillOptions): Promise<DrillOutcome> {
     const appRoleError = await appRoleCanRead(scratch)
     if (appRoleError !== null) result.mismatches.push(`the app role cannot read the restored copy: ${appRoleError}`)
 
-    return {
+    outcome = {
       scratch,
       restoredBytes: result.rows,
       result,
       appRoleError,
       passed: result.mismatches.length === 0,
+      scratchDropped: false,
+      dropError: null,
     }
   } finally {
+    // The drop runs whatever happened above: a restore that failed halfway has
+    // already created tables, and leaving the database behind would fill the
+    // disk one drill at a time.
     if (options.keep === true) {
       say(`keeping ${scratch}`)
     } else {
       say(`dropping ${scratch}`)
-      await dropScratch(scratch).catch(() => {})
+      try {
+        await dropScratch(scratch)
+        if (outcome !== null) outcome.scratchDropped = true
+      } catch (error) {
+        if (outcome !== null) outcome.dropError = (error as Error).message
+        say(`could not drop ${scratch}: ${(error as Error).message}`)
+      }
     }
   }
+  return outcome! // set in the try; a throw there propagates instead
+}
+
+/**
+ * Scratch databases are named with the minute they were made. One older than a
+ * day is a drill that never finished; it is dropped so repeated runs cannot fill
+ * the disk with copies of the database.
+ */
+export async function scratchDatabases(): Promise<string[]> {
+  return await withClient(urlFor(adminUrl(), 'postgres'), async (client) => {
+    const result = await client.query<{ datname: string }>(
+      `SELECT datname FROM pg_database WHERE datname LIKE 'shaheen_restore_check_%' ORDER BY 1`,
+    )
+    return result.rows.map((row) => row.datname)
+  })
+}
+
+export async function sweepOldScratch(): Promise<number> {
+  const stale = await scratchDatabases()
+  const cutoff = Date.now() - 86_400_000
+  let dropped = 0
+  for (const name of stale) {
+    const stamp = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/.exec(name.replace('shaheen_restore_check_', ''))
+    if (stamp === null) continue
+    const made = new Date(
+      Number(stamp[1]),
+      Number(stamp[2]) - 1,
+      Number(stamp[3]),
+      Number(stamp[4]),
+      Number(stamp[5]),
+      Number(stamp[6]),
+    )
+    if (made.getTime() > cutoff) continue
+    await dropScratch(name)
+    dropped++
+  }
+  return dropped
 }

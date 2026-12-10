@@ -56,6 +56,8 @@ async function main(): Promise<boolean> {
     for (const line of result.changed.slice(0, 20)) console.log(`  changed     ${line}`)
     if (result.skipped.length > 0) console.log(`  skipped     ${result.skipped.join(', ')}`)
   }
+  if (outcome.dropError !== null) console.log(`  scratch     NOT DROPPED: ${outcome.dropError}`)
+  else if (outcome.scratchDropped) console.log('  scratch     dropped')
   if (check.detail !== null) console.log(`  detail      ${check.detail}`)
   console.log('')
   return outcome.passed
