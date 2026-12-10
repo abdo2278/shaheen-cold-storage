@@ -3674,4 +3674,4 @@ export type SearchResults = {
 
 export async function searchAll(q: string): Promise<SearchResults> {
   return call<SearchResults>(`/search?q=${encodeURIComponent(q)}`)
-      }
+}
