@@ -14,11 +14,32 @@ import { SETTINGS_CATALOGUE } from '../../lib/settings-catalogue.js'
 
 const { Pool } = pg
 
+/**
+ * A test that waits forever reports nothing: a session left holding a lock on the
+ * shared test database hangs the whole suite before its first test, and the run
+ * looks like a slow suite rather than a stuck one.
+ *
+ * These two limits turn that into a named failure in seconds. They are generous
+ * enough for a migration on an empty database and for the slowest query the tests
+ * run, and small enough that a lock held by somebody else is reported instead of
+ * waited on.
+ */
+const POOL_LIMITS = {
+  max: 5,
+  application_name: 'shaheen-test',
+  /** Fail a statement that is blocked on a lock after five seconds. */
+  lock_timeout: 5_000,
+  /** Fail a statement that runs too long, rather than hanging the run. */
+  statement_timeout: 60_000,
+  /** A connection left inside a transaction is closed, so it cannot hold a lock. */
+  idle_in_transaction_session_timeout: 60_000,
+}
+
 /** The role the API uses: no UPDATE or DELETE on the audit log. */
-export const appPool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 })
+export const appPool = new Pool({ connectionString: process.env.DATABASE_URL, ...POOL_LIMITS })
 
 /** The owner role: runs migrations and the grants, and can do what the app cannot. */
-export const ownerPool = new Pool({ connectionString: process.env.DATABASE_OWNER_URL, max: 5 })
+export const ownerPool = new Pool({ connectionString: process.env.DATABASE_OWNER_URL, ...POOL_LIMITS })
 
 let schemaReady: Promise<void> | null = null
 
