@@ -4,6 +4,9 @@
  *
  * Run with: npx tsx scripts/sample-documents.ts [output dir] [name prefix]
  *
+ * The output dir defaults to var/sample-documents beside package.json, which is
+ * gitignored, so the samples never land in the repository.
+ *
  * It prints all six surfaces the system puts on paper: the four reports, the
  * dispatch note, the movement permit and the permit sheet. Two of them are
  * printed to run over a page on purpose (34 permit lines, and the stock report
@@ -22,7 +25,7 @@ import {
 } from '../src/modules/documents/templates.js'
 import { TEMPLATE_VERSIONS } from '../src/modules/documents/strings.js'
 
-const outDir = process.argv[2] ?? '/downloads'
+const outDir = process.argv[2] ?? join(process.cwd(), 'var', 'sample-documents')
 const prefix = process.argv[3] ?? 'shaheen'
 
 async function print(name: string, html: string): Promise<void> {

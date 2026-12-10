@@ -1,17 +1,22 @@
-# Shaheen Cold Storage API, Phase 1 (Foundation)
+# Shaheen Cold Storage (مخزن شاهين)
 
-This is Phase 1 of the cold storage system build plan, built as the plan describes
-it in section 14.2: repository, configuration, migrations, authentication, role
-checks, the master data (users, chambers, categories, items, shelf life),
-settings, the audit log, the error envelope and `/health`.
+Inventory, dispatch and paperwork for Al-Islamiya Cold Storage 1. The API, the
+phone app the storekeepers use in the chambers, and the desk screens the admin
+works from: users, chambers, categories, items, batches, permits, movements,
+inventory, stock counts, reports, documents, imports, notifications, settings,
+the audit log, backups and `/health`.
 
-Plain SQL, no ORM. Fastify 5 and zod. PostgreSQL 17. Node 22.
+Plain SQL, no ORM. Fastify 5 and zod on the server; React 19 and Vite in `web/`.
+PostgreSQL 17. Node 22.
 
 ## Requirements
 
-- Node.js 22.23.5 (the version the tests ran on)
-- PostgreSQL 17.12 (the version the tests ran on)
+- Node.js 22 (22.23.5 is what everything was run on)
+- PostgreSQL 17 (17.12 is what everything was run on), the Windows installer from
+  postgresql.org. It must be 17: the backup job refuses to run when `pg_dump`'s
+  major version differs from the server's
 - npm
+- Chrome or Edge, only for printing permits and reports
 
 ## Set up the database
 
@@ -29,36 +34,106 @@ CREATE DATABASE shaheen_test OWNER shaheen_owner;
 
 ## Configure
 
-```bash
-cp .env.example .env
+```powershell
+Copy-Item .env.example .env
 ```
 
-Then edit two things in `.env`: the two connection strings (the example uses
-port 5432 and the passwords above) and `JWT_SECRET`, which must be at least 32
-characters. `src/config/env.ts` refuses to start if a value is missing or too
-short, and it prints which one.
+The example already points at the two roles and `shaheen_dev` on 127.0.0.1:5432
+with the passwords above, and its `JWT_SECRET` is long enough, so nothing has to
+be edited to start. If you change a password, change it in both places.
+`src/config/env.ts` refuses to start on a missing or too-short value and names
+it.
 
-## Run it locally
+## Run it on Windows, from nothing
 
-```bash
+Every command below is run from the project folder, `C:\shaheen`, in PowerShell.
+The last step needs two windows: one for the API, one for the app.
+
+1. Install Node 22 LTS from nodejs.org (the `.msi`). `node -v` must print v22.
+
+2. Install PostgreSQL 17 from the EDB installer linked on
+   postgresql.org/download/windows. Keep port 5432 and write down the password
+   you set for the `postgres` superuser; you need it in step 3.
+
+3. Create the roles and the database. Start menu, "SQL Shell (psql)", press
+   Enter four times (server 127.0.0.1, database postgres, port 5432, user
+   postgres), type that password, then paste the block from "Set up the database"
+   above one line at a time. `shaheen_test` is only needed to run the tests.
+
+4. Get the code into `C:\shaheen` (Git, or the ZIP from GitHub unpacked so that
+   `package.json` sits in that folder), then:
+
+```powershell
+cd C:\shaheen
+Copy-Item .env.example .env
+```
+
+5. Install, build the tables, make the first account:
+
+```powershell
 npm install
-npm run migrate                     # applies src/db/migrations in order
-npm run db:grants                   # gives shaheen_app its privileges
+npm run migrate
+npm run db:grants
 npm run create-admin -- --username admin --name "Mohamed Ahmed"
-npm run dev                         # tsx watch, http://127.0.0.1:3000
 ```
 
-On Windows, `npm run migrate` and `npm run db:grants` need the fixed "run directly" check (it compares `pathToFileURL(process.argv[1]).href` with `import.meta.url`). Without it they exit silently and do nothing, and the database stays empty.
+`npm run db:grants` is not optional. Without it the API connects as
+`shaheen_app`, which owns nothing, and the first sign-in fails with `permission
+denied`.
 
-`create-admin` prints the temporary password once. The account is created with
-`must_change_password = true`, so the first login returns
-`PASSWORD_CHANGE_REQUIRED` and the only thing it can do is change the password.
+`create-admin` prints a temporary password once and stores it nowhere. The
+account starts with `must_change_password = true`, so the first sign-in answers
+`PASSWORD_CHANGE_REQUIRED` and the app opens the change-password screen.
 
-Check it is up:
+6. Start both processes, and leave both windows open:
 
-```bash
-curl http://127.0.0.1:3000/health
+```powershell
+npm run dev        # window 1: the API on http://127.0.0.1:3000
+npm run dev:web    # window 2: the app on http://127.0.0.1:5173, proxying /api
 ```
+
+Open http://127.0.0.1:5173 in the browser. That is the app. Port 3000 is only the
+API and shows JSON, not a screen. There is no single command that starts both,
+and the API does not serve the web app: in production Caddy serves `dist-web/` in
+front of it.
+
+7. Sign in as `admin` with the temporary password. It does not sign you in; it
+   opens "اختر كلمة مرور جديدة". Set one with ten characters or more, not the
+   username, not a common password, not the same as the temporary one, and the
+   app signs in by itself.
+
+What a working install looks like: the header مخزن شاهين with the signed-in name
+and a green متصل (connected), and the screens نظرة عامة, قائمة الموافقات, التقارير,
+المخزون, العنابر, الأصناف, الأذون, الدفعات, الاستيراد, الحركات اليدوية, سجل التدقيق,
+المستخدمون والصلاحيات, الجرد الفعلي, النسخ الاحتياطي, الإعدادات.
+
+A new database is empty, so every number on نظرة عامة is zero and صرف كراتين says
+لا توجد دفعات متاحة ("no batches available"). That is the correct first run, not a
+failure: there are no chambers, items or batches yet. Add them from العنابر,
+الأصناف and الدفعات, or bring the shop's workbook in through الاستيراد. Nothing
+here seeds demo data.
+
+Check the API on its own:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:3000/health
+```
+
+`"status":"ok"` and `"db":"up"` mean it reached the database.
+
+### If something does not start
+
+- `pg_dump was not found at pg_dump`, or `pg_dump is version 14 and the database is
+  version 17`: the installer does not put PostgreSQL's `bin` folder on PATH. Set
+  the two lines under "pg_dump and psql must be reachable" below. The app still
+  runs and signs in; only the nightly copy and the restore check fail.
+- `password authentication failed for user "shaheen_app"`: the role's password and
+  `.env` disagree. Run `ALTER ROLE shaheen_app PASSWORD 'app_dev_pw';` as postgres,
+  or edit `.env` to the password you used.
+- `Invalid environment configuration` names the variable that is missing or too
+  short.
+- Five wrong passwords within a quarter of an hour are answered as locked for 15
+  minutes. That is the login rate limit, not a broken account.
 
 ## Tests
 
@@ -85,96 +160,26 @@ npm start             # node dist/server.js
 ## Project layout
 
 ```
-.env.example
-.gitignore
-package-lock.json
-package.json
-src/app.ts
-src/config/env.ts
-src/config/logger.ts
-src/db/create-admin.ts
-src/db/grants.ts
-src/db/migrate.ts
-src/db/migrations/001_enums.sql
-src/db/migrations/010_users.sql
-src/db/migrations/015_settings.sql
-src/db/migrations/016_audit_log.sql
-src/db/migrations/020_master_data.sql
-src/db/pool.ts
-src/lib/canonical-json.ts
-src/lib/capabilities.ts
-src/lib/common-passwords.ts
-src/lib/dates.ts
-src/lib/errors.ts
-src/lib/hash-chain.ts
-src/lib/pagination.ts
-src/lib/passwords.ts
-src/lib/settings-catalogue.ts
-src/lib/tokens.ts
-src/lib/validate.ts
-src/modules/audit/controller.ts
-src/modules/audit/repository.ts
-src/modules/audit/routes.ts
-src/modules/audit/schema.ts
-src/modules/audit/service.ts
-src/modules/auth/controller.ts
-src/modules/auth/repository.ts
-src/modules/auth/routes.ts
-src/modules/auth/schema.ts
-src/modules/auth/service.ts
-src/modules/categories/controller.ts
-src/modules/categories/repository.ts
-src/modules/categories/routes.ts
-src/modules/categories/schema.ts
-src/modules/categories/service.ts
-src/modules/health/controller.ts
-src/modules/health/routes.ts
-src/modules/health/service.ts
-src/modules/items/controller.ts
-src/modules/items/repository.ts
-src/modules/items/routes.ts
-src/modules/items/schema.ts
-src/modules/items/service.ts
-src/modules/settings/controller.ts
-src/modules/settings/repository.ts
-src/modules/settings/routes.ts
-src/modules/settings/schema.ts
-src/modules/settings/service.ts
-src/modules/users/controller.ts
-src/modules/users/repository.ts
-src/modules/users/routes.ts
-src/modules/users/schema.ts
-src/modules/users/service.ts
-src/modules/warehouses/controller.ts
-src/modules/warehouses/repository.ts
-src/modules/warehouses/routes.ts
-src/modules/warehouses/schema.ts
-src/modules/warehouses/service.ts
-src/plugins/audit.ts
-src/plugins/auth.ts
-src/plugins/error-mapper.ts
-src/plugins/rbac.ts
-src/plugins/request-id.ts
-src/server.ts
-src/test/helpers/app.ts
-src/test/helpers/db.ts
-src/test/helpers/env.ts
-src/test/helpers/factories.ts
-src/test/integration/audit.test.ts
-src/test/integration/auth.test.ts
-src/test/integration/health.test.ts
-src/test/integration/master-data.test.ts
-src/test/integration/phase-1-exit.test.ts
-src/test/integration/rbac.test.ts
-src/test/integration/settings.test.ts
-src/test/integration/users.test.ts
-src/test/unit/dates.test.ts
-src/test/unit/hash-chain.test.ts
-src/test/unit/pagination.test.ts
-src/test/unit/passwords.test.ts
-src/types/fastify.d.ts
-tsconfig.build.json
-tsconfig.json
+.env.example              every variable the API reads, with its default
+package.json              scripts: dev, dev:web, migrate, db:grants, create-admin,
+                          build, build:web, test, backup:check, backup:restore
+src/server.ts             the process: builds the app and listens
+src/app.ts                the Fastify instance, plugins and route registration
+src/config/               env parsing (zod) and the logger
+src/db/                   pool, migrate, grants, create-admin
+src/db/migrations/        001 to 088, applied in filename order, forward only
+src/lib/                  shared rules: passwords, tokens, expiry, errors, uploads,
+                          permit PDFs, the paper templates, canonical JSON
+src/plugins/              auth, rbac, audit, request id, error envelope
+src/modules/<name>/       routes.ts, controller.ts, service.ts, repository.ts for
+                          auth, users, warehouses, categories, items, batches,
+                          movements, inventory, permits, submissions, counts,
+                          documents, reports, exports, import, notifications,
+                          settings, audit, backups, health
+web/                      the phone app: React 19 + Vite, Arabic RTL, a PWA
+scripts/                  one-off jobs: import a workbook, backfill, sample paper,
+                          verify and restore a copy
+src/test/                 unit and integration tests against a real PostgreSQL
 ```
 
 Every module follows the same four files: `routes.ts` (URL, method, permission,
@@ -247,11 +252,13 @@ repository, schema per module):
 Every stock change runs inside `withTransaction()` (which sets `lock_timeout` to
 2 s, `statement_timeout` to 5 s, and retries a serialisation failure twice),
 locks the balance row with `SELECT ... FOR UPDATE`, re-reads the quantity from
-that locked row, refuses a negative result, then writes the movement and the new
-balance in the same transaction. Two phones dispatching the last carton are
-serialised by that lock: the second reads the new number and gets
-`409 INSUFFICIENT_STOCK` with the conflict body from plan section 7.3. Nothing is
-reserved and nothing is retried behind the storekeeper's back.
+that locked row, then writes the movement and the new balance in the same
+transaction. A line larger than the chamber holds is not refused (migration
+`080_negative_stock.sql`, the owner's rule): the balance drops below zero and the
+app shows that negative with a warning so it can be corrected with an adjustment
+or a zeroing. Two phones dispatching the same batch are serialised by that lock,
+so the second reads the number the first left behind. Nothing is reserved and
+nothing is retried behind the storekeeper's back.
 
 ### Decisions Phase 2 had to make
 
@@ -298,8 +305,6 @@ zeros is worse than a route that is not there yet:
 
 Their absence is noted in the comment at the top of each module's `routes.ts`.
 
-Nothing in this repository has been pushed anywhere.
-
 ## Phase 3: phone dispatch and approvals
 
 The first phase with a phone app in it. A storekeeper records a dispatch in a
@@ -330,12 +335,10 @@ switch, installable as a PWA. Three screens and one that takes over:
 
 ### Run it
 
-```bash
-npm run migrate                      # adds 050_workflow.sql if not applied
-npm run dev                          # the API on 127.0.0.1:3000
-npm run dev:web                      # the app on 127.0.0.1:5173, proxying /api
-npm run build:web                    # static files into dist-web/
-```
+The first-run steps are "Run it on Windows, from nothing" above. Nothing changes
+for this phase: `npm run migrate` picks up `050_workflow.sql` on a database that
+already had the earlier migrations. `npm run build:web` writes the static files
+into `dist-web/` for production.
 
 Opening the app with `?mock=1` answers from fixtures instead of the API, which is
 how the screens were inspected without a database. `?lang=ar` and `?lang=en` force
@@ -445,6 +448,21 @@ what the database held when each copy was taken and can prove a copy against it.
 - **What the database held** is written down with each copy: per table, the row
   count and a content digest. That is the baseline the restore check compares
   against, so a restore that lost rows cannot hide behind "the shop kept working".
+
+### pg_dump and psql must be reachable
+
+The copy is written by `pg_dump` and the restore check loads it with `psql`, both
+from PostgreSQL 17. The Windows installer does not add its `bin` folder to PATH,
+and the app says so instead of writing a copy it could not restore:
+`pg_dump was not found at pg_dump`, or `pg_dump is version 14 and the database is
+version 17; the copy would not restore`. Put the paths in `.env`:
+
+    PG_DUMP_PATH=C:\Program Files\PostgreSQL\17\bin\pg_dump.exe
+    PSQL_PATH=C:\Program Files\PostgreSQL\17\bin\psql.exe
+
+`PSQL_PATH` defaults to the `psql` beside `PG_DUMP_PATH`, so the first line is
+usually enough. Until they are set, the app runs and signs in normally and only
+the nightly copy, the restore check and the النسخ الاحتياطي screen are affected.
 
 ### Seeing that it happened
 

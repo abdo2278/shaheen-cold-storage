@@ -8,6 +8,7 @@
  * men once, and the app forces a change on first use.
  */
 import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { closePool, query } from '../src/db/pool.js'
 import { generateTemporaryPassword, hashPassword } from '../src/lib/passwords.js'
 
@@ -43,7 +44,8 @@ for (const person of people) {
   console.log(`${person.username} ${id} chambers=${scope[0]!.n}`)
 }
 
-await writeFile('/home/sandbox/shaheen-cold-storage/.storekeeper-credentials.txt', `${handover.join('\n')}\n`, {
+await writeFile(join(process.cwd(), '.storekeeper-credentials.txt'), `${handover.join('\n')}\n`, {
   mode: 0o600,
 })
+console.log(`Temporary passwords written to ${join(process.cwd(), '.storekeeper-credentials.txt')}`)
 await closePool()
