@@ -17,6 +17,8 @@ export type Capability =
   | 'auth.self'
   | 'masterdata.read'
   | 'masterdata.manage'
+  // Receiving goods: opening a batch in a chamber with the cartons that arrived.
+  | 'batch.create'
   | 'users.read'
   | 'users.manage'
   | 'users.deactivate'
@@ -51,6 +53,15 @@ export const CAPABILITIES: Record<Capability, readonly Role[]> = {
   // their own chambers; that narrowing is applied by the query, not here.
   'masterdata.read': ALL,
   'masterdata.manage': ADMIN,
+
+  // The owner's decision: goods arriving is the storekeeper's own job, and
+  // making him wait for the admin was the thing that left deliveries standing.
+  // He opens a batch only in a chamber assigned to him; the service narrows it
+  // with the same chamber rule the dispatch screen uses, so this opens no other
+  // chamber. Every receipt is one inflow movement plus a batch.created audit
+  // row, both carrying the storekeeper's own user id, so the ledger still says
+  // who took the goods in.
+  'batch.create': ADMIN_AND_STOREKEEPER,
 
   'users.read': ADMIN,
   'users.manage': ADMIN,

@@ -11,6 +11,6 @@ import * as controller from './controller.js'
 export async function batchRoutes(app: FastifyInstance): Promise<void> {
   app.get('/batches', { config: { capability: 'masterdata.read' } }, controller.list)
   app.get('/batches/:id', { config: { capability: 'masterdata.read' } }, controller.get)
-  app.post('/batches', { config: { capability: 'masterdata.manage' } }, controller.create)
+  app.post('/batches', { config: { capability: 'batch.create' } }, controller.create)
   app.get('/batches/:id/movements', { config: { capability: 'masterdata.read' } }, controller.movements)
 }

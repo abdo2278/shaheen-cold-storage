@@ -249,16 +249,32 @@ describe('storekeeper chamber scope', () => {
     assert.equal((await get(`/counts/${theirs.id}`, oneToken)).statusCode, 404)
   })
 
-  test('a storekeeper cannot open a batch at all, and the chamber rule backs that up', async () => {
-    // Opening stock is admin work today, so the capability refuses it before the
-    // chamber rule is reached. Both layers say no, which is the point.
-    const response = await app.inject({
+  test('a storekeeper receives goods in his own chamber and nowhere else', async () => {
+    // Receiving is his job, so the capability allows it; the chamber rule is
+    // what confines it, and it is the layer that says no to another chamber.
+    const mine = await app.inject({
       method: 'POST',
       url: '/api/v1/batches',
       headers: authHeader(oneToken),
-      payload: { warehouseId: chamberTwo, itemId, productionDate: daysAgo(10), openingQty: 5 },
+      payload: { warehouseId: chamberOne, itemId, productionDate: daysAgo(10), openingQty: 5 },
     })
-    assert.equal(response.statusCode, 403)
+    assert.equal(mine.statusCode, 201, mine.body)
+    assert.equal((mine.json() as { warehouseId: string }).warehouseId, chamberOne)
+
+    const theirs = await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(oneToken),
+      payload: { warehouseId: chamberTwo, itemId, productionDate: daysAgo(11), openingQty: 5 },
+    })
+    assert.equal(theirs.statusCode, 403)
+    assert.equal((theirs.json() as { error: { code: string } }).error.code, 'WAREHOUSE_NOT_ASSIGNED')
+
+    // Nothing was written for the refused chamber: it still holds only the
+    // batch it started with, while his own chamber gained one.
+    const all = (await get('/batches', adminToken)).json() as { data: Array<{ warehouseId: string }> }
+    assert.equal(all.data.filter((row) => row.warehouseId === chamberTwo).length, 1)
+    assert.equal(all.data.filter((row) => row.warehouseId === chamberOne).length, 2)
 
     const keeper = { userId: 'x', role: 'storekeeper', warehouseIds: [chamberOne] } as unknown as AuthContext
     assert.throws(

@@ -2079,6 +2079,11 @@ const arPolish = {
     },
   },
   chambers: {
+    receive: {
+      open: 'استلام بضاعة',
+      pick: 'اختر الصنف الذي وصل',
+      none: 'لا أصناف في المخزن بعد. يضيفها المدير ثم تستلمها هنا.',
+    },
     addItem: {
       open: 'إضافة صنف',
       note: 'يُنشأ الصنف وتُسجَّل كميته كحركة وارد حقيقية في هذا العنبر، فلا مخزون بلا حركة.',
@@ -2162,6 +2167,11 @@ const enPolish = {
     },
   },
   chambers: {
+    receive: {
+      open: 'Receive goods',
+      pick: 'Pick the item that arrived',
+      none: 'No items in the warehouse yet. The admin adds them, then you receive them here.',
+    },
     addItem: {
       open: 'Add item',
       note: 'The item is created and its quantity is recorded as a real inbound movement in this chamber, so no stock exists without a movement.',

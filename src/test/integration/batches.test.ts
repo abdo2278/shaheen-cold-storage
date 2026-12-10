@@ -162,18 +162,31 @@ describe('POST /batches', () => {
     assert.equal(response.statusCode, 422)
   })
 
-  test('a storekeeper cannot create a batch (403)', async () => {
+  test('a storekeeper receives goods in his chamber, and a viewer does not', async () => {
+    // The owner's decision: receiving is the storekeeper's job. The chamber rule
+    // still confines him (see storekeeper-scope.test.ts); the viewer is refused.
     await createUser({ username: 'store1', role: 'storekeeper', warehouseIds: [warehouseId] })
     const storeToken = (await loginAs(app, 'store1')).accessToken
 
-    const response = await app.inject({
+    const accepted = await app.inject({
       method: 'POST',
       url: '/api/v1/batches',
       headers: authHeader(storeToken),
       payload: { warehouseId, itemId, productionDate: daysAgo(5), openingQty: 1 },
     })
+    assert.equal(accepted.statusCode, 201, accepted.body)
 
-    assert.equal(response.statusCode, 403)
+    await createUser({ username: 'viewer1', role: 'viewer' })
+    const viewerToken = (await loginAs(app, 'viewer1')).accessToken
+
+    const refused = await app.inject({
+      method: 'POST',
+      url: '/api/v1/batches',
+      headers: authHeader(viewerToken),
+      payload: { warehouseId, itemId, productionDate: daysAgo(6), openingQty: 1 },
+    })
+    assert.equal(refused.statusCode, 403)
+    assert.equal((refused.json() as { error: { code: string } }).error.code, 'FORBIDDEN')
   })
 })
 

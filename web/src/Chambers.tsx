@@ -80,11 +80,15 @@ function movementTypeLabel(
 
 export function Chambers({
   canManage,
+  canReceive = false,
   canAdjust = false,
   canReverse = false,
   onEditItem,
 }: {
   canManage: boolean
+  /** Receiving goods (batch.create): the keeper's own job. It does not let him
+   *  invent an item, so the new-item fields stay behind canManage. */
+  canReceive?: boolean
   canAdjust?: boolean
   canReverse?: boolean
   /** Hand one item to the items screen, where its name, category and shelf life live. */
@@ -530,7 +534,11 @@ export function Chambers({
                       <label className="field">
                         <span>{t('chambers.addItem.pickItem')}</span>
                         <select value={addExisting} onChange={(event) => setAddExisting(event.target.value)}>
-                          <option value="">{t('chambers.addItem.newItem')}</option>
+                          {/* A storekeeper receives an item the warehouse already
+                              knows. Creating one is the admin's call, so the
+                              new-item entry is not offered to him at all. */}
+                          {canManage && <option value="">{t('chambers.addItem.newItem')}</option>}
+                          {!canManage && <option value="" disabled>{t('chambers.receive.pick')}</option>}
                           {itemChoices.map((option) => (
                             <option key={option.id} value={option.id}>
                               {option.nameAr} — {option.code}
@@ -539,7 +547,7 @@ export function Chambers({
                         </select>
                       </label>
 
-                      {addExisting === '' ? (
+                      {addExisting === '' && canManage ? (
                         <>
                           <p className="muted">{t('chambers.addItem.note')}</p>
                           <label className="field">
@@ -573,6 +581,8 @@ export function Chambers({
                             }}
                           />
                         </>
+                      ) : addExisting === '' ? (
+                        <p className="inline-note">{t('chambers.receive.none')}</p>
                       ) : (
                         <p className="inline-note">{t('chambers.addItem.existingNote')}</p>
                       )}
@@ -607,7 +617,12 @@ export function Chambers({
                       </label>
                       {addProblem !== null && <p className="form-error">{addProblem}</p>}
                       <div className="row-actions">
-                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitAddItem()}>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={busy || (!canManage && addExisting === '')}
+                          onClick={() => void submitAddItem()}
+                        >
                           {addExisting === ''
                             ? t('chambers.addItem.submit')
                             : t('chambers.addItem.submitBatch')}
@@ -727,11 +742,13 @@ export function Chambers({
                             </div>
                           </dl>
 
-                          {canManage && (
+                          {(canManage || canReceive) && (
                             <div className="row-actions" style={{ marginBlockStart: 12 }}>
                               <button type="button" className="btn btn-primary" onClick={openAddItem}>
-                                {t('chambers.addItem.open')}
+                                {canManage ? t('chambers.addItem.open') : t('chambers.receive.open')}
                               </button>
+                              {canManage && (
+                              <>
                               <button type="button" className="btn btn-ghost" onClick={() => startRename(open)}>
                                 {t('chambers.rename')}
                               </button>
@@ -742,6 +759,8 @@ export function Chambers({
                               >
                                 {open.isActive ? t('chambers.stop.action') : t('chambers.start.action')}
                               </button>
+                              </>
+                              )}
                             </div>
                           )}
 

@@ -1673,6 +1673,7 @@ export default function App() {
         ) : activeTab === 'chambers' ? (
           <Chambers
             canManage={session.capabilities.includes('masterdata.manage')}
+            canReceive={session.capabilities.includes('batch.create')}
             canAdjust={session.capabilities.includes('adjustment.post')}
             canReverse={session.capabilities.includes('movement.reverse')}
             onEditItem={(itemId) => {
