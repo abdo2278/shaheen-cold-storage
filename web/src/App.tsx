@@ -172,6 +172,34 @@ function formatDate(iso: string): string {
   return `\u2066${day}-${month}-${year}\u2069`
 }
 
+/**
+ * Whole days from today to an expiry date, in the phone's own calendar.
+ *
+ * Counted from the date strings rather than from a timestamp, so a batch that
+ * expires today reads 0 whatever the hour is.
+ */
+function daysTo(iso: string): number {
+  const expiry = Date.parse(`${iso.slice(0, 10)}T00:00:00`)
+  if (Number.isNaN(expiry)) return 0
+  const today = new Date()
+  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+  return Math.round((expiry - midnight) / 86_400_000)
+}
+
+/** What is left of a batch, in the same words the rest of the app uses. */
+function leftLabel(t: (key: string, opts?: Record<string, unknown>) => string, iso: string): string {
+  const days = daysTo(iso)
+  if (days <= 0) return t('bandValue.expired')
+  return t('dispatch.daysLeft', { count: days })
+}
+
+/** The same three tones the batches screen uses, so one band looks like one thing. */
+function bandPill(band: string): string {
+  if (band === 'expired' || band === 'red') return 'pill pill-off'
+  if (band === 'yellow' || band === 'orange') return 'pill pill-queued'
+  return 'pill pill-ok'
+}
+
 /** Whole hours since a timestamp, for the storekeeper's "waiting N hours" line. */
 function hoursSince(iso: string): number {
   const then = Date.parse(iso)
@@ -580,6 +608,9 @@ function DispatchScreen({
       .then(asShot)
       .then((rows) => {
         if (!live) return
+        // The order is the server's (newest batch first), because this owner's
+        // rule is that nothing orders by age. What was missing was not the order
+        // but the information: each line now says how long that batch has left.
         setChamberBatches(rows)
         // One batch in the chamber is not a choice: pick it, so tapping a
         // chamber lands on the form. ?batch=1 does the same for a screenshot.
@@ -850,7 +881,10 @@ function DispatchScreen({
                 </span>
                 <span className="batch-meta">
                   {t('dispatch.expires')} <span className="stamp">{formatDate(option.expiryDate)}</span>
+                  {' · '}
+                  {leftLabel(t, option.expiryDate)}
                 </span>
+                <span className={bandPill(option.band ?? 'ok')}>{t(`bandValue.${option.band ?? 'ok'}`, { defaultValue: option.band ?? 'ok' })}</span>
                 <span className="batch-qty">
                   {formatQty(option.availableQty)} {t('dispatch.cartons')}
                 </span>
@@ -885,18 +919,23 @@ function DispatchScreen({
           </span>
           <span>
             {t('dispatch.expires')} <span className="stamp">{formatDate(batch.expiryDate)}</span>
+            {' · '}
+            {leftLabel(t, batch.expiryDate)}
+          </span>
+          {/* The chamber total is a fact about the chamber, so it belongs on this
+              line and not as a second big figure over the quantity box: two
+              figures read as one limit, and the bigger one was the chamber's. */}
+          {chamber !== null && (
+            <span>{t('dispatch.chamberTotal', { qty: formatQty(chamber.qty) })}</span>
+          )}
+          <span className={bandPill(batch.band ?? 'ok')}>
+            {t(`bandValue.${batch.band ?? 'ok'}`, { defaultValue: batch.band ?? 'ok' })}
           </span>
         </div>
         <div className="row-between">
           <span className="label">{t('dispatch.available')}</span>
           <span className="value-lg">{formatQty(batch.availableQty)}</span>
         </div>
-        {chamber !== null && (
-          <div className="row-between">
-            <span className="label">{t('dispatch.chamberAvailable')}</span>
-            <span className="value-lg">{formatQty(chamber.qty)}</span>
-          </div>
-        )}
       </div>
 
       {lines.length > 0 && (
@@ -926,7 +965,10 @@ function DispatchScreen({
 
       <div className="card">
         <div className="row-between">
-          <span className="label">{t('dispatch.cartons')}</span>
+          <span className="label">
+            {t('dispatch.cartons')}{' '}
+            <span className="inline-note">{t('dispatch.ofBatch', { qty: formatQty(batchRoom) })}</span>
+          </span>
           <span className={needsApproval ? 'pill pill-queued' : 'pill pill-ok'}>
             {needsApproval ? t('dispatch.approval') : t('dispatch.auto')}
           </span>

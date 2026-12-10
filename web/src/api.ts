@@ -29,6 +29,10 @@ export interface BatchView {
   expiryDate: string
   /** This batch's own balance, and the only stock a dispatch against it can use. */
   availableQty: number
+  /** How close this batch is to its expiry date, as the server's own thresholds
+   *  say. Optional because a batch the phone just built from the form has not
+   *  been ranked by the server yet. */
+  band?: BatchBand
 }
 
 const MOCK_BATCHES: BatchView[] = [
@@ -78,6 +82,10 @@ function toBatchView(row: Record<string, unknown>): BatchView {
     productionDate: String(row.productionDate ?? ''),
     expiryDate: String(row.expiryDate ?? ''),
     availableQty: Number(row.qtyOnHand ?? 0),
+    // The server ranks the batch; the screen only shows it. Without this the
+    // batch that expires in nine days looked exactly like the one that expires
+    // in two months, and the fresher one was listed first.
+    band: (row.band as BatchBand | undefined) ?? 'ok',
   }
 }
 

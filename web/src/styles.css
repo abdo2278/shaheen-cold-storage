@@ -727,14 +727,39 @@ h1.danger {
   max-width: 448px;
 }
 
+/* A batch line: what it is and how much of it on top, when it expires and how
+   good it still is underneath. Three rows of big text per batch pushed the
+   third batch off a phone screen. */
 .batch-row {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--s3);
   width: 100%;
   text-align: start;
   padding: var(--s3) var(--s4);
+}
+
+.batch-row > .batch-name {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.batch-row > .batch-qty {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.batch-row > .batch-meta {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.batch-row > .pill {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
 }
 
 .batch-name {
@@ -4577,5 +4602,38 @@ body::before {
 
   .lang-toggle-short {
     display: inline;
+  }
+}
+
+/* At a desk the batch picker is a list, not a stack of cards: one line per
+   batch, so ten batches are one glance instead of ten screens of scrolling. */
+@media (min-width: 900px) {
+  .screen-dispatch .list {
+    gap: 2px;
+  }
+
+  .screen-dispatch .batch-row {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-auto-flow: column;
+    gap: var(--s4);
+    padding: var(--s2) var(--s4);
+    min-height: 0;
+  }
+
+  .screen-dispatch .batch-row > .batch-name,
+  .screen-dispatch .batch-row > .batch-meta,
+  .screen-dispatch .batch-row > .batch-qty,
+  .screen-dispatch .batch-row > .pill {
+    grid-column: auto;
+    grid-row: auto;
+    justify-self: auto;
+  }
+
+  .screen-dispatch .batch-row > .batch-name {
+    font-size: var(--f-md);
+  }
+
+  .screen-dispatch .batch-row > .batch-qty {
+    font-size: var(--f-md);
   }
 }
