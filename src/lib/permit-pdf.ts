@@ -25,6 +25,7 @@ import { directionLabel } from './permit-words.js'
 import { printWords } from './print-words.js'
 import {
   DASH,
+  dateOrDash,
   escapeHtml,
   factsTable,
   ltr,
@@ -44,6 +45,9 @@ export type PermitData = {
   movementType: string
   movementDate: string
   permitNo: string | null
+  /** The permit's own date: a permit may be printed on a later day than the
+   * one it was written on, so the paper carries both. */
+  permitDate: string | null
   permitYear: number | null
   itemName: string
   batchCode: string
@@ -92,7 +96,8 @@ export function renderPermitHtml(data: PermitData, context: PaperContext = {}): 
 
   const facts: Fact[] = [
     { label: S.movementNo, html: ltr(data.movementNo) },
-    { label: L.movementDate, html: ltr(formatDate(data.movementDate)) },
+    { label: L.movementDate, html: dateOrDash(data.movementDate) },
+    { label: S.permitDate, html: dateOrDash(data.permitDate) },
     { label: S.direction, html: orDash(label) },
     { label: S.recordedAt, html: ltr(formatDateTime(data.receivedAt)) },
     { label: C.chamber, html: escapeHtml(data.warehouseName) },

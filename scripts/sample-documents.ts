@@ -131,6 +131,7 @@ await print(
     movementType: 'outflow',
     movementDate: date,
     permitNo: '1042',
+    permitDate: date,
     permitYear: 2026,
     itemName: 'دجاج مجمد — صدر',
     batchCode: 'CHK-01 / 2026-11-01',

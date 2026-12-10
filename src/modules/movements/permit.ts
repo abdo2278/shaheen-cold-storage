@@ -25,6 +25,7 @@ type PermitSource = {
   type: string
   movementDate: string
   permitNo: string | null
+  permitDate: string | null
   permitYear: number | null
   qty: number
   receiverName: string | null
@@ -44,6 +45,7 @@ async function loadPermitData(movementId: string): Promise<PermitData | undefine
             m.type::text AS "type",
             m.movement_date::text AS "movementDate",
             p.permit_no AS "permitNo",
+            p.permit_date::text AS "permitDate",
             p.permit_year AS "permitYear",
             m.qty,
             m.receiver_name AS "receiverName",
@@ -79,6 +81,7 @@ async function loadPermitData(movementId: string): Promise<PermitData | undefine
     movementType: row.type,
     movementDate: row.movementDate,
     permitNo: row.permitNo,
+    permitDate: row.permitDate,
     permitYear: row.permitYear,
     itemName: row.itemName,
     batchCode: row.batchCode,
