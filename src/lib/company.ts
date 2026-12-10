@@ -40,7 +40,7 @@ export const COMPANY_KEYS = {
 
 /** No logo set: the page draws its own mark, which is the app's icon. */
 export const NO_COMPANY: CompanyIdentity = {
-  nameAr: 'مخزن شاهين',
+  nameAr: 'ثلاجة الإسلامية 1',
   nameEn: 'shaheen group',
   address: '',
   phone: '',

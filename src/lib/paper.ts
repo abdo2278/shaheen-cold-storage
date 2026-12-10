@@ -47,7 +47,7 @@ export type PaperSize = 'A4' | 'A5'
  * there, never written twice.
  */
 export const PAPER_WORDS = {
-  systemName: 'الإسلامية 1',
+  systemName: 'ثلاجة الإسلامية 1',
   printedFrom: 'نسخة مطبوعة من سجل النظام',
   printedAt: 'وقت الطباعة',
   templateVersion: 'إصدار القالب',

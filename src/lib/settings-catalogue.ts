@@ -205,7 +205,7 @@ export const SETTINGS_CATALOGUE: readonly SettingDefinition[] = [
   {
     key: 'company.nameAr',
     type: 'string',
-    default: 'مخزن شاهين',
+    default: 'ثلاجة الإسلامية 1',
     description: 'The company name printed on every document in Arabic',
   },
   {

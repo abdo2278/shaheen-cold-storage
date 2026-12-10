@@ -105,7 +105,7 @@ export function renderPermitSheetHtml(sheet: PermitSheet, context: PaperContext 
 
   const linesTable = `<table class="lines">
     <colgroup>
-      <col style="width:6%" /><col style="width:10%" /><col style="width:12%" /><col style="width:32%" />
+      <col style="width:6%" /><col style="width:12%" /><col style="width:12%" /><col style="width:30%" />
       <col style="width:14%" /><col style="width:14%" /><col style="width:12%" />
     </colgroup>
     <thead>

@@ -1280,7 +1280,7 @@ export interface SettingRow {
 const MOCK_SETTINGS: SettingRow[] = [
   {
     key: 'company.name',
-    value: 'مخزن شاهين',
+    value: 'ثلاجة الإسلامية 1',
     type: 'string',
     min: null,
     max: null,

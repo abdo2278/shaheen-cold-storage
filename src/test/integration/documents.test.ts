@@ -245,7 +245,7 @@ describe('the company in the header', () => {
     assert.ok(html.includes('المنطقة الصناعية، العبور'), 'the address is in the band')
     assert.ok(html.includes('0100 000 0000'), 'the phone is in the band')
     assert.ok(html.includes('123456'), 'the register is in the band')
-    assert.ok(html.includes('مخزن شاهين'), 'the company name is in the band')
+    assert.ok(html.includes('ثلاجة الإسلامية 1'), 'the company name is in the band')
   })
 
   test('an empty address draws no line rather than a row of dashes', async () => {

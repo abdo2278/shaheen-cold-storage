@@ -15,6 +15,7 @@
  *  - What a row means is in its columns. No cell carries a colour.
  */
 import ExcelJS from 'exceljs'
+import { companyName, loadCompany } from '../../lib/company.js'
 import { bandFor, daysUntil, loadThresholds } from '../../lib/expiry.js'
 import * as reports from '../reports/service.js'
 
@@ -89,9 +90,16 @@ const STATE_LABEL: Record<string, string> = {
 /** Cartons: a number with at most three decimals and no padding zeros. */
 const QTY = '#,##0.###'
 
-function book(sheetName: string): { wb: ExcelJS.Workbook; ws: ExcelJS.Worksheet } {
+/**
+ * A workbook with its first sheet, signed with the company the owner set.
+ *
+ * The name is read from settings on every export rather than kept in a constant:
+ * the workbook's creator is the same name the paper carries, and the owner
+ * changes it in one place.
+ */
+async function book(sheetName: string): Promise<{ wb: ExcelJS.Workbook; ws: ExcelJS.Worksheet }> {
   const wb = new ExcelJS.Workbook()
-  wb.creator = 'الإسلامية 1'
+  wb.creator = companyName(await loadCompany(), 'ar')
   const ws = wb.addWorksheet(sheetName, {
     views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }],
   })
@@ -138,7 +146,7 @@ export async function movementsXlsx(params: {
   scopeWarehouseIds?: string[]
 }): Promise<Sheet> {
   const report = await reports.movements(params)
-  const { wb, ws } = book(HEAD.movements.sheet)
+  const { wb, ws } = await book(HEAD.movements.sheet)
   head(ws, [
     HEAD.movements.group,
     HEAD.movements.inflow,
@@ -188,7 +196,7 @@ export async function dispatchDailyXlsx(params: {
   scopeWarehouseIds?: string[]
 }): Promise<Sheet> {
   const range = await reports.dispatchDailyRange(params.from, params.to, params.scopeWarehouseIds)
-  const { wb, ws } = book(HEAD.daily.sheet)
+  const { wb, ws } = await book(HEAD.daily.sheet)
   head(ws, [
     HEAD.daily.date,
     HEAD.daily.item,
@@ -240,7 +248,7 @@ export async function stockXlsx(params: {
 }): Promise<Sheet> {
   const rows = await reports.stockAsOf(params)
   const thresholds = await loadThresholds()
-  const { wb, ws } = book(HEAD.stock.sheet)
+  const { wb, ws } = await book(HEAD.stock.sheet)
   head(ws, [
     HEAD.stock.chamber,
     HEAD.stock.item,
@@ -273,7 +281,7 @@ export async function expiryXlsx(params: {
   scopeWarehouseIds?: string[]
 }): Promise<Sheet> {
   const rows = await reports.expiryReport(params)
-  const { wb, ws } = book(HEAD.expiry.sheet)
+  const { wb, ws } = await book(HEAD.expiry.sheet)
   head(ws, [
     HEAD.expiry.chamber,
     HEAD.expiry.item,
@@ -307,7 +315,7 @@ export async function storekeeperXlsx(params: {
   to: string
 }): Promise<Sheet> {
   const report = await reports.storekeeperReport(params.userId, params.from, params.to)
-  const { wb, ws } = book(HEAD.keeper.sheet)
+  const { wb, ws } = await book(HEAD.keeper.sheet)
   head(ws, [
     HEAD.keeper.from,
     HEAD.keeper.to,
