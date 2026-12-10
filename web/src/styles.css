@@ -5231,3 +5231,38 @@ body::before {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* The idle lock covers everything and is opaque: nothing behind it can be read. */
+.idle-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #0d2236;
+  overflow-y: auto;
+}
+.account-form {
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+}
+.account-foot {
+  display: flex;
+  justify-content: center;
+  padding: 16px 12px 80px;
+}
+.permit-reject {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--bad, #b3261e);
+  border-radius: 6px;
+}
+.permit-reject .row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

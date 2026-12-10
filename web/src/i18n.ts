@@ -2579,6 +2579,86 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enScan
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBellMore)
 
 // The forced change-password screen, shown when the account still has the temporary password.
+const arAccount = {
+  account: {
+    link: 'تغيير كلمة المرور',
+    title: 'كلمة المرور',
+    sub: 'غيّر كلمة مرورك. الأجهزة الأخرى المسجَّل عليها حسابك تخرج، وهذا الجهاز يبقى داخلاً.',
+    current: 'كلمة المرور الحالية',
+    next: 'كلمة المرور الجديدة',
+    confirm: 'أعد كتابة كلمة المرور الجديدة',
+    submit: 'حفظ كلمة المرور',
+    busy: 'جارٍ الحفظ…',
+    done: 'تم تغيير كلمة المرور. خرجت الأجهزة الأخرى، وأنت ما زلت داخلاً.',
+    mismatch: 'كلمتا المرور الجديدتان غير متطابقتين.',
+    wrongCurrent: 'كلمة المرور الحالية غير صحيحة.',
+    weak: 'كلمة المرور الجديدة لا تحقق الشروط المذكورة.',
+    network: 'لم يصل الطلب. تحقق من الشبكة ثم أعد المحاولة.',
+    tooMany: 'محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.',
+  },
+  idleLock: {
+    title: 'الشاشة مقفولة',
+    sub: 'قُفلت الشاشة لأنها بقيت دون استخدام. أدخل كلمة المرور لتكمل من حيث توقفت، وما كتبته لم يضع.',
+    password: 'كلمة المرور',
+    unlock: 'فتح الشاشة',
+    busy: 'جارٍ التحقق…',
+    logout: 'خروج',
+    wrong: 'كلمة المرور غير صحيحة.',
+    tooMany: 'محاولات كثيرة. انتظر قليلاً.',
+    network: 'لم يصل الطلب. تحقق من الشبكة.',
+  },
+  permits: {
+    reject: {
+      button: 'رفض الإذن',
+      title: 'سبب الرفض',
+      hint: 'اكتب سبب الرفض. يبقى مع الإذن ويظهر في سجل التدقيق.',
+      confirm: 'تأكيد الرفض',
+      cancel: 'تراجع',
+      tooShort: 'اكتب سبباً من ثلاثة أحرف على الأقل.',
+      done: 'تم رفض الإذن',
+    },
+  },
+}
+const enAccount = {
+  account: {
+    link: 'Change password',
+    title: 'Password',
+    sub: 'Change your password. Your other signed-in devices are signed out; this one stays signed in.',
+    current: 'Current password',
+    next: 'New password',
+    confirm: 'Type the new password again',
+    submit: 'Save password',
+    busy: 'Saving…',
+    done: 'Password changed. Your other devices were signed out and you are still signed in.',
+    mismatch: 'The two new passwords do not match.',
+    wrongCurrent: 'The current password is not right.',
+    weak: 'The new password does not meet the rules listed.',
+    network: 'The request did not arrive. Check the network and try again.',
+    tooMany: 'Too many attempts. Wait a little and try again.',
+  },
+  idleLock: {
+    title: 'Screen locked',
+    sub: 'The screen was locked because it sat unused. Enter your password to carry on where you stopped. What you typed is still there.',
+    password: 'Password',
+    unlock: 'Unlock',
+    busy: 'Checking…',
+    logout: 'Log out',
+    wrong: 'The password is not right.',
+    tooMany: 'Too many attempts. Wait a little.',
+    network: 'The request did not arrive. Check the network.',
+  },
+  permits: {
+    reject: {
+      button: 'Reject permit',
+      title: 'Reason for rejection',
+      hint: 'Write why it is rejected. It stays with the permit and shows in the audit log.',
+      confirm: 'Confirm rejection',
+      cancel: 'Back',
+      tooShort: 'Write a reason of at least three characters.',
+      done: 'Permit rejected',
+    },
+  },
+}
 const arForce = {
   forcePw: {
     title: 'اختر كلمة مرور جديدة',
@@ -2626,7 +2706,9 @@ const enForce = {
   },
 }
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arForce)
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arAccount)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enForce)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enAccount)
 
 const arCat = { categoryAdd: { label: 'تصنيف جديد', placeholder: 'مثل: دواجن', action: 'إضافة تصنيف', none: 'لا توجد تصنيفات بعد. أضف أول تصنيف أدناه.' } }
 const enCat = { categoryAdd: { label: 'New category', placeholder: 'For example: Poultry', action: 'Add category', none: 'No categories yet. Add the first one below.' } }
@@ -2812,6 +2894,7 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
       'expiry__notifyDays': { label: 'التنبيه قبل الانتهاء (أيام)', hint: 'يظهر في الجرس قبل انتهاء الدفعة بهذا العدد من الأيام' },
       'expiry__thresholds__orange': { label: 'حد النطاق البرتقالي (أيام قبل الانتهاء)', hint: '' },
       'expiry__thresholds__yellow': { label: 'حد النطاق الأصفر (أيام قبل الانتهاء)', hint: '' },
+      'session__idleLockMinutes': { label: 'قفل الشاشة بعد (دقائق دون استخدام)', hint: '0 يعني لا تُقفل أبداً. إن كان على الشاشة إذن لم يُحفظ ينتظر القفل أربعة أضعاف المدة، ولا يضيع ما كُتب.' },
       'approval__cartonThreshold': { label: 'حد الكراتين اللي فوقه الصرف يحتاج اعتماد', hint: '0 يعني كل صرف يحتاج اعتماد.' },
       'approval__requireOverrideApproval': { label: 'أي صرف بتجاوز يحتاج اعتماد', hint: '' },
       'approval__requireAdjustmentApproval': { label: 'التسويات تحتاج اعتماد', hint: '' },
@@ -2863,6 +2946,7 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
       'expiry__notifyDays': { label: 'Warn about expiry this many days ahead', hint: 'The bell shows a batch this many days before its expiry date' },
       'expiry__thresholds__orange': { label: 'Orange band upper bound, in days before expiry' },
       'expiry__thresholds__yellow': { label: 'Yellow band upper bound, in days before expiry' },
+      'session__idleLockMinutes': { label: 'Lock the screen after (minutes unused)', hint: '0 means never. With an unsaved permit on screen the lock waits four times as long, and nothing typed is lost.' },
       'approval__cartonThreshold': { label: 'Outflow above this many cartons needs approval' },
       'approval__requireOverrideApproval': { label: 'Any dispatch that used an override needs approval' },
       'approval__requireAdjustmentApproval': { label: 'Adjustments always need approval' },

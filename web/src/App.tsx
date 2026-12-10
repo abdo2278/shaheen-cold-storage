@@ -55,6 +55,9 @@ import { Settings } from './Settings'
 import { Users } from './Users'
 import { Login } from './Login'
 import { ChangePassword } from './ChangePassword'
+import { AccountPassword } from './AccountPassword'
+import { IdleLock } from './IdleLock'
+import { markWork } from './idle-lock'
 import { Bell } from './Bell'
 import { Search } from './Search'
 import { Scan } from './Scan'
@@ -114,6 +117,8 @@ type Tab =
   | 'backups'
   | 'settings'
   | 'destinations'
+  // Your own password: a page you arrive at from the foot of the screen, not a nav place.
+  | 'account'
 
 /**
  * Which screens the desk nav offers, and the capability each one needs. The
@@ -553,6 +558,11 @@ function DispatchScreen({
   const [qtyText, setQtyText] = useState('')
   const qty = parseQty(qtyText)
   const [lines, setLines] = useState<DraftLine[]>([])
+  // Lines typed and not yet sent are work the idle lock must wait for.
+  useEffect(() => {
+    markWork('dispatch', lines.length > 0)
+    return () => markWork('dispatch', false)
+  }, [lines.length])
   const [permit, setPermit] = useState('')
   // The header of a dispatch is the destination and the receiver. The receiver
   // is a person, so it stays a name he types; the destination is a place, so it
@@ -1880,6 +1890,7 @@ export default function App() {
       'backups',
       'settings',
       'destinations',
+      'account',
     ]
     return known.includes(asked as Tab) ? (asked as Tab) : 'dispatch'
   })
@@ -1964,6 +1975,8 @@ export default function App() {
   // The item page is reachable for anyone who may read master data; it draws no
   // nav entry of its own, so it is added here rather than to DESK_TABS.
   if (session.capabilities.includes('masterdata.read')) reachable.add('item')
+  // Everyone may change their own password.
+  reachable.add('account')
   const activeTab: Tab = reachable.has(tab) ? tab : (allowed[0]?.id ?? 'dispatch')
 
   return (
@@ -2228,6 +2241,7 @@ export default function App() {
         ) : activeTab === 'permits' ? (
           <Permits
             canWrite={session.capabilities.includes('submission.create')}
+            canDecide={session.capabilities.includes('approval.decide')}
             focusPermitId={permitFocus}
             onFocusConsumed={() => setPermitFocus(null)}
           />
@@ -2253,10 +2267,24 @@ export default function App() {
           <Settings />
         ) : activeTab === 'destinations' ? (
           <Destinations />
+        ) : activeTab === 'account' ? (
+          <AccountPassword />
         ) : (
           <Viewer />
         )}
+        <footer className="account-foot">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTab('account')}>
+            {t('account.link')}
+          </button>
+        </footer>
       </main>
+
+      <IdleLock
+        minutes={session.idleLockMinutes ?? 30}
+        onSignOut={() => {
+          void logout().then(() => setSession(null))
+        }}
+      />
 
       <nav className="tabbar">
         {/*

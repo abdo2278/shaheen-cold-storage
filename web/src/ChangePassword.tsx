@@ -1,11 +1,11 @@
 /**
  * The forced change-password screen. An account made by the admin starts with a
  * temporary password; the server takes nothing else from it until it is changed.
- * On success every session ends, so the screen signs in again with the new one.
+ * On success the other sessions end and this one continues on the fresh token.
  */
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { changePassword, login, WeakPassword, type Me } from './api'
+import { changePassword, login, me, WeakPassword, type Me } from './api'
 import { PasswordField } from './ui'
 
 const MIN_LENGTH = 10
@@ -50,7 +50,12 @@ export function ChangePassword({
     }
     setBusy(true)
     try {
-      await changePassword(current, next)
+      const stayedIn = await changePassword(current, next)
+      if (stayedIn) {
+        // The server kept this session going on a fresh token: no second sign-in.
+        onSignedIn(await me())
+        return
+      }
       if (username) {
         try {
           onSignedIn(await login(username, next))

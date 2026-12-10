@@ -201,7 +201,7 @@ describe('the forced password change (plan section 6.4)', () => {
       headers: authHeader(accessToken),
       payload: { currentPassword: TEST_PASSWORD, newPassword: 'a-brand-new-password' },
     })
-    assert.equal(changed.statusCode, 204)
+    assert.equal(changed.statusCode, 200)
 
     const second = await loginRequest('store1', 'a-brand-new-password')
     assert.equal(second.statusCode, 200)

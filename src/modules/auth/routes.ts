@@ -94,5 +94,22 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     controller.changePassword,
   )
 
+  // The idle lock asks for the password again. It is a guessing surface for whoever
+  // finds a signed-in screen, so it carries the same limit as the password change.
+  app.post(
+    '/auth/unlock',
+    {
+      config: {
+        capability: 'auth.self',
+        rateLimit: {
+          max: env.CHANGE_PASSWORD_RATE_LIMIT_MAX,
+          timeWindow: '15 minutes',
+          keyGenerator: (request: FastifyRequest) => `unlock:${request.ip}`,
+        },
+      },
+    },
+    controller.unlock,
+  )
+
   app.get('/auth/me', { config: { capability: 'auth.self' } }, controller.me)
 }

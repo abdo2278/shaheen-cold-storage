@@ -12,7 +12,7 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto'
 import { env } from '../../config/env.js'
-import { query, withTransaction } from '../../db/pool.js'
+import { query, queryOne, withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { capabilitiesFor, type Capability, type Role } from '../../lib/capabilities.js'
 import { cartonThreshold } from '../submissions/service.js'
@@ -377,20 +377,21 @@ export async function logoutAll(userId: string, context: RequestContext): Promis
 }
 
 /**
- * The forced change (plan section 6.4, step 2 and 3).
+ * Changing your own password, forced (plan section 6.4) or by choice.
  *
- * On success the password hash is replaced, must_change_password clears, the
- * epoch is bumped and every refresh token is revoked (plan table 32). The caller
- * has to log in again with the new password: the access token they used to make
- * this call carries the old epoch and stops working. That is the plan's
- * behaviour, and it is the right one for a temporary password that an admin has
- * just read out loud.
+ * The current password is checked here, on the server, with the same hash
+ * comparison as sign-in. On success the hash is replaced, must_change_password
+ * clears, the epoch is bumped and every refresh token is revoked (plan table 32),
+ * so every OTHER session of this user ends: their access tokens carry the old
+ * epoch and their refresh tokens are dead. The session that made the change gets
+ * a fresh one in the same transaction and stays signed in, so the person who just
+ * secured their account is not thrown out of the screen they are standing at.
  */
 export async function changePassword(
   userId: string,
   input: { currentPassword: string; newPassword: string },
   context: RequestContext,
-): Promise<void> {
+): Promise<IssuedSession> {
   const user = await repo.findUserById(userId)
   if (user === undefined || !user.is_active) throw errors.unauthenticated()
 
@@ -405,7 +406,7 @@ export async function changePassword(
 
   const newHash = await hashPassword(input.newPassword)
 
-  await withTransaction(async (tx) => {
+  return withTransaction(async (tx) => {
     await tx.query(
       `UPDATE users
           SET password_hash = $2,
@@ -425,11 +426,35 @@ export async function changePassword(
       entity: 'user',
       entityId: userId,
       before: { mustChangePassword: user.must_change_password },
-      after: { mustChangePassword: false },
+      after: { mustChangePassword: false, otherSessionsEnded: true },
       requestId: context.requestId,
       deviceId: context.deviceId,
     })
+
+    // The caller's own new session, signed with the epoch the update just set.
+    return issueSession(
+      tx,
+      { ...user, token_epoch: user.token_epoch + 1, must_change_password: false },
+      { deviceId: context.deviceId },
+    )
   })
+}
+
+/**
+ * Asks whether this is really the signed-in user at the keyboard, for the idle
+ * lock. It creates no session and changes nothing: it only compares the password.
+ */
+export async function confirmPassword(userId: string, password: string): Promise<void> {
+  const user = await repo.findUserById(userId)
+  if (user === undefined || !user.is_active) throw errors.unauthenticated()
+  if (!(await verifyPassword(user.password_hash, password))) throw errors.invalidCredentials()
+}
+
+async function idleLockMinutes(): Promise<number> {
+  const row = await queryOne<{ value: number }>(
+    `SELECT value_json AS "value" FROM settings WHERE key = 'session.idleLockMinutes'`,
+  )
+  return Number(row?.value ?? 30)
 }
 
 export type MeResult = {
@@ -439,6 +464,8 @@ export type MeResult = {
   capabilities: Capability[]
   /** Above this many cartons a dispatch waits for approval instead of posting. */
   cartonThreshold: number
+  /** Minutes without a touch before the screen locks; 0 means never. */
+  idleLockMinutes: number
 }
 
 export async function me(userId: string): Promise<MeResult> {
@@ -451,5 +478,6 @@ export async function me(userId: string): Promise<MeResult> {
     warehouses: await repo.listWarehousesForUser(user.id, user.role),
     capabilities: capabilitiesFor(user.role),
     cartonThreshold: await cartonThreshold(),
+    idleLockMinutes: await idleLockMinutes(),
   }
 }

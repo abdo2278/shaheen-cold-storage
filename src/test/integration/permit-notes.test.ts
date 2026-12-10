@@ -121,6 +121,31 @@ describe('the reason a permit was rejected', () => {
     assert.equal(rows[0]!.after_json.reason, 'الورقة ناقصة التوقيع')
   })
 
+  test('a permit that stopped on a conflict can be rejected too', async () => {
+    const id = await draft('R-3')
+    await appSql(`UPDATE permits SET status = 'conflict' WHERE id = $1`, [id])
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${id}/reject`,
+      headers: authHeader(admin),
+      payload: { reason: 'الكمية لا تكفي' },
+    })
+    assert.equal(res.statusCode, 200, res.body)
+    assert.equal((await read(id)).decisionReason, 'الكمية لا تكفي')
+  })
+
+  test('an approved permit cannot be rejected', async () => {
+    const id = await draft('R-4')
+    await appSql(`UPDATE permits SET status = 'approved' WHERE id = $1`, [id])
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/v1/permits/${id}/reject`,
+      headers: authHeader(admin),
+      payload: { reason: 'متأخر' },
+    })
+    assert.equal(res.statusCode, 409)
+  })
+
   test('a rejection with no reason is refused', async () => {
     const id = await draft('R-2')
     await appSql(`UPDATE permits SET status = 'pending' WHERE id = $1`, [id])

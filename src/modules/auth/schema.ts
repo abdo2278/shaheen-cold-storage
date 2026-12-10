@@ -19,4 +19,6 @@ export const changePasswordBodySchema = z
   })
   .strict()
 
+export const unlockBodySchema = z.object({ password: z.string().min(1).max(200) }).strict()
+
 export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>

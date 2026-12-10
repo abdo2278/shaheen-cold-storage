@@ -11,6 +11,7 @@
  * carries the header's direction, and a line is never dated before the header.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { markWork } from './idle-lock'
 import { useTranslation } from 'react-i18next'
 import {
   addPermitLine,
@@ -24,6 +25,7 @@ import {
   fetchItems,
   fetchPermit,
   fetchPermits,
+  rejectPermit,
   removePermitLine,
   setPermitNote,
   submitPermit,
@@ -73,10 +75,13 @@ function statusTone(status: string) {
  */
 export function Permits({
   canWrite = false,
+  canDecide = false,
   focusPermitId = null,
   onFocusConsumed,
 }: {
   canWrite?: boolean
+  /** The approver's right to refuse a waiting permit on its own page. */
+  canDecide?: boolean
   /** A permit the search box asked to open, by id. */
   focusPermitId?: string | null
   onFocusConsumed?: () => void
@@ -107,6 +112,8 @@ export function Permits({
   const [printing, setPrinting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
+  const [rejecting, setRejecting] = useState(false)
+  const [rejectReason, setRejectReason] = useState('')
 
   useEffect(() => {
     const timer = window.setTimeout(() => setApplied(search.trim()), 250)
@@ -294,6 +301,44 @@ export function Permits({
   useEffect(() => {
     setNoteDraft(detail?.permit.notes ?? '')
   }, [detail?.permit.id, detail?.permit.notes])
+
+  // Unsaved typing on this screen is work the idle lock must wait for.
+  useEffect(() => {
+    const unsavedNote = detail !== null && noteDraft.trim() !== (detail.permit.notes ?? '')
+    markWork('permits', creating || unsavedNote || rejecting)
+    return () => markWork('permits', false)
+  }, [creating, noteDraft, detail, rejecting])
+
+  useEffect(() => {
+    setRejecting(false)
+    setRejectReason('')
+  }, [detail?.permit.id])
+
+  async function confirmReject() {
+    if (detail === null) return
+    if (rejectReason.trim().length < 3) {
+      setProblem(t('permits.reject.tooShort'))
+      return
+    }
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      await rejectPermit(detail.permit.id, rejectReason.trim())
+      const refreshed = await fetchPermit(detail.permit.id)
+      setDetail(refreshed)
+      setRejecting(false)
+      setRejectReason('')
+      list.reload()
+      setNotice(t('permits.reject.done'))
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code : ''
+      if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.locked'))
+      else setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function saveNote() {
     if (detail === null) return
@@ -722,6 +767,56 @@ export function Permits({
                               </>
                             )}
                           </span>
+                        )}
+                      </div>
+                    )}
+
+                    {canDecide && (detail.permit.status === 'pending' || detail.permit.status === 'conflict') && (
+                      <div className="permit-reject">
+                        {!rejecting ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            disabled={busy}
+                            onClick={() => setRejecting(true)}
+                          >
+                            {t('permits.reject.button')}
+                          </button>
+                        ) : (
+                          <>
+                            <label className="field">
+                              <span>{t('permits.reject.title')}</span>
+                              <textarea
+                                rows={3}
+                                maxLength={500}
+                                autoFocus
+                                value={rejectReason}
+                                onChange={(event) => setRejectReason(event.target.value)}
+                              />
+                              <span className="inline-note">{t('permits.reject.hint')}</span>
+                            </label>
+                            <div className="row">
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                disabled={busy || rejectReason.trim().length < 3}
+                                onClick={() => void confirmReject()}
+                              >
+                                {t('permits.reject.confirm')}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                disabled={busy}
+                                onClick={() => {
+                                  setRejecting(false)
+                                  setRejectReason('')
+                                }}
+                              >
+                                {t('permits.reject.cancel')}
+                              </button>
+                            </div>
+                          </>
                         )}
                       </div>
                     )}

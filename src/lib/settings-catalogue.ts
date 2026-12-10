@@ -68,6 +68,16 @@ export const SETTINGS_CATALOGUE: readonly SettingDefinition[] = [
     description: 'Days before expiry the bell warns about a batch',
   },
   {
+    // The idle lock. The screen covers itself after this many minutes with no
+    // touch, key or scroll, and the password opens it again. 0 turns it off.
+    key: 'session.idleLockMinutes',
+    type: 'integer',
+    default: 30,
+    min: 0,
+    max: 480,
+    description: 'Minutes without activity before the screen locks; 0 means never',
+  },
+  {
     key: 'approval.cartonThreshold',
     type: 'integer',
     default: 25,

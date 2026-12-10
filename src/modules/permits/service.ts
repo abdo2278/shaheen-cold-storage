@@ -232,7 +232,7 @@ export async function reject(
   await withTransaction(async (tx) => {
     const permit = await repo.lockById(tx, permitId)
     if (permit === undefined) throw errors.notFound('Permit')
-    if (permit.status !== 'pending') {
+    if (permit.status !== 'pending' && permit.status !== 'conflict') {
       throw errors.conflict('PERMIT_NOT_OPEN', `A ${permit.status} permit cannot be rejected`, {
         status: permit.status,
       })

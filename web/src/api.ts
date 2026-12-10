@@ -412,6 +412,8 @@ export interface Me {
   capabilities: string[]
   /** Above this many cartons a dispatch waits for approval. Comes from settings. */
   cartonThreshold?: number
+  /** Minutes without a touch before the screen locks; 0 means never. */
+  idleLockMinutes?: number
 }
 
 export type Role = 'admin' | 'storekeeper' | 'viewer'
@@ -444,9 +446,13 @@ export async function login(username: string, password: string): Promise<Me> {
   return me()
 }
 
-/** Sets the new password. The server then ends every session, so sign in again. */
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  if (isMock()) return
+/**
+ * Sets the new password. The server ends every OTHER session and answers with a
+ * fresh token for this one, so the caller stays signed in. The result says whether
+ * that token arrived; a server that sent none leaves the caller to sign in again.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<boolean> {
+  if (isMock()) return true
   const response = await fetch(`${API}/auth/change-password`, {
     method: 'POST',
     credentials: 'include',
@@ -454,15 +460,61 @@ export async function changePassword(currentPassword: string, newPassword: strin
     body: JSON.stringify({ currentPassword, newPassword }),
   })
   if (response.ok) {
+    const fresh = (await response.json().catch(() => ({}))) as { accessToken?: string }
+    if (typeof fresh.accessToken === 'string' && fresh.accessToken !== '') {
+      setAccessToken(fresh.accessToken)
+      return true
+    }
     setAccessToken(null)
-    return
+    return false
   }
   const body = (await response.json().catch(() => ({}))) as {
     error?: { code?: string; details?: { reasons?: string[] } | null }
   }
   const code = body.error?.code
+  if (response.status === 429) throw new Error('TOO_MANY')
   if (response.status === 422 && code === 'WEAK_PASSWORD') throw new WeakPassword(body.error?.details?.reasons ?? [])
   throw new Error(String(code ?? `change failed: ${response.status}`))
+}
+
+/**
+ * The idle lock's question: is this the signed-in user? Checked on the server.
+ * 'ok' opens the screen, 'wrong' is a wrong password, 'many' is the rate limit,
+ * 'expired' means the session itself ended while the screen sat locked.
+ */
+export async function confirmPassword(password: string, retried = false): Promise<'ok' | 'wrong' | 'many' | 'expired'> {
+  if (isMock()) return password === 'demo' ? 'ok' : 'wrong'
+  const response = await fetch(`${API}/auth/unlock`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: authHeaders({ 'content-type': 'application/json' }),
+    body: JSON.stringify({ password }),
+  })
+  if (response.ok) return 'ok'
+  if (response.status === 429) return 'many'
+  const body = (await response.json().catch(() => ({}))) as { error?: { code?: string } }
+  if (response.status === 401 && body.error?.code === 'INVALID_CREDENTIALS') return 'wrong'
+  if (response.status === 401 && !retried) {
+    const refreshed = await refreshSession().catch(() => null)
+    if (refreshed) return confirmPassword(password, true)
+    return 'expired'
+  }
+  return 'expired'
+}
+
+export async function rejectPermit(permitId: string, reason: string) {
+  if (isMock()) {
+    const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
+    permit.status = 'rejected'
+    permit.decisionReason = reason
+    return { permit }
+  }
+  const result = await call<{ permit: Record<string, unknown> }>(`/permits/${permitId}/reject`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  })
+  return { permit: toPermit(result.permit) }
 }
 
 export async function refreshSession(): Promise<Me | null> {

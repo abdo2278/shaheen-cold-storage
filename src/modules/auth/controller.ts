@@ -9,7 +9,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { env } from '../../config/env.js'
 import { parse } from '../../lib/validate.js'
 import { deviceIdOf } from '../../plugins/auth.js'
-import { changePasswordBodySchema, loginBodySchema } from './schema.js'
+import { changePasswordBodySchema, loginBodySchema, unlockBodySchema } from './schema.js'
 import * as service from './service.js'
 
 /**
@@ -79,10 +79,16 @@ export async function logoutAll(request: FastifyRequest, reply: FastifyReply) {
 
 export async function changePassword(request: FastifyRequest, reply: FastifyReply) {
   const body = parse(changePasswordBodySchema, request.body)
-  await service.changePassword(request.auth!.userId, body, contextOf(request))
+  const session = await service.changePassword(request.auth!.userId, body, contextOf(request))
 
-  // Every session was revoked, so the cookie this request carried is dead too.
-  clearRefreshCookie(reply)
+  // The other sessions were ended; this one continues on a fresh token and cookie.
+  setRefreshCookie(reply, session.refreshToken, session.refreshExpiresAt)
+  return reply.status(200).send({ accessToken: session.accessToken, expiresIn: session.expiresIn })
+}
+
+export async function unlock(request: FastifyRequest, reply: FastifyReply) {
+  const body = parse(unlockBodySchema, request.body)
+  await service.confirmPassword(request.auth!.userId, body.password)
   return reply.status(204).send()
 }
 

@@ -144,7 +144,7 @@ describe('Phase 1 exit criteria', () => {
       headers: authHeader(firstToken),
       payload: { currentPassword: temporaryPassword, newPassword: 'the-cold-room-2026' },
     })
-    assert.equal(changed.statusCode, 204)
+    assert.equal(changed.statusCode, 200)
 
     // From then on the account behaves normally.
     const secondLogin = await app.inject({
