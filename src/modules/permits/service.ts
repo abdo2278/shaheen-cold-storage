@@ -256,6 +256,41 @@ export async function reject(
   return { permit: fresh, status: 'rejected', movementIds: [] }
 }
 
+/**
+ * The note on a permit: free text that stays with the permit and is not printed.
+ * Whoever can see the permit under the chamber rule may write it, at any status,
+ * because a note is not part of the figures. Every change is an audit row with
+ * the old and the new text, so an edited or cleared note is still findable.
+ */
+export async function setNote(
+  actor: AuthContext,
+  permitId: string,
+  note: string,
+): Promise<{ permit: repo.PermitRow }> {
+  await getForActor(actor, permitId)
+  const next = note.trim() === '' ? null : note.trim()
+  await withTransaction(async (tx) => {
+    const permit = await repo.lockById(tx, permitId)
+    if (permit === undefined) throw errors.notFound('Permit')
+    if ((permit.notes ?? null) === next) return
+    await repo.setNote(tx, permitId, next)
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'permit.note_changed',
+      entity: 'permit',
+      entityId: permitId,
+      before: { note: permit.notes },
+      after: { permitNo: permit.permitNo, note: next },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+  })
+  const fresh = await repo.findById(permitId)
+  if (fresh === undefined) throw errors.notFound('Permit')
+  return { permit: fresh }
+}
+
 export async function list(
   input: {
     status?: repo.PermitStatus
@@ -710,7 +745,9 @@ export async function permitSheetPdf(permitId: string, options: PrintContextOpti
     storekeeperName: permit.storekeeperName,
     receiverName: permit.receiverName,
     destinationName: permit.destinationName,
-    notes: permit.notes,
+    // The note is for the people who work the permit. The paper goes to a receiver,
+    // so it is not printed there.
+    notes: null,
     qtyTotal: permit.qtyTotal,
     lines: lines.map((line) => ({
       position: line.position,

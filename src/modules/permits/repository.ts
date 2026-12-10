@@ -23,6 +23,10 @@ export type PermitRow = {
   destinationName: string | null
   storekeeperName: string | null
   notes: string | null
+  /** Why a rejected permit was rejected, who decided and when. Kept on the permit itself. */
+  decisionReason: string | null
+  decidedAt: string | null
+  decidedByName: string | null
   version: number
   lineCount: number
   qtyTotal: string
@@ -66,6 +70,9 @@ const PERMIT_SELECT = `
          d.name_ar AS "destinationName",
          u.username AS "storekeeperName",
          p.notes,
+         p.decision_reason AS "decisionReason",
+         p.decided_at::text AS "decidedAt",
+         du.username AS "decidedByName",
          p.version,
          COALESCE(l.line_count, 0) AS "lineCount",
          COALESCE(l.qty_total, '0') AS "qtyTotal",
@@ -78,6 +85,7 @@ const PERMIT_SELECT = `
     FROM permits p
     LEFT JOIN destinations d ON d.id = p.destination_id
     LEFT JOIN users u ON u.id = p.storekeeper_user_id
+    LEFT JOIN users du ON du.id = p.decided_by
     LEFT JOIN LATERAL (
       SELECT count(*)::int AS line_count,
              sum(pl.qty)::text AS qty_total,
@@ -252,6 +260,11 @@ export async function setStatus(
       WHERE id = $1`,
     [permitId, status, decision?.decidedBy ?? null, decision?.reason ?? null],
   )
+}
+
+/** The permit's own note. Not part of the document's figures, so no version bump. */
+export async function setNote(tx: Tx, permitId: string, note: string | null): Promise<void> {
+  await tx.query(`UPDATE permits SET notes = $2 WHERE id = $1`, [permitId, note])
 }
 
 export async function setLineConflict(tx: Tx, lineId: string, code: string): Promise<void> {

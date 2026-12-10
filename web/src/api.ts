@@ -326,6 +326,9 @@ export interface AuditRow {
   action: string
   entity: string
   entityId: string | null
+  /** What the action wrote: the reason, the note. Present on the real server. */
+  beforeJson?: unknown
+  afterJson?: unknown
 }
 
 export class Forbidden extends Error {}
@@ -2592,6 +2595,10 @@ export interface PermitRecord {
   destinationName: string | null
   storekeeperName: string | null
   notes: string | null
+  /** Why it was rejected, who decided and when. Kept on the permit. */
+  decisionReason?: string | null
+  decidedAt?: string | null
+  decidedByName?: string | null
   version: number
   lineCount: number
   qtyTotal: string
@@ -2669,6 +2676,9 @@ function toPermit(row: Record<string, unknown>): PermitRecord {
     destinationName: (row.destinationName as string | null) ?? null,
     storekeeperName: (row.storekeeperName as string | null) ?? null,
     notes: (row.notes as string | null) ?? null,
+    decisionReason: (row.decisionReason as string | null) ?? null,
+    decidedAt: (row.decidedAt as string | null) ?? null,
+    decidedByName: (row.decidedByName as string | null) ?? null,
     version: Number(row.version ?? 1),
     lineCount: Number(row.lineCount ?? 0),
     qtyTotal: String(row.qtyTotal ?? '0'),
@@ -2843,6 +2853,20 @@ export const addPermitLine = (
  * The lines are already saved the moment each one is added, so this is the one
  * step that takes the document out of مسودة and into the approval queue.
  */
+/** The note that stays with a permit. An empty text clears it. */
+export const setPermitNote = (permitId: string, note: string) => {
+  if (isMock()) {
+    const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
+    permit.notes = note.trim() === '' ? null : note.trim()
+    return Promise.resolve({ permit })
+  }
+  return call<{ permit: Record<string, unknown> }>(`/permits/${permitId}/note`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ note }),
+  }).then((result) => ({ permit: toPermit(result.permit) }))
+}
+
 export const submitPermit = (permitId: string) => {
   if (isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!

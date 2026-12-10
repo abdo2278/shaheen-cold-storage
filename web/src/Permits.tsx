@@ -25,6 +25,7 @@ import {
   fetchPermit,
   fetchPermits,
   removePermitLine,
+  setPermitNote,
   submitPermit,
   type BatchView,
   type PermitDirection,
@@ -105,6 +106,7 @@ export function Permits({
   /** The print button asks the server for the PDF, so it has a busy state of its own. */
   const [printing, setPrinting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [noteDraft, setNoteDraft] = useState('')
 
   useEffect(() => {
     const timer = window.setTimeout(() => setApplied(search.trim()), 250)
@@ -280,6 +282,29 @@ export function Permits({
       setQty('')
       list.reload()
       setNotice(t('permits.lineAdded'))
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /* The note follows the permit being read, so opening another permit never shows
+     the last one's text in the box. */
+  useEffect(() => {
+    setNoteDraft(detail?.permit.notes ?? '')
+  }, [detail?.permit.id, detail?.permit.notes])
+
+  async function saveNote() {
+    if (detail === null) return
+    setBusy(true)
+    setProblem(null)
+    setNotice(null)
+    try {
+      const saved = await setPermitNote(detail.permit.id, noteDraft)
+      setDetail({ ...detail, permit: { ...detail.permit, notes: saved.permit.notes } })
+      list.reload()
+      setNotice(t('permits.note.saved'))
     } catch (failure) {
       setProblem(failure instanceof Error ? failure.message : String(failure))
     } finally {
@@ -682,6 +707,55 @@ export function Permits({
                         </dd>
                       </div>
                     </dl>
+
+                    {detail.permit.status === 'rejected' && (
+                      <div className="permit-reason" role="note">
+                        <strong>{t('permits.rejection.title')}</strong>
+                        <p>{detail.permit.decisionReason ?? t('permits.rejection.none')}</p>
+                        {detail.permit.decidedByName != null && (
+                          <span className="inline-note">
+                            {t('permits.rejection.by', { name: detail.permit.decidedByName })}
+                            {detail.permit.decidedAt != null && (
+                              <>
+                                {' · '}
+                                <span dir="ltr">{formatDate(detail.permit.decidedAt.slice(0, 10))}</span>
+                              </>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="permit-note">
+                      {canWrite ? (
+                        <label className="field">
+                          <span>{t('permits.note.label')}</span>
+                          <textarea
+                            rows={3}
+                            maxLength={500}
+                            value={noteDraft}
+                            onChange={(event) => setNoteDraft(event.target.value)}
+                            placeholder={t('permits.note.placeholder')}
+                          />
+                          <span className="inline-note">{t('permits.note.notPrinted')}</span>
+                        </label>
+                      ) : (
+                        <>
+                          <strong>{t('permits.note.label')}</strong>
+                          <p>{detail.permit.notes ?? t('permits.note.empty')}</p>
+                        </>
+                      )}
+                      {canWrite && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          disabled={busy || noteDraft.trim() === (detail.permit.notes ?? '')}
+                          onClick={() => void saveNote()}
+                        >
+                          {t('permits.note.save')}
+                        </button>
+                      )}
+                    </div>
 
                     {detail.lines.length > 0 && (
                       <div className="table-scroll">

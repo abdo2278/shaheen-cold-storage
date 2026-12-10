@@ -10,6 +10,7 @@ import {
   bulkRejectPermitsBodySchema,
   dispatchBodySchema,
   permitDecisionBodySchema,
+  permitNoteBodySchema,
   permitRejectBodySchema,
 } from './schema.js'
 import {
@@ -60,6 +61,11 @@ export async function approve(request: FastifyRequest<{ Params: { id: string } }
 export async function reject(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
   const body = parse(permitRejectBodySchema, request.body ?? {})
   return reply.status(200).send(await service.reject(request.auth!, request.params.id, body.reason))
+}
+
+export async function setNote(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+  const body = parse(permitNoteBodySchema, request.body ?? {})
+  return reply.status(200).send(await service.setNote(request.auth!, request.params.id, body.note))
 }
 
 export async function create(request: FastifyRequest, reply: FastifyReply) {

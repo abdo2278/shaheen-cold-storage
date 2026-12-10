@@ -27,6 +27,11 @@ export const permitRejectBodySchema = z
   .object({ reason: z.string().trim().min(3).max(500) })
   .strict()
 
+/** An empty note clears it. */
+export const permitNoteBodySchema = z
+  .object({ note: z.string().trim().max(500) })
+  .strict()
+
 export const listPermitsQuerySchema = z
   .object({
     status: z.enum(['draft', 'pending', 'approved', 'rejected', 'conflict']).optional(),

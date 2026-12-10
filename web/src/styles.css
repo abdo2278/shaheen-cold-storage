@@ -5200,3 +5200,34 @@ body::before {
     block-size: 40px;
   }
 }
+
+/* A permit's rejection reason and its note, read on the permit's own page. */
+.permit-reason {
+  margin-block: 12px;
+  padding: 10px 12px;
+  border-inline-start: 4px solid var(--bad, #b3261e);
+  background: rgba(179, 38, 30, 0.07);
+  border-radius: 6px;
+}
+.permit-reason p,
+.permit-note p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.permit-note {
+  margin-block: 12px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.permit-note .field {
+  width: 100%;
+}
+.audit-detail {
+  margin-top: 2px;
+  font-size: 0.85em;
+  color: var(--muted, #5f6b7a);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

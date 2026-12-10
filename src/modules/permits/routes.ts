@@ -15,6 +15,8 @@ export async function permitRoutes(app: FastifyInstance): Promise<void> {
   app.post('/permits/:id/submit', { config: { capability: 'submission.create' } }, controller.submit)
   app.post('/permits/:id/approve', { config: { capability: 'approval.decide' } }, controller.approve)
   app.post('/permits/:id/reject', { config: { capability: 'approval.decide' } }, controller.reject)
+  // The note that stays with the permit. Same people who write a permit, same chamber rule.
+  app.put('/permits/:id/note', { config: { capability: 'submission.create' } }, controller.setNote)
   app.post('/permits/:id/lines', { config: { capability: 'submission.create' } }, controller.addLine)
   // A line the storekeeper wants off a draft. The line's stock only moves when the
   // permit is decided, so this deletes the line and never touches the ledger.

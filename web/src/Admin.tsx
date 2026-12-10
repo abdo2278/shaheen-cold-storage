@@ -1609,6 +1609,7 @@ const AUDIT_ACTION_KEYS: Record<string, string> = {
   'permit.created': 'audit.action.permitCreated',
   'permit.approved': 'audit.action.permitApproved',
   'permit.rejected': 'audit.action.permitRejected',
+  'permit.note_changed': 'audit.action.permitNoteChanged',
   'permit.line_added': 'audit.action.permitLineAdded',
   'permit.conflict': 'audit.action.permitConflict',
   'settings.updated': 'audit.action.settingUpdated',
@@ -1628,6 +1629,24 @@ const AUDIT_ACTION_KEYS: Record<string, string> = {
   'user.reactivated': 'audit.action.userReactivated',
   'warehouse.created': 'audit.action.warehouseCreated',
   'warehouse.updated': 'audit.action.warehouseUpdated',
+}
+
+/** What an action wrote that a person needs to read: a reason, a note, a permit number. */
+function auditDetail(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  row: { action: string; afterJson?: unknown },
+): string | null {
+  const after = (row.afterJson ?? null) as { permitNo?: string; reason?: string; note?: string | null } | null
+  if (after === null || typeof after !== 'object') return null
+  const no = typeof after.permitNo === 'string' ? after.permitNo : null
+  if (row.action === 'permit.rejected' && typeof after.reason === 'string') {
+    return `${no ?? ''} · ${after.reason}`.replace(/^ · /, '')
+  }
+  if (row.action === 'permit.note_changed') {
+    const text = typeof after.note === 'string' && after.note !== '' ? after.note : t('admin.audit.noteCleared')
+    return `${no ?? ''} · ${text}`.replace(/^ · /, '')
+  }
+  return null
 }
 
 /** The audit log pages at 30, the same as every other list. */
@@ -1748,7 +1767,10 @@ export function AdminAudit() {
                       <td>
                         {row.actorName ?? '—'} <span className="inline-note">({roleName(t, row.roleAtTime)})</span>
                       </td>
-                      <td>{auditActionLabel(t, row.action)}</td>
+                      <td>
+                        {auditActionLabel(t, row.action)}
+                        {auditDetail(t, row) !== null && <div className="audit-detail">{auditDetail(t, row)}</div>}
+                      </td>
                       <td>
                         {t(`audit.entity.${row.entity}`, { defaultValue: row.entity })}{' '}
                         <span className="inline-note" dir="ltr">
@@ -1777,6 +1799,7 @@ export function AdminAudit() {
                   {formatDateTime(row.occurredAt)}
                 </div>
                 <div className="ap-action">{auditActionLabel(t, row.action)}</div>
+                {auditDetail(t, row) !== null && <div className="audit-detail">{auditDetail(t, row)}</div>}
                 <div className="ap-meta">
                   <span>{row.actorName ?? '—'}</span>
                   <span>{roleName(t, row.roleAtTime)}</span>
