@@ -91,6 +91,26 @@ export async function createScratch(name: string): Promise<void> {
 
 export async function dropScratch(name: string): Promise<void> {
   await withClient(urlFor(adminUrl(), 'postgres'), async (client) => {
+    // WITH (FORCE) closes the sessions still attached to the database, but it
+    // needs permission over each of them, and a session that belongs to another
+    // role makes it fail with "permission denied to terminate process" - which
+    // is how a drill that worked a second earlier fails to clean up. So: ask
+    // nicely first, then end the sessions this role may end, then force.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await client.query(`DROP DATABASE IF EXISTS "${name}"`)
+        return
+      } catch (error) {
+        const code = (error as { code?: string }).code
+        if (code !== '55006') throw error // not "being accessed by other users"
+        await client.query(
+          `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+            WHERE datname = $1 AND pid <> pg_backend_pid()`,
+          [name],
+        )
+        await new Promise((done) => setTimeout(done, 250))
+      }
+    }
     await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
   })
 }
