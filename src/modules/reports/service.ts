@@ -525,6 +525,83 @@ export type ReconciliationRow = {
  * built from the ledger only, so the four lines always add up to the closing
  * figure: opening + inflow - outflow + adjustmentIn - adjustmentOut + reversal = closing.
  */
+/**
+ * التقرير الإداري اليومي: one line per chamber for one day, opening to closing.
+ *
+ * The printed page and the workbook read this, so the two can never disagree:
+ * the page renders these numbers and the sheet writes them.
+ */
+export type DailyManagementRow = {
+  chamber: string
+  opening: number
+  inflow: number
+  outflow: number
+  adjustmentIn: number
+  adjustmentOut: number
+  reversal: number
+  closing: number
+}
+
+export type DailyManagement = {
+  date: string
+  rows: DailyManagementRow[]
+  totals: Omit<DailyManagementRow, 'chamber'>
+  pendingApprovals: number
+  oldestPendingHours: number
+}
+
+export async function dailyManagement(date: string): Promise<DailyManagement> {
+  const sheet = await reconciliation(date)
+
+  const chambers = await query<{ code: string }>(`SELECT code FROM warehouses ORDER BY code`)
+  const batchChamber = await query<{ batchId: string; code: string }>(
+    `SELECT b.id AS "batchId", w.code FROM batches b JOIN warehouses w ON w.id = b.warehouse_id`,
+  )
+  const chamberOf = new Map(batchChamber.map((row) => [row.batchId, row.code]))
+
+  const lines = new Map<string, DailyManagementRow>()
+  for (const chamber of chambers) {
+    lines.set(chamber.code, {
+      chamber: chamber.code,
+      opening: 0,
+      inflow: 0,
+      outflow: 0,
+      adjustmentIn: 0,
+      adjustmentOut: 0,
+      reversal: 0,
+      closing: 0,
+    })
+  }
+  for (const row of sheet.rows) {
+    const code = chamberOf.get(row.batchId)
+    const line = code === undefined ? undefined : lines.get(code)
+    if (line === undefined) continue
+    line.opening += row.opening
+    line.inflow += row.inflow
+    line.outflow += row.outflow
+    line.adjustmentIn += row.adjustmentIn
+    line.adjustmentOut += row.adjustmentOut
+    line.reversal += row.reversal
+    line.closing += row.closing
+  }
+
+  const pending = await query<{ count: number; oldestHours: number }>(
+    `SELECT count(*)::int AS count,
+            coalesce(round(max(extract(epoch FROM (now() - received_at)) / 3600))::int, 0) AS "oldestHours"
+       FROM dispatch_submissions WHERE status = 'pending'`,
+  )
+
+  return {
+    date,
+    rows: [...lines.values()].filter(
+      (line) => line.opening !== 0 || line.inflow !== 0 || line.outflow !== 0 || line.closing !== 0,
+    ),
+    totals: sheet.totals,
+    pendingApprovals: pending[0]?.count ?? 0,
+    oldestPendingHours: pending[0]?.oldestHours ?? 0,
+  }
+}
+
 export async function reconciliation(date: string, warehouseId?: string): Promise<{
   date: string
   rows: ReconciliationRow[]
