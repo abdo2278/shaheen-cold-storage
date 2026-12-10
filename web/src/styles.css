@@ -4832,3 +4832,39 @@ body::before {
     padding-inline: var(--s4);
   }
 }
+
+/* A date range reads as one control: the heading says what it filters by, the
+   two fields say only من and إلى. */
+.date-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.date-filter-title {
+  font-size: var(--f-xs);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.date-filter-row {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+@media screen and (max-width: 899px) {
+  .date-filter {
+    inline-size: 100%;
+  }
+
+  .date-filter-row > .field {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .date-filter-row input {
+    inline-size: 100%;
+  }
+}

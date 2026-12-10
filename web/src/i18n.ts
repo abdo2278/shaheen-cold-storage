@@ -3317,8 +3317,11 @@ mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arSear
 const arItemDetail = {
   itemDetail: {
     back: 'رجوع',
-    from: 'إنتاج من',
-    to: 'إنتاج إلى',
+    // One heading says what the two fields filter by; the fields themselves say
+    // only من and إلى, the way every other date range in the app does.
+    filterBy: 'فلترة بتاريخ الإنتاج',
+    from: 'من',
+    to: 'إلى',
     clear: 'إلغاء التاريخ',
     total: 'الإجمالي في المتناول',
     cartons: 'كرتونة',
@@ -3369,8 +3372,9 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enSear
 const enItemDetail = {
   itemDetail: {
     back: 'Back',
-    from: 'Made from',
-    to: 'Made to',
+    filterBy: 'Filter by production date',
+    from: 'From',
+    to: 'To',
     clear: 'Clear dates',
     total: 'On hand',
     cartons: 'cartons',

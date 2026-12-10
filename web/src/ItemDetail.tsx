@@ -67,14 +67,30 @@ export function ItemDetail({ itemId, onBack }: { itemId: string; onBack: () => v
 
       <section className="panel">
         <div className="panel-body" style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <label className="field">
-            <span>{t('itemDetail.from')}</span>
-            <input className="tap-input" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
-          </label>
-          <label className="field">
-            <span>{t('itemDetail.to')}</span>
-            <input className="tap-input" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
-          </label>
+          {/* The heading names the control, so من and إلى can stay two words. */}
+          <div className="date-filter">
+            <span className="date-filter-title">{t('itemDetail.filterBy')}</span>
+            <div className="date-filter-row">
+              <label className="field">
+                <span>{t('itemDetail.from')}</span>
+                <input
+                  className="tap-input"
+                  type="date"
+                  value={from}
+                  onChange={(event) => setFrom(event.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span>{t('itemDetail.to')}</span>
+                <input
+                  className="tap-input"
+                  type="date"
+                  value={to}
+                  onChange={(event) => setTo(event.target.value)}
+                />
+              </label>
+            </div>
+          </div>
           {filtered && (
             <button type="button" className="btn" onClick={() => { setFrom(''); setTo('') }}>
               {t('itemDetail.clear')}
