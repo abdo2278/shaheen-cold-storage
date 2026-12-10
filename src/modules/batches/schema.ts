@@ -33,6 +33,19 @@ export const listBatchesQuerySchema = z
   })
   .strict()
 
+/**
+ * Correcting a batch that was received wrong: its production date, or the chamber
+ * it sits in. The reason is required, because a corrected production date moves
+ * the expiry that every report, colour band and bell reads.
+ */
+export const correctBatchBodySchema = z
+  .object({
+    productionDate: isoDate.optional(),
+    warehouseId: z.string().uuid().optional(),
+    reason: z.string().trim().min(3).max(500),
+  })
+  .strict()
+
 export const batchIdParamsSchema = z.object({ id: z.string().uuid() })
 
 export const movementsQuerySchema = z

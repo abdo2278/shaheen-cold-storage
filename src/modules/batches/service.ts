@@ -182,6 +182,108 @@ export async function create(actor: AuthContext, input: CreateBatchInput): Promi
   return get(batchId)
 }
 
+export type CorrectBatchInput = {
+  productionDate?: string
+  warehouseId?: string
+  reason: string
+}
+
+/**
+ * Correcting a batch that was received wrong.
+ *
+ * The storekeeper takes goods in himself, so a production date typed wrong on the
+ * floor is a matter of when, not if. Until now the only way back was to reverse
+ * the inflow and receive the batch again, which loses the batch's identity and
+ * writes two movements the ledger did not need. This corrects the batch instead:
+ * the production date (and with it the expiry, recomputed from the shelf life in
+ * force on that day) or the chamber it sits in, with a reason and one audit row
+ * holding the old and the new.
+ *
+ * The ledger is untouched on purpose. The cartons did not move; what changed is
+ * what the label on them says. A permit already printed keeps the dates it was
+ * printed with, because the paper is a record of that day, not a live view.
+ */
+export async function correct(actor: AuthContext, id: string, input: CorrectBatchInput): Promise<repo.BatchRow> {
+  const before = await get(id)
+
+  const productionDate = input.productionDate ?? before.productionDate
+  const warehouseId = input.warehouseId ?? before.warehouseId
+  const dateChanged = productionDate !== before.productionDate
+  const chamberChanged = warehouseId !== before.warehouseId
+  // Nothing typed differently is nothing to write.
+  if (!dateChanged && !chamberChanged) return before
+
+  if (productionDate > today()) {
+    throw errors.validationFailed([
+      { path: 'productionDate', message: 'A production date cannot be in the future' },
+    ])
+  }
+
+  // The expiry follows the production date through the shelf-life version in
+  // force on that day, which is the rule receiving already follows. Moving only
+  // the chamber leaves both dates alone.
+  const shelfLife = dateChanged
+    ? await repo.findShelfLifeForDate(before.itemId, productionDate)
+    : { versionId: before.shelfLifeVersionId, months: before.shelfLifeMonths }
+  if (dateChanged && shelfLife === undefined) {
+    throw errors.validationFailed([
+      {
+        path: 'productionDate',
+        message: 'This item has no shelf-life version in force on that production date',
+      },
+    ])
+  }
+  const months = shelfLife!.months
+  const expiryDate = dateChanged ? await repo.expiryOf(productionDate, months) : before.expiryDate
+
+  await withTransaction(async (tx) => {
+    const locked = await repo.lockBatch(tx, id)
+    if (locked === undefined) throw errors.notFound('Batch')
+
+    const other = await repo.findTripleExcept(warehouseId, locked.itemId, productionDate, id)
+    if (other !== undefined) {
+      throw errors.conflict('BATCH_EXISTS', 'This item already has a batch for that production date in that chamber', {
+        batchId: other.id,
+      })
+    }
+
+    await repo.correctBatch(tx, id, {
+      warehouseId,
+      productionDate,
+      expiryDate,
+      shelfLifeMonths: months,
+      shelfLifeVersionId: shelfLife!.versionId,
+    })
+
+    await appendAudit(tx, {
+      actorUserId: actor.userId,
+      roleAtTime: actor.role,
+      action: 'batch.corrected',
+      entity: 'batch',
+      entityId: id,
+      before: {
+        warehouseId: before.warehouseId,
+        productionDate: before.productionDate,
+        expiryDate: before.expiryDate,
+        shelfLifeMonths: before.shelfLifeMonths,
+        qtyOnHand: before.qtyOnHand,
+      },
+      after: {
+        warehouseId,
+        productionDate,
+        expiryDate,
+        shelfLifeMonths: months,
+        qtyOnHand: before.qtyOnHand,
+        reason: input.reason,
+      },
+      requestId: actor.requestId,
+      deviceId: actor.deviceId,
+    })
+  })
+
+  return get(id)
+}
+
 export type BatchMovementPage = {
   rows: Awaited<ReturnType<typeof movementsRepo.forBatch>>
   nextCursor: string | null

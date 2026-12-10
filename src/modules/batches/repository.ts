@@ -292,3 +292,94 @@ export async function insert(
 export async function insertBalance(tx: Tx, batchId: string): Promise<void> {
   await tx.query('INSERT INTO batch_balances (batch_id, qty_on_hand) VALUES ($1, 0)', [batchId])
     }
+
+/** The batch row, locked for the correction that is about to be written. */
+export async function lockBatch(
+  tx: Tx,
+  id: string,
+): Promise<
+  | {
+      id: string
+      warehouseId: string
+      itemId: string
+      productionDate: string
+      expiryDate: string
+      shelfLifeMonths: number
+      shelfLifeVersionId: string | null
+    }
+  | undefined
+> {
+  const result = await tx.query(
+    `SELECT id,
+            warehouse_id AS "warehouseId",
+            item_id AS "itemId",
+            production_date::text AS "productionDate",
+            expiry_date::text AS "expiryDate",
+            shelf_life_months_at_creation AS "shelfLifeMonths",
+            shelf_life_version_id AS "shelfLifeVersionId"
+       FROM batches
+      WHERE id = $1
+      FOR UPDATE`,
+    [id],
+  )
+  return result.rows[0]
+}
+
+/**
+ * The batch that already holds this chamber, item and production date, when it is
+ * not the one being corrected. One item made on one day in one chamber is one
+ * batch, so a correction cannot land on another batch's key.
+ */
+export async function findTripleExcept(
+  warehouseId: string,
+  itemId: string,
+  productionDate: string,
+  excludeId: string,
+): Promise<{ id: string } | undefined> {
+  return queryOne<{ id: string }>(
+    `SELECT id FROM batches
+      WHERE warehouse_id = $1 AND item_id = $2 AND production_date = $3::date AND id <> $4`,
+    [warehouseId, itemId, productionDate, excludeId],
+  )
+}
+
+/**
+ * The expiry a production date gives under a shelf life, computed in the
+ * database so it is the same arithmetic the receiving form uses. Doing it in
+ * JavaScript would put a month-end batch a day out.
+ */
+export async function expiryOf(productionDate: string, months: number): Promise<string> {
+  const row = await queryOne<{ expiryDate: string }>(
+    `SELECT ($1::date + make_interval(months => $2::int))::date::text AS "expiryDate"`,
+    [productionDate, months],
+  )
+  return row!.expiryDate
+}
+
+/**
+ * The correction itself. The ledger is not touched: no quantity, no movement, no
+ * balance moves, because the cartons in the chamber did not change, only what the
+ * label on them says.
+ */
+export async function correctBatch(
+  tx: Tx,
+  id: string,
+  input: {
+    warehouseId: string
+    productionDate: string
+    expiryDate: string
+    shelfLifeMonths: number
+    shelfLifeVersionId: string | null
+  },
+): Promise<void> {
+  await tx.query(
+    `UPDATE batches
+        SET warehouse_id = $2,
+            production_date = $3::date,
+            expiry_date = $4::date,
+            shelf_life_months_at_creation = $5,
+            shelf_life_version_id = $6
+      WHERE id = $1`,
+    [id, input.warehouseId, input.productionDate, input.expiryDate, input.shelfLifeMonths, input.shelfLifeVersionId],
+  )
+}

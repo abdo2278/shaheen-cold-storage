@@ -3678,3 +3678,49 @@ const enPermitCorrections = {
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arPermitCorrections)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enPermitCorrections)
+
+/**
+ * Correcting a batch that was received wrong. The storekeeper takes goods in
+ * himself, so a wrong production date on the floor is a matter of when, not if;
+ * the screen says what the correction does and what it leaves alone.
+ */
+const arBatchCorrections = {
+  batches: {
+    correct: {
+      open: 'تصحيح بيانات الدفعة',
+      title: 'تصحيح الدفعة',
+      hint: 'تاريخ الإنتاج أو العنبر. الصلاحية تُحسب من جديد من مدة صلاحية الصنف على التاريخ الجديد، والحركات والرصيد لا يتغيران: الكراتين لم تتحرك، الذي يتغير ما يقوله الملصق عليها.',
+      reason: 'سبب التصحيح',
+      reasonHint: 'مثال: التاريخ على الكرتونة 40 يوم',
+      expiryNote: 'غيّرتَ التاريخ؟ تاريخ الانتهاء يُحسب من جديد وحده من مدة الصلاحية.',
+      save: 'حفظ التصحيح',
+      saved: 'حُفظ التصحيح، وسطر في سجل التدقيق يحمل القديم والجديد والسبب.',
+      reasonRequired: 'اكتب سبب التصحيح، ثلاثة أحرف على الأقل.',
+      nothingChanged: 'لم يتغير شيء، فلا شيء ليُحفظ.',
+      exists: 'فيه دفعة لنفس الصنف بنفس تاريخ الإنتاج في هذا العنبر. صحّح تاريخها أو عنبرها بدل أن تصير دفعتين متكررتين.',
+      invalid: 'التاريخ غير مقبول: إما أنه في المستقبل، أو أن للصنف مدة صلاحية غير سارية على ذلك اليوم.',
+    },
+  },
+}
+
+const enBatchCorrections = {
+  batches: {
+    correct: {
+      open: 'Correct the batch',
+      title: 'Correct the batch',
+      hint: 'The production date or the chamber. The expiry is recomputed from the shelf life in force on the new date, and the movements and the balance do not change: the cartons did not move, only what the label on them says.',
+      reason: 'Why it is corrected',
+      reasonHint: 'For example: the carton says 40 days',
+      expiryNote: 'Changed the date? The expiry date is recomputed on its own from the shelf life.',
+      save: 'Save the correction',
+      saved: 'Correction saved, with a row in the audit log holding the old value, the new one and the reason.',
+      reasonRequired: 'Write the reason, three letters at least.',
+      nothingChanged: 'Nothing changed, so there is nothing to save.',
+      exists: 'This item already has a batch with that production date in this chamber. Correct that one, or its chamber, instead of making a duplicate.',
+      invalid: 'That date is not accepted: either it is in the future, or the item has no shelf life in force on that day.',
+    },
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBatchCorrections)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBatchCorrections)

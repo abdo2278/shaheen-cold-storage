@@ -15,8 +15,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  ApiError,
+  correctBatch,
   fetchBatchMovements,
   fetchBatchPage,
+  fetchChambers,
   fetchItemOptions,
   type BatchBand,
   type BatchMovement,
@@ -51,11 +54,15 @@ function bandTone(band: BatchBand) {
 export function Batches({
   focus,
   onFocusConsumed,
+  canCorrect = false,
 }: {
   /** A batch another screen asked to open, named by its item and expiry date:
    *  one item with one expiry date is one batch. */
   focus?: { itemId: string; expiryDate: string } | null
   onFocusConsumed?: () => void
+  /** The admin's correction: a batch received with the wrong date or in the wrong
+   *  chamber. Nobody else sees the form. */
+  canCorrect?: boolean
 } = {}) {
   const { t } = useTranslation()
   const [search, setSearch] = useState('')
@@ -74,6 +81,17 @@ export function Batches({
   const [movementCursor, setMovementCursor] = useState<string | null>(null)
   const [movementProblem, setMovementProblem] = useState<string | null>(null)
   const [movementLoading, setMovementLoading] = useState(false)
+
+  // Correcting the batch that was received wrong: the production date (the expiry
+  // follows it on the server) or the chamber. The reason is not optional: it is
+  // what the audit row says in six months' time.
+  const [correcting, setCorrecting] = useState(false)
+  const [correctDate, setCorrectDate] = useState('')
+  const [correctChamberId, setCorrectChamberId] = useState('')
+  const [correctReason, setCorrectReason] = useState('')
+  const [correctBusy, setCorrectBusy] = useState(false)
+  const [correctProblem, setCorrectProblem] = useState<string | null>(null)
+  const [correctNotice, setCorrectNotice] = useState<string | null>(null)
 
   const items = useAsync(useCallback(() => fetchItemOptions(), []))
 
@@ -166,6 +184,56 @@ export function Batches({
     if (openId === null) return
     void loadMovements(openId)
   }, [openId, loadMovements])
+
+  // The chambers a correction can move the batch into. Only an admin asks for the
+  // form, so only an admin's screen asks the server for the list.
+  const chambers = useAsync(useCallback(() => (canCorrect ? fetchChambers() : Promise.resolve([])), [canCorrect]))
+
+  function startCorrect() {
+    if (open === null) return
+    setCorrectDate(open.productionDate)
+    setCorrectChamberId(open.warehouseId)
+    setCorrectReason('')
+    setCorrectProblem(null)
+    setCorrectNotice(null)
+    setCorrecting(true)
+  }
+
+  async function saveCorrect() {
+    if (open === null) return
+    if (correctReason.trim().length < 3) {
+      setCorrectProblem(t('batches.correct.reasonRequired'))
+      return
+    }
+    // Only what he actually changed goes to the server: sending both fields back
+    // unchanged would look like a correction of both.
+    const input: { productionDate?: string; warehouseId?: string; reason: string } = {
+      reason: correctReason.trim(),
+    }
+    if (correctDate !== '' && correctDate !== open.productionDate) input.productionDate = correctDate
+    if (correctChamberId !== '' && correctChamberId !== open.warehouseId) input.warehouseId = correctChamberId
+    if (input.productionDate === undefined && input.warehouseId === undefined) {
+      setCorrectProblem(t('batches.correct.nothingChanged'))
+      return
+    }
+    setCorrectBusy(true)
+    setCorrectProblem(null)
+    setCorrectNotice(null)
+    try {
+      await correctBatch(open.id, input)
+      setCorrecting(false)
+      setCorrectNotice(t('batches.correct.saved'))
+      await loadFirst()
+      if (openId !== null) await loadMovements(openId)
+    } catch (failure) {
+      const code = failure instanceof ApiError ? failure.code : ''
+      if (code === 'BATCH_EXISTS') setCorrectProblem(t('batches.correct.exists'))
+      else if (code === 'VALIDATION_FAILED') setCorrectProblem(t('batches.correct.invalid'))
+      else setCorrectProblem(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setCorrectBusy(false)
+    }
+  }
 
   const moreMovements = useCallback(async () => {
     if (openId === null || movementCursor === null || movementLoading) return
@@ -362,6 +430,72 @@ export function Batches({
                       <dd>{t('items.months', { count: open.shelfLifeMonths })}</dd>
                     </div>
                   </dl>
+
+                  {canCorrect && !correcting && (
+                    <div className="row-actions">
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={startCorrect}>
+                        {t('batches.correct.open')}
+                      </button>
+                    </div>
+                  )}
+
+                  {canCorrect && correcting && (
+                    <div className="batch-correct">
+                      <h4 className="sub-title">{t('batches.correct.title')}</h4>
+                      <span className="inline-note">{t('batches.correct.hint')}</span>
+                      <label className="field">
+                        <span>{t('batches.col.produced')}</span>
+                        <DateField value={correctDate} onChange={setCorrectDate} />
+                      </label>
+                      <label className="field">
+                        <span>{t('batches.col.chamber')}</span>
+                        <select
+                          value={correctChamberId}
+                          onChange={(event) => setCorrectChamberId(event.target.value)}
+                        >
+                          {(chambers.data ?? []).map((chamber) => (
+                            <option key={chamber.id} value={chamber.id}>
+                              {chamber.nameAr}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        <span>{t('batches.correct.reason')}</span>
+                        <input
+                          className="batch-correct-reason"
+                          value={correctReason}
+                          onChange={(event) => setCorrectReason(event.target.value)}
+                          placeholder={t('batches.correct.reasonHint')}
+                        />
+                      </label>
+                      <span className="inline-note">{t('batches.correct.expiryNote')}</span>
+                      {correctProblem !== null && <p className="form-error">{correctProblem}</p>}
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={correctBusy}
+                          onClick={() => void saveCorrect()}
+                        >
+                          {t('batches.correct.save')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          disabled={correctBusy}
+                          onClick={() => {
+                            setCorrecting(false)
+                            setCorrectProblem(null)
+                          }}
+                        >
+                          {t('common.cancel')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {correctNotice !== null && <div className="notice notice-ok">{correctNotice}</div>}
 
                   <h4 className="sub-title">{t('batches.movements')}</h4>
                   {movementProblem !== null && <p className="form-error">{movementProblem}</p>}

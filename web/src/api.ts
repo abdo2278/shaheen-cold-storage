@@ -3241,6 +3241,24 @@ export const fetchBatchRecords = async (
   filters: { band?: string; hasStock?: boolean; itemId?: string; expiryDate?: string; limit?: number } = {},
 ): Promise<BatchRecord[]> => (await fetchBatchPage({ ...filters, limit: filters.limit ?? 200 })).rows
 
+/**
+ * Correcting a batch that was received wrong: its production date, or the chamber
+ * it sits in, with a reason. The server recomputes the expiry from the shelf life
+ * in force on the new date, so the screen never sends one. The ledger is not
+ * touched: the cartons did not move, only what the label on them says.
+ */
+export const correctBatch = (
+  id: string,
+  input: { productionDate?: string; warehouseId?: string; reason: string },
+): Promise<void> => {
+  if (isMock()) return Promise.resolve()
+  return call<unknown>(`/batches/${id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  }).then(() => undefined)
+}
+
 /** One page of a batch's movements, newest first. */
 export interface BatchMovementPage {
   rows: BatchMovement[]

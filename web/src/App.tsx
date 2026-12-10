@@ -2247,7 +2247,11 @@ export default function App() {
             onFocusConsumed={() => setPermitFocus(null)}
           />
         ) : activeTab === 'batches' ? (
-          <Batches focus={batchFocus} onFocusConsumed={() => setBatchFocus(null)} />
+          <Batches
+            focus={batchFocus}
+            onFocusConsumed={() => setBatchFocus(null)}
+            canCorrect={session.capabilities.includes('masterdata.manage')}
+          />
         ) : activeTab === 'import' ? (
           <Import canRun={session.capabilities.includes('import.run')} />
         ) : activeTab === 'movements' ? (
