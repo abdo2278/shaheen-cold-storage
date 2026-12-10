@@ -1331,6 +1331,13 @@ h1.danger {
   gap: 10px;
 }
 
+.login-app-name {
+  font-size: var(--f-sm);
+  font-weight: 700;
+  color: var(--text-dim);
+  margin: 0 0 2px;
+}
+
 .login-title {
   font-size: var(--f-lg);
   font-weight: 700;

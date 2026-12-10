@@ -68,6 +68,16 @@ function todayIso(): string {
 
 type Mode = 'detail' | 'add' | 'addItem' | 'rename' | 'stop' | 'adjust' | 'reverse'
 
+/** The movement's own kind, in the reader's language, for the rows with no permit. */
+function movementTypeLabel(
+  t: (key: string) => string,
+  i18n: { exists: (key: string) => boolean },
+  type: string,
+): string {
+  const key = `movements.type.${type}`
+  return i18n.exists(key) ? t(key) : type
+}
+
 export function Chambers({
   canManage,
   canAdjust = false,
@@ -80,7 +90,7 @@ export function Chambers({
   /** Hand one item to the items screen, where its name, category and shelf life live. */
   onEditItem?: (itemId: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const list = useAsync(useCallback(() => fetchChamberRows() as Promise<Row[]>, []))
   const [openId, setOpenId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('detail')
@@ -829,7 +839,11 @@ export function Chambers({
                                   <span className="inline-note">
                                     {movement.permitNo
                                       ? t('chambers.permit', { no: movement.permitNo })
-                                      : t('chambers.noPermit')}
+                                      : /* An opening balance and a count settlement
+                                           both arrive with no permit on them, and
+                                           "no permit" alone read as a mistake
+                                           somebody had to fix. Say what it was. */
+                                        `${movementTypeLabel(t, i18n, movement.type)} · ${t('chambers.noPermit')}`}
                                   </span>
                                   {canReverse && (
                                     <button

@@ -61,6 +61,9 @@ export function Login({
         <div className="login-brand">
           <span className="brand-mark">ش</span>
           <div>
+            {/* The product name, because the person signing in may hold links to
+                more than one of these and the tile alone does not say which. */}
+            <div className="login-app-name">{t('app.name')}</div>
             <div className="login-title">{t('login.title')}</div>
             <p className="login-sub">{t('login.sub')}</p>
           </div>

@@ -21,7 +21,7 @@ function bucketKey(bucket: AgingBucket): string {
   return bucket.warehouseId ?? bucket.storekeeper ?? 'all'
 }
 
-export function Overview() {
+export function Overview({ canApprove }: { canApprove: boolean }) {
   const { t } = useTranslation()
   // One range for the whole visit: the two dates must not drift between renders,
   // or the loader changes identity and the screen refetches itself.
@@ -30,8 +30,15 @@ export function Overview() {
   }, [])
 
   const loadKpis = useCallback(() => fetchKpis(range.from, range.to), [range])
-  const loadAging = useCallback(() => fetchAging(24), [])
-  const loadQueue = useCallback(() => fetchQueue(), [])
+  /* The backlog and the queue are the office's reads (approval.decide). Asking
+     for them as a storekeeper answered 403 and this screen printed the raw
+     "admin role required" in a red panel, which reads as a broken app rather
+     than as a number that is not his to see. So they are not asked for. */
+  const loadAging = useCallback(
+    () => (canApprove ? fetchAging(24) : Promise.resolve([] as AgingBucket[])),
+    [canApprove],
+  )
+  const loadQueue = useCallback(() => (canApprove ? fetchQueue() : Promise.resolve([])), [canApprove])
   /* The same read the bell makes. A chamber that is below zero is the one thing
      on this screen that has to be said out loud: the four numbers above are all
      about stock that exists. */
@@ -80,13 +87,16 @@ export function Overview() {
             <span className="stat-label">{t('overview.perDay')}</span>
             <span className="stat-value">{numbers.dispatchPerDay}</span>
           </div>
-          <div className="stat">
-            <span className="stat-label">{t('overview.backlog')}</span>
-            <span className="stat-value">{queue.data?.length ?? '—'}</span>
-          </div>
+          {canApprove && (
+            <div className="stat">
+              <span className="stat-label">{t('overview.backlog')}</span>
+              <span className="stat-value">{queue.data?.length ?? '—'}</span>
+            </div>
+          )}
         </div>
       )}
 
+      {canApprove && (
       <section className="panel">
         <div className="panel-head">
           <span className="panel-title">{t('overview.aging')}</span>
@@ -149,6 +159,7 @@ export function Overview() {
           </>
         )}
       </section>
+      )}
     </div>
   )
 }

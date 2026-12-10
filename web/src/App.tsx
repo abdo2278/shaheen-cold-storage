@@ -111,7 +111,11 @@ type Tab =
  * what to draw, and a screen the server would refuse is never drawn.
  */
 const DESK_TABS: Array<{ id: Tab; capability: string }> = [
-  // The queue is first because it is the one screen that says whether what he
+  // The dispatch screen is the storekeeper's own screen, so it is a desk tab as
+  // well as a phone tab: without it nothing in the top row is current while he
+  // is standing on it, and a newcomer cannot tell which screen he is on.
+  { id: 'dispatch', capability: 'submission.create' },
+  // The queue is next because it is the one screen that says whether what he
   // recorded actually reached the ledger. It used to exist only in the phone tab
   // bar, so at desk width a refused dispatch had no screen at all.
   { id: 'outbox', capability: 'submission.create' },
@@ -132,7 +136,12 @@ const DESK_TABS: Array<{ id: Tab; capability: string }> = [
   { id: 'settings', capability: 'settings.read' },
 ]
 
-const PHONE_TABS: Tab[] = ['dispatch', 'outbox', 'approvals', 'reports']
+const PHONE_TABS: Array<{ id: Tab; capability: string }> = [
+  { id: 'dispatch', capability: 'submission.create' },
+  { id: 'outbox', capability: 'submission.create' },
+  { id: 'approvals', capability: 'approval.decide' },
+  { id: 'reports', capability: 'masterdata.read' },
+]
 
 /** The desk layout is the wide one; the phone layout is everything narrower. */
 function useIsDesk(): boolean {
@@ -1452,7 +1461,11 @@ export default function App() {
   }
 
   const allowed = DESK_TABS.filter((entry) => session.capabilities.includes(entry.capability))
-  const reachable = new Set<Tab>([...PHONE_TABS, ...allowed.map((entry) => entry.id)])
+  /* A tab a role cannot use is not drawn at all. A storekeeper used to get an
+     approvals tab that answered with a network error, which reads as "the app
+     is broken" rather than "this is not your job". */
+  const phoneTabs = PHONE_TABS.filter((entry) => session.capabilities.includes(entry.capability))
+  const reachable = new Set<Tab>([...phoneTabs.map((entry) => entry.id), ...allowed.map((entry) => entry.id)])
   const activeTab: Tab = reachable.has(tab) ? tab : (allowed[0]?.id ?? 'dispatch')
 
   return (
@@ -1603,7 +1616,7 @@ export default function App() {
         ) : activeTab === 'approvals' ? (
           <ApprovalsScreen />
         ) : activeTab === 'overview' ? (
-          <Overview />
+          <Overview canApprove={session.capabilities.includes('approval.decide')} />
         ) : activeTab === 'queue' ? (
           <AdminQueue />
         ) : activeTab === 'reports' ? (
@@ -1664,7 +1677,7 @@ export default function App() {
           row on a wide screen; on the phone they stay reachable by ?tab= and by
           the nav a wider screen shows.
         */}
-        {PHONE_TABS.map((name) => (
+        {phoneTabs.map(({ id: name }) => (
           <button
             key={name}
             type="button"

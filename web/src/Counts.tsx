@@ -233,7 +233,7 @@ export function Counts({ canCount }: { canCount: boolean }) {
                     >
                       <td>
                         {row.warehouseNameAr}
-                        <span className="u-user" dir="ltr" style={{ marginInlineStart: 6 }}>
+                        <span className="u-user" dir="ltr" style={{ marginInlineEnd: 6 }}>
                           {row.warehouseCode}
                         </span>
                       </td>
@@ -331,13 +331,27 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
   }, [load])
 
   const lines = detail?.lines ?? []
+  /* The number he just typed counts before the box is left. These cards used to
+     read the server's answer only, so while he typed they said 0 while the row
+     in front of him already said -10, which reads as "my entry did not
+     register". */
+  const typedQty = useCallback(
+    (line: CountDetail['lines'][number]): number | null => {
+      const raw = drafts[line.batchId]
+      if (raw === undefined) return line.countedQty
+      if (raw.trim() === '') return null
+      const value = Number(raw)
+      return Number.isFinite(value) ? value : null
+    },
+    [drafts],
+  )
   const summary = useMemo(() => {
-    const counted = lines.filter((line) => line.countedQty !== null)
-    const differences = counted.filter((line) => line.countedQty !== line.bookQty)
-    const net = differences.reduce((sum, line) => sum + (line.countedQty! - line.bookQty), 0)
+    const counted = lines.filter((line) => typedQty(line) !== null)
+    const differences = counted.filter((line) => typedQty(line) !== line.bookQty)
+    const net = differences.reduce((sum, line) => sum + (typedQty(line)! - line.bookQty), 0)
     const stale = lines.filter((line) => line.stale).length
     return { counted: counted.length, differences: differences.length, net: Number(net.toFixed(3)), stale }
-  }, [lines])
+  }, [lines, typedQty])
 
   const draft = detail?.count.status === 'draft'
 
@@ -481,7 +495,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                       <tr key={line.batchId} style={{ cursor: 'default' }}>
                         <td>
                           {line.itemNameAr}
-                          <span className="u-user" dir="ltr" style={{ marginInlineStart: 6 }}>
+                          <span className="u-user" dir="ltr" style={{ marginInlineEnd: 6 }}>
                             {line.itemCode}
                           </span>
                         </td>
@@ -564,8 +578,18 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={busy || summary.stale > 0}
-                  onClick={() => setConfirming(true)}
+                  disabled={summary.stale > 0}
+                  onClick={() =>
+                    void (async () => {
+                      // Whatever is still in a box is written first: the tap that
+                      // closes the count is usually the one right after the last
+                      // number, and a disabled button swallowed it.
+                      for (const [batchId, raw] of Object.entries(drafts)) {
+                        if (raw.trim() !== '') await save(batchId, raw)
+                      }
+                      setConfirming(true)
+                    })()
+                  }
                 >
                   {t('counts.detail.close')}
                 </button>
