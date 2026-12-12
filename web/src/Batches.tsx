@@ -39,17 +39,12 @@ import {
   roleName,
   useAsync,
 } from './ui'
+import { bandTone } from './bands'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 /** The list pages at 30, the same as every other list. */
 const PAGE = 30
 const MOVEMENT_PAGE = 50
-
-function bandTone(band: BatchBand) {
-  if (band === 'ok' || band === 'green') return 'ok' as const
-  if (band === 'expired' || band === 'red') return 'bad' as const
-  return 'warn' as const
-}
 
 export function Batches({
   focus,

@@ -29,29 +29,12 @@ import {
   type ChamberMovement,
   type ChamberRow,
 } from './api'
+import { bandTone, worstBand } from './bands'
 import { CategoryAdd } from './CategoryAdd'
 import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync } from './ui'
 
 type Row = ChamberRow & {
   totals?: { cartons: string; items: number; batches: number; bands: Record<string, string> }
-}
-
-/** Worst band that still carries cartons, so the row says what needs attention. */
-const BAND_ORDER = ['expired', 'red', 'orange', 'yellow', 'ok'] as const
-
-function worstBand(bands: Record<string, string> | undefined): string | null {
-  if (!bands) return null
-  for (const band of BAND_ORDER) {
-    if (Number(bands[band] ?? 0) > 0) return band
-  }
-  return null
-}
-
-function bandTone(band: string | null): 'ok' | 'warn' | 'bad' | 'neutral' {
-  if (band === 'expired' || band === 'red') return 'bad'
-  if (band === 'orange' || band === 'yellow') return 'warn'
-  if (band === 'ok') return 'ok'
-  return 'neutral'
 }
 
 function cartons(value: string | number | undefined): string {
