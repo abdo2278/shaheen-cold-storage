@@ -3785,6 +3785,7 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enSlow
    ------------------------------------------------------------------------- */
 const arReportDoc = {
   repdoc: {
+    notForRole: 'الجزء ده مش متاح لدورك.',
     copy: 'نسخة من سجل النظام',
     pick: 'التقارير اللي تقدر تطلعها',
     period: 'الفترة',
@@ -3866,6 +3867,7 @@ const arReportDoc = {
 
 const enReportDoc = {
   repdoc: {
+    notForRole: 'This part is not available for your role.',
     copy: 'Copy of the system record',
     pick: 'Reports you can produce',
     period: 'Period',

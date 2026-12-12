@@ -698,7 +698,9 @@ export function AdminReports({
               </Block>
 
               <Block id="reconciliation" title={t('admin.reports.reconciliation')} lead={t('admin.reports.reconciliationNote')} {...blockPrint}>
-                {sheet === null ? (
+                {reconciliation.forbidden || reconciliation.error !== null ? (
+                  <p className="rdoc-empty">{t('repdoc.notForRole')}</p>
+                ) : sheet === null ? (
                   <Skeleton rows={3} />
                 ) : (
                   <table className="rdoc-table">
@@ -744,7 +746,9 @@ export function AdminReports({
               </Block>
 
               <Block id="aging" title={t('admin.reports.aging')} {...blockPrint}>
-                {agingRows.length === 0 ? (
+                {aging.forbidden || aging.error !== null ? (
+                  <p className="rdoc-empty">{t('repdoc.notForRole')}</p>
+                ) : agingRows.length === 0 ? (
                   <p className="rdoc-empty">{t('repdoc.emptyAging')}</p>
                 ) : (
                   <>
