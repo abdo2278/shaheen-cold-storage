@@ -2267,6 +2267,7 @@ export default function App() {
           <AdminQueue />
         ) : activeTab === 'reports' ? (
           <AdminReports
+            capabilities={session.capabilities}
             onOpenBatch={(target) => {
               setBatchFocus(target)
               setTab('batches')

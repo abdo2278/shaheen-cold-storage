@@ -288,9 +288,13 @@ function Block({
 }
 
 export function AdminReports({
+  capabilities,
   onOpenBatch,
   onOpenPermit,
 }: {
+  /** What this person is allowed to read. A block he cannot read is not on his
+   *  screen at all: a block that only says "not for your role" is noise. */
+  capabilities?: readonly string[]
   /** Open a batch on the stock screen. The expiry row names an item and an
    *  expiry date, and one item with one expiry date is one batch, so the two
    *  fields are enough to land on it. */
@@ -301,6 +305,7 @@ export function AdminReports({
   onOpenPermit?: (permitId: string) => void
 } = {}) {
   const { t } = useTranslation()
+  const can = (capability: string) => (capabilities ?? []).includes(capability)
   // The company's own mark in the document header, the same one the permit and
   // the app header wear. Without it a printed report carried the app's tile
   // while every other sheet of paper carried his logo (2026-12-12).
@@ -312,14 +317,37 @@ export function AdminReports({
   // expiry list and the slow list. They need no period, so the page has numbers
   // on it the moment it opens.
   const kpis = useAsync(useCallback(() => fetchKpis(monthAgo, today), [monthAgo, today]))
-  const aging = useAsync(useCallback(() => fetchAging(24), []))
-  const reconciliation = useAsync(useCallback(() => fetchReconciliation(today), [today]))
+  // A block he cannot read is not fetched either: asking for it only puts a 403
+  // in his console and a failed request in the log.
+  const canAudit = can('audit.read')
+  const canApprove = can('approval.decide')
+  const aging = useAsync(
+    useCallback(() => (canApprove ? fetchAging(24) : Promise.resolve([] as AgingBucket[])), [canApprove]),
+  )
+  const reconciliation = useAsync(
+    useCallback(
+      () => (canAudit ? fetchReconciliation(today) : Promise.resolve(null)),
+      [canAudit, today],
+    ),
+  )
   const expiry = useAsync(useCallback(() => fetchExpiry(today), [today]))
   const slow = useAsync(useCallback(() => fetchSlowMoving(today), [today]))
-  const settings = useAsync(useCallback(() => fetchSettings(), []))
+  // The settings list is admin-only. The document header still wears the company
+  // name where the session carries it, so nothing is lost by not asking.
+  const settings = useAsync(
+    useCallback(() => (can('settings.read') ? fetchSettings() : Promise.resolve([] as SettingRow[])), [can('settings.read')]),
+  )
   // The report is about storekeepers, so the picker offers storekeepers. An
   // admin's own activity belongs to the admin report, not to this one.
-  const people = useAsync(useCallback(() => fetchUsers({ role: 'storekeeper' }), []))
+  const people = useAsync(
+    useCallback(
+      () =>
+        can('users.read')
+          ? fetchUsers({ role: 'storekeeper' })
+          : Promise.resolve({ data: [], page: { total: 0 } }),
+      [can('users.read')],
+    ),
+  )
 
   // The company's own name is a setting, never a constant in the code.
   const companyName = ((settings.data as SettingRow[] | null) ?? []).find(
@@ -697,6 +725,7 @@ export function AdminReports({
                 )}
               </Block>
 
+              {can('audit.read') && (
               <Block id="reconciliation" title={t('admin.reports.reconciliation')} lead={t('admin.reports.reconciliationNote')} {...blockPrint}>
                 {reconciliation.forbidden || reconciliation.error !== null ? (
                   <p className="rdoc-empty">{t('repdoc.notForRole')}</p>
@@ -744,7 +773,9 @@ export function AdminReports({
                   </table>
                 )}
               </Block>
+              )}
 
+              {can('approval.decide') && (
               <Block id="aging" title={t('admin.reports.aging')} {...blockPrint}>
                 {aging.forbidden || aging.error !== null ? (
                   <p className="rdoc-empty">{t('repdoc.notForRole')}</p>
@@ -807,6 +838,7 @@ export function AdminReports({
                   </>
                 )}
               </Block>
+              )}
             </>
           )}
 
