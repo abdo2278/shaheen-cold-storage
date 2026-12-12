@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchItemOverview, type ItemPageBody } from './api'
+import { rowClass, useTable } from './table-tools'
 import { DateField, ErrorState, PageHeader, Qty, Skeleton, formatDate, formatQty } from './ui'
 
 const BAND_KEY: Record<string, string> = {
@@ -22,6 +23,9 @@ const BAND_KEY: Record<string, string> = {
   yellow: 'watch',
   green: 'fresh',
 }
+
+/** The movement types a row can be filtered down to. */
+const MOVE_TYPES = ['inflow', 'outflow', 'return', 'adjustment', 'reversal']
 
 export function ItemDetail({
   itemId,
@@ -39,6 +43,17 @@ export function ItemDetail({
   const [body, setBody] = useState<ItemPageBody | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  // The same search and paging the reports use: the owner will not scroll to the
+  // end of a long ledger (2026-12-12), and one pattern is easier than two.
+  const [moveType, setMoveType] = useState('')
+  const batchesTable = useTable(body?.batches ?? [], (row) =>
+    [row.chamberCode, row.productionDate, row.expiryDate, row.band].join(' '),
+  )
+  const movementsTable = useTable(
+    (body?.movements ?? []).filter((row) => moveType === '' || row.type === moveType),
+    (row) =>
+      [row.movementDate, row.type, row.chamberCode, row.productionDate, row.permitNo ?? '', row.qtyDelta].join(' '),
+  )
 
   const load = useCallback(() => {
     setLoading(true)
@@ -164,6 +179,7 @@ export function ItemDetail({
           <p className="inline-note">{t('itemDetail.noBatches')}</p>
         ) : (
           <>
+            {batchesTable.tools}
             <div className="detail-tables">
               <table className="data-table">
                 <thead>
@@ -176,8 +192,8 @@ export function ItemDetail({
                   </tr>
                 </thead>
                 <tbody>
-                  {body.batches.map((row) => (
-                    <tr key={row.batchId}>
+                  {batchesTable.visible.map(({ row, offPage }) => (
+                    <tr key={row.batchId} className={rowClass(offPage)}>
                       <td dir="ltr">{row.chamberCode}</td>
                       <td><span dir="ltr">{formatDate(row.productionDate)}</span></td>
                       <td><span dir="ltr">{formatDate(row.expiryDate)}</span></td>
@@ -189,7 +205,7 @@ export function ItemDetail({
               </table>
             </div>
             <ul className="list-plain detail-phone">
-              {body.batches.map((row) => (
+              {batchesTable.visible.filter((entry) => !entry.offPage).map(({ row }) => (
                 <li key={row.batchId}>
                   <div className="dc-head">
                     <span dir="ltr">{row.chamberCode}</span>
@@ -216,6 +232,20 @@ export function ItemDetail({
 
       <section className="panel">
         <h3 style={{ margin: '0 0 8px' }}>{t('itemDetail.movements')}</h3>
+        <div className="move-filter">
+          <label className="field">
+            <span>{t('itemDetail.moveType')}</span>
+            <select value={moveType} onChange={(event) => setMoveType(event.target.value)}>
+              <option value="">{t('itemDetail.moveTypeAll')}</option>
+              {MOVE_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t(`itemDetail.move.${type}`, { defaultValue: type })}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {movementsTable.tools}
         {body.movements.length === 0 ? (
           <p className="inline-note">{t('itemDetail.noMovements')}</p>
         ) : (
@@ -233,8 +263,8 @@ export function ItemDetail({
                   </tr>
                 </thead>
                 <tbody>
-                  {body.movements.map((row) => (
-                    <tr key={row.id}>
+                  {movementsTable.visible.map(({ row, offPage }) => (
+                    <tr key={row.id} className={rowClass(offPage)}>
                       <td><span dir="ltr">{formatDate(row.movementDate)}</span></td>
                       <td>{t(`itemDetail.move.${row.type}`, { defaultValue: row.type })}</td>
                       <td dir="ltr">{row.chamberCode}</td>
@@ -250,7 +280,7 @@ export function ItemDetail({
                             {row.permitNo ?? t('itemDetail.paper')}
                           </button>
                         ) : (
-                          (row.permitNo ?? row.destinationName ?? '')
+                          row.permitNo ?? row.destinationName ?? t('batches.movNoPermit')
                         )}
                       </td>
                     </tr>
@@ -259,7 +289,7 @@ export function ItemDetail({
               </table>
             </div>
             <ul className="list-plain detail-phone">
-              {body.movements.map((row) => (
+              {movementsTable.visible.filter((entry) => !entry.offPage).map(({ row }) => (
                 <li key={row.id}>
                   <div className="dc-head">
                     <span>{t(`itemDetail.move.${row.type}`, { defaultValue: row.type })}</span>
@@ -289,7 +319,7 @@ export function ItemDetail({
                           {row.permitNo ?? t('itemDetail.paper')}
                         </button>
                       ) : (
-                        <span>{row.permitNo ?? row.destinationName ?? ''}</span>
+                        <span>{row.permitNo ?? row.destinationName ?? t('batches.movNoPermit')}</span>
                       )}
                     </div>
                   )}
