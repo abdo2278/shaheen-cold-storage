@@ -28,6 +28,8 @@ import {
   type SettingRow,
 } from './api'
 import { ErrorState, ForbiddenNotice, PageHeader, Skeleton, useAsync } from './ui'
+import { ApiError } from './api'
+import { announceLogoChanged } from './use-logo'
 
 export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {}) {
   const { t } = useTranslation()
@@ -42,6 +44,8 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
   // preview of what the header band will carry, and one button to replace it.
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [logoNote, setLogoNote] = useState<string | null>(null)
+  // Saved and refused are different news: one is green, the other is a warning.
+  const [logoOk, setLogoOk] = useState(false)
   const [logoBusy, setLogoBusy] = useState(false)
 
   const loadLogo = useCallback(() => {
@@ -59,16 +63,33 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
   async function upload(file: File) {
     setLogoBusy(true)
     setLogoNote(null)
+    setLogoOk(false)
     try {
       if (file.size > 2 * 1024 * 1024) {
+        setLogoOk(false)
         setLogoNote(t('settings.company.tooBig'))
         return
       }
       await uploadCompanyLogo(file)
+      setLogoOk(true)
       setLogoNote(t('settings.company.uploaded'))
       loadLogo()
-    } catch {
-      setLogoNote(t('settings.company.failed'))
+      // The header wears the mark too, so it swaps without a reload.
+      announceLogoChanged()
+    } catch (error) {
+      // The reason matters: "it did not upload" is what he already knew. A
+      // refusal from the server names the size or the format; a failure that
+      // never reached it is a different problem and says so.
+      setLogoOk(false)
+      if (error instanceof ApiError && error.code === 'FILE_TOO_LARGE') {
+        setLogoNote(t('settings.company.tooBigServer'))
+      } else if (error instanceof ApiError && error.code === 'VALIDATION_FAILED') {
+        setLogoNote(t('settings.company.wrongType'))
+      } else if (error instanceof ApiError) {
+        setLogoNote(error.message)
+      } else {
+        setLogoNote(t('settings.company.unreachable'))
+      }
     } finally {
       setLogoBusy(false)
     }
@@ -258,7 +279,9 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
           <div style={{ minWidth: 220, flex: 1 }}>
             <div style={{ fontWeight: 600 }}>{t('settings.company.title')}</div>
             <div className="inline-note">{t('settings.company.hint')}</div>
-            {logoNote !== null && <div className="inline-note">{logoNote}</div>}
+            {logoNote !== null && (
+              <div className={logoOk ? 'logo-note is-ok' : 'logo-note'}>{logoNote}</div>
+            )}
           </div>
           <label className={logoBusy ? 'btn btn-primary is-busy' : 'btn btn-ghost'} style={{ cursor: 'pointer' }}>
             {t('settings.company.upload')}

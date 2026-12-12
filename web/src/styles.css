@@ -5950,3 +5950,23 @@ body::before {
     display: block !important;
   }
 }
+
+/* The company's own mark in the header, once it is uploaded: the same box the
+   app's tile fills, so the bar does not move when a logo arrives. */
+.brand-logo {
+  object-fit: contain;
+  background: #ffffff;
+  padding: 2px;
+}
+
+/* The answer to an upload: the same line the page uses, but a saved logo and a
+   refused one must not look alike. */
+.logo-note {
+  margin-block-start: 4px;
+  font-size: 12.5px;
+  color: #9a4f0a;
+}
+
+.logo-note.is-ok {
+  color: #17805a;
+}

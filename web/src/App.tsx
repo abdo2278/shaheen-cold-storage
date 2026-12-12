@@ -47,6 +47,7 @@ import {
 import { demoConflict, demoOutbox } from './demo'
 import { AdminAudit, AdminQueue } from './Admin'
 import { AdminReports } from './Reports'
+import { useCompanyLogo } from './use-logo'
 import { Destinations } from './Destinations'
 import { Viewer } from './Viewer'
 import { Counts } from './Counts'
@@ -1798,6 +1799,10 @@ export default function App() {
   // cookie if there is one, and the access token this tab is already holding.
   const [skin, toggleSkin] = useSkin()
   const [session, setSession] = useState<Me | null>(null)
+  // The company's own mark in the header. It waits for the session: the first
+  // fetch at mount happens before anyone is signed in, and a 401 there used to
+  // leave the header with the app's tile for the whole visit (2026-12-12).
+  const logo = useCompanyLogo(session !== null)
   const [booting, setBooting] = useState(true)
   // Set while the account still has its temporary password. The username is only
   // known when this tab signed in; after a reload it is null and the screen
@@ -1985,7 +1990,11 @@ export default function App() {
       <header className="topbar">
         <div className="topbar-in">
           <div className="brand">
-            <span className="brand-mark">ش</span>
+            {logo === null ? (
+              <span className="brand-mark">ش</span>
+            ) : (
+              <img className="brand-mark brand-logo" src={logo} alt="" />
+            )}
             <div style={{ minWidth: 0 }}>
               <div className="app-name app-name-full">{t('app.name')}</div>
               <div className="app-name app-name-short">{t('app.short')}</div>

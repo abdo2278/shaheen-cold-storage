@@ -3929,3 +3929,33 @@ const enBackupTool = {
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBackupTool)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBackupTool)
+
+/* 2026-12-12: the logo. The page used to answer every refusal with the same
+   sentence, so a 2 MB image and an SVG looked identical to him. These say which
+   wall he hit, and name the cap and the formats. */
+const arLogoWords = {
+  settings: {
+    company: {
+      hint: 'الاسم والعنوان والتليفون ورقم السجل بيتطبعوا في ترويسة كل مستند. اللوجو PNG أو JPEG أو WebP، وأقصى حجم ٢ ميجا، وبيظهر في ترويسة البرنامج وعلى كل ورقة.',
+      tooBigServer: 'السيرفر رفض الصورة: أكبر من ٢ ميجا. صغّرها وارفعها تاني.',
+      wrongType: 'السيرفر رفض الصيغة: لازم تكون PNG أو JPEG أو WebP.',
+      unreachable: 'الطلب ما وصلش للسيرفر خالص. اتأكد من الشبكة وإن السيرفر شغال، وبعدها جرّب تاني.',
+      none: 'مفيش لوجو مرفوع، والبرنامج بيرسم العلامة الافتراضية.',
+    },
+  },
+}
+
+const enLogoWords = {
+  settings: {
+    company: {
+      hint: 'The name, address, phone and register print in the header of every document. The logo is PNG, JPEG or WebP, at most 2 MB, and it shows in the app header and on every sheet.',
+      tooBigServer: 'The server refused the image: it is over 2 MB. Shrink it and upload it again.',
+      wrongType: 'The server refused the format: it must be PNG, JPEG or WebP.',
+      unreachable: 'The request never reached the server. Check the network and that the server is running, then try again.',
+      none: 'No logo uploaded; the app draws its own mark.',
+    },
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arLogoWords)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enLogoWords)
