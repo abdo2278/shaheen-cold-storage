@@ -891,18 +891,24 @@ export function AdminReports({
                   {movementsTable.tools}
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
-                      <col style={{ width: '26%' }} />
-                      <col style={{ width: '12%' }} />
-                      <col style={{ width: '12%' }} />
-                      <col style={{ width: '12%' }} />
-                      <col style={{ width: '12%' }} />
-                      <col style={{ width: '13%' }} />
-                      <col style={{ width: '13%' }} />
+                      {/* Eight columns: the group, then six figures and the net.
+                          The widths add to 100 so the last column keeps its room
+                          and a total like 6128.001 does not stack one digit per
+                          line (seen at 1200px, 2026-12-12). */}
+                      <col style={{ width: '20%' }} />
+                      <col style={{ width: '11%' }} />
+                      <col style={{ width: '11%' }} />
+                      <col style={{ width: '11%' }} />
+                      <col style={{ width: '11%' }} />
+                      <col style={{ width: '11%' }} />
+                      <col style={{ width: '11%' }} />
+                      <col style={{ width: '14%' }} />
                     </colgroup>
                     <thead>
                       <tr>
                         <th>{t(`admin.reports.group.${movementReport.groupBy}`)}</th>
                         <th className="rdoc-num">{t('admin.reports.inflow')}</th>
+                        <th className="rdoc-num">{t('admin.reports.returned')}</th>
                         <th className="rdoc-num">{t('admin.reports.outflow')}</th>
                         <th className="rdoc-num">{t('admin.reports.adjustmentIn')}</th>
                         <th className="rdoc-num">{t('admin.reports.adjustmentOut')}</th>
@@ -916,6 +922,9 @@ export function AdminReports({
                           <td>{row.keyLabel}</td>
                           <td className="rdoc-num" dir="ltr">
                             {formatQty(row.inflow)}
+                          </td>
+                          <td className="rdoc-num" dir="ltr">
+                            {formatQty(row.returned)}
                           </td>
                           <td className="rdoc-num" dir="ltr">
                             {formatQty(row.outflow)}
@@ -940,6 +949,9 @@ export function AdminReports({
                         <td>{t('repdoc.total')}</td>
                         <td className="rdoc-num" dir="ltr">
                           {formatQty(sumOf(movementsTable.found, (row) => row.inflow))}
+                        </td>
+                        <td className="rdoc-num" dir="ltr">
+                          {formatQty(sumOf(movementsTable.found, (row) => row.returned))}
                         </td>
                         <td className="rdoc-num" dir="ltr">
                           {formatQty(sumOf(movementsTable.found, (row) => row.outflow))}

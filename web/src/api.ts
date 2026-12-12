@@ -3710,6 +3710,8 @@ export interface MovementReportRow {
   /** The group as a person reads it: an item name, a chamber code, a date. */
   keyLabel: string
   inflow: number
+  /** Cartons that came back into the chamber (type `return`). */
+  returned: number
   outflow: number
   adjustmentIn: number
   adjustmentOut: number
@@ -3766,6 +3768,7 @@ const MOCK_MOVEMENT_REPORT: MovementReport = {
       key: '2026-12-07',
       keyLabel: '2026-12-07',
       inflow: 0,
+      returned: 0,
       outflow: 30,
       adjustmentIn: 0,
       adjustmentOut: 0,
@@ -3776,16 +3779,18 @@ const MOCK_MOVEMENT_REPORT: MovementReport = {
       key: '2026-12-05',
       keyLabel: '2026-12-05',
       inflow: 120,
+      returned: 4,
       outflow: 0,
       adjustmentIn: 0,
       adjustmentOut: 0,
       reversal: 0,
-      net: 120,
+      net: 124,
     },
     {
       key: '2026-12-03',
       keyLabel: '2026-12-03',
       inflow: 0,
+      returned: 0,
       outflow: 0,
       adjustmentIn: 9,
       adjustmentOut: 4,
@@ -3793,7 +3798,7 @@ const MOCK_MOVEMENT_REPORT: MovementReport = {
       net: 5,
     },
   ],
-  totals: { inflow: 120, outflow: 30, adjustmentIn: 9, adjustmentOut: 4, reversal: 0, net: 95 },
+  totals: { inflow: 120, returned: 4, outflow: 30, adjustmentIn: 9, adjustmentOut: 4, reversal: 0, net: 99 },
 }
 
 const MOCK_STOREKEEPER_REPORT: StorekeeperReport = {

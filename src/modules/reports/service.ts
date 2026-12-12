@@ -161,6 +161,8 @@ export type MovementReportRow = {
    */
   keyLabel: string
   inflow: number
+  /** Cartons that came back into the chamber (type `return`). */
+  returned: number
   outflow: number
   /**
    * A تسوية is not one direction. What it adds and what it takes away are two
@@ -340,6 +342,7 @@ export async function movements(params: {
     `SELECT ${groupExpression} AS key,
             min(${labelExpression}) AS "keyLabel",
             coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS inflow,
+            coalesce(sum(CASE WHEN m.type = 'return' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS returned,
             coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS outflow,
             coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta > 0 THEN m.qty_delta ELSE 0 END), 0)::numeric(14,3) AS "adjustmentIn",
             coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta < 0 THEN -m.qty_delta ELSE 0 END), 0)::numeric(14,3) AS "adjustmentOut",
@@ -360,13 +363,14 @@ export async function movements(params: {
   const totals = rows.reduce(
     (acc, row) => ({
       inflow: acc.inflow + row.inflow,
+      returned: acc.returned + row.returned,
       outflow: acc.outflow + row.outflow,
       adjustmentIn: acc.adjustmentIn + row.adjustmentIn,
       adjustmentOut: acc.adjustmentOut + row.adjustmentOut,
       reversal: acc.reversal + row.reversal,
       net: acc.net + row.net,
     }),
-    { inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: 0 },
+    { inflow: 0, returned: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: 0 },
   )
 
   return { from: params.from, to: params.to, groupBy: params.groupBy, rows, totals }

@@ -2043,6 +2043,7 @@ const arReports2 = {
   admin: {
     reports: {
       movementsTitle: 'حركات حسب المدة',
+      returned: 'مرتجع',
       storekeeperTitle: 'أمين المخزن',
       /* تنزيل إكسل: the same rows as a workbook, over the range chosen here. */
       excel: 'إكسل',
@@ -2080,6 +2081,7 @@ const enReports2 = {
   admin: {
     reports: {
       movementsTitle: 'Movements by period',
+      returned: 'Returned',
       storekeeperTitle: 'Storekeeper',
       excel: 'Excel',
       excelStock: 'Excel — stock',

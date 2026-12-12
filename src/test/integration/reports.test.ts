@@ -168,7 +168,15 @@ describe('GET /reports/movements', () => {
     assert.equal(body.rows[0]!.inflow, 100)
     assert.equal(body.rows[0]!.outflow, 60)
     assert.equal(body.rows[0]!.net, 40)
-    assert.deepEqual(body.totals, { inflow: 100, outflow: 60, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, net: 40 })
+    assert.deepEqual(body.totals, {
+      inflow: 100,
+      returned: 0,
+      outflow: 60,
+      adjustmentIn: 0,
+      adjustmentOut: 0,
+      reversal: 0,
+      net: 40,
+    })
   })
 
   test('names the group it grouped by, so no raw id reaches a table cell', async () => {
