@@ -82,8 +82,12 @@ async function writeOutflow(
     destinationId: string | null
     receiverName: string | null
     note: string | null
+    /** The storekeeper whose permit this is. On approval the actor is the admin
+     *  deciding, so the row must name the man who recorded it. */
+    storekeeperUserId?: string
   },
 ): Promise<{ movementId: string }> {
+  const owner = input.storekeeperUserId ?? actor.userId
   const permitYear = Number(input.movementDate.slice(0, 4))
 
   const permit = await movementsRepo.insertPermit(tx, {
@@ -91,6 +95,8 @@ async function writeOutflow(
     permitYear,
     permitNo: input.permitNo,
     permitPassNo: input.permitPassNo,
+    storekeeperUserId: owner,
+    permitDate: input.movementDate,
   })
 
   if (permit === undefined) {
@@ -122,7 +128,7 @@ async function writeOutflow(
       permit.id,
       input.destinationId,
       input.receiverName,
-      actor.userId,
+      owner,
       input.note,
       actor.deviceId,
       input.submissionId,
@@ -342,6 +348,7 @@ export async function approve(
       destinationId: submission.destinationId,
       receiverName: submission.receiverName,
       note: note ?? submission.notes,
+      storekeeperUserId: submission.storekeeperUserId,
     })
 
     await movementsRepo.updateBalance(tx, submission.batchId, balance.qtyOnHand - submission.qtyRequested)

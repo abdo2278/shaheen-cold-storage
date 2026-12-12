@@ -243,11 +243,53 @@ describe('GET /reports/storekeeper/:id', () => {
       headers: authHeader(adminToken),
     })
     assert.equal(response.statusCode, 200, response.body)
-    const body = response.json() as { submissions: number; approvals: number; rejections: number; adjustments: number }
+    const body = response.json() as {
+      submissions: number
+      approvals: number
+      rejections: number
+      pending: number
+      conflicted: number
+      adjustments: number
+    }
     assert.equal(body.submissions, 2)
     assert.equal(body.approvals, 2)
     assert.equal(body.rejections, 0)
     assert.equal(body.adjustments, 0)
+    assert.equal(body.pending, 0)
+    assert.equal(body.conflicted, 0)
+  })
+
+  test('a permit he recorded and nobody decided yet is still his work', async () => {
+    // The defect this pins: the report counted the approval queue, so a permit
+    // recorded and left waiting showed as nothing at all, and the row could not
+    // be reconciled by the man reading it.
+    await approveDispatch(30, '1')
+    await approveDispatch(30, '2')
+    const waiting = await dispatch(30, '3')
+    assert.equal(waiting.statusCode, 201, waiting.body)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/storekeeper/${storekeeperId}?from=${today()}&to=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as {
+      submissions: number
+      approvals: number
+      rejections: number
+      pending: number
+      conflicted: number
+      adjustments: number
+    }
+    assert.equal(body.submissions, 3)
+    assert.equal(body.approvals, 2)
+    assert.equal(body.pending, 1)
+    assert.equal(body.rejections, 0)
+    assert.equal(body.conflicted, 0)
+    // The row adds up on its face: everything recorded is approved, rejected or
+    // waiting. Nothing recorded can be missing from all three.
+    assert.equal(body.submissions, body.approvals + body.rejections + body.pending)
   })
 })
 

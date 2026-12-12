@@ -312,7 +312,9 @@ export function AdminReports({
   const expiry = useAsync(useCallback(() => fetchExpiry(today), [today]))
   const slow = useAsync(useCallback(() => fetchSlowMoving(today), [today]))
   const settings = useAsync(useCallback(() => fetchSettings(), []))
-  const people = useAsync(useCallback(() => fetchUsers({}), []))
+  // The report is about storekeepers, so the picker offers storekeepers. An
+  // admin's own activity belongs to the admin report, not to this one.
+  const people = useAsync(useCallback(() => fetchUsers({ role: 'storekeeper' }), []))
 
   // The company's own name is a setting, never a constant in the code.
   const companyName = ((settings.data as SettingRow[] | null) ?? []).find(
@@ -934,14 +936,19 @@ export function AdminReports({
               {keeperReport === null ? (
                 <p className="rdoc-empty">{t('repdoc.readHintKeeper')}</p>
               ) : (
+                <>
                 <Facts
                   pairs={[
                     [t('repdoc.keeperStats.submissions'), <span dir="ltr">{keeperReport.submissions}</span>],
                     [t('repdoc.keeperStats.approvals'), <span dir="ltr">{keeperReport.approvals}</span>],
                     [t('repdoc.keeperStats.rejections'), <span dir="ltr">{keeperReport.rejections}</span>],
+                    [t('repdoc.keeperStats.pending'), <span dir="ltr">{keeperReport.pending}</span>],
+                    [t('repdoc.keeperStats.conflicted'), <span dir="ltr">{keeperReport.conflicted}</span>],
                     [t('repdoc.keeperStats.adjustments'), <span dir="ltr">{keeperReport.adjustments}</span>],
                   ]}
                 />
+                <p className="rdoc-note">{t('repdoc.keeperStats.offlineNote')}</p>
+                </>
               )}
             </Block>
           )}

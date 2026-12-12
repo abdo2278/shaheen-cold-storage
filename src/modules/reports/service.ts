@@ -553,9 +553,16 @@ export type StorekeeperReport = {
   userId: string
   from: string
   to: string
+  /** Permits he recorded, by the permit's own date. */
   submissions: number
+  /** Permits approved, by the day the decision was taken. */
   approvals: number
+  /** Permits rejected, by the day the decision was taken. */
   rejections: number
+  /** Permits still waiting for a decision, by the permit's own date. */
+  pending: number
+  /** Submissions that came back in conflict, by the day they arrived. */
+  conflicted: number
   adjustments: number
 }
 
@@ -564,16 +571,38 @@ export type StorekeeperReport = {
  * user id, so it still answers for a person who has since been deactivated.
  */
 export async function storekeeperReport(userId: string, from: string, to: string): Promise<StorekeeperReport> {
+  // The storekeeper's work is the permits he records, not the approval queue.
+  // dispatch_submissions only ever holds the over-threshold permits that wait for
+  // a decision, so counting that table as "permit recorded" showed zero for a man
+  // who dispatches all day under the threshold. Every cell names the date it
+  // counts, because the permit date and the decision date are different days and
+  // a row that hides which one it used cannot be reconciled.
   const rows = await query<Omit<StorekeeperReport, 'userId' | 'from' | 'to'>>(
-    `SELECT
-       (SELECT count(*)::int FROM dispatch_submissions s
-         WHERE s.storekeeper_user_id = $1 AND s.received_at::date BETWEEN $2::date AND $3::date) AS submissions,
-       (SELECT count(*)::int FROM dispatch_submissions s
-         WHERE s.storekeeper_user_id = $1 AND s.status = 'approved'
-           AND s.decided_at::date BETWEEN $2::date AND $3::date) AS approvals,
-       (SELECT count(*)::int FROM dispatch_submissions s
-         WHERE s.storekeeper_user_id = $1 AND s.status = 'rejected'
-           AND s.decided_at::date BETWEEN $2::date AND $3::date) AS rejections,
+    `WITH mine AS (
+       SELECT count(*)::int AS recorded FROM permits p
+        WHERE p.storekeeper_user_id = $1 AND p.direction = 'outflow'
+          AND p.permit_date BETWEEN $2::date AND $3::date
+     ), waiting AS (
+       SELECT count(*)::int AS waiting FROM dispatch_submissions s
+        WHERE s.storekeeper_user_id = $1 AND s.status = 'pending'
+          AND (s.received_at AT TIME ZONE 'Africa/Cairo')::date BETWEEN $2::date AND $3::date
+     ), held AS (
+       SELECT count(*)::int AS held FROM dispatch_submissions s
+        WHERE s.storekeeper_user_id = $1 AND s.status = 'conflict'
+          AND (s.received_at AT TIME ZONE 'Africa/Cairo')::date BETWEEN $2::date AND $3::date
+     )
+     SELECT
+       (SELECT recorded FROM mine) + (SELECT waiting FROM waiting) + (SELECT held FROM held) AS submissions,
+       (SELECT count(*)::int FROM permits p
+         WHERE p.storekeeper_user_id = $1 AND p.direction = 'outflow' AND p.status = 'approved'
+           AND (p.decided_at AT TIME ZONE 'Africa/Cairo')::date BETWEEN $2::date AND $3::date) AS approvals,
+       (SELECT count(*)::int FROM permits p
+         WHERE p.storekeeper_user_id = $1 AND p.direction = 'outflow' AND p.status = 'rejected'
+           AND (p.decided_at AT TIME ZONE 'Africa/Cairo')::date BETWEEN $2::date AND $3::date) AS rejections,
+       (SELECT count(*)::int FROM permits p
+         WHERE p.storekeeper_user_id = $1 AND p.direction = 'outflow' AND p.status = 'pending'
+           AND p.permit_date BETWEEN $2::date AND $3::date) + (SELECT waiting FROM waiting) AS pending,
+       (SELECT held FROM held) AS conflicted,
        (SELECT count(*)::int FROM movements m
          WHERE m.storekeeper_user_id = $1 AND m.type = 'adjustment'
            AND m.movement_date BETWEEN $2::date AND $3::date) AS adjustments`,

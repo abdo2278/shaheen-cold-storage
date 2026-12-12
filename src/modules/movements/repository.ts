@@ -211,14 +211,27 @@ export async function findByIdInTx(tx: Tx, id: string): Promise<MovementRow | un
  */
 export async function insertPermit(
   tx: Tx,
-  input: { warehouseId: string; permitYear: number; permitNo: string; permitPassNo: string | null },
+  input: {
+    warehouseId: string
+    permitYear: number
+    permitNo: string
+    permitPassNo: string | null
+    /** Who recorded it, and the permit's own date. Without these a permit
+     *  recorded through the submission path was invisible to every report that
+     *  counts a storekeeper's work by date. */
+    storekeeperUserId?: string
+    permitDate?: string
+  },
 ): Promise<{ id: string } | undefined> {
   const result = await tx.query<{ id: string }>(
-    `INSERT INTO permits (warehouse_id, permit_year, permit_no, permit_pass_no)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO permits
+       (warehouse_id, permit_year, permit_no, permit_pass_no, storekeeper_user_id, permit_date,
+        direction, status, decided_at, decision_reason)
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6::date, CURRENT_DATE), 'outflow', 'approved',
+             now(), 'auto-approved under the carton threshold')
      ON CONFLICT (permit_year, permit_no) DO NOTHING
      RETURNING id`,
-    [input.warehouseId, input.permitYear, input.permitNo, input.permitPassNo],
+    [input.warehouseId, input.permitYear, input.permitNo, input.permitPassNo, input.storekeeperUserId ?? null, input.permitDate ?? null],
   )
   return result.rows[0]
 }

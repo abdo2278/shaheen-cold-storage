@@ -3642,9 +3642,16 @@ export interface StorekeeperReport {
   userId: string
   from: string
   to: string
+  /** Permits he recorded, by the permit's own date. */
   submissions: number
+  /** Permits approved, by the day the decision was taken. */
   approvals: number
+  /** Permits rejected, by the day the decision was taken. */
   rejections: number
+  /** Permits still waiting for a decision, by the permit's own date. */
+  pending: number
+  /** Submissions that came back in conflict, by the day they arrived. */
+  conflicted: number
   adjustments: number
 }
 
@@ -3694,6 +3701,8 @@ const MOCK_STOREKEEPER_REPORT: StorekeeperReport = {
   submissions: 42,
   approvals: 38,
   rejections: 4,
+  pending: 2,
+  conflicted: 1,
   adjustments: 6,
 }
 
