@@ -1325,7 +1325,8 @@ export const fetchChambers = () =>
 export interface SettingRow {
   key: string
   value: string | number | boolean
-  type: 'string' | 'number' | 'boolean' | 'enum'
+  /** The catalogue's own names: every numeric setting is `integer`, not `number`. */
+  type: 'string' | 'integer' | 'number' | 'boolean' | 'enum'
   min: number | null
   max: number | null
   values: string[] | null

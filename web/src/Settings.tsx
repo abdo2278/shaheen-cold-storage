@@ -113,9 +113,19 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     return raw !== undefined && raw !== String(row.value)
   }
 
+  /**
+   * True for a setting the server stores as a number. The catalogue names these
+   * `integer`, not `number`, and the screen used to test for `number` alone: the
+   * save then sent the value as a string, which the server refused with a 422,
+   * so no numeric setting could be saved from this screen at all (2026-12-12).
+   */
+  function isNumeric(row: SettingRow): boolean {
+    return row.type === 'number' || row.type === 'integer'
+  }
+
   /** A number field the server would refuse: empty, not a number, or outside its bounds. */
   function isInvalid(row: SettingRow): boolean {
-    if (row.type !== 'number' || !isDirty(row)) return false
+    if (!isNumeric(row) || !isDirty(row)) return false
     const raw = (draft[row.key] ?? '').trim()
     if (raw === '') return true
     const value = Number(raw)
@@ -135,7 +145,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
       for (const row of changed) {
         const raw = draft[row.key]!
         const value: unknown =
-          row.type === 'number' ? Number(raw) : row.type === 'boolean' ? raw === 'true' : raw
+          isNumeric(row) ? Number(raw) : row.type === 'boolean' ? raw === 'true' : raw
         await updateSetting(row.key, value)
         saved.push(row.key)
       }
@@ -202,12 +212,12 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     return (
       <input
         className="tap-input"
-        type={row.type === 'number' ? 'number' : 'text'}
+        type={isNumeric(row) ? 'number' : 'text'}
         min={row.min ?? undefined}
         max={row.max ?? undefined}
         value={valueOf(row)}
         onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
-        dir={row.type === 'number' ? 'ltr' : undefined}
+        dir={isNumeric(row) ? 'ltr' : undefined}
         style={{ fontSize: 14, maxWidth: 200 }}
       />
     )
