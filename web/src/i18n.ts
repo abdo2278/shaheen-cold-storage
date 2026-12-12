@@ -4036,6 +4036,9 @@ const arErrorWords = {
   errors: {
     unknown: 'حصل خطأ غير متوقع ({{code}})، جرّب تاني.',
     NETWORK_FAILED: 'الشبكة وقعت والطلب ما وصلش للسيرفر. اللي عملته دلوقتي مااتحفظش هنا؛ جرّب تاني لما الاتصال يرجع.',
+    PG_DUMP_VERSION: 'برنامج النسخ على السيرفر (pg_dump) إصداره مختلف عن إصدار قاعدة البيانات، فالنسخة مش هتترجع. لازم pg_dump يبقى بنفس إصدار قاعدة البيانات.',
+    DISK_LOW: 'المساحة على القرص قرّبت تخلص، فمافيش مكان للنسخة.',
+    RESTORE_NO_CREATEDB: 'أداة إنشاء قاعدة البيانات (createdb) مش موجودة على السيرفر، فتجرِبة الاسترجاع مش هتشتغل.',
     CONFLICT: 'فيه حاجة بنفس الاسم موجودة بالفعل.',
     VALIDATION_FAILED: 'فيه خانة ناقصة أو قيمتها غلط. راجعها وجرّب تاني.',
     NOT_FOUND: 'الحاجة اللي بتطلبها مش موجودة.',
@@ -4117,6 +4120,9 @@ const enErrorWords = {
   errors: {
     unknown: 'Something went wrong ({{code}}), try again.',
     NETWORK_FAILED: 'The connection failed and the request never reached the server. What you just did was not saved here; try again when the connection is back.',
+    PG_DUMP_VERSION: 'The backup program on the server (pg_dump) is a different version from the database, so the copy would not restore. pg_dump has to match the database version.',
+    DISK_LOW: 'The disk is nearly full, so there is no room for the copy.',
+    RESTORE_NO_CREATEDB: 'The createdb tool is not installed on the server, so the restore test cannot run.',
     CONFLICT: 'Something with that name already exists.',
     VALIDATION_FAILED: 'A field is missing or wrong. Check it and try again.',
     NOT_FOUND: 'What you asked for is not there.',
