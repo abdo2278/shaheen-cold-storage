@@ -5898,3 +5898,55 @@ body::before {
     cursor: auto;
   }
 }
+
+/* The section's own print action: the sheet is read a section at a time, so each
+   block can be sent to the printer alone. The button is screen furniture and
+   never prints; what prints is the block under the document's header. */
+.rdoc-block-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rdoc-block-title h2 {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+}
+
+.rdoc-print-one {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid #c9d1d9;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #3c4c5c;
+  cursor: pointer;
+}
+
+.rdoc-print-one:hover {
+  border-color: #111111;
+  color: #111111;
+}
+
+.rdoc-print-one svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media print {
+  /* One section at a time: the header stays, everything else steps aside. */
+  .rdoc.print-one .rdoc-block {
+    display: none !important;
+  }
+
+  .rdoc.print-one .rdoc-block.is-target {
+    display: block !important;
+  }
+}

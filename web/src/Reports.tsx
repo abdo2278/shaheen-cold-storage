@@ -125,27 +125,144 @@ function Stack({ lines }: { lines: StackLine[] }) {
   )
 }
 
-/** One titled block of the sheet. */
+/** One day's movement: the table on paper, the same rows as cards on a phone. */
+function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <table className="rdoc-table rdoc-table-desk">
+        <thead>
+          <tr>
+            <th>{t('admin.reports.daily.item')}</th>
+            <th>{t('admin.reports.produced')}</th>
+            <th className="rdoc-num">{t('admin.reports.daily.inflow')}</th>
+            <th className="rdoc-num">{t('admin.reports.daily.outflow')}</th>
+            <th className="rdoc-num">{t('admin.reports.daily.returned')}</th>
+            <th className="rdoc-num">{t('admin.reports.daily.total')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sheet.rows.map((row) => (
+            <tr key={`${row.itemCode}-${row.productionDate}`}>
+              <td>
+                {row.itemNameAr}
+                <span className="u-user" dir="ltr">
+                  {' '}
+                  {row.itemCode}
+                </span>
+              </td>
+              <td dir="ltr">{formatDate(row.productionDate)}</td>
+              <td className="rdoc-num" dir="ltr">
+                {formatQty(row.inflow)}
+              </td>
+              <td className="rdoc-num" dir="ltr">
+                {formatQty(row.outflow)}
+              </td>
+              <td className="rdoc-num" dir="ltr">
+                {formatQty(row.returned)}
+              </td>
+              <td className="rdoc-num" dir="ltr">
+                {formatQty(row.total)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={2}>{t('admin.reports.daily.sum')}</td>
+            <td className="rdoc-num" dir="ltr">
+              {formatQty(sheet.totals.inflow)}
+            </td>
+            <td className="rdoc-num" dir="ltr">
+              {formatQty(sheet.totals.outflow)}
+            </td>
+            <td className="rdoc-num" dir="ltr">
+              {formatQty(sheet.totals.returned)}
+            </td>
+            <td className="rdoc-num" dir="ltr">
+              {formatQty(sheet.totals.total)}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+      <Stack
+        lines={sheet.rows.map((row) => ({
+          key: `${row.itemCode}-${row.productionDate}`,
+          title: row.itemNameAr,
+          sub: row.itemCode,
+          cells: [
+            [t('admin.reports.produced'), formatDate(row.productionDate)],
+            [t('admin.reports.daily.inflow'), formatQty(row.inflow)],
+            [t('admin.reports.daily.outflow'), formatQty(row.outflow)],
+            [t('admin.reports.daily.returned'), formatQty(row.returned)],
+            [t('admin.reports.daily.total'), formatQty(row.total)],
+          ],
+        }))}
+      />
+    </>
+  )
+}
+
+/**
+ * One titled block of the sheet.
+ *
+ * Every block carries its own print action: he reads a report a section at a
+ * time and does not want paper holding sections he did not ask for. The section
+ * prints alone, under the document's own header, so the page still says which
+ * report it is and which period it covers.
+ */
 function Block({
+  id,
   title,
   lead,
   newPage = false,
   screenOnly = false,
+  printOnly = null,
+  printLabel,
+  onPrint,
   children,
 }: {
+  id: string
   title: string
   lead?: string
   newPage?: boolean
   /** Screen furniture: the picker and the controls never reach paper. */
   screenOnly?: boolean
+  /** The section the printer was asked for; null prints the whole sheet. */
+  printOnly?: string | null
+  printLabel?: string
+  onPrint?: (id: string) => void
   children: ReactNode
 }) {
   const classes = ['rdoc-block']
   if (newPage) classes.push('rdoc-break')
   if (screenOnly) classes.push('no-print')
+  if (printOnly === id) classes.push('is-target')
   return (
-    <section className={classes.join(' ')}>
-      <h2 className="rdoc-block-title">{title}</h2>
+    <section className={classes.join(' ')} data-print-section={id}>
+      <div className="rdoc-block-title">
+        <h2>{title}</h2>
+        {!screenOnly && onPrint !== undefined && printLabel !== undefined && (
+          <button
+            type="button"
+            className="rdoc-print-one no-print"
+            aria-label={printLabel}
+            title={printLabel}
+            onClick={() => onPrint(id)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path
+                d="M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        )}
+      </div>
       {lead !== undefined && <p className="rdoc-lead">{lead}</p>}
       {children}
     </section>
@@ -198,6 +315,8 @@ export function AdminReports({
   const [keeperReport, setKeeperReport] = useState<StorekeeperReport | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Which section the printer was asked for; null means the whole sheet.
+  const [printOnly, setPrintOnly] = useState<string | null>(null)
 
   const period = mode === 'day' ? { from: day, to: day } : { from, to }
   const needsReading = report === 'daily' || report === 'movements' || report === 'keeper'
@@ -246,11 +365,22 @@ export function AdminReports({
     }
   }
 
+  /** The whole sheet, every section on it. */
   async function printSheet() {
     if (needsReading && !(await read())) return
+    setPrintOnly(null)
     // Let the state above land in the page before the paper is taken.
     await new Promise((resolve) => setTimeout(resolve, 250))
     window.print()
+  }
+
+  /** One section on its own, under the same document header. */
+  async function printSection(id: string) {
+    if (needsReading && !(await read())) return
+    setPrintOnly(id)
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    window.print()
+    setPrintOnly(null)
   }
 
   async function exportWorkbook(path: string, fallbackName: string) {
@@ -317,11 +447,16 @@ export function AdminReports({
               }
             : null
 
-  const dailyTotals = daily !== null ? daily.totals : null
+  /** What every printable section needs to send itself to the printer alone. */
+  const blockPrint = {
+    printOnly,
+    printLabel: t('repdoc.printSection'),
+    onPrint: (id: string) => void printSection(id),
+  }
 
   return (
     <div className="page reports-page">
-      <article className="rdoc">
+      <article className={printOnly === null ? 'rdoc' : 'rdoc print-one'}>
         <header className="rdoc-head">
           <div className="rdoc-org">
             <span className="rdoc-mark" aria-hidden="true">
@@ -350,7 +485,7 @@ export function AdminReports({
         <div className="rdoc-body">
           {/* What can be produced. Each card says what the report holds, so a
               person opening the page does not have to try them to find out. */}
-          <Block title={t('repdoc.pick')} screenOnly>
+          <Block id="pick" title={t('repdoc.pick')} screenOnly>
             <div className="rdoc-picker no-print">
               {REPORTS.map((id) => (
                 <button
@@ -371,7 +506,7 @@ export function AdminReports({
           </Block>
 
           {/* Which period, and the one place to act. */}
-          <Block title={t('repdoc.period')} screenOnly>
+          <Block id="period" title={t('repdoc.period')} screenOnly>
             <div className="rdoc-controls no-print">
               <div className="rdoc-period">
                 {needsReading && (
@@ -498,7 +633,7 @@ export function AdminReports({
 
           {report === 'stock' && (
             <>
-              <Block title={t('repdoc.summary')}>
+              <Block id="summary" title={t('repdoc.summary')} {...blockPrint}>
                 {numbers === null ? (
                   <Skeleton rows={2} />
                 ) : (
@@ -513,7 +648,7 @@ export function AdminReports({
                 )}
               </Block>
 
-              <Block title={t('admin.reports.reconciliation')} lead={t('admin.reports.reconciliationNote')}>
+              <Block id="reconciliation" title={t('admin.reports.reconciliation')} lead={t('admin.reports.reconciliationNote')} {...blockPrint}>
                 {sheet === null ? (
                   <Skeleton rows={3} />
                 ) : (
@@ -555,7 +690,7 @@ export function AdminReports({
                 )}
               </Block>
 
-              <Block title={t('admin.reports.aging')}>
+              <Block id="aging" title={t('admin.reports.aging')} {...blockPrint}>
                 {agingRows.length === 0 ? (
                   <p className="rdoc-empty">{t('repdoc.emptyAging')}</p>
                 ) : (
@@ -618,171 +753,46 @@ export function AdminReports({
             </>
           )}
 
-          {report === 'daily' && (
-            <Block title={t('admin.reports.daily.title')}>
-              {daily === null && dailyRange === null ? (
-                <p className="rdoc-empty">{t('admin.reports.daily.hint')}</p>
-              ) : daily !== null && daily.rows.length === 0 ? (
-                <p className="rdoc-empty">{t('admin.reports.daily.empty')}</p>
-              ) : daily !== null ? (
-                <>
-                  <table className="rdoc-table rdoc-table-desk">
-                    <thead>
-                      <tr>
-                        <th>{t('admin.reports.daily.item')}</th>
-                        <th>{t('admin.reports.produced')}</th>
-                        <th className="rdoc-num">{t('admin.reports.daily.inflow')}</th>
-                        <th className="rdoc-num">{t('admin.reports.daily.outflow')}</th>
-                        <th className="rdoc-num">{t('admin.reports.daily.returned')}</th>
-                        <th className="rdoc-num">{t('admin.reports.daily.total')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {daily.rows.map((row) => (
-                        <tr key={`${row.itemCode}-${row.productionDate}`}>
-                          <td>
-                            {row.itemNameAr}
-                            <span className="u-user" dir="ltr">
-                              {' '}
-                              {row.itemCode}
-                            </span>
-                          </td>
-                          <td dir="ltr">{formatDate(row.productionDate)}</td>
-                          <td className="rdoc-num" dir="ltr">
-                            {formatQty(row.inflow)}
-                          </td>
-                          <td className="rdoc-num" dir="ltr">
-                            {formatQty(row.outflow)}
-                          </td>
-                          <td className="rdoc-num" dir="ltr">
-                            {formatQty(row.returned)}
-                          </td>
-                          <td className="rdoc-num" dir="ltr">
-                            {formatQty(row.total)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    {dailyTotals !== null && (
-                      <tfoot>
-                        <tr>
-                          <td colSpan={2}>{t('admin.reports.daily.sum')}</td>
-                          <td className="rdoc-num" dir="ltr">
-                            {formatQty(dailyTotals.inflow)}
-                          </td>
-                          <td className="rdoc-num" dir="ltr">
-                            {formatQty(dailyTotals.outflow)}
-                          </td>
-                          <td className="rdoc-num" dir="ltr">
-                            {formatQty(dailyTotals.returned)}
-                          </td>
-                          <td className="rdoc-num" dir="ltr">
-                            {formatQty(dailyTotals.total)}
-                          </td>
-                        </tr>
-                      </tfoot>
-                    )}
-                  </table>
-                  <Stack
-                    lines={daily.rows.map((row) => ({
-                      key: `${row.itemCode}-${row.productionDate}`,
-                      title: row.itemNameAr,
-                      sub: row.itemCode,
-                      cells: [
-                        [t('admin.reports.produced'), formatDate(row.productionDate)],
-                        [t('admin.reports.daily.inflow'), formatQty(row.inflow)],
-                        [t('admin.reports.daily.outflow'), formatQty(row.outflow)],
-                        [t('admin.reports.daily.returned'), formatQty(row.returned)],
-                        [t('admin.reports.daily.total'), formatQty(row.total)],
-                      ],
-                    }))}
-                  />
-                </>
-              ) : dailyRange !== null ? (
-                dailyRange.days.length === 0 ? (
-                  <p className="rdoc-empty">{t('admin.reports.daily.empty')}</p>
-                ) : (
-                  dailyRange.days.map((sheetDay, index) => (
-                    <div key={sheetDay.date} className={index === 0 ? 'rdoc-day' : 'rdoc-day rdoc-break'}>
-                      <h3 className="rdoc-sub-title" dir="ltr">
-                        {formatDate(sheetDay.date)}
-                      </h3>
-                      <table className="rdoc-table rdoc-table-desk">
-                        <thead>
-                          <tr>
-                            <th>{t('admin.reports.daily.item')}</th>
-                            <th>{t('admin.reports.produced')}</th>
-                            <th className="rdoc-num">{t('admin.reports.daily.inflow')}</th>
-                            <th className="rdoc-num">{t('admin.reports.daily.outflow')}</th>
-                            <th className="rdoc-num">{t('admin.reports.daily.returned')}</th>
-                            <th className="rdoc-num">{t('admin.reports.daily.total')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sheetDay.rows.map((row) => (
-                            <tr key={`${row.itemCode}-${row.productionDate}`}>
-                              <td>
-                                {row.itemNameAr}
-                                <span className="u-user" dir="ltr">
-                                  {' '}
-                                  {row.itemCode}
-                                </span>
-                              </td>
-                              <td dir="ltr">{formatDate(row.productionDate)}</td>
-                              <td className="rdoc-num" dir="ltr">
-                                {formatQty(row.inflow)}
-                              </td>
-                              <td className="rdoc-num" dir="ltr">
-                                {formatQty(row.outflow)}
-                              </td>
-                              <td className="rdoc-num" dir="ltr">
-                                {formatQty(row.returned)}
-                              </td>
-                              <td className="rdoc-num" dir="ltr">
-                                {formatQty(row.total)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                        <tfoot>
-                          <tr>
-                            <td colSpan={2}>{t('admin.reports.daily.sum')}</td>
-                            <td className="rdoc-num" dir="ltr">
-                              {formatQty(sheetDay.totals.inflow)}
-                            </td>
-                            <td className="rdoc-num" dir="ltr">
-                              {formatQty(sheetDay.totals.outflow)}
-                            </td>
-                            <td className="rdoc-num" dir="ltr">
-                              {formatQty(sheetDay.totals.returned)}
-                            </td>
-                            <td className="rdoc-num" dir="ltr">
-                              {formatQty(sheetDay.totals.total)}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
-                      <Stack
-                        lines={sheetDay.rows.map((row) => ({
-                          key: `${row.itemCode}-${row.productionDate}`,
-                          title: row.itemNameAr,
-                          sub: row.itemCode,
-                          cells: [
-                            [t('admin.reports.produced'), formatDate(row.productionDate)],
-                            [t('admin.reports.daily.outflow'), formatQty(row.outflow)],
-                            [t('admin.reports.daily.total'), formatQty(row.total)],
-                          ],
-                        }))}
-                      />
-                    </div>
-                  ))
-                )
-              ) : null}
+          {report === 'daily' && daily === null && dailyRange === null && (
+            <Block id="daily" title={t('admin.reports.daily.title')} {...blockPrint}>
+              <p className="rdoc-empty">{t('admin.reports.daily.hint')}</p>
             </Block>
           )}
 
+          {report === 'daily' && daily !== null && (
+            <Block id="daily" title={t('admin.reports.daily.title')} {...blockPrint}>
+              {daily.rows.length === 0 ? (
+                <p className="rdoc-empty">{t('admin.reports.daily.empty')}</p>
+              ) : (
+                <DayTable sheet={daily} />
+              )}
+            </Block>
+          )}
+
+          {/* A range is one sheet per day, and each day prints on its own: he
+              reconciles a day, not a month. */}
+          {report === 'daily' && dailyRange !== null && dailyRange.days.length === 0 && (
+            <Block id="daily" title={t('admin.reports.daily.title')} {...blockPrint}>
+              <p className="rdoc-empty">{t('admin.reports.daily.empty')}</p>
+            </Block>
+          )}
+
+          {report === 'daily' &&
+            dailyRange !== null &&
+            dailyRange.days.map((sheetDay, index) => (
+              <Block
+                key={sheetDay.date}
+                id={`day-${sheetDay.date}`}
+                title={formatDate(sheetDay.date)}
+                newPage={index > 0}
+                {...blockPrint}
+              >
+                <DayTable sheet={sheetDay} />
+              </Block>
+            ))}
+
           {report === 'movements' && (
-            <Block title={t('admin.reports.movementsTitle')}>
+            <Block id="movements" title={t('admin.reports.movementsTitle')} {...blockPrint}>
               {movementReport === null ? (
                 <p className="rdoc-empty">{t('repdoc.readHint')}</p>
               ) : movementReport.rows.length === 0 ? (
@@ -867,7 +877,7 @@ export function AdminReports({
           )}
 
           {report === 'keeper' && (
-            <Block title={t('admin.reports.storekeeperTitle')}>
+            <Block id="keeper" title={t('admin.reports.storekeeperTitle')} {...blockPrint}>
               {keeperReport === null ? (
                 <p className="rdoc-empty">{t('repdoc.readHintKeeper')}</p>
               ) : (
@@ -884,7 +894,7 @@ export function AdminReports({
           )}
 
           {report === 'expiry' && (
-            <Block title={t('admin.reports.expiry')} lead={t('admin.reports.expiryLead')}>
+            <Block id="expiry" title={t('admin.reports.expiry')} lead={t('admin.reports.expiryLead')} {...blockPrint}>
               {expiryRows.length === 0 ? (
                 <p className="rdoc-empty">{t('repdoc.emptyExpiry')}</p>
               ) : (
@@ -975,7 +985,7 @@ export function AdminReports({
           )}
 
           {report === 'slow' && (
-            <Block title={t('admin.reports.slowTitle')} lead={t('admin.reports.slowLead', { days: slowReport.days })}>
+            <Block id="slow" title={t('admin.reports.slowTitle')} lead={t('admin.reports.slowLead', { days: slowReport.days })} {...blockPrint}>
               {slowReport.rows.length === 0 ? (
                 <p className="rdoc-empty">{t('admin.reports.slowEmpty', { days: slowReport.days })}</p>
               ) : (
