@@ -5756,6 +5756,21 @@ body::before {
     background: #ffffff !important;
   }
 
+  /* The app's phone shell caps itself at 480px and centres what is inside it.
+     On paper that squeezed the whole sheet into a 127mm column with wide empty
+     margins, and a seven-column table had nowhere to put its dates. The page box
+     is 186mm (@page report); the sheet gets all of it. */
+  .app,
+  .content,
+  .page,
+  .reports-page {
+    display: block;
+    width: auto;
+    max-width: none !important;
+    margin: 0;
+    padding: 0;
+  }
+
   .rdoc {
     page: report;
     border: 0;
@@ -5833,7 +5848,7 @@ body::before {
   }
 
   .rdoc-table {
-    font-size: 9.5pt;
+    font-size: 9pt;
   }
 
   .rdoc-table thead {
@@ -5993,16 +6008,97 @@ body::before {
   }
 }
 
-@media print {
-  /* A date and a quantity are single tokens on paper: never split them at a dash. */
-  .rdoc-table td[dir='ltr'] {
-    white-space: nowrap;
+/* The tools above a report table: a search box and paging, for the screen.
+   The owner asked for them on a long expiry list he could not search
+   (2026-12-12). Paper carries the set the search left, whole. */
+.rdoc-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #d8dde5;
+  border-radius: 8px;
+  background: #f7f9fb;
+  font-size: 13px;
+}
+
+.rdoc-search {
+  flex: 1 1 220px;
+  min-width: 170px;
+  padding: 7px 10px;
+  border: 1px solid #c9d2dd;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.rdoc-count {
+  color: #5b6773;
+  white-space: nowrap;
+}
+
+.rdoc-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #5b6773;
+  white-space: nowrap;
+}
+
+.rdoc-size select {
+  padding: 5px 6px;
+  border: 1px solid #c9d2dd;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.rdoc-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.rdoc-pager button {
+  padding: 5px 10px;
+  border: 1px solid #c9d2dd;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rdoc-pager button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rdoc-none {
+  color: #a5470f;
+  white-space: nowrap;
+}
+
+@media screen {
+  /* A row on another page is hidden on the screen only, so the printed sheet
+     still carries every row the search left. */
+  .rdoc-table tr.rdoc-offpage {
+    display: none;
   }
 }
 
 @media print {
-  /* An item code is one token: it may move to its own line, never split at a dash. */
-  .rdoc-table .u-user {
-    white-space: nowrap;
+  .rdoc-tools {
+    display: none !important;
+  }
+
+  /* A long table repeats its header row on every printed page. */
+  .rdoc-table thead {
+    display: table-header-group;
   }
 }

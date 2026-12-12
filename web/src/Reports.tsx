@@ -127,10 +127,98 @@ function Stack({ lines }: { lines: StackLine[] }) {
 }
 
 /** One day's movement: the table on paper, the same rows as cards on a phone. */
+/** How many rows a report table shows at a time before the reader pages on. */
+const PAGE_SIZES = [10, 25, 50, 100]
+
+/**
+ * The tools above a report table: a search box that filters on the columns the
+ * table shows, and paging so a long list stays readable.
+ *
+ * The owner's complaint (2026-12-12): a long expiry list, one product to find,
+ * and nothing to search or page it with. The tools themselves never print, and
+ * neither does paging: paper carries the set the search left, all of it, with
+ * the header row repeated on each page. Cutting a printed report down to the
+ * page he happened to be on would drop rows he never saw.
+ */
+function useTable<T>(rows: readonly T[], searchOf: (row: T) => string) {
+  const { t } = useTranslation()
+  const [query, setQuery] = useState('')
+  const [size, setSize] = useState(25)
+  const [page, setPage] = useState(0)
+
+  const needle = query.trim().toLowerCase()
+  const found = needle === '' ? rows : rows.filter((row) => searchOf(row).toLowerCase().includes(needle))
+  const pages = Math.max(1, Math.ceil(found.length / size))
+  const current = Math.min(page, pages - 1)
+  const first = current * size
+  const visible = found.map((row, index) => ({ row, offPage: index < first || index >= first + size }))
+
+  const tools = (
+    <div className="rdoc-tools">
+      <input
+        type="search"
+        className="rdoc-search"
+        value={query}
+        placeholder={t('repdoc.searchPlaceholder')}
+        aria-label={t('repdoc.searchPlaceholder')}
+        onChange={(event) => {
+          setQuery(event.target.value)
+          setPage(0)
+        }}
+      />
+      <span className="rdoc-count">{t('repdoc.searchCount', { shown: found.length, total: rows.length })}</span>
+      <label className="rdoc-size">
+        {t('repdoc.pageSize')}
+        <select
+          value={size}
+          onChange={(event) => {
+            setSize(Number(event.target.value))
+            setPage(0)
+          }}
+        >
+          {PAGE_SIZES.map((count) => (
+            <option key={count} value={count}>
+              {count}
+            </option>
+          ))}
+        </select>
+      </label>
+      {pages > 1 && (
+        <span className="rdoc-pager">
+          <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>
+            {t('repdoc.prev')}
+          </button>
+          <span>{t('repdoc.pageOf', { page: current + 1, pages })}</span>
+          <button type="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
+            {t('repdoc.next')}
+          </button>
+        </span>
+      )}
+      {found.length === 0 && <span className="rdoc-none">{t('repdoc.noMatch')}</span>}
+    </div>
+  )
+
+  return { tools, visible, shown: found.length, total: rows.length }
+}
+
+/**
+ * A row's class: the click affordance when the row opens a batch, plus the
+ * screen-only hide that keeps a row on another page out of sight. Paper shows
+ * every row, so the hide is scoped to the screen in styles.css.
+ */
+function rowClass(offPage: boolean, extra?: string): string | undefined {
+  const names = [extra, offPage ? 'rdoc-offpage' : ''].filter((name): name is string => Boolean(name))
+  return names.length === 0 ? undefined : names.join(' ')
+}
+
 function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
   const { t } = useTranslation()
+  const table = useTable(sheet.rows, (row) =>
+    [row.itemNameAr, row.itemCode, row.productionDate, formatDate(row.productionDate)].join(' '),
+  )
   return (
     <>
+      {table.tools}
       <table className="rdoc-table rdoc-table-desk">
         <colgroup>
           <col style={{ width: '26%' }} />
@@ -151,8 +239,8 @@ function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
           </tr>
         </thead>
         <tbody>
-          {sheet.rows.map((row) => (
-            <tr key={`${row.itemCode}-${row.productionDate}`}>
+          {table.visible.map(({ row, offPage }) => (
+            <tr key={`${row.itemCode}-${row.productionDate}`} className={rowClass(offPage)}>
               <td>
                 {row.itemNameAr}
                 {'\u00a0'}
@@ -195,7 +283,9 @@ function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
         </tfoot>
       </table>
       <Stack
-        lines={sheet.rows.map((row) => ({
+        lines={table.visible
+          .filter((entry) => !entry.offPage)
+          .map(({ row }) => ({
           key: `${row.itemCode}-${row.productionDate}`,
           title: row.itemNameAr,
           sub: row.itemCode,
@@ -405,13 +495,24 @@ export function AdminReports({
     }
   }
 
-  if (kpis.forbidden) return <ForbiddenNotice />
-
   const numbers = kpis.data as Kpis | null
   const sheet = reconciliation.data as Reconciliation | null
   const expiryRows = (expiry.data as ExpiryRow[] | null) ?? []
   const agingRows = (aging.data as AgingBucket[] | null) ?? []
   const slowReport = (slow.data as SlowMovingReport | null) ?? { days: 60, rows: [] }
+
+  // A search box and paging over each long table. Called above the forbidden
+  // check so the hooks never come and go with the data.
+  const movementsTable = useTable(movementReport?.rows ?? [], (row) => row.keyLabel)
+  const expiryTable = useTable(expiryRows, (row) =>
+    [row.chamberCode, row.itemNameAr, row.itemCode, row.productionDate, formatDate(row.productionDate), row.expiryDate, formatDate(row.expiryDate)].join(' '),
+  )
+  const slowTable = useTable(slowReport.rows, (row) =>
+    [row.chamberCode, row.itemNameAr, row.itemCode, row.lastOutflowDate, formatDate(row.lastOutflowDate), row.expiryDate, formatDate(row.expiryDate)].join(' '),
+  )
+
+  if (kpis.forbidden) return <ForbiddenNotice />
+
   const keepers = (people.data?.data ?? []) as Array<{ id: string; fullName: string; username: string }>
 
   // The header: the report's own name, and the period it covers in the boxed
@@ -820,6 +921,7 @@ export function AdminReports({
                 <p className="rdoc-empty">{t('repdoc.empty')}</p>
               ) : (
                 <>
+                  {movementsTable.tools}
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
                       <col style={{ width: '26%' }} />
@@ -842,8 +944,8 @@ export function AdminReports({
                       </tr>
                     </thead>
                     <tbody>
-                      {movementReport.rows.map((row) => (
-                        <tr key={row.key}>
+                      {movementsTable.visible.map(({ row, offPage }) => (
+                        <tr key={row.key} className={rowClass(offPage)}>
                           <td>{row.keyLabel}</td>
                           <td className="rdoc-num" dir="ltr">
                             {formatQty(row.inflow)}
@@ -891,7 +993,9 @@ export function AdminReports({
                     </tfoot>
                   </table>
                   <Stack
-                    lines={movementReport.rows.map((row) => ({
+                    lines={movementsTable.visible
+                      .filter((entry) => !entry.offPage)
+                      .map(({ row }) => ({
                       key: row.key,
                       title: row.keyLabel,
                       cells: [
@@ -929,6 +1033,7 @@ export function AdminReports({
                 <p className="rdoc-empty">{t('repdoc.emptyExpiry')}</p>
               ) : (
                 <>
+                  {expiryTable.tools}
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
                       <col style={{ width: '10%' }} />
@@ -951,10 +1056,10 @@ export function AdminReports({
                       </tr>
                     </thead>
                     <tbody>
-                      {expiryRows.map((row) => (
+                      {expiryTable.visible.map(({ row, offPage }) => (
                         <tr
                           key={row.batchId}
-                          className={onOpenBatch === undefined ? undefined : 'rdoc-row-link'}
+                          className={rowClass(offPage, onOpenBatch === undefined ? undefined : 'rdoc-row-link')}
                           onClick={
                             onOpenBatch === undefined
                               ? undefined
@@ -1001,7 +1106,9 @@ export function AdminReports({
                     </tfoot>
                   </table>
                   <Stack
-                    lines={expiryRows.map((row) => ({
+                    lines={expiryTable.visible
+                      .filter((entry) => !entry.offPage)
+                      .map(({ row }) => ({
                       key: row.batchId,
                       title: row.itemNameAr,
                       sub: row.itemCode,
@@ -1029,6 +1136,7 @@ export function AdminReports({
                 <p className="rdoc-empty">{t('admin.reports.slowEmpty', { days: slowReport.days })}</p>
               ) : (
                 <>
+                  {slowTable.tools}
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
                       <col style={{ width: '10%' }} />
@@ -1051,10 +1159,10 @@ export function AdminReports({
                       </tr>
                     </thead>
                     <tbody>
-                      {slowReport.rows.map((row) => (
+                      {slowTable.visible.map(({ row, offPage }) => (
                         <tr
                           key={row.batchId}
-                          className={onOpenBatch === undefined ? undefined : 'rdoc-row-link'}
+                          className={rowClass(offPage, onOpenBatch === undefined ? undefined : 'rdoc-row-link')}
                           onClick={
                             onOpenBatch === undefined
                               ? undefined
@@ -1100,7 +1208,9 @@ export function AdminReports({
                     </tfoot>
                   </table>
                   <Stack
-                    lines={slowReport.rows.map((row) => ({
+                    lines={slowTable.visible
+                      .filter((entry) => !entry.offPage)
+                      .map(({ row }) => ({
                       key: row.batchId,
                       title: row.itemNameAr,
                       sub: row.itemCode,
