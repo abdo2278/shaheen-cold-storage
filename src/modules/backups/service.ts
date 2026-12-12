@@ -40,7 +40,7 @@ import { createGunzip, createGzip } from 'node:zlib'
 import { env } from '../../config/env.js'
 import { logger } from '../../config/logger.js'
 import { query, queryOne, withTransaction } from '../../db/pool.js'
-import { errors } from '../../lib/errors.js'
+import { AppError, errors } from '../../lib/errors.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { manifestOf, type TableManifest } from './manifest.js'
 import type { AuthContext } from '../../types/fastify.js'
@@ -58,6 +58,8 @@ export type BackupRow = {
   sha256: string | null
   fileName: string | null
   error: string | null
+  /** The failure's code, so the screen can say it in the reader's language. */
+  errorCode: string | null
   createdBy: string | null
   createdByName: string | null
   diskFreeBytes: number | null
@@ -74,7 +76,7 @@ const SELECT = `
          b.started_at AS "startedAt",
          b.finished_at AS "finishedAt",
          b.byte_size::int AS "byteSize",
-         b.sha256, b.file_name AS "fileName", b.error,
+         b.sha256, b.file_name AS "fileName", b.error, b.error_code AS "errorCode",
          b.disk_free_bytes::double precision AS "diskFreeBytes",
          b.copy_path AS "copyPath", b.copy_at AS "copyAt", b.copy_error AS "copyError",
          b.manifest,
@@ -359,9 +361,9 @@ export async function runBackup(actor: AuthContext | null, kind: BackupKind): Pr
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await query(
-      `INSERT INTO backups (kind, status, created_by, finished_at, error)
-       VALUES ($1, 'failed', $2, now(), $3)`,
-      [kind, actor?.userId ?? null, message.slice(0, 500)],
+      `INSERT INTO backups (kind, status, created_by, finished_at, error, error_code)
+       VALUES ($1, 'failed', $2, now(), $3, $4)`,
+      [kind, actor?.userId ?? null, message.slice(0, 500), error instanceof AppError ? error.code : null],
     )
     logger.error({ kind, message }, 'the database copy could not start')
     throw error
@@ -379,14 +381,20 @@ export async function runBackup(actor: AuthContext | null, kind: BackupKind): Pr
   )
   const id = started!.id
 
-  const fail = async (message: string): Promise<BackupRow> => {
+  // A failure arrives either as a plain sentence or as the AppError that says
+  // which code it was. It used to be typed as a string while an AppError was
+  // passed in, so a missing pg_dump crashed on `.slice` instead of recording why
+  // the copy never started.
+  const fail = async (failure: string | Error): Promise<BackupRow> => {
+    const message = typeof failure === 'string' ? failure : failure.message
+    const code = failure instanceof AppError ? failure.code : null
     for (const leftover of [part, `${part}.gz`]) {
       if (existsSync(leftover)) unlinkSync(leftover)
     }
-    await query(`UPDATE backups SET status = 'failed', finished_at = now(), error = $2 WHERE id = $1`, [
-      id,
-      message.slice(0, 500),
-    ])
+    await query(
+      `UPDATE backups SET status = 'failed', finished_at = now(), error = $2, error_code = $3 WHERE id = $1`,
+      [id, message.slice(0, 500), code],
+    )
     logger.error({ kind, message }, 'the database copy failed')
     const failed = await queryOne<BackupRow>(`${SELECT} WHERE b.id = $1`, [id])
     return failed!

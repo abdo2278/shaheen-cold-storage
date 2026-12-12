@@ -19,8 +19,21 @@ import {
   type BackupRow,
   type BackupStatus,
 } from './api'
-import { ApiError } from './api'
+import { ApiError, errorText } from './api'
 import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+
+/**
+ * What a stored failure says on the screen.
+ *
+ * A backup row keeps the machine's English sentence for the log, and the code of
+ * the failure beside it. The screen speaks from the code; a row written before
+ * the code was kept shows the generic line rather than an English sentence in
+ * the middle of an Arabic table (owner, 2026-12-12).
+ */
+function storedFailure(code: string | null, t: (key: string) => string): string {
+  if (code !== null && code !== '') return errorText(code, '')
+  return t('backups.failureUnrecorded')
+}
 
 function size(bytes: number | null): string {
   if (bytes === null) return '—'
@@ -223,7 +236,7 @@ export function Backups() {
                             {t('backups.download')}
                           </button>
                         ) : (
-                          <span className="hint">{row.error ?? ''}</span>
+                          <span className="hint">{row.error ? storedFailure(row.errorCode, t) : ''}</span>
                         )}
                       </td>
                     </tr>

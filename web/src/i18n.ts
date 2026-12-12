@@ -4035,8 +4035,9 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enLogo
 const arErrorWords = {
   errors: {
     unknown: 'حصل خطأ غير متوقع ({{code}})، جرّب تاني.',
-    NETWORK_FAILED: 'الشبكة وقعت والطلب ما وصلش للسيرفر. اللي عملته دلوقتي مااتحفظش هنا؛ جرّب تاني لما الاتصال يرجع.',
+    NETWORK_FAILED: 'الاتصال بالسيرفر انقطع قبل ما يوصل الرد، فمش معروف إذا كانت العملية اتسجلت ولا لأ. راجع السجل (الحركات أو القائمة اللي فيها السطر) قبل ما تجرّب تاني، عشان مايتسجلش نفس الشيء مرتين.',
     PG_DUMP_VERSION: 'برنامج النسخ على السيرفر (pg_dump) إصداره مختلف عن إصدار قاعدة البيانات، فالنسخة مش هتترجع. لازم pg_dump يبقى بنفس إصدار قاعدة البيانات.',
+    failureUnrecorded: 'المحاولة دي فشلت، والتفاصيل في السجل.',
     DISK_LOW: 'المساحة على القرص قرّبت تخلص، فمافيش مكان للنسخة.',
     RESTORE_NO_CREATEDB: 'أداة إنشاء قاعدة البيانات (createdb) مش موجودة على السيرفر، فتجرِبة الاسترجاع مش هتشتغل.',
     CONFLICT: 'فيه حاجة بنفس الاسم موجودة بالفعل.',
@@ -4119,8 +4120,9 @@ const arErrorWords = {
 const enErrorWords = {
   errors: {
     unknown: 'Something went wrong ({{code}}), try again.',
-    NETWORK_FAILED: 'The connection failed and the request never reached the server. What you just did was not saved here; try again when the connection is back.',
+    NETWORK_FAILED: 'The connection to the server dropped before the reply arrived, so whether it was recorded is not known. Check the record (the movement history, or the list that holds the row) before trying again, so the same thing is not recorded twice.',
     PG_DUMP_VERSION: 'The backup program on the server (pg_dump) is a different version from the database, so the copy would not restore. pg_dump has to match the database version.',
+    failureUnrecorded: 'That attempt failed; the detail is in the log.',
     DISK_LOW: 'The disk is nearly full, so there is no room for the copy.',
     RESTORE_NO_CREATEDB: 'The createdb tool is not installed on the server, so the restore test cannot run.',
     CONFLICT: 'Something with that name already exists.',

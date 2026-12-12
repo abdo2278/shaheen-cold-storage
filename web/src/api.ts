@@ -594,14 +594,19 @@ export const me = () =>
     : call<Me>('/auth/me')
 
 /**
- * A request that never reached the server.
+ * A request whose answer never came back.
  *
- * The browser's own words for this are English ("Failed to fetch"), and they
- * used to land on the screen unchanged. This shop's connection drops where the
- * work happens, so this is the message a storekeeper meets most often: it has to
- * say, in his language, that nothing was sent and that what he did was not saved
- * here. A dispatch recorded on the dispatch screen is different: the outbox keeps
- * that one and says "في الانتظار" until it goes (owner, 2026-12-12).
+ * The browser's own words for this are English ("Failed to fetch"), and they used
+ * to land on the screen unchanged. This shop's connection drops where the work
+ * happens, so this is the message a storekeeper meets most often, and it must not
+ * claim more than it knows: the connection can die before the request leaves the
+ * browser (nothing written) or after the server committed the write and before the
+ * reply arrived (written). So the message says the result is unknown and asks him
+ * to check the record before pressing again, because pressing again on a movement
+ * would record it twice in an append-only ledger (owner, 2026-12-12).
+ *
+ * The dispatch screen is different and keeps its own words: the outbox holds that
+ * one locally and says "في الانتظار", which is something the app does know.
  */
 function networkFailure(cause: unknown): ApiError {
   return new ApiError(0, 'NETWORK_FAILED', cause instanceof Error ? cause.message : String(cause))
@@ -2130,6 +2135,8 @@ export type BackupRow = {
   sha256: string | null
   fileName: string | null
   error: string | null
+  /** The failure's code; the screen says this, not the English sentence beside it. */
+  errorCode: string | null
   createdBy: string | null
   createdByName: string | null
 }
