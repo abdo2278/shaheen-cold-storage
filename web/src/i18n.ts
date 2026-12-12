@@ -3757,3 +3757,139 @@ const enSlowStock = {
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arSlowStock)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enSlowStock)
+
+/* -------------------------------------------------------------------------
+   2026-12-12: the reports page as a document.
+
+   The owner asked for the permit's own paper on the reports page: the company
+   and the report's name in the header, the period in the boxed reference, and
+   one place that says what can be produced and for which period. The strings
+   here are only the furniture of that page; the rows and their labels stay in
+   the admin.reports block above.
+   ------------------------------------------------------------------------- */
+const arReportDoc = {
+  repdoc: {
+    copy: 'نسخة من سجل النظام',
+    pick: 'التقارير اللي تقدر تطلعها',
+    period: 'الفترة',
+    day: 'يوم',
+    range: 'فترة',
+    from: 'من',
+    to: 'إلى',
+    asOf: 'التاريخ',
+    groupBy: 'التجميع',
+    keeper: 'أمين المخزن',
+    pickKeeper: 'اختر أمين المخزن',
+    read: 'اعرض التقرير',
+    reading: 'جارٍ القراءة…',
+    print: 'طباعة',
+    summary: 'الملخص',
+    total: 'الإجمالي',
+    net: 'الصافي',
+    empty: 'مافيش حركات في الفترة دي.',
+    emptyAging: 'مافيش طلبات منتظرة.',
+    emptyExpiry: 'مافيش دفعات قريبة الانتهاء.',
+    readHint: 'اختار الفترة واضغط «اعرض التقرير».',
+    readHintKeeper: 'اختار أمين المخزن والفترة واضغط «اعرض التقرير».',
+    rangeInverted: '«من» بعد «إلى»: صحّح الفترة الأول.',
+    excelStock: 'إكسل المخزون',
+    excelDaily: 'إكسل الحركة اليومية',
+    excelDailyManagement: 'إكسل التقرير الإداري',
+    excelMovements: 'إكسل الحركات',
+    excelLedger: 'إكسل سجل الحركات',
+    excelExpiry: 'إكسل الصلاحية',
+    name: {
+      stock: 'المخزون الآن',
+      daily: 'الحركة اليومية',
+      movements: 'الحركات',
+      keeper: 'أمين المخزن',
+      expiry: 'الصلاحية',
+      slow: 'الأصناف الراكدة',
+    },
+    what: {
+      stock: 'اللي في العنابر الآن، وأرقام المخزون والمطابقة',
+      daily: 'وارد وصادر كل صنف في يوم، أو صفحة لكل يوم في فترة',
+      movements: 'الحركات في الفترة مجمّعة باليوم أو الصنف أو العنبر',
+      keeper: 'اللي سجّله أمين مخزن واحد في الفترة',
+      expiry: 'الدفعات اللي قربت تنتهي أو انتهت، الأقرب انتهاءً الأول',
+      slow: 'دفعات عليها رصيد ومافيش صادر منها من مدة',
+    },
+    keeperStats: {
+      submissions: 'أذون سجّلها',
+      approvals: 'اعتمادات',
+      rejections: 'مرفوضة',
+      adjustments: 'تسويات',
+    },
+  },
+  settings: {
+    account: {
+      title: 'كلمة المرور',
+      note: 'تغيير كلمة مرورك من هنا. مفيش زرار على كل الشاشات خلاص.',
+    },
+  },
+}
+
+const enReportDoc = {
+  repdoc: {
+    copy: 'Copy of the system record',
+    pick: 'Reports you can produce',
+    period: 'Period',
+    day: 'One day',
+    range: 'A period',
+    from: 'From',
+    to: 'To',
+    asOf: 'As of',
+    groupBy: 'Grouped by',
+    keeper: 'Storekeeper',
+    pickKeeper: 'Choose a storekeeper',
+    read: 'Show report',
+    reading: 'Reading…',
+    print: 'Print',
+    summary: 'Summary',
+    total: 'Total',
+    net: 'Net',
+    empty: 'No movements in this period.',
+    emptyAging: 'Nothing is waiting.',
+    emptyExpiry: 'No batch is near its expiry.',
+    readHint: 'Choose the period, then Show report.',
+    readHintKeeper: 'Choose the storekeeper and the period, then Show report.',
+    rangeInverted: 'From is after To: fix the period first.',
+    excelStock: 'Excel, stock',
+    excelDaily: 'Excel, daily movement',
+    excelDailyManagement: 'Excel, management report',
+    excelMovements: 'Excel, movements',
+    excelLedger: 'Excel, ledger',
+    excelExpiry: 'Excel, expiry',
+    name: {
+      stock: 'Stock now',
+      daily: 'Daily movement',
+      movements: 'Movements',
+      keeper: 'Storekeeper',
+      expiry: 'Expiry',
+      slow: 'Slow-moving stock',
+    },
+    what: {
+      stock: 'What the chambers hold now, with the stock figures and the reconciliation',
+      daily: 'What came in and went out per item for one day, or one page per day',
+      movements: 'The period grouped by day, item, chamber or type',
+      keeper: 'What one storekeeper recorded in the period',
+      expiry: 'Batches near expiry or past it, soonest first',
+      slow: 'Batches still holding stock with no outflow for a while',
+    },
+    keeperStats: {
+      submissions: 'Permits recorded',
+      approvals: 'Approved',
+      rejections: 'Rejected',
+      adjustments: 'Adjustments',
+    },
+  },
+  settings: {
+    account: {
+      title: 'Your password',
+      note: 'Change your own password here. It no longer sits on every screen.',
+    },
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arReportDoc)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enReportDoc)

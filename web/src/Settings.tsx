@@ -29,7 +29,7 @@ import {
 } from './api'
 import { ErrorState, ForbiddenNotice, PageHeader, Skeleton, useAsync } from './ui'
 
-export function Settings() {
+export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {}) {
   const { t } = useTranslation()
   const load = useCallback(() => fetchSettings(), [])
   const settings = useAsync(load)
@@ -205,6 +205,28 @@ export function Settings() {
         title={t('settings.title')}
         sub={t('settings.sub', { count: rows.length })}
       />
+
+      {/* Changing your own password lives here and nowhere else: it used to be a
+          button at the foot of every screen, which read as part of the page it
+          happened to sit on. */}
+      {onOpenAccount !== undefined && (
+        <section className="panel">
+          <div className="panel-head">
+            <span className="panel-title">{t('settings.account.title')}</span>
+          </div>
+          <div
+            className="panel-body"
+            style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}
+          >
+            <p className="inline-note" style={{ margin: 0, flex: '1 1 240px' }}>
+              {t('settings.account.note')}
+            </p>
+            <button type="button" className="btn btn-ghost" onClick={onOpenAccount}>
+              {t('account.link')}
+            </button>
+          </div>
+        </section>
+      )}
 
       {settings.loading && <Skeleton rows={3} />}
       {settings.error && <ErrorState title={t('settings.error')} body={settings.error} onRetry={settings.reload} />}

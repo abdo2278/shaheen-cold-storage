@@ -45,7 +45,8 @@ import {
   PasswordChangeRequired,
 } from './api'
 import { demoConflict, demoOutbox } from './demo'
-import { AdminAudit, AdminQueue, AdminReports } from './Admin'
+import { AdminAudit, AdminQueue } from './Admin'
+import { AdminReports } from './Reports'
 import { Destinations } from './Destinations'
 import { Viewer } from './Viewer'
 import { Counts } from './Counts'
@@ -2269,7 +2270,7 @@ export default function App() {
         ) : activeTab === 'users' ? (
           <Users />
         ) : activeTab === 'settings' ? (
-          <Settings />
+          <Settings onOpenAccount={() => setTab('account')} />
         ) : activeTab === 'destinations' ? (
           <Destinations />
         ) : activeTab === 'account' ? (
@@ -2277,11 +2278,6 @@ export default function App() {
         ) : (
           <Viewer />
         )}
-        <footer className="account-foot">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTab('account')}>
-            {t('account.link')}
-          </button>
-        </footer>
       </main>
 
       <IdleLock

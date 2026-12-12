@@ -5266,3 +5266,635 @@ body::before {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* ---------------------------------------------------------------------------
+   2026-12-12: the reports page as a document.
+
+   The owner's complaint: the reports printed as the screen — dark panels, the
+   app's buttons, no title and no period — and the page itself was a stack of
+   panels in no order. So this page is one sheet, drawn with the same furniture
+   the permit prints with (src/lib/print-layout.ts): the company and its mark,
+   the document's name, a boxed reference, a rule, section titles with an accent
+   bar, a ruled key-value block, and a bordered table with a totals row.
+
+   The sheet carries its own light colours rather than the skin's variables: a
+   document looks the same whether the app around it is light or dark, and paper
+   is white. The print block at the foot of this file gives the same markup the
+   same page on paper.
+   --------------------------------------------------------------------------- */
+
+.rdoc {
+  background: #ffffff;
+  color: #111111;
+  border: 1px solid #d3dae2;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 33, 49, 0.06), 0 10px 28px rgba(15, 33, 49, 0.09);
+  overflow: hidden;
+}
+
+.rdoc-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px 12px;
+}
+
+.rdoc-org {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rdoc-mark {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #0a2233;
+  color: #ffd23f;
+  border: 1px solid #111111;
+  border-radius: 6px;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.rdoc-org-name {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #111111;
+}
+
+.rdoc-org-sub {
+  font-size: 11.5px;
+  color: #55606b;
+  margin-block-start: 2px;
+}
+
+.rdoc-title {
+  text-align: center;
+}
+
+.rdoc-title h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #111111;
+}
+
+.rdoc-badge {
+  display: inline-block;
+  margin-block-start: 5px;
+  padding: 1px 11px;
+  border: 1px solid #111111;
+  border-radius: 999px;
+  font-size: 11px;
+  color: #333333;
+}
+
+.rdoc-end {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.rdoc-ref {
+  min-width: 148px;
+  border: 1.5px solid #111111;
+  text-align: center;
+  background: #ffffff;
+}
+
+.rdoc-ref .k {
+  background: #111111;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 4px;
+}
+
+.rdoc-ref .v {
+  font-size: 15px;
+  font-weight: 700;
+  padding: 5px 6px;
+  line-height: 1.3;
+  color: #111111;
+  white-space: nowrap;
+}
+
+.rdoc-rule {
+  border-block-end: 1.5px solid #111111;
+  margin: 0 18px;
+}
+
+.rdoc-body {
+  padding: 16px 18px 22px;
+}
+
+.rdoc-block {
+  margin-block-end: 18px;
+}
+
+.rdoc-block:last-child {
+  margin-block-end: 0;
+}
+
+.rdoc-block-title {
+  margin: 0 0 9px;
+  padding: 4px 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #111111;
+  background: #eceff3;
+  border-inline-start: 3px solid #111111;
+}
+
+.rdoc-lead {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #55606b;
+  line-height: 1.5;
+}
+
+.rdoc-sub-title {
+  margin: 0 0 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #111111;
+  border-block-end: 1px solid #c9d1d9;
+  padding-block-end: 4px;
+}
+
+.rdoc-day + .rdoc-day {
+  margin-block-start: 16px;
+}
+
+/* The picker: what can be produced, one card each, so nothing has to be tried
+   to be understood. */
+.rdoc-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 8px;
+}
+
+.rdoc-pick {
+  display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex-direction: column;
+  gap: 2px;
+  text-align: start;
+  padding: 9px 11px;
+  border: 1px solid #cfd7e0;
+  border-radius: 4px;
+  background: #fbfcfd;
+  color: #111111;
+  font-family: var(--font);
+  cursor: pointer;
+}
+
+.rdoc-pick:hover {
+  border-color: #97a4b2;
+  background: #ffffff;
+}
+
+.rdoc-pick.is-on {
+  border-color: #111111;
+  box-shadow: inset 0 0 0 1px #111111;
+  background: #ffffff;
+}
+
+.rdoc-pick-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.rdoc-pick-what {
+  font-size: 11.5px;
+  color: #5a6b7c;
+  line-height: 1.35;
+}
+
+/* The one place to act: the period on one side, the actions on the other. */
+.rdoc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.rdoc-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.rdoc-period .rdoc-field {
+  min-width: 132px;
+}
+
+.rdoc-period .rdoc-field .label {
+  color: #55606b;
+}
+
+.rdoc-period .seg,
+.rdoc-seg {
+  display: inline-flex;
+  border: 1px solid #cfd7e0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.rdoc-seg .seg-btn {
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: #3c4c5c;
+  font-family: var(--font);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rdoc-seg .seg-btn.is-on {
+  background: #111111;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.rdoc-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: #55606b;
+  line-height: 1.5;
+}
+
+.rdoc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rdoc-problem {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-inline-start: 3px solid #b3261e;
+  background: #fdecea;
+  color: #7d1a15;
+  font-size: 12.5px;
+}
+
+.rdoc-empty {
+  margin: 0;
+  padding: 12px 0;
+  font-size: 12.5px;
+  color: #5a6b7c;
+}
+
+/* The ruled key-value block. */
+.rdoc-facts {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.rdoc-facts th,
+.rdoc-facts td {
+  border: 1px solid #111111;
+  padding: 7px 10px;
+  font-size: 13px;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.rdoc-facts th {
+  width: 17%;
+  background: #f0f0f0;
+  font-weight: 600;
+  color: #222222;
+}
+
+.rdoc-facts td {
+  width: 33%;
+  font-weight: 700;
+  color: #111111;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The bordered table: dark header row, hairlines, a bold totals row. */
+.rdoc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  color: #111111;
+}
+
+.rdoc-table th,
+.rdoc-table td {
+  border: 1px solid #111111;
+  padding: 6px 8px;
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.rdoc-table thead th {
+  background: #e3e3e3;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.rdoc-table tbody tr:nth-child(even) td {
+  background: #f7f7f7;
+}
+
+.rdoc-table tfoot td {
+  background: #e3e3e3;
+  font-weight: 700;
+  border-block-start: 1.5px solid #111111;
+}
+
+.rdoc-num {
+  text-align: center;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+.rdoc-row-link {
+  cursor: pointer;
+}
+
+.rdoc-stack {
+  display: none;
+}
+
+/* On a phone the sheet keeps its header and turns each table row into a card:
+   seven columns squeezed into 360px is not a report anyone can read. */
+@media (max-width: 560px) {
+  .rdoc-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px 12px 10px;
+  }
+
+  .rdoc-end {
+    justify-content: stretch;
+  }
+
+  .rdoc-ref {
+    width: 100%;
+  }
+
+  .rdoc-title {
+    text-align: start;
+  }
+
+  .rdoc-title h1 {
+    font-size: 19px;
+  }
+
+  .rdoc-rule {
+    margin: 0 12px;
+  }
+
+  .rdoc-body {
+    padding: 12px 12px 16px;
+  }
+
+  .rdoc-picker {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+
+  .rdoc-table-desk {
+    display: none;
+  }
+
+  .rdoc-stack {
+    display: block;
+  }
+
+  /* Two cells to a row: the label above its value. */
+  .rdoc-facts,
+  .rdoc-facts tbody,
+  .rdoc-facts tr {
+    display: block;
+    width: 100%;
+  }
+
+  .rdoc-facts tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rdoc-facts th,
+  .rdoc-facts td {
+    width: auto;
+    border: 0;
+    border-block-end: 1px solid #c9d1d9;
+    padding: 6px 8px;
+  }
+
+  .rdoc-facts th {
+    background: #f4f6f8;
+  }
+
+  .rdoc-actions {
+    width: 100%;
+  }
+
+  .rdoc-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* On paper: the same sheet, without the app around it. */
+@page report {
+  size: A4;
+  margin: 14mm 12mm 16mm 12mm;
+
+  @bottom-center {
+    content: 'صفحة ' counter(page) ' من ' counter(pages);
+    font-family: 'Cairo', sans-serif;
+    font-size: 8.5pt;
+    color: #555555;
+  }
+
+  /* The app's own footer bands belong to the count sheet, not to a report. */
+  @bottom-left {
+    content: none;
+  }
+
+  @bottom-right {
+    content: none;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000;
+  }
+
+  body::before {
+    display: none !important;
+  }
+
+  .app,
+  .app-desk,
+  .page,
+  .reports-page {
+    background: #ffffff !important;
+  }
+
+  .rdoc {
+    page: report;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .rdoc-head {
+    padding: 0 0 8px;
+    break-inside: avoid;
+  }
+
+  .rdoc-mark {
+    width: 13mm;
+    height: 13mm;
+    font-size: 15pt;
+  }
+
+  .rdoc-org-name {
+    font-size: 14pt;
+  }
+
+  .rdoc-org-sub {
+    font-size: 9pt;
+  }
+
+  .rdoc-title h1 {
+    font-size: 18pt;
+  }
+
+  .rdoc-badge {
+    font-size: 9pt;
+  }
+
+  .rdoc-ref .k {
+    font-size: 9pt;
+  }
+
+  .rdoc-ref .v {
+    font-size: 13pt;
+  }
+
+  .rdoc-rule {
+    margin: 0;
+    border-block-end: 1.5pt solid #000000;
+    break-after: avoid;
+  }
+
+  .rdoc-body {
+    padding: 0;
+  }
+
+  .rdoc-block {
+    break-inside: auto;
+    margin-block-end: 6mm;
+  }
+
+  .rdoc-block-title {
+    font-size: 10.5pt;
+    padding: 1mm 2.5mm;
+    background: #e9e9e9;
+    border-inline-start: 2.5pt solid #000000;
+    break-after: avoid;
+  }
+
+  .rdoc-lead {
+    font-size: 9pt;
+    break-after: avoid;
+  }
+
+  .rdoc-sub-title {
+    font-size: 10pt;
+    break-after: avoid;
+  }
+
+  .rdoc-table {
+    font-size: 9.5pt;
+  }
+
+  .rdoc-table thead {
+    display: table-header-group;
+  }
+
+  .rdoc-table tbody tr {
+    break-inside: avoid;
+  }
+
+  .rdoc-table th,
+  .rdoc-table td {
+    padding: 1.6mm 2.5mm;
+  }
+
+  .rdoc-facts th,
+  .rdoc-facts td {
+    font-size: 9.5pt;
+    padding: 1.6mm 2.5mm;
+  }
+
+  .rdoc-facts {
+    display: table;
+  }
+
+  .rdoc-facts tbody {
+    display: table-row-group;
+  }
+
+  .rdoc-facts tr {
+    display: table-row;
+  }
+
+  .rdoc-facts th,
+  .rdoc-facts td {
+    display: table-cell;
+    border: 0.6pt solid #000000;
+  }
+
+  .rdoc-facts th {
+    width: 17%;
+  }
+
+  .rdoc-facts td {
+    width: 33%;
+  }
+
+  /* The phone's cards never reach paper; the table is the sheet. */
+  .rdoc-stack {
+    display: none !important;
+  }
+
+  .rdoc-table-desk {
+    display: table !important;
+  }
+
+  .rdoc-break {
+    break-before: page;
+  }
+
+  .rdoc-row-link {
+    cursor: auto;
+  }
+}
