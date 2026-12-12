@@ -68,7 +68,17 @@ export async function kpis(from: string, to: string, scopeWarehouseIds?: string[
   return {
     from,
     to,
-    turnover: row.onHandCartons > 0 ? Number((row.outflowCartons / row.onHandCartons).toFixed(2)) : null,
+    // Two decimals turned a real day's work into a flat 0 whenever the stock was
+    // large: 5 cartons out of 6309 is 0.0008. A small ratio keeps more places so
+    // the tile never says nothing moved when something did.
+    turnover:
+      row.onHandCartons > 0
+        ? Number(
+            (row.outflowCartons / row.onHandCartons).toFixed(
+              row.outflowCartons > 0 && row.outflowCartons / row.onHandCartons < 0.01 ? 4 : 2,
+            ),
+          )
+        : null,
     avgAgeDays: row.onHandCartons > 0 ? Number((row.ageWeighted / row.onHandCartons).toFixed(1)) : null,
     expiredValueCartons: row.expiredCartons,
     dispatchPerDay: Number((row.outflowMoves / days).toFixed(1)),
