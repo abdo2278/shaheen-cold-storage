@@ -198,7 +198,12 @@ function useTable<T>(rows: readonly T[], searchOf: (row: T) => string) {
     </div>
   )
 
-  return { tools, visible, shown: found.length, total: rows.length }
+  return { tools, visible, found, filtered: needle !== '', shown: found.length, total: rows.length }
+}
+
+/** The sum of one numeric field over the rows a table is showing. */
+function sumOf<T>(rows: readonly T[], pick: (row: T) => number): number {
+  return rows.reduce((sum, row) => sum + pick(row), 0)
 }
 
 /**
@@ -266,18 +271,18 @@ function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={2}>{t('admin.reports.daily.sum')}</td>
+            <td colSpan={2}>{table.filtered ? t('repdoc.sumShown') : t('admin.reports.daily.sum')}</td>
             <td className="rdoc-num" dir="ltr">
-              {formatQty(sheet.totals.inflow)}
+              {formatQty(sumOf(table.found, (row) => Number(row.inflow)))}
             </td>
             <td className="rdoc-num" dir="ltr">
-              {formatQty(sheet.totals.outflow)}
+              {formatQty(sumOf(table.found, (row) => Number(row.outflow)))}
             </td>
             <td className="rdoc-num" dir="ltr">
-              {formatQty(sheet.totals.returned)}
+              {formatQty(sumOf(table.found, (row) => Number(row.returned)))}
             </td>
             <td className="rdoc-num" dir="ltr">
-              {formatQty(sheet.totals.total)}
+              {formatQty(sumOf(table.found, (row) => Number(row.total)))}
             </td>
           </tr>
         </tfoot>
@@ -848,7 +853,7 @@ export function AdminReports({
                       </tbody>
                       <tfoot>
                         <tr>
-                          <td>{t('repdoc.total')}</td>
+                          <td>{movementsTable.filtered ? t('repdoc.sumShown') : t('repdoc.total')}</td>
                           <td className="rdoc-num" dir="ltr">
                             {agingRows.reduce((sum, bucket) => sum + bucket.count, 0)}
                           </td>
@@ -972,22 +977,22 @@ export function AdminReports({
                       <tr>
                         <td>{t('repdoc.total')}</td>
                         <td className="rdoc-num" dir="ltr">
-                          {formatQty(movementReport.totals.inflow)}
+                          {formatQty(sumOf(movementsTable.found, (row) => row.inflow))}
                         </td>
                         <td className="rdoc-num" dir="ltr">
-                          {formatQty(movementReport.totals.outflow)}
+                          {formatQty(sumOf(movementsTable.found, (row) => row.outflow))}
                         </td>
                         <td className="rdoc-num" dir="ltr">
-                          {formatQty(movementReport.totals.adjustmentIn)}
+                          {formatQty(sumOf(movementsTable.found, (row) => row.adjustmentIn))}
                         </td>
                         <td className="rdoc-num" dir="ltr">
-                          {formatQty(movementReport.totals.adjustmentOut)}
+                          {formatQty(sumOf(movementsTable.found, (row) => row.adjustmentOut))}
                         </td>
                         <td className="rdoc-num" dir="ltr">
-                          {formatQty(movementReport.totals.reversal)}
+                          {formatQty(sumOf(movementsTable.found, (row) => row.reversal))}
                         </td>
                         <td className="rdoc-num" dir="ltr">
-                          {formatQty(movementReport.totals.net)}
+                          {formatQty(sumOf(movementsTable.found, (row) => row.net))}
                         </td>
                       </tr>
                     </tfoot>
@@ -1098,9 +1103,9 @@ export function AdminReports({
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={6}>{t('repdoc.total')}</td>
+                        <td colSpan={6}>{expiryTable.filtered ? t('repdoc.sumShown') : t('repdoc.total')}</td>
                         <td className="rdoc-num" dir="ltr">
-                          {formatQty(expiryRows.reduce((sum, row) => sum + row.qty, 0))}
+                          {formatQty(sumOf(expiryTable.found, (row) => row.qty))}
                         </td>
                       </tr>
                     </tfoot>
@@ -1199,9 +1204,9 @@ export function AdminReports({
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={2}>{t('repdoc.total')}</td>
+                        <td colSpan={2}>{slowTable.filtered ? t('repdoc.sumShown') : t('repdoc.total')}</td>
                         <td className="rdoc-num" dir="ltr">
-                          {formatQty(slowReport.rows.reduce((sum, row) => sum + row.qty, 0))}
+                          {formatQty(sumOf(slowTable.found, (row) => row.qty))}
                         </td>
                         <td colSpan={4} />
                       </tr>
