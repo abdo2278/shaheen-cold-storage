@@ -49,12 +49,16 @@ const MOVEMENT_PAGE = 50
 export function Batches({
   focus,
   onFocusConsumed,
+  onOpenPermit,
   canCorrect = false,
 }: {
   /** A batch another screen asked to open, named by its item and expiry date:
    *  one item with one expiry date is one batch. */
   focus?: { itemId: string; expiryDate: string } | null
   onFocusConsumed?: () => void
+  /** Open the permit a movement came from, so the card is a way in and not a
+   *  dead end (owner, 2026-12-12: "where is the permit number?"). */
+  onOpenPermit?: (permitId: string) => void
   /** The admin's correction: a batch received with the wrong date or in the wrong
    *  chamber. Nobody else sees the form. */
   canCorrect?: boolean
@@ -505,6 +509,7 @@ export function Batches({
                             <th>{t('batches.movType')}</th>
                             <th className="num">{t('batches.col.qty')}</th>
                             <th>{t('batches.movDate')}</th>
+                            <th>{t('batches.movPermit')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -519,12 +524,18 @@ export function Batches({
                               <td className="num" dir="ltr">
                                 {formatQty(movement.qty)}
                               </td>
+                              <td dir="ltr">{formatDate(movement.movementDate)}</td>
                               <td dir="ltr">
-                                {formatDate(movement.movementDate)}
-                                {movement.permitNo !== null && (
-                                  <div className="inline-note">
-                                    {t('batches.movPermit')} {movement.permitNo}
-                                  </div>
+                                {movement.permitId ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => onOpenPermit?.(movement.permitId as string)}
+                                  >
+                                    {movement.permitNo ?? t('batches.movPermit')}
+                                  </button>
+                                ) : (
+                                  <span className="inline-note">{t('batches.movNoPermit')}</span>
                                 )}
                               </td>
                             </tr>

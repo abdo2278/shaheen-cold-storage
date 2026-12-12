@@ -2247,6 +2247,10 @@ export default function App() {
           <ItemDetail
             itemId={itemPageFocus ?? ''}
             onBack={() => setTab('items')}
+            onOpenPermit={(id) => {
+              setPermitFocus(id)
+              setTab('permits')
+            }}
           />
         ) : activeTab === 'permits' ? (
           <Permits
@@ -2261,6 +2265,10 @@ export default function App() {
             focus={batchFocus}
             onFocusConsumed={() => setBatchFocus(null)}
             canCorrect={session.capabilities.includes('masterdata.manage')}
+            onOpenPermit={(id) => {
+              setPermitFocus(id)
+              setTab('permits')
+            }}
           />
         ) : activeTab === 'import' ? (
           <Import canRun={session.capabilities.includes('import.run')} />

@@ -23,7 +23,16 @@ const BAND_KEY: Record<string, string> = {
   green: 'fresh',
 }
 
-export function ItemDetail({ itemId, onBack }: { itemId: string; onBack: () => void }) {
+export function ItemDetail({
+  itemId,
+  onBack,
+  onOpenPermit,
+}: {
+  itemId: string
+  onBack: () => void
+  /** Open the permit a movement came from (owner, 2026-12-12). */
+  onOpenPermit?: (permitId: string) => void
+}) {
   const { t } = useTranslation()
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -231,7 +240,19 @@ export function ItemDetail({ itemId, onBack }: { itemId: string; onBack: () => v
                       <td dir="ltr">{row.chamberCode}</td>
                       <td><span dir="ltr">{formatDate(row.productionDate)}</span></td>
                       <td><Qty value={row.qtyDelta} /></td>
-                      <td>{row.permitNo ?? row.destinationName ?? ''}</td>
+                      <td dir="ltr">
+                        {row.permitId ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => onOpenPermit?.(row.permitId as string)}
+                          >
+                            {row.permitNo ?? t('itemDetail.paper')}
+                          </button>
+                        ) : (
+                          (row.permitNo ?? row.destinationName ?? '')
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -259,7 +280,17 @@ export function ItemDetail({ itemId, onBack }: { itemId: string; onBack: () => v
                   {(row.permitNo ?? row.destinationName) !== null && (
                     <div className="dc-row">
                       <span>{t('itemDetail.paper')}</span>
-                      <span>{row.permitNo ?? row.destinationName ?? ''}</span>
+                      {row.permitId ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => onOpenPermit?.(row.permitId as string)}
+                        >
+                          {row.permitNo ?? t('itemDetail.paper')}
+                        </button>
+                      ) : (
+                        <span>{row.permitNo ?? row.destinationName ?? ''}</span>
+                      )}
                     </div>
                   )}
                 </li>

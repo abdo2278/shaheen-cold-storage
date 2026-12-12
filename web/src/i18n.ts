@@ -1843,6 +1843,7 @@ const arBatches = {
     movType: 'الحركة',
     movDate: 'التاريخ',
     movPermit: 'الإذن',
+    movNoPermit: 'بدون إذن',
     col: {
       item: 'الصنف',
       chamber: 'العنبر',
@@ -1881,6 +1882,7 @@ const enBatches = {
     movType: 'Movement',
     movDate: 'Date',
     movPermit: 'Permit',
+    movNoPermit: 'No permit',
     col: {
       item: 'Item',
       chamber: 'Chamber',

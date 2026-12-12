@@ -45,6 +45,7 @@ export type MovementRow = {
   productionDate: string
   expiryDate: string
   permitNo: string | null
+  permitId: string | null
   destinationName: string | null
   reason: string | null
 }
@@ -143,6 +144,7 @@ export async function detail(
             w.code AS "chamberCode",
             b.production_date::text AS "productionDate",
             b.expiry_date::text AS "expiryDate",
+            m.permit_id AS "permitId",
             p.permit_no AS "permitNo",
             d.name_ar AS "destinationName",
             m.reason

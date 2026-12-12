@@ -1903,6 +1903,9 @@ export type ItemMovementRow = {
   movementDate: string
   qty: string
   permitNo: string | null
+  /** The permit this movement came from, so the row can open it. Null for a
+   *  movement that was never on a permit (an opening balance, an adjustment). */
+  permitId?: string | null
   reason: string | null
 }
 
@@ -3098,6 +3101,8 @@ export interface BatchMovement {
   movementDate: string
   qty: string
   permitNo: string | null
+  /** The permit this movement came from, so the row can open it. */
+  permitId?: string | null
   storekeeperName: string | null
   receiverName: string | null
   reason: string | null
@@ -3330,6 +3335,7 @@ export const fetchBatchMovements = (
       movementDate: String(row.movementDate ?? ''),
       qty: String(row.qty ?? '0'),
       permitNo: (row.permitNo as string | null) ?? null,
+      permitId: (row.permitId as string | null) ?? null,
       storekeeperName: (row.storekeeperUsername as string | null) ?? (row.storekeeperName as string | null) ?? null,
       receiverName: (row.receiverName as string | null) ?? null,
       reason: (row.reason as string | null) ?? null,
@@ -3971,6 +3977,8 @@ export interface ItemPageBody {
     productionDate: string
     expiryDate: string
     permitNo: string | null
+    /** The permit this movement came from, so the row can open it. */
+    permitId: string | null
     destinationName: string | null
     reason: string | null
   }>
