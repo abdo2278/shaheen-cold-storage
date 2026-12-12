@@ -61,6 +61,8 @@ export const resources = {
         noneHint: 'الدفعة التي لها رصيد تظهر هنا. لو كنت متأكداً أنها موجودة، أعد المحاولة.',
         errorTitle: 'تعذر تحميل الدفعات',
         errorBody: 'الطلبات لم تصل. تحقق من الشبكة ثم أعد المحاولة.',
+        snapshot: 'الأرقام دي محفوظة من {{time}} — مافيش شبكة دلوقتي. الصرف هيتسجل ويتحل أول ما الشبكة ترجع.',
+        noSnapshot: 'مافيش شبكة ولا نسخة محفوظة من المخزون على الجهاز، فمش ممكن تسجل صرف دلوقتي. أول ما الشبكة ترجع، افتح الصفحة مرة واحدة.',
         retry: 'إعادة المحاولة',
       },
       conflict: {
@@ -145,6 +147,8 @@ export const resources = {
         noneHint: 'A batch with a balance appears here. If you know one exists, try again.',
         errorTitle: 'Could not load batches',
         errorBody: 'The request did not arrive. Check the network and try again.',
+        snapshot: 'These numbers were saved at {{time}} — there is no network now. The dispatch is recorded and settles when the network returns.',
+        noSnapshot: 'No network and no saved copy of the stock on this device, so a dispatch cannot be recorded right now. Open this page once when the network is back.',
         retry: 'Try again',
       },
       conflict: {

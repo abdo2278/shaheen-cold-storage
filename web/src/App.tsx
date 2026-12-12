@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { decideKey, matchItems, missingLine, wrapCursor } from './permit-keys'
 import { createOutbox, newClientUuid, openIdbStore, type OutboxItem } from './outbox'
+import { readDispatchSnapshot, saveDispatchSnapshot, snapshotClock } from './snapshot'
 import {
   decide,
   fetchBatches,
@@ -552,6 +553,9 @@ function DispatchScreen({
   const arabic = i18n.language === 'ar'
   const [records, setRecords] = useState<BatchRecord[]>([])
   const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
+  /** When the numbers on screen were read, when they came from the saved copy
+   *  rather than the network. Null means they are live. */
+  const [snapshotAt, setSnapshotAt] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [itemId, setItemId] = useState<string | null>(null)
   const [chamberId, setChamberId] = useState<string | null>(null)
@@ -608,6 +612,8 @@ function DispatchScreen({
       .then((rows) => {
         if (!live) return
         setRecords(rows)
+        setSnapshotAt(null)
+        saveDispatchSnapshot(rows)
         setLoad('ready')
         // Screenshot affordance, like the fixtures in demo.ts: with ?mock=1&batch=1
         // the first item that has stock is chosen, so the dispatch screen can be
@@ -627,7 +633,17 @@ function DispatchScreen({
         }
       })
       .catch(() => {
-        if (live) setLoad('error')
+        if (!live) return
+        // No answer: the last read is better than an empty list that looks like
+        // an empty store, and the screen says how old it is.
+        const saved = readDispatchSnapshot()
+        if (saved === null) {
+          setLoad('error')
+          return
+        }
+        setRecords(saved.rows)
+        setSnapshotAt(saved.at)
+        setLoad('ready')
       })
     return () => {
       live = false
@@ -1035,10 +1051,19 @@ function DispatchScreen({
           </>
         )}
 
+        {snapshotAt !== null && (
+          /* The numbers are the last read, not now. He has to be able to see that
+             before he dispatches against them. */
+          <div className="notice" role="status">
+            {t('dispatch.snapshot', { time: snapshotClock(snapshotAt) })}
+          </div>
+        )}
+
         {load === 'error' && (
           <div className="error-state">
             <div className="error-title">{t('dispatch.errorTitle')}</div>
             <p>{t('dispatch.errorBody')}</p>
+            <p>{t('dispatch.noSnapshot')}</p>
             <button type="button" className="tap tap-secondary" onClick={() => setAttempt((n) => n + 1)}>
               {t('dispatch.retry')}
             </button>
@@ -1138,10 +1163,20 @@ function DispatchScreen({
     </>
   )
 
+  /* The numbers on this screen are the last read, not now: he has to see that
+     before he dispatches against them (owner, 2026-12-12). */
+  const snapshotNote =
+    snapshotAt === null ? null : (
+      <div className="notice" role="status">
+        {t('dispatch.snapshot', { time: snapshotClock(snapshotAt) })}
+      </div>
+    )
+
   if (itemId === null && lines.length === 0) {
     return (
       <div className="screen screen-dispatch" onKeyDown={onKeyDown}>
         <h1>{t('dispatch.title')}</h1>
+        {snapshotNote}
         <p className="muted">{t('dispatch.chooseItem')}</p>
         {itemField(true)}
       </div>
