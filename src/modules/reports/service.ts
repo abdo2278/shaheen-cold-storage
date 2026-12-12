@@ -564,6 +564,27 @@ export type StorekeeperReport = {
   /** Submissions that came back in conflict, by the day they arrived. */
   conflicted: number
   adjustments: number
+  /**
+   * The permits behind `submissions`, one row each, so the number on the report
+   * can be checked against the rows under it. Same filter as that cell: the same
+   * storekeeper, the same outflow direction, the same permit-date window.
+   */
+  permits: StorekeeperReportPermit[]
+}
+
+export type StorekeeperReportPermit = {
+  id: string
+  permitNo: string
+  permitDate: string | null
+  status: string
+  /** `permit` rows open; `submission` rows are still waiting for a decision, so
+   *  there is no permit to open yet. */
+  source: 'permit' | 'submission'
+  /** Cartons across the permit's lines. */
+  qty: string
+  lines: number
+  items: string
+  chambers: string
 }
 
 /**
@@ -608,7 +629,49 @@ export async function storekeeperReport(userId: string, from: string, to: string
            AND m.movement_date BETWEEN $2::date AND $3::date) AS adjustments`,
     [userId, from, to],
   )
-  return { userId, from, to, ...rows[0]! }
+  // Everything the `submissions` cell counted, row by row: the permits he
+  // recorded in the period, plus the ones still waiting for a decision, which
+  // have no permit row yet. Same filters as the cell, so the list and the number
+  // cannot drift apart.
+  const permits = await query<StorekeeperReportPermit>(
+    `WITH recorded AS (
+       SELECT p.id,
+              p.permit_no AS "permitNo",
+              p.permit_date::text AS "permitDate",
+              p.status::text AS status,
+              'permit'::text AS source,
+              COALESCE(sum(pl.qty), 0)::text AS qty,
+              count(pl.id)::int AS lines,
+              COALESCE(string_agg(DISTINCT pl.item_name_ar, '، '), '') AS items,
+              COALESCE(string_agg(DISTINCT pl.chamber_code, '، '), '') AS chambers
+         FROM permits p
+         LEFT JOIN permit_lines pl ON pl.permit_id = p.id
+        WHERE p.storekeeper_user_id = $1 AND p.direction = 'outflow'
+          AND p.permit_date BETWEEN $2::date AND $3::date
+        GROUP BY p.id, p.permit_no, p.permit_date, p.status
+       UNION ALL
+       SELECT s.id,
+              s.permit_no,
+              (s.received_at AT TIME ZONE 'Africa/Cairo')::date::text,
+              s.status::text,
+              'submission'::text,
+              s.qty_requested::text,
+              1,
+              COALESCE(i.name_ar, ''),
+              COALESCE(w.code, '')
+         FROM dispatch_submissions s
+         LEFT JOIN batches b ON b.id = s.batch_id
+         LEFT JOIN items i ON i.id = b.item_id
+         LEFT JOIN warehouses w ON w.id = b.warehouse_id
+        WHERE s.storekeeper_user_id = $1 AND s.status IN ('pending', 'conflict')
+          AND (s.received_at AT TIME ZONE 'Africa/Cairo')::date BETWEEN $2::date AND $3::date
+     )
+     SELECT id, "permitNo", "permitDate", status, source, qty, lines, items, chambers
+       FROM recorded
+      ORDER BY "permitDate" DESC NULLS LAST, "permitNo" DESC`,
+    [userId, from, to],
+  )
+  return { userId, from, to, ...rows[0]!, permits }
 }
 
 export type ExpiryReportRow = StockAsOfRow & {

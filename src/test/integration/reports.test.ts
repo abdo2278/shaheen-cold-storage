@@ -290,6 +290,12 @@ describe('GET /reports/storekeeper/:id', () => {
     // The row adds up on its face: everything recorded is approved, rejected or
     // waiting. Nothing recorded can be missing from all three.
     assert.equal(body.submissions, body.approvals + body.rejections + body.pending)
+
+    // And the list under the number is the number: one row per permit he
+    // recorded in the period, so he can check the figure against the rows.
+    const listed = response.json() as { permits: { permitNo: string; status: string }[] }
+    assert.equal(listed.permits.length, body.submissions)
+    assert.ok(listed.permits.every((permit) => permit.permitNo.length > 0))
   })
 })
 

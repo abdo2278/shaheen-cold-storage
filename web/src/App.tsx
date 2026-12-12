@@ -2271,6 +2271,10 @@ export default function App() {
               setBatchFocus(target)
               setTab('batches')
             }}
+            onOpenPermit={(id) => {
+              setPermitFocus(id)
+              setTab('permits')
+            }}
           />
         ) : activeTab === 'audit' ? (
           <AdminAudit />

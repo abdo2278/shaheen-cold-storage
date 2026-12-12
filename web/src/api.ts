@@ -3653,6 +3653,21 @@ export interface StorekeeperReport {
   /** Submissions that came back in conflict, by the day they arrived. */
   conflicted: number
   adjustments: number
+  /** The permits behind `submissions`, one row each. */
+  permits: StorekeeperReportPermit[]
+}
+
+export interface StorekeeperReportPermit {
+  id: string
+  permitNo: string
+  permitDate: string | null
+  status: string
+  /** A row still waiting for a decision has no permit to open yet. */
+  source: 'permit' | 'submission'
+  qty: string
+  lines: number
+  items: string
+  chambers: string
 }
 
 const MOCK_MOVEMENT_REPORT: MovementReport = {
@@ -3704,6 +3719,7 @@ const MOCK_STOREKEEPER_REPORT: StorekeeperReport = {
   pending: 2,
   conflicted: 1,
   adjustments: 6,
+  permits: [],
 }
 
 export const fetchMovementReport = (query: { from: string; to: string; groupBy: MovementGroupBy }) => {

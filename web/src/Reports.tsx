@@ -289,11 +289,16 @@ function Block({
 
 export function AdminReports({
   onOpenBatch,
+  onOpenPermit,
 }: {
   /** Open a batch on the stock screen. The expiry row names an item and an
    *  expiry date, and one item with one expiry date is one batch, so the two
    *  fields are enough to land on it. */
   onOpenBatch?: (target: { itemId: string; expiryDate: string }) => void
+  /** Open a permit on the permits screen. The storekeeper report lists the
+   *  permits behind its numbers, and a permit is edited there under the rules
+   *  that already govern editing one, not through a second path here. */
+  onOpenPermit?: (permitId: string) => void
 } = {}) {
   const { t } = useTranslation()
   // The company's own mark in the document header, the same one the permit and
@@ -424,6 +429,11 @@ export function AdminReports({
 
   // A search box and paging over each long table. Called above the forbidden
   // check so the hooks never come and go with the data.
+  // The permits behind the storekeeper's numbers, searchable the same way the
+  // other report tables are.
+  const keeperPermitsTable = useTable(keeperReport?.permits ?? [], (row) =>
+    [row.permitNo, row.items, row.chambers, row.status].join(' '),
+  )
   const movementsTable = useTable(movementReport?.rows ?? [], (row) => row.keyLabel)
   const expiryTable = useTable(expiryRows, (row) =>
     [row.chamberCode, row.itemNameAr, row.itemCode, row.productionDate, formatDate(row.productionDate), row.expiryDate, formatDate(row.expiryDate)].join(' '),
@@ -948,6 +958,54 @@ export function AdminReports({
                   ]}
                 />
                 <p className="rdoc-note">{t('repdoc.keeperStats.offlineNote')}</p>
+                {keeperReport.permits.length > 0 && (
+                  <>
+                    {keeperPermitsTable.tools}
+                    <table className="rdoc-table">
+                      <thead>
+                        <tr>
+                          <th>{t('repdoc.keeperStats.permitNo')}</th>
+                          <th>{t('repdoc.keeperStats.permitDate')}</th>
+                          <th>{t('repdoc.keeperStats.item')}</th>
+                          <th>{t('repdoc.keeperStats.chamber')}</th>
+                          <th className="rdoc-num">{t('repdoc.keeperStats.qty')}</th>
+                          <th>{t('repdoc.keeperStats.status')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {keeperPermitsTable.visible.map(({ row, offPage }) => (
+                          <tr key={row.id} className={rowClass(offPage)}>
+                            <td>
+                              {row.source === 'permit' ? (
+                                <button type="button" className="link-btn" onClick={() => onOpenPermit?.(row.id)}>
+                                  <span dir="ltr">{row.permitNo}</span>
+                                </button>
+                              ) : (
+                                <span dir="ltr">{row.permitNo}</span>
+                              )}
+                            </td>
+                            <td dir="ltr">{row.permitDate === null ? '—' : formatDate(row.permitDate)}</td>
+                            <td>{row.items}</td>
+                            <td dir="ltr">{row.chambers}</td>
+                            <td className="rdoc-num" dir="ltr">
+                              {formatQty(Number(row.qty))}
+                            </td>
+                            <td>{t(`permits.status.${row.status}`)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td colSpan={4}>{t('repdoc.keeperStats.permitRows', { count: keeperPermitsTable.shown })}</td>
+                          <td className="rdoc-num" dir="ltr">
+                            {formatQty(sumOf(keeperPermitsTable.found, (row) => Number(row.qty)))}
+                          </td>
+                          <td />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </>
+                )}
                 </>
               )}
             </Block>
