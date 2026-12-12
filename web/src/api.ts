@@ -443,12 +443,17 @@ export interface Me {
 export type Role = 'admin' | 'storekeeper' | 'viewer'
 
 export async function login(username: string, password: string): Promise<Me> {
-  const response = await fetch(`${API}/auth/login`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username, password }),
-  })
+  let response: Response
+  try {
+    response = await fetch(`${API}/auth/login`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    })
+  } catch (cause) {
+    throw networkFailure(cause)
+  }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) {
     /* Errors arrive as { error: { code, message, details } }. They are thrown as
@@ -588,12 +593,31 @@ export const me = () =>
       })
     : call<Me>('/auth/me')
 
+/**
+ * A request that never reached the server.
+ *
+ * The browser's own words for this are English ("Failed to fetch"), and they
+ * used to land on the screen unchanged. This shop's connection drops where the
+ * work happens, so this is the message a storekeeper meets most often: it has to
+ * say, in his language, that nothing was sent and that what he did was not saved
+ * here. A dispatch recorded on the dispatch screen is different: the outbox keeps
+ * that one and says "في الانتظار" until it goes (owner, 2026-12-12).
+ */
+function networkFailure(cause: unknown): ApiError {
+  return new ApiError(0, 'NETWORK_FAILED', cause instanceof Error ? cause.message : String(cause))
+}
+
 async function call<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
-  const response = await fetch(`${API}${path}`, {
-    credentials: 'include',
-    ...init,
-    headers: authHeaders(init.headers),
-  })
+  let response: Response
+  try {
+    response = await fetch(`${API}${path}`, {
+      credentials: 'include',
+      ...init,
+      headers: authHeaders(init.headers),
+    })
+  } catch (cause) {
+    throw networkFailure(cause)
+  }
   if (response.status === 401 && !retried && !isMock()) {
     const refreshed = await refreshSession().catch(() => null)
     if (refreshed) return call<T>(path, init, true)

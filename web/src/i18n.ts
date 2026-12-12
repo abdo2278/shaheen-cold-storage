@@ -4035,6 +4035,7 @@ mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enLogo
 const arErrorWords = {
   errors: {
     unknown: 'حصل خطأ غير متوقع ({{code}})، جرّب تاني.',
+    NETWORK_FAILED: 'الشبكة وقعت والطلب ما وصلش للسيرفر. اللي عملته دلوقتي مااتحفظش هنا؛ جرّب تاني لما الاتصال يرجع.',
     CONFLICT: 'فيه حاجة بنفس الاسم موجودة بالفعل.',
     VALIDATION_FAILED: 'فيه خانة ناقصة أو قيمتها غلط. راجعها وجرّب تاني.',
     NOT_FOUND: 'الحاجة اللي بتطلبها مش موجودة.',
@@ -4115,6 +4116,7 @@ const arErrorWords = {
 const enErrorWords = {
   errors: {
     unknown: 'Something went wrong ({{code}}), try again.',
+    NETWORK_FAILED: 'The connection failed and the request never reached the server. What you just did was not saved here; try again when the connection is back.',
     CONFLICT: 'Something with that name already exists.',
     VALIDATION_FAILED: 'A field is missing or wrong. Check it and try again.',
     NOT_FOUND: 'What you asked for is not there.',
