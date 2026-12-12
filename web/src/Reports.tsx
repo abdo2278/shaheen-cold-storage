@@ -43,6 +43,7 @@ import {
   type SlowMovingReport,
   type StorekeeperReport,
 } from './api'
+import { useCompanyLogo } from './use-logo'
 import {
   DateField,
   EmptyState,
@@ -131,6 +132,14 @@ function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
   return (
     <>
       <table className="rdoc-table rdoc-table-desk">
+        <colgroup>
+          <col style={{ width: '26%' }} />
+          <col style={{ width: '18%' }} />
+          <col style={{ width: '14%' }} />
+          <col style={{ width: '14%' }} />
+          <col style={{ width: '14%' }} />
+          <col style={{ width: '14%' }} />
+        </colgroup>
         <thead>
           <tr>
             <th>{t('admin.reports.daily.item')}</th>
@@ -146,8 +155,8 @@ function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
             <tr key={`${row.itemCode}-${row.productionDate}`}>
               <td>
                 {row.itemNameAr}
+                {'\u00a0'}
                 <span className="u-user" dir="ltr">
-                  {' '}
                   {row.itemCode}
                 </span>
               </td>
@@ -278,6 +287,10 @@ export function AdminReports({
   onOpenBatch?: (target: { itemId: string; expiryDate: string }) => void
 } = {}) {
   const { t } = useTranslation()
+  // The company's own mark in the document header, the same one the permit and
+  // the app header wear. Without it a printed report carried the app's tile
+  // while every other sheet of paper carried his logo (2026-12-12).
+  const logo = useCompanyLogo()
   const today = cairoToday()
   const monthAgo = cairoDaysAgo(30)
 
@@ -459,9 +472,13 @@ export function AdminReports({
       <article className={printOnly === null ? 'rdoc' : 'rdoc print-one'}>
         <header className="rdoc-head">
           <div className="rdoc-org">
-            <span className="rdoc-mark" aria-hidden="true">
-              ش
-            </span>
+            {logo === null ? (
+              <span className="rdoc-mark" aria-hidden="true">
+                ش
+              </span>
+            ) : (
+              <img className="rdoc-mark rdoc-logo" src={logo} alt="" />
+            )}
             <div>
               <div className="rdoc-org-name">{owner === '' ? t('app.name') : owner}</div>
               <div className="rdoc-org-sub">{t('app.subtitle')}</div>
@@ -653,6 +670,10 @@ export function AdminReports({
                   <Skeleton rows={3} />
                 ) : (
                   <table className="rdoc-table">
+                    <colgroup>
+                      <col style={{ width: '70%' }} />
+                      <col style={{ width: '30%' }} />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th>{t('admin.reports.line')}</th>
@@ -800,6 +821,15 @@ export function AdminReports({
               ) : (
                 <>
                   <table className="rdoc-table rdoc-table-desk">
+                    <colgroup>
+                      <col style={{ width: '26%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '13%' }} />
+                      <col style={{ width: '13%' }} />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th>{t(`admin.reports.group.${movementReport.groupBy}`)}</th>
@@ -900,6 +930,15 @@ export function AdminReports({
               ) : (
                 <>
                   <table className="rdoc-table rdoc-table-desk">
+                    <colgroup>
+                      <col style={{ width: '10%' }} />
+                      <col style={{ width: '27%' }} />
+                      <col style={{ width: '14%' }} />
+                      <col style={{ width: '14%' }} />
+                      <col style={{ width: '11%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '12%' }} />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th>{t('admin.reports.chamber')}</th>
@@ -925,8 +964,8 @@ export function AdminReports({
                           <td dir="ltr">{row.chamberCode}</td>
                           <td>
                             {row.itemNameAr}
+                            {'\u00a0'}
                             <span className="u-user" dir="ltr">
-                              {' '}
                               {row.itemCode}
                             </span>
                           </td>
@@ -991,6 +1030,15 @@ export function AdminReports({
               ) : (
                 <>
                   <table className="rdoc-table rdoc-table-desk">
+                    <colgroup>
+                      <col style={{ width: '10%' }} />
+                      <col style={{ width: '25%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '15%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '14%' }} />
+                      <col style={{ width: '12%' }} />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th>{t('admin.reports.chamber')}</th>
@@ -1016,8 +1064,8 @@ export function AdminReports({
                           <td dir="ltr">{row.chamberCode}</td>
                           <td>
                             {row.itemNameAr}
+                            {'\u00a0'}
                             <span className="u-user" dir="ltr">
-                              {' '}
                               {row.itemCode}
                             </span>
                           </td>

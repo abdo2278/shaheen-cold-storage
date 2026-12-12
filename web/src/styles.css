@@ -5970,3 +5970,39 @@ body::before {
 .logo-note.is-ok {
   color: #17805a;
 }
+
+/* The company's own mark in a report's document header: the same box the app's
+   tile fills, so a sheet with a logo and a sheet without one line up. */
+.rdoc-logo {
+  object-fit: contain;
+  background: #ffffff;
+  padding: 2px;
+}
+
+/* On paper the declared column widths are honoured, so a code and a date keep
+   their room instead of wrapping into four lines (owner, 2026-12-12: cramped). */
+@media print {
+  .rdoc-table {
+    table-layout: fixed;
+  }
+
+  .rdoc-table th,
+  .rdoc-table td {
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+}
+
+@media print {
+  /* A date and a quantity are single tokens on paper: never split them at a dash. */
+  .rdoc-table td[dir='ltr'] {
+    white-space: nowrap;
+  }
+}
+
+@media print {
+  /* An item code is one token: it may move to its own line, never split at a dash. */
+  .rdoc-table .u-user {
+    white-space: nowrap;
+  }
+}
