@@ -641,11 +641,24 @@ export async function storekeeperReport(userId: string, from: string, to: string
               p.status::text AS status,
               'permit'::text AS source,
               COALESCE(sum(pl.qty), 0)::text AS qty,
-              count(pl.id)::int AS lines,
+              count(pl.permit_id)::int AS lines,
               COALESCE(string_agg(DISTINCT pl.item_name_ar, '، '), '') AS items,
               COALESCE(string_agg(DISTINCT pl.chamber_code, '، '), '') AS chambers
          FROM permits p
-         LEFT JOIN permit_lines pl ON pl.permit_id = p.id
+         LEFT JOIN (
+           SELECT pl.permit_id, pl.qty, pl.item_name_ar, pl.chamber_code
+             FROM permit_lines pl
+           UNION ALL
+           /* A permit recorded through the old submission path has its contents
+              in the ledger, not in permit_lines. */
+           SELECT m.permit_id, m.qty, i.name_ar AS item_name_ar, w.code AS chamber_code
+             FROM movements m
+             JOIN batches b ON b.id = m.batch_id
+             JOIN items i ON i.id = b.item_id
+             JOIN warehouses w ON w.id = b.warehouse_id
+            WHERE m.permit_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM permit_lines pl2 WHERE pl2.movement_id = m.id)
+         ) pl ON pl.permit_id = p.id
         WHERE p.storekeeper_user_id = $1 AND p.direction = 'outflow'
           AND p.permit_date BETWEEN $2::date AND $3::date
         GROUP BY p.id, p.permit_no, p.permit_date, p.status
@@ -668,7 +681,9 @@ export async function storekeeperReport(userId: string, from: string, to: string
      )
      SELECT id, "permitNo", "permitDate", status, source, qty, lines, items, chambers
        FROM recorded
-      ORDER BY "permitDate" DESC NULLS LAST, "permitNo" DESC`,
+      ORDER BY "permitDate" DESC NULLS LAST,
+               NULLIF(regexp_replace("permitNo", '[^0-9]', '', 'g'), '')::numeric DESC NULLS LAST,
+               "permitNo" DESC`,
     [userId, from, to],
   )
   return { userId, from, to, ...rows[0]!, permits }

@@ -78,7 +78,13 @@ const PERMIT_SELECT = `
          p.permit_year AS "permitYear",
          p.permit_date::text AS "permitDate",
          p.direction,
-         p.status,
+         /* Nothing is a draft once the ledger has it. The old submission path
+            left the column at its default on permits whose movements posted. */
+         CASE
+           WHEN p.status = 'draft' AND EXISTS (SELECT 1 FROM movements m WHERE m.permit_id = p.id)
+             THEN 'approved'::permit_status
+           ELSE p.status
+         END AS status,
          p.receiver_name AS "receiverName",
          p.destination_id::text AS "destinationId",
          d.name_ar AS "destinationName",
@@ -104,16 +110,30 @@ const PERMIT_SELECT = `
     LEFT JOIN destinations d ON d.id = p.destination_id
     LEFT JOIN users u ON u.id = p.storekeeper_user_id
     LEFT JOIN users du ON du.id = p.decided_by
+    /* A permit's contents come from its lines, and from the ledger for a permit
+       whose lines were never written: the submission path posts movements
+       against a bare permit, and reading only permit_lines made those permits
+       look empty. A movement already attached to a line is not counted twice. */
     LEFT JOIN LATERAL (
       SELECT count(*)::int AS line_count,
-             sum(pl.qty)::text AS qty_total,
-             min(COALESCE(pl.line_date, p.permit_date)) AS first_date,
-             max(COALESCE(pl.line_date, p.permit_date)) AS last_date,
-             array_agg(DISTINCT (COALESCE(pl.direction, p.direction))::text)
-               FILTER (WHERE COALESCE(pl.direction, p.direction) IS NOT NULL) AS directions,
-             array_agg(pl.conflict_code) FILTER (WHERE pl.conflict_code IS NOT NULL) AS conflict_codes
-        FROM permit_lines pl
-       WHERE pl.permit_id = p.id
+             sum(x.qty)::text AS qty_total,
+             min(x.d) AS first_date,
+             max(x.d) AS last_date,
+             array_agg(DISTINCT x.dir) FILTER (WHERE x.dir IS NOT NULL) AS directions,
+             array_agg(x.conflict_code) FILTER (WHERE x.conflict_code IS NOT NULL) AS conflict_codes
+        FROM (
+          SELECT pl.qty,
+                 COALESCE(pl.line_date, p.permit_date) AS d,
+                 COALESCE(pl.direction, p.direction)::text AS dir,
+                 pl.conflict_code
+            FROM permit_lines pl
+           WHERE pl.permit_id = p.id
+          UNION ALL
+          SELECT m.qty, m.movement_date AS d, m.type::text AS dir, NULL::text AS conflict_code
+            FROM movements m
+           WHERE m.permit_id = p.id
+             AND NOT EXISTS (SELECT 1 FROM permit_lines pl2 WHERE pl2.movement_id = m.id)
+        ) x
     ) l ON true
     LEFT JOIN LATERAL (
       SELECT array_agg(DISTINCT u2.username) AS storekeepers
@@ -212,7 +232,7 @@ export async function list(input: ListFilters & { limit: number; offset?: number
   params.push(input.offset ?? 0)
   const offset = `$${params.length}`
   return query<PermitRow>(
-    `${PERMIT_SELECT} ${where} ORDER BY p.permit_year DESC, p.permit_no DESC LIMIT ${limit} OFFSET ${offset}`,
+    `${PERMIT_SELECT} ${where} ORDER BY p.permit_year DESC, NULLIF(regexp_replace(p.permit_no, '[^0-9]', '', 'g'), '')::numeric DESC NULLS LAST, p.permit_no DESC LIMIT ${limit} OFFSET ${offset}`,
     params,
   )
 }

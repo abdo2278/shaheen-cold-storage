@@ -2734,7 +2734,10 @@ function toPermit(row: Record<string, unknown>): PermitRecord {
     permitPassNo: (row.permitPassNo as string | null) ?? null,
     matchedOn: (row.matchedOn as 'permit' | 'pass' | null) ?? null,
     permitYear: Number(row.permitYear ?? 0),
-    permitDate: (row.permitDate as string | null) ?? null,
+    // A permit recorded through the old submission path has no date on its
+    // header, but its lines are dated by the ledger. Showing nothing there made a
+    // real dispatch look like an empty draft.
+    permitDate: (row.permitDate as string | null) ?? (row.firstLineDate as string | null) ?? null,
     direction: (row.direction as PermitDirection | null) ?? null,
     status: (row.status as PermitStatus) ?? 'draft',
     receiverName: (row.receiverName as string | null) ?? null,

@@ -18,6 +18,7 @@ let adminToken: string
 let adminId: string
 let batchId: string
 let otherBatchId: string
+let chamberId: string
 
 before(async () => {
   await ensureSchema()
@@ -31,6 +32,7 @@ beforeEach(async () => {
   adminToken = (await loginAs(app, 'admin1')).accessToken
 
   const chamber = await createWarehouse({ code: 'CH-1' })
+  chamberId = chamber.id
   const other = await createWarehouse({ code: 'CH-2' })
   const category = await createCategory({ nameAr: 'دواجن' })
   const item = await createItem({ code: 'CHK-01', categoryId: category.id, effectiveFrom: '2025-01-01' })
@@ -618,6 +620,54 @@ describe('the permits register pages', () => {
       headers: authHeader(adminToken),
     })
     assert.equal((third.json() as { data: unknown[] }).data.length, 0)
+  })
+
+  test('a permit number sorts as a number, not as text', async () => {
+    // 26 and 25 sat above 2475 in the list because the column is text.
+    for (const no of ['2475', '26', '25']) {
+      assert.equal((await createPermit({ permitNo: no })).statusCode, 201)
+    }
+    const list = await app.inject({ method: 'GET', url: '/api/v1/permits', headers: authHeader(adminToken) })
+    const numbers = (list.json() as { data: Array<{ permitNo: string }> }).data.map((row) => row.permitNo)
+    assert.deepEqual(numbers, ['2475', '26', '25'])
+  })
+
+  test('a permit recorded through the submission path is not an empty draft', async () => {
+    // The old path posts a movement against a bare permit: no lines, no date, and
+    // the status column left at its default 'draft'. The list read only
+    // permit_lines, so a real dispatch showed as a draft with no cartons and no
+    // date, and the storekeeper was right to ask how it could be a draft.
+    await createUser({ username: 'store9', role: 'storekeeper', warehouseIds: [chamberId] })
+    const token = (await loginAs(app, 'store9')).accessToken
+    const posted = await app.inject({
+      method: 'POST',
+      url: '/api/v1/submissions',
+      headers: { ...authHeader(token), 'x-device-id': 'phone-1' },
+      payload: {
+        clientUuid: '7f3f0a2e-5f6a-4f1b-9c2d-1a2b3c4d5e6f',
+        batchId,
+        qty: 5,
+        movementDate: '2026-12-01',
+        permitNo: '991001',
+        deviceId: 'phone-1',
+        recordedAtDevice: new Date().toISOString(),
+      },
+    })
+    assert.equal(posted.statusCode, 201, posted.body)
+
+    const list = await app.inject({
+      method: 'GET',
+      url: '/api/v1/permits?search=991001',
+      headers: authHeader(adminToken),
+    })
+    const row = (list.json() as {
+      data: Array<{ permitNo: string; status: string; lineCount: number; qtyTotal: string; firstLineDate: string | null }>
+    }).data.find((permit) => permit.permitNo === '991001')
+    assert.ok(row, 'the permit the storekeeper recorded is in the list')
+    assert.equal(row!.lineCount, 1)
+    assert.equal(Number(row!.qtyTotal), 5)
+    assert.equal(row!.firstLineDate, '2026-12-01')
+    assert.notEqual(row!.status, 'draft')
   })
 
   test('the filters hold while paging, and the total follows them', async () => {
