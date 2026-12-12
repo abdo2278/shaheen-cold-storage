@@ -11,6 +11,7 @@
  * query string asks for it.
  */
 import type { OutboxItem } from './outbox'
+import i18next from 'i18next'
 
 const API = '/api/v1'
 
@@ -339,15 +340,37 @@ export class Forbidden extends Error {}
  * translate, the sentence it sent, and the details (counts, names). The screen
  * never shows the raw body: an Arabic screen shows Arabic.
  */
+/**
+ * The words a screen shows for a server error.
+ *
+ * The server writes its messages in English, because they also go to the log and
+ * to the person running the database. The person reading the screen may read only
+ * Arabic, so a screen must never print that sentence as it arrives: the code is
+ * what the screen speaks from, through the same dictionary as every other string
+ * in the app. A code with no entry yet falls back to the dictionary's generic
+ * line, which still names the code, rather than to the English sentence
+ * (owner, 2026-12-12: an Arabic screen must not show an English sentence, and
+ * the same in reverse).
+ */
+export function errorText(code: string, fallback: string): string {
+  const key = `errors.${code}`
+  if (i18next.exists(key)) return i18next.t(key)
+  if (i18next.exists('errors.unknown')) return i18next.t('errors.unknown', { code })
+  return fallback
+}
+
 export class ApiError extends Error {
   readonly code: string
   readonly status: number
   readonly details: Record<string, unknown>
+  /** What the server said, in its own words, kept for the log and for support. */
+  readonly serverMessage: string
   constructor(status: number, code: string, message: string, details: Record<string, unknown> = {}) {
-    super(message)
+    super(errorText(code, message))
     this.status = status
     this.code = code
     this.details = details
+    this.serverMessage = message
   }
 }
 
