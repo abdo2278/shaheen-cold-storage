@@ -1000,13 +1000,36 @@ export async function dispatch(
 }
 
 /** The approval queue: the permits waiting for a decision, and the ones stopped on a line. */
-export async function queue(): Promise<{ data: Array<repo.PermitRow & { conflictCode: string | null }> }> {
+export type QueuePermitRow = repo.PermitRow & {
+  conflictCode: string | null
+  /** What the permit holds, so the queue can say it instead of a dash. */
+  chamberCodes: string[]
+  itemCodes: string[]
+  itemNames: string[]
+  /** The tightest line: the least stock any of its batches still has. */
+  availableQty: number
+}
+
+export async function queue(): Promise<{ data: QueuePermitRow[] }> {
   const [pending, stopped] = await Promise.all([
     repo.list({ status: 'pending', limit: 200 }),
     repo.list({ status: 'conflict', limit: 200 }),
   ])
-  // The queue asks one question of a stopped permit: which line stopped it.
-  return { data: [...pending, ...stopped].map((row) => ({ ...row, conflictCode: row.conflictCodes[0] ?? null })) }
+  const rows = [...pending, ...stopped]
+  // A queue row used to carry only a line count, so the screen printed "سطر
+  // واحد" where the item should be and a dash where the stock should be. The
+  // contents are read here, from the same lines the approval will write.
+  const contents = await repo.queueContents(rows.map((row) => row.id))
+  return {
+    data: rows.map((row) => ({
+      ...row,
+      conflictCode: row.conflictCodes[0] ?? null,
+      chamberCodes: contents.get(row.id)?.chamberCodes ?? [],
+      itemCodes: contents.get(row.id)?.itemCodes ?? [],
+      itemNames: contents.get(row.id)?.itemNames ?? [],
+      availableQty: contents.get(row.id)?.availableQty ?? 0,
+    })),
+  }
 }
 
 export type BulkDecideResult = {

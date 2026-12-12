@@ -161,6 +161,10 @@ export function Destinations() {
 
       {rows.length > 0 && (
         <section className="panel">
+          {/* The table is wider than a phone. It scrolls inside the panel rather
+              than stretching the page, which used to push the whole screen to
+              523px on a 360px phone. */}
+          <div className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
@@ -262,6 +266,7 @@ export function Destinations() {
               })}
             </tbody>
           </table>
+          </div>
         </section>
       )}
 

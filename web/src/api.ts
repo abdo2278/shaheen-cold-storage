@@ -237,13 +237,14 @@ export async function decide(
   // A permit is decided as a document: the server writes every line or none.
   const path = kind === 'permit' ? `/permits/${id}/${action}` : `/submissions/${id}/${action}`
   const body = action === 'reject' ? { reason: reason ?? '' } : reason ? { note: reason } : {}
-  const response = await fetch(`${API}${path}`, {
+  // Through call(), like every other request: it carries the bearer token and it
+  // retries once after a refresh. This built its own fetch, so approving a permit
+  // went out with no authorization header at all and came back 401.
+  await call<void>(path, {
     method: 'POST',
-    credentials: 'include',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (!response.ok) throw new Error(`${action} failed: ${response.status}`)
 }
 
 /**
@@ -673,11 +674,13 @@ async function loadQueue(): Promise<QueueRow[]> {
       kind: 'permit' as const,
       lineCount: row.lineCount,
       batchId: '',
-      warehouseCode: '',
-      itemCode: '',
-      itemNameAr: '',
+      // The queue row says what the permit holds. It used to carry only a line
+      // count, so the screen printed "سطر واحد" and a dash for the stock.
+      warehouseCode: row.chamberCodes.join('، '),
+      itemCode: row.itemCodes.join('، '),
+      itemNameAr: row.itemNames.join('، '),
       qtyRequested: Number(row.qtyTotal),
-      availableQty: 0,
+      availableQty: row.availableQty,
       permitNo: row.permitNo,
       receiverName: row.receiverName,
       storekeeperUsername: row.storekeeperName ?? '',
@@ -695,6 +698,10 @@ export interface PermitQueueRow {
   status: 'draft' | 'pending' | 'approved' | 'rejected' | 'conflict'
   lineCount: number
   qtyTotal: string
+  chamberCodes: string[]
+  itemCodes: string[]
+  itemNames: string[]
+  availableQty: number
   storekeeperName: string | null
   receiverName: string | null
   destinationName: string | null

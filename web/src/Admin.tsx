@@ -329,16 +329,15 @@ export function AdminQueue() {
                     <td className="num" dir="ltr" style={{ fontWeight: 600 }}>
                       {row.permitNo}
                     </td>
-                    <td dir="ltr">
-                      {row.kind === 'permit' ? (
-                        <span className="muted">{t('approvals.lines', { count: row.lineCount })}</span>
-                      ) : (
-                        row.warehouseCode
+                    <td dir="ltr">{row.warehouseCode === '' ? '—' : row.warehouseCode}</td>
+                    <td>
+                      {arabic ? row.itemNameAr : row.itemCode}
+                      {row.kind === 'permit' && row.lineCount > 1 && (
+                        <span className="inline-note"> · {t('approvals.lines', { count: row.lineCount })}</span>
                       )}
                     </td>
-                    <td>{row.kind === 'permit' ? t('admin.queue.permitLines') : arabic ? row.itemNameAr : row.itemCode}</td>
                     <td className="num">{row.qtyRequested}</td>
-                    <td className="num">{row.kind === 'permit' ? '—' : row.availableQty}</td>
+                    <td className="num">{row.availableQty}</td>
                     <td>
                       {t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) })}
                     </td>
@@ -387,9 +386,10 @@ export function AdminQueue() {
                     <span className="value-lg">{row.qtyRequested}</span>
                   </div>
                   <div className="ci-sub muted">
-                    {row.kind === 'permit'
-                      ? `${t('approvals.lines', { count: row.lineCount })} · ${t('admin.queue.permitLines')}`
-                      : `${row.warehouseCode} · ${arabic ? row.itemNameAr : row.itemCode}`}
+                    {`${row.warehouseCode} · ${arabic ? row.itemNameAr : row.itemCode}`}
+                    {row.kind === 'permit' && row.lineCount > 1
+                      ? ` · ${t('approvals.lines', { count: row.lineCount })}`
+                      : ''}
                     {' · '}
                     {t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) })}
                   </div>
@@ -801,9 +801,20 @@ export function AdminAudit() {
                       </td>
                       <td>
                         {t(`audit.entity.${row.entity}`, { defaultValue: row.entity })}{' '}
-                        <span className="inline-note" dir="ltr">
-                          {row.entityId?.slice(0, 8)}
-                        </span>
+                        {/* A setting's id is its catalogue key, so a raw slice read
+                            "approval" on the screen. The key's own label is what a
+                            person can use. */}
+                        {row.entity === 'setting' ? (
+                          <span className="inline-note">
+                            {t(`settings.items.${(row.entityId ?? '').replaceAll('.', '__')}.label`, {
+                              defaultValue: row.entityId ?? '',
+                            })}
+                          </span>
+                        ) : (
+                          <span className="inline-note" dir="ltr">
+                            {row.entityId?.slice(0, 8)}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}

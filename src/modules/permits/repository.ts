@@ -248,6 +248,35 @@ export async function findById(id: string): Promise<PermitRow | undefined> {
   return queryOne<PermitRow>(`${PERMIT_SELECT} WHERE p.id = $1`, [id])
 }
 
+/** What each permit in a list holds: its chambers, its items, and the tightest
+ *  stock any of its lines has left. One query for the whole queue. */
+export async function queueContents(
+  permitIds: string[],
+): Promise<Map<string, { chamberCodes: string[]; itemCodes: string[]; itemNames: string[]; availableQty: number }>> {
+  const out = new Map<string, { chamberCodes: string[]; itemCodes: string[]; itemNames: string[]; availableQty: number }>()
+  if (permitIds.length === 0) return out
+  const rows = await query<{
+    permitId: string
+    chamberCodes: string[]
+    itemCodes: string[]
+    itemNames: string[]
+    availableQty: number
+  }>(
+    `SELECT pl.permit_id AS "permitId",
+            array_agg(DISTINCT pl.chamber_code) AS "chamberCodes",
+            array_agg(DISTINCT pl.item_code) AS "itemCodes",
+            array_agg(DISTINCT pl.item_name_ar) AS "itemNames",
+            coalesce(min(bb.qty_on_hand), 0)::float8 AS "availableQty"
+       FROM permit_lines pl
+       LEFT JOIN batch_balances bb ON bb.batch_id = pl.batch_id
+      WHERE pl.permit_id = ANY($1::uuid[])
+      GROUP BY pl.permit_id`,
+    [permitIds],
+  )
+  for (const row of rows) out.set(row.permitId, row)
+  return out
+}
+
 /**
  * The chambers a permit touches, read through its lines, and the storekeeper who
  * drafted it. `permits.warehouse_id` is only the legacy hint the import wrote, so

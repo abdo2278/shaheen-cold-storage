@@ -858,6 +858,11 @@ function DispatchScreen({
     if (outcome.status === 'sent') {
       setFailure('')
       setSaved('sent')
+      // What he just dispatched is gone from the balance, so the item list and
+      // the batch in front of him must be re-read: المتاح sat on the old number
+      // until the page was reloaded.
+      setAttempt((current) => current + 1)
+      setBatch(null)
       return
     }
     if (outcome.status === 'queued') {
