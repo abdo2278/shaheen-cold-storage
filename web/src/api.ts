@@ -2123,6 +2123,28 @@ export type BackupStatus = {
 }
 
 /** How the copies are doing, for the screen that shows them. */
+/**
+ * Proves the newest copy restores. The server loads it into a scratch database of
+ * its own, compares every table, and drops the scratch database; the live
+ * database is never opened for writing. A failed drill answers 422 with the same
+ * shape, so the screen can say why.
+ */
+export interface BackupCheckOutcome {
+  passed: boolean
+  scratchDropped: boolean
+  dropError: string | null
+  check: { detail: string | null; status: string }
+}
+
+export async function runBackupCheck(backupId?: string): Promise<BackupCheckOutcome> {
+  if (isMock()) return { passed: true, scratchDropped: true, dropError: null, check: { detail: null, status: 'passed' } }
+  return await call<BackupCheckOutcome>('/backups/check', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(backupId === undefined ? {} : { backupId }),
+  })
+}
+
 export async function fetchBackupStatus(): Promise<BackupStatus | null> {
   if (isMock()) return null
   return await call<BackupStatus>('/backups/status')

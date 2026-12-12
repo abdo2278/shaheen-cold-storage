@@ -229,8 +229,9 @@ async function assertToolMatches(): Promise<void> {
   checked = { tool }
 }
 
-/** A copy already running is not started twice. */
-async function assertNotRunning(): Promise<void> {
+/** A copy already running is not started twice, and a drill does not run beside
+ *  one: both write and read the same folder and the same server. */
+export async function assertNotRunning(): Promise<void> {
   const running = await queryOne<{ id: string }>(
     `SELECT id FROM backups WHERE status = 'running' AND started_at > now() - interval '1 hour'`,
   )

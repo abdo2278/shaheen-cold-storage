@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import {
   createBackup,
   downloadBackup,
+  runBackupCheck,
   fetchBackupStatus,
   fetchBackups,
   type BackupRow,
@@ -31,6 +32,8 @@ function size(bytes: number | null): string {
 export function Backups() {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
+  const [drilling, setDrilling] = useState(false)
+  const [drillResult, setDrillResult] = useState<{ passed: boolean; detail: string } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   // A missing pg_dump is not a failure to read: it is a machine that has to be
   // told where the program is, and that instruction belongs on the page.
@@ -62,6 +65,36 @@ export function Backups() {
     }
   }
 
+  /**
+   * Prove the newest copy restores. The server does the work: a scratch database
+   * of its own, every table compared, then the scratch database dropped. Nothing
+   * here can touch the live database, and the button is refused while a copy is
+   * being written.
+   */
+  async function drillNow() {
+    setProblem(null)
+    setDrilling(true)
+    setDrillResult(null)
+    try {
+      const outcome = await runBackupCheck()
+      setDrillResult({
+        passed: outcome.passed,
+        detail: outcome.check.detail ?? (outcome.scratchDropped ? '' : t('backups.drillKept')),
+      })
+      status.reload()
+      list.reload()
+    } catch (error) {
+      // The three ways a drill cannot run, in words he can act on.
+      const code = error instanceof ApiError ? error.code : ''
+      if (code === 'NO_BACKUP') setProblem(t('backups.drillNoCopy'))
+      else if (code === 'BACKUP_RUNNING') setProblem(t('backups.drillBusy'))
+      else if (code === 'TOOL_MISSING') setProblem(t('backups.drillNoTool'))
+      else setProblem(error instanceof Error ? error.message : String(error))
+    } finally {
+      setDrilling(false)
+    }
+  }
+
   async function download(row: BackupRow) {
     setProblem(null)
     try {
@@ -76,8 +109,11 @@ export function Backups() {
   return (
     <div className="page">
       <PageHeader title={t('backups.title')} sub={t('backups.sub')}>
-        <button type="button" className="btn btn-primary" onClick={() => void take()} disabled={busy}>
+        <button type="button" className="btn btn-primary" onClick={() => void take()} disabled={busy || drilling}>
           {busy ? t('backups.taking') : t('backups.take')}
+        </button>
+        <button type="button" className="btn" onClick={() => void drillNow()} disabled={busy || drilling}>
+          {drilling ? t('backups.drilling') : t('backups.drill')}
         </button>
       </PageHeader>
 
@@ -130,6 +166,12 @@ export function Backups() {
         <div className="panel-body">
           {status.data === null && <p className="hint">{t('backups.healthNeedsServer')}</p>}
           {status.data !== null && <BackupHealth status={status.data} />}
+          {drillResult !== null && (
+            <p className={drillResult.passed ? 'inline-note' : 'form-problem'} role="status">
+              {drillResult.passed ? t('backups.drillPassed') : t('backups.drillFailed')}
+              {drillResult.detail !== '' && <> · {drillResult.detail}</>}
+            </p>
+          )}
         </div>
       </section>
 

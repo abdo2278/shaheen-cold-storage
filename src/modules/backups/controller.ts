@@ -4,6 +4,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
 import { backupIdParamsSchema, listBackupsQuerySchema } from './schema.js'
 import * as service from './service.js'
+import * as checks from './checks.js'
 
 export async function list(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(listBackupsQuerySchema, request.query)
@@ -23,6 +24,22 @@ export async function create(request: FastifyRequest, reply: FastifyReply) {
 export async function status(_request: FastifyRequest, reply: FastifyReply) {
   const [state, checks] = await Promise.all([service.state(), service.listChecks(10)])
   return reply.status(200).send({ ...state, checks })
+}
+
+/**
+ * Proves a copy restores: loads the newest one (or the one asked for) into a
+ * scratch database, compares every table's row count and digest, and drops the
+ * scratch database whatever happened. Answers with the recorded check row.
+ */
+export async function check(request: FastifyRequest<{ Body?: { backupId?: string } }>, reply: FastifyReply) {
+  await service.assertNotRunning()
+  const outcome = await checks.runCheck({
+    backupId: request.body?.backupId,
+    actorId: request.auth?.userId ?? null,
+  })
+  // 200 either way: a drill that failed is an answer the screen shows, not an
+  // error the client has to translate.
+  return reply.status(200).send(outcome)
 }
 
 /**
