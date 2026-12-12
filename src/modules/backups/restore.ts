@@ -160,7 +160,7 @@ export async function restoreFile(path: string, database: string): Promise<void>
     })
     child.on('error', (error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') {
-        fail(errors.badRequest(`psql was not found at ${psqlTool()}; set PSQL_PATH to the psql beside pg_dump`))
+        fail(errors.toolMissing('psql', psqlTool()))
         return
       }
       fail(error)

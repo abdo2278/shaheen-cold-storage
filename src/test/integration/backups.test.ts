@@ -11,13 +11,13 @@ import assert from 'node:assert/strict'
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { after, before, beforeEach, describe, test } from 'node:test'
+import { after, afterEach, before, beforeEach, describe, test } from 'node:test'
 import type { FastifyInstance } from 'fastify'
 import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
 import { closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
 import { createUser } from '../helpers/factories.js'
 import { closePool } from '../../db/pool.js'
-import { latestAgeHours } from '../../modules/backups/service.js'
+import { dumpTool, latestAgeHours } from '../../modules/backups/service.js'
 import { env } from '../../config/env.js'
 
 let app: FastifyInstance
@@ -168,7 +168,13 @@ describe('database copies', () => {
         url: '/api/v1/backups',
         headers: authHeader(adminToken),
       })).json() as { data: Row[] }
-      assert.deepEqual(list.data, [], 'a refused run leaves no half-written copy behind')
+      // No file, and no half-written copy: the row is the only trace, and it is
+      // the trace the page needs. The nightly run has nobody reading the log, so
+      // a copy that never happened must not look like one that was never due.
+      assert.equal(list.data.length, 1, 'one row records the refusal')
+      assert.equal(list.data[0]?.status, 'failed')
+      assert.equal(list.data[0]?.byteSize, null, 'a refused run leaves no half-written copy behind')
+      assert.equal(list.data[0]?.fileName, null)
     } finally {
       process.env.PG_DUMP_PATH = stubDump
     }
@@ -229,5 +235,62 @@ exit 0
       headers: authHeader(adminToken),
     })
     assert.equal(download.statusCode, 404, 'the row exists but the bytes do not')
+  })
+})
+
+/**
+ * Which pg_dump the copy runs, and what happens when there is none.
+ *
+ * The owner's machine (2026-12-12): the API runs as a Windows service, so the
+ * PATH the installer wrote for the desktop is not there, the configured default
+ * "pg_dump" resolved to nothing, and the page answered "pg_dump was not found at
+ * pg_dump". Three things have to hold: PG_DUMP_PATH decides when it is set, a
+ * bare default is looked up rather than passed to the system, and a tool that
+ * cannot be found is a named refusal that leaves a row on the page.
+ */
+describe('the pg_dump a copy runs', () => {
+  afterEach(() => {
+    process.env.PG_DUMP_PATH = stubDump
+  })
+
+  test('PG_DUMP_PATH decides, whatever the configured default says', () => {
+    process.env.PG_DUMP_PATH = '/opt/somewhere/bin/pg_dump'
+    assert.equal(dumpTool(), '/opt/somewhere/bin/pg_dump')
+  })
+
+  test('a bare default is looked up, not handed straight to the system', () => {
+    delete process.env.PG_DUMP_PATH
+    const tool = dumpTool()
+    // Either an installed program was found, and it is an absolute path, or
+    // nothing was found anywhere and the bare name is all there is left to try.
+    assert.ok(tool === 'pg_dump' || tool.endsWith('pg_dump'), tool)
+    if (tool !== 'pg_dump') {
+      assert.ok(tool.startsWith('/') || /^[A-Za-z]:[\\/]/.test(tool), tool)
+    }
+  })
+
+  test('a missing tool is a named refusal, and it leaves a failed row', async () => {
+    process.env.PG_DUMP_PATH = '/nonexistent/pg_dump'
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/backups',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 400)
+    const body = response.json() as { error: { code: string; details: { tool: string; tried: string } } }
+    assert.equal(body.error.code, 'TOOL_MISSING')
+    assert.equal(body.error.details.tool, 'pg_dump')
+    assert.equal(body.error.details.tried, '/nonexistent/pg_dump')
+
+    // The nightly run has nobody reading the log, so the failure has to be in
+    // the register the page reads.
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/api/v1/backups',
+      headers: authHeader(adminToken),
+    })
+    const rows = (listed.json() as { data: Array<{ status: string; error: string | null }> }).data
+    assert.equal(rows[0]?.status, 'failed')
+    assert.match(rows[0]?.error ?? '', /\/nonexistent\/pg_dump/)
   })
 })

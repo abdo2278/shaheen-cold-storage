@@ -3895,3 +3895,37 @@ const enReportDoc = {
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arReportDoc)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enReportDoc)
+
+/* 2026-12-12: a copy that could not start because PostgreSQL's own program is not
+   on the service's PATH. The page says what to put in .env instead of printing
+   "pg_dump was not found at pg_dump". */
+const arBackupTool = {
+  backups: {
+    toolMissing: {
+      title: 'النسخة ما اشتغلتش: pg_dump مش موجود على الجهاز',
+      body: 'السيرفر دوّر على {{tool}} وما لاقاهوش. مش محتاج تغيّر PATH في ويندوز: قول للسيرفر مكانه في ملف .env.',
+      stepOpen: 'افتح ملف .env في مجلد التطبيق.',
+      stepAdd: 'زوّد السطر اللي تحت، وغيّر 17 لرقم النسخة اللي عندك.',
+      stepRestart: 'اعمل restart للسيرفيس، وبعد كده اضغط «خُد نسخة» تاني.',
+      example: 'مثال لو نسختك 17. لو عندك 16 أو 18 غيّر الرقم بس، وسيب باقي المسار زي ما هو.',
+      tried: 'المكان اللي دوّر فيه',
+    },
+  },
+}
+
+const enBackupTool = {
+  backups: {
+    toolMissing: {
+      title: 'The copy could not start: pg_dump is not on this machine',
+      body: 'The server looked for {{tool}} and did not find it. You do not have to change the Windows PATH: tell the server where it is, in .env.',
+      stepOpen: 'Open the .env file in the app folder.',
+      stepAdd: 'Add the line below, and change 17 to the version you installed.',
+      stepRestart: 'Restart the service, then press Take a copy again.',
+      example: 'That example is for version 17. If yours is 16 or 18 change only that number.',
+      tried: 'The place it looked',
+    },
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arBackupTool)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enBackupTool)

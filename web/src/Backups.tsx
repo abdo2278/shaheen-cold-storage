@@ -18,6 +18,7 @@ import {
   type BackupRow,
   type BackupStatus,
 } from './api'
+import { ApiError } from './api'
 import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
 
 function size(bytes: number | null): string {
@@ -31,6 +32,9 @@ export function Backups() {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // A missing pg_dump is not a failure to read: it is a machine that has to be
+  // told where the program is, and that instruction belongs on the page.
+  const [missingTool, setMissingTool] = useState<{ tool: string; tried: string } | null>(null)
   const load = useCallback(() => fetchBackups(), [])
   const list = useAsync(load)
   const statusLoad = useCallback(() => fetchBackupStatus(), [])
@@ -39,11 +43,19 @@ export function Backups() {
   async function take() {
     setBusy(true)
     setProblem(null)
+    setMissingTool(null)
     try {
       await createBackup()
       await list.reload()
       await status.reload()
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'TOOL_MISSING') {
+        setMissingTool({
+          tool: String(error.details.tool ?? 'pg_dump'),
+          tried: String(error.details.tried ?? ''),
+        })
+        return
+      }
       setProblem(error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(false)
@@ -70,6 +82,46 @@ export function Backups() {
       </PageHeader>
 
       {problem !== null && <p className="form-problem">{problem}</p>}
+
+      {missingTool !== null && (
+        <section className="panel" role="alert">
+          <div className="panel-head">
+            <span className="panel-title">{t('backups.toolMissing.title')}</span>
+          </div>
+          <div className="panel-body">
+            <p style={{ margin: '0 0 10px' }}>{t('backups.toolMissing.body', { tool: missingTool.tool })}</p>
+            <ol style={{ margin: '0 0 10px', paddingInlineStart: 20, lineHeight: 1.7 }}>
+              <li>{t('backups.toolMissing.stepOpen')}</li>
+              <li>{t('backups.toolMissing.stepAdd')}</li>
+              <li>{t('backups.toolMissing.stepRestart')}</li>
+            </ol>
+            <p
+              dir="ltr"
+              style={{
+                margin: '0 0 10px',
+                padding: '8px 10px',
+                background: 'var(--surface-2)',
+                border: '1px solid var(--line)',
+                borderRadius: 6,
+                fontFamily: 'ui-monospace, monospace',
+                fontSize: 12,
+                overflowX: 'auto',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              PG_DUMP_PATH=C:\Program Files\PostgreSQL\17\bin\pg_dump.exe
+            </p>
+            <p className="inline-note" style={{ margin: 0 }}>
+              {t('backups.toolMissing.example')}
+            </p>
+            {missingTool.tried !== '' && (
+              <p className="inline-note" style={{ margin: '6px 0 0' }}>
+                {t('backups.toolMissing.tried')}: <span dir="ltr">{missingTool.tried}</span>
+              </p>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         <div className="panel-head">

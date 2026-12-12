@@ -149,7 +149,7 @@ function run(cmd: string, args: string[], password?: string): Promise<{ code: nu
     child.on('error', (error: NodeJS.ErrnoException) => {
       // A missing binary is not a failed dump: say which tool is missing.
       if (error.code === 'ENOENT') {
-        fail(errors.badRequest(`pg_dump was not found at ${cmd}`))
+        fail(errors.toolMissing(basename(cmd).replace(/\.exe$/i, ''), cmd))
         return
       }
       fail(error)
@@ -159,13 +159,45 @@ function run(cmd: string, args: string[], password?: string): Promise<{ code: nu
 }
 
 /**
+ * Where PostgreSQL's own programs are installed on this machine.
+ *
+ * The configured default is the bare name, which only resolves when the database's
+ * bin folder is on the PATH the API runs with. A Windows service does not get the
+ * PATH the installer wrote for the desktop, so the bare name found nothing and
+ * every copy failed with "pg_dump was not found at pg_dump" (owner, 2026-12-12).
+ * So the bare name is looked up where PostgreSQL actually installs to, newest
+ * major version first, before the run gives up and asks for PG_DUMP_PATH.
+ */
+function installedTool(tool: 'pg_dump' | 'psql'): string | null {
+  const candidates: string[] = []
+  if (process.platform === 'win32') {
+    for (const root of [process.env['PROGRAMFILES'], process.env['PROGRAMFILES(X86)']]) {
+      if (root === undefined || root === '') continue
+      for (let major = 18; major >= 12; major -= 1) {
+        candidates.push(join(root, 'PostgreSQL', String(major), 'bin', `${tool}.exe`))
+      }
+    }
+  } else {
+    candidates.push(`/usr/bin/${tool}`, `/usr/local/bin/${tool}`, `/opt/homebrew/bin/${tool}`)
+    for (let major = 18; major >= 12; major -= 1) {
+      candidates.push(`/usr/lib/postgresql/${major}/bin/${tool}`)
+    }
+    candidates.push(`/Applications/Postgres.app/Contents/Versions/latest/bin/${tool}`)
+  }
+  return candidates.find((candidate) => existsSync(candidate)) ?? null
+}
+
+/**
  * The pg_dump to run. `PG_DUMP_PATH` in the environment wins over the configured
  * value, so a machine where the matching tool lives somewhere else (a versioned
- * install folder, for instance) needs a restart, not a rebuild.
+ * install folder, for instance) needs a restart, not a rebuild. A bare default
+ * means "find it", not "the PATH has it".
  */
 export function dumpTool(): string {
   const fromEnv = process.env.PG_DUMP_PATH
-  return fromEnv !== undefined && fromEnv.length > 0 ? fromEnv : env.PG_DUMP_PATH
+  const configured = fromEnv !== undefined && fromEnv.length > 0 ? fromEnv : env.PG_DUMP_PATH
+  if (configured !== 'pg_dump') return configured
+  return installedTool('pg_dump') ?? configured
 }
 
 /** The tool that was checked, so a changed path is checked again rather than trusted. */
@@ -314,10 +346,25 @@ async function copyOffsite(
  */
 export async function runBackup(actor: AuthContext | null, kind: BackupKind): Promise<BackupRow> {
   await assertNotRunning()
-  await assertToolMatches()
 
   const dir = directory()
-  const free = await assertDiskSpace(dir)
+  // A pre-flight failure is written down before it is thrown. The nightly run has
+  // nobody reading the log, so a copy that never started used to leave the page
+  // looking exactly like a copy that was never due: nothing at all.
+  let free: number | null
+  try {
+    await assertToolMatches()
+    free = await assertDiskSpace(dir)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await query(
+      `INSERT INTO backups (kind, status, created_by, finished_at, error)
+       VALUES ($1, 'failed', $2, now(), $3)`,
+      [kind, actor?.userId ?? null, message.slice(0, 500)],
+    )
+    logger.error({ kind, message }, 'the database copy could not start')
+    throw error
+  }
 
   const at = new Date()
   const fileName = fileNameFor(kind, at)

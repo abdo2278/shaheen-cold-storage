@@ -36,6 +36,17 @@ export const errors = {
     return new AppError('UNAUTHENTICATED', 401, message)
   },
 
+  /**
+   * 400: a program the copy needs is not on this machine's PATH.
+   *
+   * The code carries the tool's name, because "pg_dump was not found at pg_dump"
+   * tells the owner nothing he can act on: the page names the env var to set and
+   * gives an example path for his own platform.
+   */
+  toolMissing(tool: string, tried: string): AppError {
+    return new AppError('TOOL_MISSING', 400, `${tool} was not found at ${tried}`, { tool, tried })
+  },
+
   /** 401: wrong username or password. The same answer for both, on purpose. */
   invalidCredentials(): AppError {
     return new AppError('INVALID_CREDENTIALS', 401, 'Wrong username or password')
