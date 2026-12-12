@@ -88,7 +88,7 @@ test('a conflict is kept, with its detail, and stops the run', async () => {
   assert.equal(pending[1].attempts, 0)
 })
 
-test('a conflict blocks later flushes until it is resolved', async () => {
+test('a conflict is left for the storekeeper and does not block the items behind it', async () => {
   const outbox = createOutbox(memoryStore(), clock())
   await outbox.enqueue(body('P-1'))
   await outbox.flush(async () => ({ status: 409, body: { reason: 'BATCH_CHANGED' } }))
@@ -97,8 +97,28 @@ test('a conflict blocks later flushes until it is resolved', async () => {
     attempts += 1
     return { status: 201, body: {} }
   })
+  // The only item is the conflicted one: nothing is sent, and the run is not
+  // reported as stopped, because nothing is in the way any more.
   assert.equal(attempts, 0)
-  assert.deepEqual(result, { sent: 0, stopped: true })
+  assert.deepEqual(result, { sent: 0, stopped: false })
+  assert.equal((await outbox.pending())[0]!.status, 'conflict')
+})
+
+test('a conflict at the head of the queue does not hold up a dispatch behind it', async () => {
+  const outbox = createOutbox(memoryStore(), clock())
+  await outbox.enqueue(body('P-1'))
+  await outbox.enqueue(body('P-2'))
+  await outbox.flush(async () => ({ status: 409, body: { reason: 'BATCH_CHANGED' } }))
+  const sentUuids: string[] = []
+  const result = await outbox.flush(async (item) => {
+    sentUuids.push(item.clientUuid)
+    return { status: 201, body: {} }
+  })
+  assert.equal(sentUuids.length, 1, 'the second dispatch is sent')
+  assert.deepEqual(result, { sent: 1, stopped: false })
+  const pending = await outbox.pending()
+  assert.equal(pending.length, 1)
+  assert.equal(pending[0]!.status, 'conflict')
 })
 
 test('a refusal that names a code keeps the code, so the screen can say why', async () => {

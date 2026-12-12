@@ -11,7 +11,12 @@ export async function settingsRoutes(app: FastifyInstance): Promise<void> {
 
   // The one setting that is a file rather than a word: the mark printed in the
   // header band of every document.
-  app.get('/settings/company-logo', { config: { capability: 'settings.read' } }, controller.companyLogo)
+  //
+  // Reading it is every role's: the mark is on the paper a storekeeper prints and
+  // in the header of his screen, so asking for settings.read left his header with
+  // the app's own tile while everyone else had the company's (owner, 2026-12-12).
+  // Uploading it stays the admin's.
+  app.get('/settings/company-logo', { config: { capability: 'auth.self' } }, controller.companyLogo)
   app.post('/settings/company-logo', { config: { capability: 'settings.manage' } }, controller.uploadLogo)
 
   app.get(

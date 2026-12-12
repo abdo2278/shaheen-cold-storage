@@ -1535,9 +1535,21 @@ function DispatchScreen({
 function ConflictScreen({ item, onReduce, onCancel }: { item: OutboxItem; onReduce: (qty: number) => void; onCancel: () => void }) {
   const { t } = useTranslation()
   const detail = item.conflictDetail ?? {}
-  const requested = Number(detail.requestedQty ?? item.payload.qty ?? 0)
-  const current = Number(detail.currentQty ?? 0)
-  const reasonKey = String(detail.reason ?? 'BATCH_CHANGED')
+  /* The dispatch endpoint answers with `requested` and `available` beside the
+     batch it is about (src/modules/submissions/service.ts). This screen read
+     `requestedQty` and `currentQty`, the shape the older single-batch submission
+     used, so every dispatch conflict showed المطلوب 0 and الحالي 0 — a storekeeper
+     told the stock had changed to nothing, about a batch that had hundreds of
+     cartons (owner, 2026-12-12). Both spellings are read now, and when neither
+     number is in the answer the screen says the balance could not be read instead
+     of printing a zero it does not know. */
+  const known = (value: unknown): number | null => {
+    const number = Number(value)
+    return value === undefined || value === null || Number.isNaN(number) ? null : number
+  }
+  const requested = known(detail.requestedQty) ?? known(detail.requested) ?? payloadTotals(item.payload).qty
+  const current = known(detail.currentQty) ?? known(detail.available)
+  const reasonKey = String(detail.reason ?? detail.code ?? 'BATCH_CHANGED')
 
   return (
     <div className="screen">
@@ -1551,7 +1563,7 @@ function ConflictScreen({ item, onReduce, onCancel }: { item: OutboxItem; onRedu
         </div>
         <div className="row-between">
           <span className="label">{t('conflict.current')}</span>
-          <span className="value-lg">{current}</span>
+          <span className="value-lg">{current ?? t('conflict.unknown')}</span>
         </div>
         <div className="row-between">
           <span className="label">{t('conflict.reason')}</span>
@@ -1559,7 +1571,12 @@ function ConflictScreen({ item, onReduce, onCancel }: { item: OutboxItem; onRedu
         </div>
       </div>
 
-      <button type="button" className="tap tap-primary" onClick={() => onReduce(current)}>
+      <button
+        type="button"
+        className="tap tap-primary"
+        disabled={current === null || current <= 0}
+        onClick={() => onReduce(current ?? 0)}
+      >
         {t('conflict.reduce')}
       </button>
       <button type="button" className="tap tap-secondary" onClick={() => onReduce(requested)}>

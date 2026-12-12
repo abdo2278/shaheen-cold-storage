@@ -69,6 +69,7 @@ export const resources = {
         requested: 'المطلوب',
         current: 'الحالي في المخزن',
         reason: 'السبب',
+        unknown: 'تعذر قراءة الرصيد',
         refresh: 'تحديث الكمية',
         reduce: 'إنقاص إلى المتاح',
         cancel: 'إلغاء الطلب',
@@ -152,6 +153,7 @@ export const resources = {
         requested: 'Requested',
         current: 'In stock',
         reason: 'Reason',
+        unknown: 'Balance unreadable',
         refresh: 'Refresh quantity',
         reduce: 'Reduce to available',
         cancel: 'Cancel request',
@@ -533,6 +535,8 @@ const arPhase5 = {
   },
   overview: {
     title: 'نظرة عامة',
+    ownWork: 'شغلك',
+    ownWorkHint: 'الأرقام فوق على مستوى المخزن كله. صرفك وحركة عنابرك في صفحات صرف والانتظار والمخزون.',
     /* The 30-day window belongs to two cards, not five. Say which. */
     sub: 'الدوران والصرف عن آخر ٣٠ يومًا، والباقي كما هو الآن.',
     /* Said only when a chamber is below zero: the shortage has to be a sentence
@@ -852,6 +856,8 @@ const enPhase5 = {
   },
   overview: {
     title: 'Overview',
+    ownWork: 'Your work',
+    ownWorkHint: 'The numbers above cover the whole store. Your own dispatches and chamber movement are on the صرف, الانتظار and المخزون pages.',
     sub: 'Turnover and dispatch over the last 30 days; the rest as it stands now.',
     negative: '{{count}} batches sit below zero. Correct them with an adjustment or a count.',
     turnover: 'Turnover',

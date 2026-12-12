@@ -96,6 +96,23 @@ export function Overview({ canApprove }: { canApprove: boolean }) {
         </div>
       )}
 
+      {!canApprove && (
+        /* A storekeeper has no backlog to read: the queue and the aging list are
+           the office's (approval.decide). The screen used to end here in half a
+           page of white, which reads as a page that failed to load (owner,
+           2026-12-12). It says what he is looking at and where the rest is, until
+           the owner decides whether a storekeeper should get his own chamber
+           backlog on this page. */
+        <section className="panel">
+          <div className="panel-head">
+            <span className="panel-title">{t('overview.ownWork')}</span>
+          </div>
+          <div className="panel-body">
+            <p className="muted">{t('overview.ownWorkHint')}</p>
+          </div>
+        </section>
+      )}
+
       {canApprove && (
       <section className="panel">
         <div className="panel-head">

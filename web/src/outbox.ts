@@ -74,18 +74,20 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
   /**
    * Send everything that is waiting, oldest first.
    *
-   * Stops at the first item that cannot be sent for a reason worth stopping for:
-   * a network failure (the rest would fail too) or a conflict (the storekeeper
-   * has to decide). A conflict is not deleted: it stays in the outbox in the
-   * `conflict` state until the conflict screen resolves it, because dropping it
-   * would lose a dispatch the storekeeper believes he recorded.
+   * A network failure stops the run: the rest would fail too. A conflict does
+   * not. It stays in the outbox in the `conflict` state until the storekeeper
+   * decides what to do with it (dropping it would lose a dispatch he believes he
+   * recorded), but it must not hold up the items behind it: with one conflict at
+   * the head of the queue, إعادة الإرسال did nothing at all for everything else
+   * and every button looked dead (owner, 2026-12-12). Each item carries its own
+   * clientUuid, so sending a later one first cannot double-post anything.
    */
   async function flush(
     send: (item: OutboxItem) => Promise<{ status: number; body: Record<string, unknown> }>,
   ): Promise<{ sent: number; stopped: boolean }> {
     let sent = 0
     for (const item of await pending()) {
-      if (item.status === 'conflict') return { sent, stopped: true }
+      if (item.status === 'conflict') continue
       const syncing: OutboxItem = { ...item, status: 'syncing', attempts: item.attempts + 1 }
       await store.put(syncing)
       let response: { status: number; body: Record<string, unknown> }
