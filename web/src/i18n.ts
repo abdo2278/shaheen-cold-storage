@@ -336,7 +336,14 @@ const arPhase4 = {
     production: 'الإنتاج',
     expiryCol: 'الانتهاء',
     batchRef: 'الدفعة',
-    itemTotal: '{{cartons}} كرتونة · {{count}} دفعة',
+    // Arabic counts in four forms: one batch, two (دفعتين), 3-10 (دفعات), 11+
+    // (دفعة). One key printed «2 دفعة», which reads wrong to the owner.
+    itemTotal_zero: '{{cartons}} كرتونة · لا دفعات',
+    itemTotal_one: '{{cartons}} كرتونة · دفعة واحدة',
+    itemTotal_two: '{{cartons}} كرتونة · دفعتين',
+    itemTotal_few: '{{cartons}} كرتونة · {{count}} دفعات',
+    itemTotal_many: '{{cartons}} كرتونة · {{count}} دفعة',
+    itemTotal_other: '{{cartons}} كرتونة · {{count}} دفعة',
   },
 }
 
