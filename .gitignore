@@ -15,3 +15,8 @@ var/
 *.xls
 imports/
 .storekeeper-credentials.txt
+
+# Scratch files from local work: never part of the app.
+*.mjs
+*.pyc
+deploy_key*
