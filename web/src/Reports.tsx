@@ -21,14 +21,17 @@ import { useTranslation } from 'react-i18next'
 import {
   downloadExport,
   fetchAging,
+  fetchDailyReportPdf,
   fetchDispatchDaily,
   fetchDispatchDailyRange,
   fetchExpiry,
+  fetchExpiryReportPdf,
   fetchKpis,
   fetchMovementReport,
   fetchReconciliation,
   fetchSettings,
   fetchSlowMoving,
+  fetchStockReportPdf,
   fetchStorekeeperReport,
   fetchUsers,
   type AgingBucket,
@@ -38,6 +41,7 @@ import {
   type Kpis,
   type MovementGroupBy,
   type MovementReport,
+  type PrintLang,
   type Reconciliation,
   type SettingRow,
   type SlowMovingReport,
@@ -374,6 +378,9 @@ export function AdminReports({
   const [busy, setBusy] = useState(false)
   // Which section the printer was asked for; null means the whole sheet.
   const [printOnly, setPrintOnly] = useState<string | null>(null)
+  // The language the generated document is printed in: the paper is Arabic
+  // unless he asks for the English copy.
+  const [printLang, setPrintLang] = useState<PrintLang>('ar')
 
   const period = mode === 'day' ? { from: day, to: day } : { from, to }
   const needsReading = report === 'daily' || report === 'movements' || report === 'keeper'
@@ -426,9 +433,48 @@ export function AdminReports({
   async function printSheet() {
     if (needsReading && !(await read())) return
     setPrintOnly(null)
+    // A report that has a document on the server prints that document: the same
+    // header, logo, A4 margins and page numbers as the permit, instead of a
+    // screenshot of this screen. The rest still go through the browser until
+    // they have a template of their own.
+    const document = await reportDocument()
+    if (document !== null) {
+      await openPdf(document)
+      return
+    }
     // Let the state above land in the page before the paper is taken.
     await new Promise((resolve) => setTimeout(resolve, 250))
     window.print()
+  }
+
+  /** The server document for the report on screen, when one exists. */
+  async function reportDocument(): Promise<Blob | null> {
+    try {
+      if (report === 'daily') return await fetchDailyReportPdf(day, printLang)
+      if (report === 'stock') return await fetchStockReportPdf(to, printLang)
+      if (report === 'expiry') return await fetchExpiryReportPdf(to, printLang)
+      return null
+    } catch (failure) {
+      // A document the server could not make is said out loud, never silently
+      // replaced by the browser's own printout.
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+      return null
+    }
+  }
+
+  /** Open the generated PDF in a tab, or hand it to the browser as a file. */
+  async function openPdf(blob: Blob): Promise<void> {
+    const tab = window.open('', '_blank')
+    const url = URL.createObjectURL(blob)
+    if (tab === null) {
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${report}-${period.from}${printLang === 'en' ? '-en' : ''}.pdf`
+      link.click()
+    } else {
+      tab.location.href = url
+    }
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
   /** One section on its own, under the same document header. */

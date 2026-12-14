@@ -2285,6 +2285,51 @@ export async function fetchPermitPdf(movementId: string, lang: PrintLang = 'ar')
 
 
 /**
+ * A report as the server's own A4 document: the same header, logo, margins and
+ * page numbering as the permit and the received note.
+ *
+ * The reports screen used to call window.print() on itself, so the sheet was a
+ * screenshot of the app: the shell's column, the on-screen cards, the controls.
+ * These three carry the document template instead (owner, 2026-12-14).
+ */
+async function fetchReportPdf(path: string, lang: PrintLang): Promise<Blob> {
+  if (isMock()) throw new Error('REPORT_NEEDS_SERVER')
+  const response = await fetch(`${API}${path}${path.includes('?') ? '&' : '?'}${lang === 'en' ? 'lang=en' : 'lang=ar'}`, {
+    credentials: 'include',
+    headers: authHeaders(),
+  })
+  if (response.status === 403) throw new Forbidden('forbidden')
+  if (!response.ok) {
+    const raw = await response.text()
+    try {
+      const body = JSON.parse(raw) as { error?: { code?: string; message?: string } }
+      if (body.error?.code !== undefined) {
+        throw new ApiError(response.status, body.error.code, body.error.message ?? body.error.code)
+      }
+    } catch (failure) {
+      if (failure instanceof ApiError) throw failure
+    }
+    throw new ApiError(response.status, 'UNKNOWN', raw)
+  }
+  return await response.blob()
+}
+
+/** الحركة اليومية: one day's movement per chamber, as the printed document. */
+export function fetchDailyReportPdf(date: string, lang: PrintLang = 'ar'): Promise<Blob> {
+  return fetchReportPdf(`/documents/daily-report.pdf?date=${encodeURIComponent(date)}`, lang)
+}
+
+/** المخزون الآن: the stock as at a day, as the printed document. */
+export function fetchStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promise<Blob> {
+  return fetchReportPdf(`/documents/stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
+}
+
+/** الصلاحية: the batches that have expired or are about to, as a document. */
+export function fetchExpiryReportPdf(asOf: string, lang: PrintLang = 'ar'): Promise<Blob> {
+  return fetchReportPdf(`/documents/expiry-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
+}
+
+/**
  * The goods received note: the delivery note's other half.
  *
  * Stock coming in used to leave no paper at all, so the chamber's increase rested
