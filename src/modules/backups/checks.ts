@@ -8,7 +8,7 @@
 import { basename } from 'node:path'
 import { query, queryOne } from '../../db/pool.js'
 import { AppError, errorForPgCode, errors } from '../../lib/errors.js'
-import { drill, type CheckResult, type DrillOutcome } from './restore.js'
+import { drill, type CheckResult, type DrillOutcome, type ScratchInfo } from './restore.js'
 import { filePathOf, type BackupRow, type CheckRow } from './service.js'
 
 export type RunCheckOptions = {
@@ -193,14 +193,17 @@ export async function runCheck(options: RunCheckOptions = {}): Promise<CheckOutc
         ? synthetic(null, message)
         : (await queryOne<CheckRow>(`${CHECK_SELECT} WHERE c.id = $1`, [checkId]).catch(() => undefined)) ??
           synthetic(null, message)
+    // A drill that failed may still have dropped its scratch database; saying it
+    // was left behind when it was not sends the operator to clean up nothing.
+    const scratchInfo = (error as Error & { scratchInfo?: ScratchInfo }).scratchInfo ?? null
     return {
       check,
       backup,
       result: null,
-      scratch: null,
+      scratch: scratchInfo?.scratch ?? null,
       passed: false,
-      scratchDropped: false,
-      dropError: null,
+      scratchDropped: scratchInfo?.scratchDropped ?? false,
+      dropError: scratchInfo?.dropError ?? null,
       code,
     }
   }
