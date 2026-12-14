@@ -8,4 +8,5 @@
 @import './screens/flow.css';
 @import './screens/chrome.css';
 @import './screens/stock.css';
+@import './legacy.css';
 @import './print.css';

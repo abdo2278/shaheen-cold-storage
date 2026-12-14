@@ -582,7 +582,6 @@ export default function App() {
               <div className="brand-sub">{t('app.subtitle')}</div>
             </div>
           </div>
-          {isMock() && <span className="demo-pill">{t('shell.demo')}</span>}
           <nav className="sidenav-groups">
             {groups.map((group) => (
               <div key={group.id} className="sidenav-group">

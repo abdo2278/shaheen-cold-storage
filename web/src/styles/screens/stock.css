@@ -20,8 +20,11 @@
 }
 
 @media (min-width: 900px) {
+  /* The rail is the first child in the markup (الأصناف and الأذون both put the
+     filters there), so the narrow column comes first. Written the other way
+     round it took the wide column and squeezed the list into 400px. */
   .work {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+    grid-template-columns: 220px minmax(0, 1fr);
   }
 }
 

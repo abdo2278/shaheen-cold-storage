@@ -1,0 +1,101 @@
+/* ---------------------------------------------------------------------------
+ * Left over from before the redesign.
+ *
+ * The screens that were not part of the redesign (الأصناف, الأذون, الحركات,
+ * التقارير, المستخدمون, الإعدادات, تسجيل الدخول and the password screens) still
+ * name these classes. The new sheet never described them, so their states went
+ * silent: a busy button looked idle, a chosen segment looked unchosen, and a
+ * report could not be printed one section at a time.
+ *
+ * Each rule is the old one restated in the new tokens. Nothing here changes a
+ * screen the redesign did style.
+ * ------------------------------------------------------------------------ */
+
+/* A button at work: the label steps aside for the progress fill. */
+.btn.is-busy {
+  position: relative;
+  overflow: hidden;
+  color: transparent;
+}
+
+.btn.is-busy::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--fill, 40%);
+  background: color-mix(in srgb, var(--primary-text) 22%, transparent);
+}
+
+/* The dispatch button once the server took the dispatch. */
+.submit-sticky {
+  width: 100%;
+  max-width: 448px;
+}
+
+.submit-sticky.is-done {
+  background: var(--ok);
+  color: #fff;
+}
+
+/* The autocomplete list under the item field: a bordered box that scrolls, and
+   the row the keyboard is on. */
+.dispatch-matches {
+  margin-block-start: 6px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  padding: 4px;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.dispatch-match.is-current {
+  border-inline-start: 3px solid var(--primary);
+}
+
+/* Users: the role chip, quiet for the narrower role. */
+.chip-none {
+  background: var(--surface-2);
+  color: var(--text-2);
+  border-style: dashed;
+}
+
+.chip-all {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* الحركات: the chosen segment. The new sheet styles [aria-selected] instead,
+   and this screen marks its choice with a class. */
+.seg-btn-active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* A password rule that is not met yet (the met one is .is-ok, above). */
+.pw-rule.is-bad {
+  color: var(--bad);
+}
+
+/* The note under the logo field on الإعدادات. */
+.logo-note {
+  margin-block-start: 4px;
+  font-size: var(--fs-small);
+  color: var(--warn);
+}
+
+.logo-note.is-ok {
+  color: var(--ok);
+}
+
+/* One report section at a time, the rest of the sheet stepping aside. */
+@media print {
+  .rdoc.print-one .rdoc-block {
+    display: none !important;
+  }
+
+  .rdoc.print-one .rdoc-block.is-target {
+    display: block !important;
+  }
+}
