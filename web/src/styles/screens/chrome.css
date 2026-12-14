@@ -1,0 +1,312 @@
+/* ---------------------------------------------------------------------------
+ * Chrome screens: login, the idle lock, the bell, and the search box with its
+ * dropdown. These frame the app, so they stay the quietest thing on screen.
+ * ------------------------------------------------------------------------ */
+
+/* ---------- Login ---------- */
+
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--gap-3);
+  background: var(--bg);
+}
+
+.login-card {
+  width: min(420px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  padding: var(--gap-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+
+.login-app-name {
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+.login-title {
+  font-size: var(--fs-head);
+  font-weight: 700;
+}
+
+.login-sub {
+  color: var(--text-2);
+}
+
+.login-notice {
+  margin-block-end: var(--gap-2);
+}
+
+.login-lang {
+  display: flex;
+  justify-content: center;
+}
+
+/* ---------- Idle lock ---------- */
+
+.idle-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  padding: var(--gap-3);
+}
+
+.idle-lock .login-card {
+  width: min(400px, 100%);
+}
+
+/* ---------- Bell ---------- */
+
+.bell {
+  position: relative;
+}
+
+.bell-count {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: var(--bad);
+  color: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.bell-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + var(--gap-2));
+  width: min(400px, calc(100vw - var(--gap-4)));
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  z-index: 40;
+}
+
+.bell-head {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  padding: var(--gap-2) var(--gap-3);
+  border-block-end: 1px solid var(--divider);
+}
+
+.bell-total {
+  font-weight: 700;
+}
+
+.bell-empty {
+  padding: var(--gap-4);
+  text-align: center;
+}
+
+.bell-list {
+  padding: var(--gap-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.bell-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.bell-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-2);
+  padding: var(--gap-1) var(--gap-2);
+}
+
+.bell-group-count {
+  background: var(--surface-2);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bell-group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A bell row is coloured by what it says, and says it with a word. */
+.bell-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap-2);
+  padding: var(--gap-2);
+  border-radius: var(--radius);
+  font-size: var(--fs-body);
+}
+
+.bell-item:hover {
+  background: var(--surface-2);
+}
+
+.bell-item::before {
+  content: '';
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  margin-block-start: 0.25em;
+  background-color: currentColor;
+  -webkit-mask: var(--bell-icon) center / contain no-repeat;
+  mask: var(--bell-icon) center / contain no-repeat;
+}
+
+.bell-critical {
+  color: var(--bad);
+  --bell-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v5M12 16.5v.5'/%3E%3Cpath d='M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3C/svg%3E");
+}
+
+.bell-warning {
+  color: var(--warn);
+  --bell-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");
+}
+
+.bell-info {
+  color: var(--ok);
+  --bell-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+.bell-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.bell-detail {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.bell-dismiss {
+  flex: none;
+}
+
+/* ---------- Search box and dropdown ---------- */
+
+.search {
+  position: relative;
+  width: 100%;
+}
+
+.search-input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 8px var(--gap-2);
+  font-size: var(--fs-body);
+}
+
+.search-panel {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--gap-2));
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  max-height: 60vh;
+  overflow-y: auto;
+  z-index: 45;
+  padding: var(--gap-1);
+}
+
+.search-empty {
+  padding: var(--gap-3);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.search-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.search-group-title {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-2);
+  padding: var(--gap-1) var(--gap-2);
+}
+
+.search-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  padding: var(--gap-2);
+  text-align: start;
+  color: var(--text);
+}
+
+.search-row:hover,
+.search-row[aria-selected='true'] {
+  background: var(--surface-2);
+}
+
+.search-main {
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  min-width: 0;
+}
+
+.search-code {
+  color: var(--text-2);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.search-meta {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.search-chunk {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}

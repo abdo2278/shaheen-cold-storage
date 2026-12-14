@@ -1,0 +1,239 @@
+/* ---------------------------------------------------------------------------
+ * The home screen: your work today, what needs attention, your chambers,
+ * and the key numbers. Cards on a quiet page; the primary button is the only
+ * loud thing on it.
+ * ------------------------------------------------------------------------ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--gap-3);
+  flex-wrap: wrap;
+}
+
+.page-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  min-width: 0;
+}
+
+.page-title {
+  font-size: var(--fs-head);
+  font-weight: 700;
+}
+
+.page-sub {
+  color: var(--text-2);
+}
+
+.page-actions {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+.sub-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+/* The hero: the one action the warehouse floor opens this screen for. */
+.home-hero {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  padding: var(--gap-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.home-hero-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+.home-cta {
+  align-self: flex-start;
+}
+
+/* The line under the hero: is everything recorded actually sent? */
+.home-unsent {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius);
+  padding: var(--gap-2) var(--gap-3);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--fs-body);
+  text-align: start;
+  min-height: 48px;
+}
+
+.home-unsent:hover {
+  background: var(--primary-soft);
+}
+
+.home-quiet {
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  font-size: var(--fs-small);
+}
+
+/* Needs-attention rows. */
+.home-section-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+.attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.attention-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  width: 100%;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--gap-2) var(--gap-3);
+  color: var(--text);
+  text-align: start;
+  min-height: 56px;
+}
+
+.attention-row:hover {
+  background: var(--surface-2);
+}
+
+.attention-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  flex: none;
+}
+
+.attention-bad .attention-icon {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.attention-warn .attention-icon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.attention-neutral .attention-icon {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.attention-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+}
+
+.attention-action {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* The chambers you can work in: names and codes, tappable. */
+.home-chambers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--gap-2);
+}
+
+.home-chamber {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--gap-3);
+  color: var(--text);
+  text-align: start;
+}
+
+.home-chamber:hover {
+  background: var(--surface-2);
+}
+
+.home-chamber-name {
+  font-weight: 700;
+}
+
+.home-chamber-code {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Key numbers. */
+.home-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--gap-2);
+}
+
+/* The way in: browse the stock. */
+.home-wayin {
+  color: var(--text-2);
+}
+
+.home-hello {
+  color: var(--text-2);
+}
+
+.home-attention {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.home-chamber-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.attention-arrow {
+  flex: none;
+}
+
+/* The Home page itself: the usual page stack, nothing special. */
+.page-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+}

@@ -1,0 +1,282 @@
+/**
+ * The home screen: each role lands on a starting point that states, in one
+ * line, what it is for and what to do next.
+ *
+ *  - The storekeeper gets the one action that matters inside a cold chamber —
+ *    a large "New dispatch" button — then what has not reached the ledger yet,
+ *    then his chambers.
+ *  - The admin gets what needs attention right now (waiting approvals, stock
+ *    below zero, batches about to expire), every row clickable, then the key
+ *    numbers.
+ *  - The viewer gets the key numbers and the way into the stock list.
+ *
+ * Everything here is a read the API already answers; nothing is computed in the
+ * browser that the server owns.
+ */
+import { useCallback, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  ClipboardCheck,
+  Layers,
+  Send,
+  Snowflake,
+  Truck,
+} from 'lucide-react'
+import { fetchAging, fetchKpis, fetchNotifications, fetchQueue, type AgingBucket, type Me } from '../api'
+import { formatQty, cairoDaysAgo, cairoToday, useAsync } from '../ui'
+import type { Tab } from '../nav'
+
+function Greeting({ role, name }: { role: string; name: string }) {
+  const { t } = useTranslation()
+  return (
+    <p className="home-hello">
+      {t('home.hello', { name })} · {t(`shell.role.${role}`, { defaultValue: role })}
+    </p>
+  )
+}
+
+/** One key number, drawn large and quiet. */
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="stat">
+      <div className="stat-value" dir="ltr">
+        {value}
+      </div>
+      <div className="stat-label">{label}</div>
+    </div>
+  )
+}
+
+/** A row of the "needs attention" list: an icon, a sentence, and the way in. */
+function AttentionRow({
+  icon,
+  text,
+  action,
+  onClick,
+  tone,
+}: {
+  icon: React.ReactNode
+  text: string
+  action: string
+  onClick: () => void
+  tone: 'warn' | 'bad' | 'neutral'
+}) {
+  return (
+    <button type="button" className={`attention-row attention-${tone}`} onClick={onClick}>
+      <span className="attention-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="attention-text">{text}</span>
+      <span className="attention-action">
+        {action}
+        <ArrowRight size={18} className="attention-arrow" aria-hidden="true" />
+      </span>
+    </button>
+  )
+}
+
+export function Home({
+  session,
+  queued,
+  online,
+  onNewDispatch,
+  onOpenOutbox,
+  onOpenTab,
+}: {
+  session: Me
+  queued: number
+  online: boolean
+  onNewDispatch: () => void
+  onOpenOutbox: () => void
+  onOpenTab: (tab: Tab) => void
+}) {
+  const { t } = useTranslation()
+  const canApprove = session.capabilities.includes('approval.decide')
+  const canRead = session.capabilities.includes('masterdata.read')
+  const canDispatch = session.capabilities.includes('submission.create')
+
+  const range = useMemo(() => ({ from: cairoDaysAgo(30), to: cairoToday() }), [])
+  const loadKpis = useCallback(() => fetchKpis(range.from, range.to), [range])
+  /* The queue and the backlog are the office's reads (approval.decide). Asking
+     for them as a storekeeper answered 403, which reads as a broken app; they
+     are not asked for. */
+  const loadQueue = useCallback(() => (canApprove ? fetchQueue() : Promise.resolve([])), [canApprove])
+  const loadNotifications = useCallback(() => fetchNotifications(), [])
+  const loadAging = useCallback(() => (canApprove ? fetchAging(24) : Promise.resolve([] as AgingBucket[])), [canApprove])
+
+  const kpis = useAsync(loadKpis)
+  const queue = useAsync(loadQueue)
+  const notifications = useAsync(loadNotifications)
+  const aging = useAsync(loadAging)
+
+  const negative = (notifications.data?.items ?? []).filter((item) => item.source === 'negative_balance')
+  const expiring = (notifications.data?.items ?? []).filter((item) => item.source === 'expiring')
+  const waitingCount = Array.isArray(queue.data) ? queue.data.length : 0
+  const oldest = Array.isArray(aging.data) && aging.data.length > 0 ? Math.max(...aging.data.map((b) => b.oldestHours)) : 0
+
+  const role = session.role
+
+  return (
+    <div className="page page-home">
+      <div className="page-head">
+        <div className="page-head-main">
+          <h1 className="page-title">{t('home.title')}</h1>
+          <p className="page-sub">
+            <Greeting role={role} name={session.user.fullName} />
+          </p>
+        </div>
+      </div>
+
+      {/* The storekeeper's starting point: one action, large enough for a glove. */}
+      {role === 'storekeeper' || canDispatch ? (
+        <section className="home-hero" aria-labelledby="home-work-title">
+          <h2 className="home-hero-title" id="home-work-title">
+            {t('home.workTitle')}
+          </h2>
+          <p className="muted">{t('home.workSub')}</p>
+          <button type="button" className="home-cta" onClick={onNewDispatch}>
+            <Truck size={28} aria-hidden="true" />
+            {t('home.newDispatch')}
+          </button>
+          {queued > 0 ? (
+            <button type="button" className="home-unsent" onClick={onOpenOutbox}>
+              <Send size={20} aria-hidden="true" />
+              <span>
+                {online ? t('home.unsentOnline', { count: queued }) : t('home.unsentOffline', { count: queued })}
+              </span>
+              <span className="attention-action">
+                {t('outbox.sendAll')}
+                <ArrowRight size={18} className="attention-arrow" aria-hidden="true" />
+              </span>
+            </button>
+          ) : (
+            <p className="home-quiet">
+              <Check size={20} aria-hidden="true" />
+              {t('home.allSent')}
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {/* What the office has to act on now, before any number. */}
+      {canApprove && (
+        <section className="home-attention" aria-labelledby="home-attention-title">
+          <h2 className="home-section-title" id="home-attention-title">
+            {t('home.attentionTitle')}
+          </h2>
+          {notifications.loading && queue.loading ? (
+            <div className="skeleton" aria-hidden="true" />
+          ) : notifications.error !== null || queue.error !== null ? (
+            <div className="notice notice-warn">
+              {t('home.attentionError')}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { void notifications.reload(); void queue.reload() }}>
+                {t('common.retry')}
+              </button>
+            </div>
+          ) : waitingCount === 0 && negative.length === 0 && expiring.length === 0 ? (
+            <p className="home-quiet">
+              <Check size={20} aria-hidden="true" />
+              {t('home.allClear')}
+            </p>
+          ) : (
+            <ul className="attention-list">
+              {waitingCount > 0 && (
+                <li>
+                  <AttentionRow
+                    icon={<ClipboardCheck size={22} aria-hidden="true" />}
+                    tone="neutral"
+                    text={t('home.waiting', { count: waitingCount, hours: oldest })}
+                    action={t('nav.approvals')}
+                    onClick={() => onOpenTab('queue')}
+                  />
+                </li>
+              )}
+              {negative.map((item) => (
+                <li key={item.key}>
+                  <AttentionRow
+                    icon={<AlertTriangle size={22} aria-hidden="true" />}
+                    tone="bad"
+                    text={t('home.negative', { item: item.itemNameAr, qty: formatQty(item.qty ?? 0) })}
+                    action={t('nav.batches')}
+                    onClick={() => onOpenTab('batches')}
+                  />
+                </li>
+              ))}
+              {expiring.map((item) => (
+                <li key={item.key}>
+                  <AttentionRow
+                    icon={<Layers size={22} aria-hidden="true" />}
+                    tone="warn"
+                    text={t('home.expiring', { item: item.itemNameAr, days: item.daysRemaining ?? 0 })}
+                    action={t('nav.batches')}
+                    onClick={() => onOpenTab('batches')}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* The chambers this storekeeper is responsible for. */}
+      {role === 'storekeeper' && session.warehouses.length > 0 && (
+        <section className="home-chambers" aria-labelledby="home-chambers-title">
+          <h2 className="home-section-title" id="home-chambers-title">
+            {t('home.chambersTitle')}
+          </h2>
+          <ul className="home-chamber-list">
+            {session.warehouses.map((chamber) => (
+              <li key={chamber.id} className="home-chamber">
+                <Snowflake size={22} aria-hidden="true" />
+                <span className="home-chamber-name">{chamber.nameAr}</span>
+                <span className="home-chamber-code" dir="ltr">
+                  {chamber.code}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Key numbers, last: they describe, they do not call for action. */}
+      {canRead && kpis.data !== null && (
+        <section className="home-numbers" aria-labelledby="home-numbers-title">
+          <h2 className="home-section-title" id="home-numbers-title">
+            {t('home.numbersTitle')}
+          </h2>
+          {kpis.error !== null ? (
+            <div className="notice notice-warn">
+              {t('home.numbersError')}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => kpis.reload()}>
+                {t('common.retry')}
+              </button>
+            </div>
+          ) : (
+            <div className="stats">
+              <Stat label={t('home.numberStock')} value={formatQty(notifications.data?.count ?? 0)} />
+              <Stat label={t('home.numberTurnover')} value={formatQty(kpis.data.turnover ?? 0)} />
+              <Stat label={t('home.numberAvgAge')} value={formatQty(kpis.data.avgAgeDays ?? 0)} />
+              <Stat label={t('home.numberDispatch')} value={formatQty(kpis.data.dispatchPerDay ?? 0)} />
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* The way in, for a role that reads rather than acts. */}
+      {!canDispatch && canRead && (
+        <section className="home-wayin" aria-label={t('nav.viewer')}>
+          <AttentionRow
+            icon={<Layers size={22} aria-hidden="true" />}
+            tone="neutral"
+            text={t('home.wayin')}
+            action={t('nav.viewer')}
+            onClick={() => onOpenTab('viewer')}
+          />
+        </section>
+      )}
+    </div>
+  )
+}

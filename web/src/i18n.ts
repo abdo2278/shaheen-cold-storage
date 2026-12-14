@@ -4206,3 +4206,76 @@ const enErrorWords = {
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arErrorWords)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enErrorWords)
+
+/* ---------------------------------------------------------------------------
+ * The redesign's words (2026-12): the home screen, the new navigation groups
+ * and the new shell labels. Arabic first, simple everyday wording.
+ * ------------------------------------------------------------------------ */
+const arRedesign = {
+  nav: { home: 'الرئيسية' },
+  navGroup: { daily: 'العمل اليومي' },
+  shell: {
+    more: 'المزيد',
+    userHead: 'حسابي',
+  },
+  home: {
+    title: 'الرئيسية',
+    hello: 'أهلاً {{name}}',
+    workTitle: 'شغلك اليوم',
+    workSub: 'سجّل صرف كراتين من العنبر بإذن على الورق.',
+    newDispatch: 'صرف جديد',
+    unsentOnline: '{{count}} صرف لم يصل بعد. اضغط للإرسال الآن.',
+    unsentOffline: '{{count}} صرف في الانتظار. سيُرسل تلقائياً عند رجوع الشبكة.',
+    allSent: 'كل ما سجّلته وصل.',
+    attentionTitle: 'يحتاج انتباهك',
+    attentionError: 'تعذر معرفة ما يحتاج انتباهك.',
+    allClear: 'لا شيء يحتاج انتباهك الآن.',
+    waiting: '{{count}} طلب تنتظر موافقتك (أقدمها {{hours}} ساعة)',
+    negative: '{{item}}: الرصيد {{qty}} كرتون — أقل من صفر',
+    expiring: '{{item}}: باقي {{days}} يوم على انتهاء الصلاحية',
+    chambersTitle: 'عنابرك',
+    numbersTitle: 'أرقام مهمة',
+    numbersError: 'تعذر تحميل الأرقام.',
+    numberStock: 'تنبيهات مفتوحة',
+    numberTurnover: 'معدل الدوران',
+    numberAvgAge: 'متوسط عمر المخزون (يوم)',
+    numberDispatch: 'صرف في اليوم',
+    wayin: 'تصفح المخزون والأصناف والدفعات.',
+  },
+}
+
+const enRedesign = {
+  nav: { home: 'Home' },
+  navGroup: { daily: 'Daily work' },
+  shell: {
+    more: 'More',
+    userHead: 'My account',
+  },
+  home: {
+    title: 'Home',
+    hello: 'Hello {{name}}',
+    workTitle: 'Your work today',
+    workSub: 'Record cartons leaving a chamber, with the paper permit number.',
+    newDispatch: 'New dispatch',
+    unsentOnline: '{{count}} dispatches have not arrived. Tap to send now.',
+    unsentOffline: '{{count}} dispatches waiting. They send by themselves when the network returns.',
+    allSent: 'Everything you recorded has arrived.',
+    attentionTitle: 'Needs your attention',
+    attentionError: 'Could not read what needs attention.',
+    allClear: 'Nothing needs your attention right now.',
+    waiting: '{{count}} requests waiting for your approval (oldest {{hours}} hours)',
+    negative: '{{item}}: balance {{qty}} cartons — below zero',
+    expiring: '{{item}}: {{days}} days left before expiry',
+    chambersTitle: 'Your chambers',
+    numbersTitle: 'Key numbers',
+    numbersError: 'Could not load the numbers.',
+    numberStock: 'Open alerts',
+    numberTurnover: 'Turnover',
+    numberAvgAge: 'Average stock age (days)',
+    numberDispatch: 'Dispatches per day',
+    wayin: 'Browse the stock, the items and the batches.',
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arRedesign)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enRedesign)

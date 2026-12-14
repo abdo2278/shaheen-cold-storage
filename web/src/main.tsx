@@ -6,7 +6,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { startI18n, type Lang } from './i18n'
-import './styles.css'
+import './styles/index.css'
 
 const asked = new URLSearchParams(window.location.search).get('lang')
 let saved: string | null = null

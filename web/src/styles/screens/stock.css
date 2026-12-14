@@ -1,0 +1,628 @@
+/* ---------------------------------------------------------------------------
+ * The stock and admin screens: the desk's daily pages. They share the page
+ * and panel vocabulary; the only screen-specific pieces are the compact info
+ * rows (ci-*), the count sheet, and the permission matrix.
+ * ------------------------------------------------------------------------ */
+
+/* A generic row inside a panel. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+/* The wide form layout: a working column and a side column of facts. */
+.work {
+  display: grid;
+  gap: var(--gap-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .work {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  }
+}
+
+.work-main,
+.work-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.side-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.split-aside {
+  min-width: 0;
+}
+
+/* ---------- Compact info rows (ci-*): one line of facts under a heading ---------- */
+
+.ci-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+}
+
+.ci-name {
+  font-weight: 700;
+}
+
+.ci-code {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+.ci-main {
+  font-weight: 700;
+}
+
+.ci-sub {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.ci-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Phone detail rows: a label and value per line. */
+.dc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  font-weight: 700;
+  padding-block: var(--gap-1);
+}
+
+.dc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  padding-block: 2px;
+  font-size: var(--fs-body);
+}
+
+/* ---------- Toolbars over tables ---------- */
+
+.items-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+.items-search {
+  flex: 1;
+  min-width: 220px;
+}
+
+.chamber-find {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+.date-filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.date-filter-title {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.date-filter-row {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+/* ---------- Chamber screen ---------- */
+
+.chamber-totals {
+  padding: var(--gap-2);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+
+.chamber-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+/* The production column in the batches table: dates line up, codes never break. */
+.col-production {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A storekeeper's name link in the import review. */
+.keeper-link {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  font-size: var(--fs-small);
+}
+
+/* A mono username / code chip. */
+.u-user,
+.code {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+/* ---------- Category add form (Items) ---------- */
+
+.category-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.category-add-row {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+/* ---------- Batch corrections ---------- */
+
+.batch-correct {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.batch-correct-reason {
+  min-height: 72px;
+  resize: vertical;
+}
+
+/* ---------- Permits ---------- */
+
+.permit-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  padding: var(--gap-2) var(--gap-3);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+
+.permit-bar-state {
+  font-weight: 700;
+}
+
+.permit-note,
+.permit-reason,
+.permit-reject,
+.permit-edit,
+.permit-correct {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.permit-correct,
+.permit-edit,
+.permit-reject {
+  padding: var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+}
+
+.pick-cell {
+  white-space: nowrap;
+}
+
+.line-drop {
+  flex: none;
+}
+
+/* ---------- Movements ledger ---------- */
+
+.ledger-filters {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.ledger-types {
+  flex: 1;
+  min-width: 200px;
+}
+
+.ledger-actions {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+.mv-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.move-filter {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+/* ---------- Counts and the count sheet ---------- */
+
+.count-input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-body);
+}
+
+.count-line-input {
+  width: 72px;
+  min-height: 44px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The printed count sheet: fixed page geometry, no app chrome. */
+.count-sheet {
+  background: var(--surface);
+  padding: var(--gap-3);
+}
+
+.sheet-scroll {
+  overflow-x: auto;
+}
+
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sheet-table th,
+.sheet-table td {
+  border: 1px solid var(--divider);
+  padding: 6px var(--gap-2);
+  text-align: start;
+}
+
+.sheet-write {
+  min-width: 90px;
+}
+
+.sheet-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--gap-2);
+}
+
+.sheet-card-box {
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  padding: var(--gap-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.sheet-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+}
+
+.sheet-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+}
+
+.sheet-card-write {
+  border: 0;
+  border-block-end: 2px dotted var(--text-2);
+  background: none;
+  min-height: 36px;
+  width: 80px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-meta,
+.sheet-sign,
+.sheet-foot,
+.sheet-repeat,
+.sheet-no,
+.sheet-code,
+.sheet-date {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.sheet-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+/* ---------- Users: matrix, roles, account ---------- */
+
+.matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--gap-3);
+}
+
+.matrix-role {
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  padding: var(--gap-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.matrix-role h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.matrix-role p {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.role-name {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+/* Password rules list. */
+.pw-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.pw-rules-title {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.pw-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.pw-rule-mark {
+  width: 1.1em;
+  height: 1.1em;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+}
+
+.pw-rule.is-ok {
+  color: var(--ok);
+}
+
+.pw-rule.is-ok .pw-rule-mark::before {
+  content: '✓';
+}
+
+/* ---------- Settings (phone rows + save bar) ---------- */
+
+.settings-phone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.settings-phone > li {
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  padding: var(--gap-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  background: var(--surface);
+}
+
+.sp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  font-weight: 700;
+}
+
+.sp-control {
+  padding-block: var(--gap-1);
+}
+
+.sp-key {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-savebar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  padding: var(--gap-2) var(--gap-3);
+  box-shadow: var(--shadow);
+}
+
+.settings-savebar-note {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+/* ---------- Audit ---------- */
+
+.audit-phone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.ap-meta,
+.ap-when {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+/* ---------- Outbox extras ---------- */
+
+.dispatch-failed {
+  background: var(--bad-soft);
+}
+
+/* ---------- Shell small bits ---------- */
+
+.bell-btn {
+  position: relative;
+}
+
+.lang-toggle {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.big {
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+/* The generic table (Viewer): same shape as the data table. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+}
+
+.table th,
+.table td {
+  text-align: start;
+  padding: 10px var(--gap-2);
+  border-block-end: 1px solid var(--divider);
+}
+
+.table th {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.table tbody tr:hover {
+  background: var(--surface-2);
+}
+
+/* A chamber code chip in a user's assignment list. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A page that behaves like a printed sheet on screen (the count sheet). */
+.page-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+/* The permit lines table on a phone: each line becomes a row you can read. */
+.pick-batches {
+  min-width: 520px;
+}
+
+.sheet-card-no {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+/* The viewer's page root: same stack as any admin page. */
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-4);
+  min-width: 0;
+}
+
+/* Role chips: all neutral, so the role is read as text, never as a colour. */
+.role-admin {
+  border-color: var(--divider);
+}
+
+.role-storekeeper {
+  border-color: var(--divider);
+}
+
+.role-viewer {
+  border-color: var(--divider);
+}

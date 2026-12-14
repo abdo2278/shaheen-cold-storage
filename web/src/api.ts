@@ -576,6 +576,7 @@ export const me = () =>
           'approval.decide',
           'export.all',
           'audit.read',
+          'backup.read',
           'users.read',
           'users.manage',
           'users.deactivate',

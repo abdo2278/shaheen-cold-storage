@@ -1,0 +1,434 @@
+/* ---------------------------------------------------------------------------
+ * The flow screens: the dispatch entry, the scanner sheet, the outbox and the
+ * approvals queue. These are the cold room's screens: one task per screen,
+ * 64px targets, a primary button that means "go".
+ * ------------------------------------------------------------------------ */
+
+/* A phone screen: its own scroll, its own padding, stacked cards. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+  padding: var(--gap-3) var(--gap-3) calc(var(--gap-6) + var(--bottomnav-h));
+  max-width: 720px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.screen h1 {
+  font-size: var(--fs-head);
+  font-weight: 700;
+}
+
+.screen .danger {
+  color: var(--bad);
+}
+
+/* On the desk these screens sit inside the content column like any page. */
+@media (min-width: 900px) {
+  .screen {
+    padding-block-end: var(--gap-6);
+  }
+}
+
+/* ---------- Dispatch entry ---------- */
+
+.dispatch-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.dispatch-item-input {
+  text-align: start;
+}
+
+/* The autocomplete list under the item field. */
+.dispatch-matches,
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.dispatch-matches {
+  position: relative;
+}
+
+.dispatch-matches li {
+  list-style: none;
+}
+
+/* One pickable row: name, the facts, and the number that decides. */
+.batch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  width: 100%;
+  text-align: start;
+}
+
+.batch-name {
+  font-weight: 700;
+  min-width: 0;
+  flex: 1;
+}
+
+.batch-meta {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.batch-qty {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.batch-head {
+  margin-block-end: var(--gap-2);
+}
+
+.meta-line {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+}
+
+/* The incomplete-line flag sits above the entry card, quiet but clear. */
+.dispatch-incomplete {
+  align-self: flex-start;
+}
+
+/* The lines already added, as a compact role table. */
+.lines-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.lines-row {
+  display: grid;
+  grid-template-columns: 2rem 5rem minmax(0, 1.4fr) minmax(0, 1fr) 6.5rem 5rem auto;
+  gap: var(--gap-2);
+  align-items: center;
+  padding: var(--gap-1) var(--gap-2);
+  border-radius: var(--radius);
+  font-size: var(--fs-small);
+}
+
+.lines-head {
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.lines-row.is-current {
+  background: var(--primary-soft);
+}
+
+.line-num,
+.line-code,
+.line-qty {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.line-code {
+  color: var(--text-2);
+}
+
+.line-qty {
+  font-weight: 700;
+}
+
+@media (max-width: 899px) {
+  .lines-row {
+    grid-template-columns: 2rem 4.5rem minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  }
+
+  .lines-row > *:nth-child(5) {
+    display: none;
+  }
+}
+
+/* The quantity block: stepper on one side, the exact figure on the other. */
+.qty-row {
+  display: flex;
+  gap: var(--gap-3);
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 64px 96px 64px;
+  gap: var(--gap-2);
+  flex: 1;
+  min-width: 240px;
+}
+
+.qty {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  min-height: 64px;
+}
+
+.qty-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  flex: 1;
+  min-width: 220px;
+}
+
+.qty-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.qty-decimal {
+  min-height: 48px;
+  text-align: center;
+  font-size: var(--fs-body);
+}
+
+/* ---------- The scanner sheet ---------- */
+
+.scan-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gap-3);
+}
+
+.scan-sheet {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  width: min(480px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--gap-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.scan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+}
+
+.scan-head h2 {
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+.scan-camera {
+  position: relative;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.scan-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scan-start {
+  position: relative;
+  z-index: 1;
+}
+
+.scan-hint {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.scan-hint-live {
+  color: var(--ok);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scan-hint-live::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.scan-note {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.scan-found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  padding: var(--gap-3);
+  border-radius: var(--radius);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.scan-found-label {
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.scan-found-code {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+.scan-found-name {
+  font-weight: 700;
+}
+
+.scan-actions {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  margin-block-start: var(--gap-2);
+}
+
+/* ---------- Outbox (queue) and approvals ---------- */
+
+.done-line {
+  color: var(--ok);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.queue-cards,
+.queue-phone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.queue-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.queue-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+/* Approvals rows. */
+.ap-meta {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.ap-when {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.ap-action {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+.line-item {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The lines of a permit inside a queue detail sheet. */
+.lines-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  font-size: var(--fs-body);
+}
+
+.lines-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  padding: var(--gap-1) var(--gap-2);
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.scan-manual {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.scan-again {
+  align-self: flex-start;
+}
+
+/* The dispatch screen is the phone stack plus room for the sticky submit bar. */
+.screen-dispatch {
+  padding-block-end: calc(var(--gap-6) + var(--bottomnav-h) + 64px);
+}
+
+@media (min-width: 900px) {
+  .screen-dispatch {
+    padding-block-end: var(--gap-6);
+  }
+}
+
+/* The camera is hidden until it is live, so the placeholder and the start
+   button never compete with a dead black rectangle. */
+.scan-camera-idle .scan-video,
+.scan-camera-starting .scan-video {
+  visibility: hidden;
+}

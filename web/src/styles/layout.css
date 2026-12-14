@@ -1,0 +1,689 @@
+/* ---------------------------------------------------------------------------
+ * Layout: the shell in both worlds. Desk = fixed sidenav + frame; phone =
+ * top strip + bottom nav. Logical properties only, so RTL mirrors for free.
+ * ------------------------------------------------------------------------ */
+
+/* ---------- The two shells ---------- */
+
+.app-desk {
+  display: grid;
+  grid-template-columns: var(--sidenav-w) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.app-phone {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* The scrolling part of the phone: everything above the bottom nav. */
+.frame {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ---------- Sidenav (desk) ---------- */
+
+.sidenav {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--divider);
+  background: var(--surface);
+  overflow-y: auto;
+  padding: var(--gap-3) var(--gap-2);
+}
+
+.sidenav-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  padding: var(--gap-2);
+  margin-block-end: var(--gap-2);
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-text);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.brand-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border-radius: var(--radius);
+  flex: none;
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.brand-name {
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.brand-sub {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  line-height: 1.3;
+}
+
+.sidenav-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.sidenav-group-title {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-2);
+  padding: 0 var(--gap-2);
+  margin-block-end: var(--gap-1);
+}
+
+.sidenav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidenav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  width: 100%;
+  padding: 10px var(--gap-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  font-size: var(--fs-body);
+  min-height: 44px;
+}
+
+.sidenav-item:hover {
+  background: var(--surface-2);
+}
+
+.sidenav-item[aria-current='page'] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.sidenav-item-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidenav-count {
+  background: var(--primary);
+  color: var(--primary-text);
+  border-radius: 999px;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  min-width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding-inline: 6px;
+}
+
+/* ---------- Topbar ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+  padding-inline: var(--gap-4);
+  background: var(--surface);
+  border-block-end: 1px solid var(--divider);
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+
+.topbar-main {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+
+.topbar-search {
+  width: min(420px, 100%);
+}
+
+.topbar-search-phone {
+  width: min(420px, 100%);
+}
+
+/* The search box hides on the phone's topbar; its own strip carries it.
+ * The name goes too: the mark alone says whose app this is, and the name's
+ * width pushed the bell and user menu off a 360px screen. */
+@media (max-width: 899px) {
+  .topbar {
+    padding-inline: var(--gap-3);
+    height: 56px;
+  }
+
+  .topbar-search,
+  .topbar-search-phone {
+    display: none;
+  }
+
+  .topbar-brand .brand-name {
+    display: none;
+  }
+
+  .topbar-brand .brand-mark,
+  .topbar-brand .brand-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* The user menu becomes the avatar alone: the name is in the menu it opens,
+     and its width was the last thing crowding the top bar. */
+  .usermenu-name {
+    display: none;
+  }
+}
+
+.iconbtn {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.iconbtn:hover {
+  background: var(--surface-2);
+}
+
+/* The demo banner chip in the topbar. */
+.demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+/* ---------- Status strip ---------- */
+
+/* The slim strip under the top bar: connection and unsent-queue facts. */
+.statusbar-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  background: var(--surface-2);
+  border-block-end: 1px solid var(--divider);
+  padding: var(--gap-1) var(--gap-3);
+}
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+/* A status is always an icon and a word, never a colour alone. */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.status-ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 30%, var(--divider));
+}
+
+.status-ok .status-dot {
+  background: var(--ok);
+}
+
+.status-bad {
+  color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 30%, var(--divider));
+}
+
+.status-warn {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 30%, var(--divider));
+}
+
+.status-chip-btn {
+  cursor: pointer;
+}
+
+.status-chip-btn:hover {
+  background: var(--surface-2);
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-2);
+  flex: none;
+}
+
+.chamber-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+/* ---------- User menu ---------- */
+
+.usermenu {
+  position: relative;
+}
+
+.usermenu-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 4px var(--gap-2) 4px 4px;
+  min-height: 44px;
+  color: var(--text);
+}
+
+.usermenu-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.usermenu-full {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  text-align: start;
+}
+
+.usermenu-name {
+  font-weight: 700;
+}
+
+.usermenu-role {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.usermenu-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + var(--gap-2));
+  width: min(320px, calc(100vw - var(--gap-4)));
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  z-index: 40;
+  overflow: hidden;
+}
+
+.usermenu-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  padding: var(--gap-3);
+  border-block-end: 1px solid var(--divider);
+}
+
+.usermenu-item,
+.usermenu-item-danger {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  width: 100%;
+  padding: 12px var(--gap-3);
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: start;
+  font-size: var(--fs-body);
+}
+
+.usermenu-item:hover,
+.usermenu-item-danger:hover {
+  background: var(--surface-2);
+}
+
+.usermenu-item-danger {
+  color: var(--bad);
+}
+
+.usermenu-rule {
+  height: 1px;
+  background: var(--divider);
+}
+
+/* ---------- Bottom nav (phone) ---------- */
+
+.bottomnav {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  background: var(--surface);
+  border-block-start: 1px solid var(--divider);
+  height: var(--bottomnav-h);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.bottomnav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  position: relative;
+}
+
+.bottomnav-item[aria-current='page'] {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.bottomnav-item[aria-current='page'] .bottomnav-icon::after {
+  content: '';
+  position: absolute;
+  inset-inline: 20%;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.bottomnav-icon {
+  position: relative;
+}
+
+.bottomnav-count {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -12px;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: var(--bad);
+  color: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.bottomnav-label {
+  line-height: 1.2;
+}
+
+/* ---------- More sheet (phone) ---------- */
+
+.moresheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 50;
+  border: 0;
+}
+
+.moresheet {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 51;
+  background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: var(--shadow);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.moresheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--gap-3);
+  border-block-end: 1px solid var(--divider);
+}
+
+.moresheet-title {
+  font-size: var(--fs-title);
+  font-weight: 700;
+}
+
+.moresheet-body {
+  overflow-y: auto;
+  padding: var(--gap-2) var(--gap-3) var(--gap-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.moresheet-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.moresheet-group-title {
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-2);
+  padding: var(--gap-1) var(--gap-2);
+}
+
+.moresheet-item,
+.moresheet-item-danger {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  padding: 14px var(--gap-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  text-align: start;
+  font-size: var(--fs-body);
+  min-height: 52px;
+}
+
+.moresheet-item:hover,
+.moresheet-item-danger:hover {
+  background: var(--surface-2);
+}
+
+.moresheet-item-danger {
+  color: var(--bad);
+}
+
+/* ---------- Content area ---------- */
+
+.content {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: var(--gap-4) var(--gap-4) var(--gap-6);
+}
+
+@media (max-width: 899px) {
+  .content {
+    padding: var(--gap-3) var(--gap-3) calc(var(--gap-6) + var(--bottomnav-h));
+  }
+}
+
+.desk-only {
+  display: initial;
+}
+
+@media (max-width: 899px) {
+  .desk-only {
+    display: none !important;
+  }
+}
+
+/* ---------- Boot splash ---------- */
+
+.boot {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+
+.boot-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-3);
+  color: var(--text-2);
+}
+
+.boot-mark {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-text);
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- The responsive class switches ---------- */
+/* Screens keep two markups for wide and narrow: `*-phone` shows under 900px,
+   `*-desk` above it. Names are listed, never globbed, so the rule stays
+   predictable. */
+
+@media (min-width: 900px) {
+  .overview-phone,
+  .items-phone,
+  .settings-phone,
+  .users-phone,
+  .backups-phone,
+  .detail-phone,
+  .ledger-phone,
+  .permits-phone,
+  .counts-phone,
+  .counts-lines-phone,
+  .queue-phone,
+  .import-phone,
+  .audit-phone,
+  .pager-phone {
+    display: none !important;
+  }
+}
+
+@media (max-width: 899px) {
+  .queue-desk,
+  .rdoc-table-desk,
+  .settings-tables,
+  .backups-table,
+  .backups-health,
+  .detail-tables,
+  .audit-detail,
+  .permits-lines {
+    display: none !important;
+  }
+}
+
+/* Long/short labels flip at the same narrow breakpoint. */
+@media (max-width: 899px) {
+  .lang-toggle-full,
+  .app-name-full,
+  .app-sub,
+  .chamber-chip-full,
+  .usermenu-full {
+    display: none;
+  }
+
+  .lang-toggle-short,
+  .chamber-chip-codes {
+    display: revert;
+  }
+}
+
+@media (min-width: 900px) {
+  .lang-toggle-short,
+  .chamber-chip-codes {
+    display: none;
+  }
+}
