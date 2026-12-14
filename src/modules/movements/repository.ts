@@ -227,7 +227,7 @@ export async function insertPermit(
     `INSERT INTO permits
        (warehouse_id, permit_year, permit_no, permit_pass_no, storekeeper_user_id, permit_date,
         direction, status, decided_at, decision_reason)
-     VALUES ($1, $2, $3, $4, $5, COALESCE($6::date, CURRENT_DATE), 'outflow', 'approved',
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6::date, (now() AT TIME ZONE 'Africa/Cairo')::date), 'outflow', 'approved',
              now(), 'auto-approved under the carton threshold')
      ON CONFLICT (permit_year, permit_no) DO NOTHING
      RETURNING id`,

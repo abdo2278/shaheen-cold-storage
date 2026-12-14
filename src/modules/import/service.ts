@@ -30,6 +30,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto'
 import { query, queryOne, withTransaction, type Tx } from '../../db/pool.js'
+import { todayInCairo } from '../../lib/dates.js'
 import { errors } from '../../lib/errors.js'
 import { appendAudit } from '../../plugins/audit.js'
 import type { Role } from '../../lib/capabilities.js'
@@ -688,7 +689,7 @@ async function ensureItems(
       `INSERT INTO item_shelf_life (item_id, months, effective_from, reason, created_by)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (item_id, effective_from) DO NOTHING`,
-      [created.id, item.months, firstProduction.get(item.name) ?? new Date().toISOString().slice(0, 10), 'استيراد من ملف Excel', actor.userId],
+      [created.id, item.months, firstProduction.get(item.name) ?? todayInCairo(), 'استيراد من ملف Excel', actor.userId],
     )
     result.set(item.name, { id: created.id, months: item.months })
   }
