@@ -46,7 +46,11 @@ export function Backups() {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const [drilling, setDrilling] = useState(false)
-  const [drillResult, setDrillResult] = useState<{ passed: boolean; detail: string } | null>(null)
+  const [drillResult, setDrillResult] = useState<{
+    passed: boolean
+    code: string | null
+    detail: string
+  } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   // A missing pg_dump is not a failure to read: it is a machine that has to be
   // told where the program is, and that instruction belongs on the page.
@@ -92,6 +96,7 @@ export function Backups() {
       const outcome = await runBackupCheck()
       setDrillResult({
         passed: outcome.passed,
+        code: outcome.code ?? null,
         detail: outcome.check.detail ?? (outcome.scratchDropped ? '' : t('backups.drillKept')),
       })
       status.reload()
@@ -182,7 +187,14 @@ export function Backups() {
           {drillResult !== null && (
             <p className={drillResult.passed ? 'inline-note' : 'form-problem'} role="status">
               {drillResult.passed ? t('backups.drillPassed') : t('backups.drillFailed')}
-              {drillResult.detail !== '' && <> · {drillResult.detail}</>}
+              {/* An error the server named speaks the screen's language; the
+                  English sentence stays in the log. A comparison result has no
+                  code and is shown as it came. */}
+              {drillResult.code !== null ? (
+                <> · {errorText(drillResult.code, t('errors.RESTORE_CHECK_FAILED'))}</>
+              ) : (
+                drillResult.detail !== '' && <> · {drillResult.detail}</>
+              )}
             </p>
           )}
         </div>

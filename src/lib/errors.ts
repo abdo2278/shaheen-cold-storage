@@ -25,6 +25,36 @@ export class AppError extends Error {
   }
 }
 
+/**
+ * The two database conditions that are not a bug in the request but a machine
+ * that has to be prepared, named so they are never anonymous.
+ *
+ * A missing grant or a table the build expects but the database does not have
+ * used to reach the client as "Something went wrong on the server": the operator
+ * saw a dead end and the log held the only sentence that said what to run. The
+ * mapper and the restore drill both ask this, so a permission problem reads the
+ * same wherever it happens (owner, 2026-12-14).
+ */
+export function errorForPgCode(code: string | undefined): AppError | null {
+  if (code === '42501') {
+    return new AppError(
+      'DB_PERMISSION_DENIED',
+      500,
+      'The role the server connects as may not do this on that table; run npm run db:grants',
+      { pgCode: code },
+    )
+  }
+  if (code === '42P01') {
+    return new AppError(
+      'DB_SCHEMA_OUT_OF_DATE',
+      500,
+      'The database is missing a table this build uses; run npm run migrate',
+      { pgCode: code },
+    )
+  }
+  return null
+}
+
 export const errors = {
   /** 400: malformed JSON or a missing header. A bug on the client side. */
   badRequest(message = 'Malformed request'): AppError {

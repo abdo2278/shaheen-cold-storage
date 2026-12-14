@@ -7,7 +7,7 @@
  */
 import { basename } from 'node:path'
 import { query, queryOne } from '../../db/pool.js'
-import { errors } from '../../lib/errors.js'
+import { AppError, errorForPgCode, errors } from '../../lib/errors.js'
 import { drill, type CheckResult, type DrillOutcome } from './restore.js'
 import { filePathOf, type BackupRow, type CheckRow } from './service.js'
 
@@ -54,43 +54,66 @@ export type CheckOutcome = {
   /** True when the scratch database was dropped; false when it is still there. */
   scratchDropped: boolean
   dropError: string | null
+  /**
+   * Why the drill did not prove the copy, as a code the screen already has words
+   * for, or null when the drill ran and reported a comparison. The English
+   * sentence stays in `check.detail` for the log and for support; an Arabic
+   * screen must never print it (owner, 2026-12-14).
+   */
+  code: string | null
 }
 
 export async function runCheck(options: RunCheckOptions = {}): Promise<CheckOutcome> {
   const say = options.onProgress ?? (() => {})
 
   let backup: BackupRow | null = null
+  // Declared out here because the failure path writes the reason into the row
+  // this drill opened, and the row may not exist yet when the first thing that
+  // can fail fails.
+  let checkId: string | null = null
   let path: string
-  if (options.path !== undefined) {
-    path = options.path
-    backup = (await queryOne<BackupRow>(
-      `SELECT id, kind, status, started_at AS "startedAt", finished_at AS "finishedAt",
-              byte_size::int AS "byteSize", sha256, file_name AS "fileName", error,
-              disk_free_bytes::double precision AS "diskFreeBytes",
-              copy_path AS "copyPath", copy_at AS "copyAt", copy_error AS "copyError", manifest,
-              created_by AS "createdBy", null::text AS "createdByName"
-         FROM backups WHERE file_name = $1 ORDER BY started_at DESC LIMIT 1`,
-      [basename(path)],
-    )) ?? null
-  } else if (options.backupId !== undefined) {
-    const opened = await filePathOf(options.backupId)
-    backup = opened.row
-    path = opened.path
-  } else {
-    backup = await newestDone()
-    path = (await filePathOf(backup.id)).path
-  }
 
-  const started = await queryOne<{ id: string }>(
-    `INSERT INTO backup_checks (backup_id, status, created_by) VALUES ($1, 'running', $2) RETURNING id`,
-    [backup?.id ?? null, options.actorId ?? null],
-  )
-  // A check of a file that is not in the register has no row to point at: the
-  // foreign key says so, and a file that is not registered is not a copy this
-  // system made.
-  const checkId = started?.id ?? null
-
+  /*
+   * Everything is inside the try, including finding the copy and opening the
+   * drill's own row.
+   *
+   * It was not, and that was a hole: a database that refused the INSERT into
+   * backup_checks (a grant that was never re-applied, a table a migration had
+   * not created yet) threw before the try and left the API answering "Something
+   * went wrong on the server" with the one useful sentence in the log. A drill
+   * that cannot run is a failed check with a reason, never a bare 500
+   * (owner, 2026-12-14).
+   */
   try {
+    if (options.path !== undefined) {
+      path = options.path
+      backup = (await queryOne<BackupRow>(
+        `SELECT id, kind, status, started_at AS "startedAt", finished_at AS "finishedAt",
+                byte_size::int AS "byteSize", sha256, file_name AS "fileName", error,
+                disk_free_bytes::double precision AS "diskFreeBytes",
+                copy_path AS "copyPath", copy_at AS "copyAt", copy_error AS "copyError", manifest,
+                created_by AS "createdBy", null::text AS "createdByName"
+           FROM backups WHERE file_name = $1 ORDER BY started_at DESC LIMIT 1`,
+        [basename(path)],
+      )) ?? null
+    } else if (options.backupId !== undefined) {
+      const opened = await filePathOf(options.backupId)
+      backup = opened.row
+      path = opened.path
+    } else {
+      backup = await newestDone()
+      path = (await filePathOf(backup.id)).path
+    }
+
+    const started = await queryOne<{ id: string }>(
+      `INSERT INTO backup_checks (backup_id, status, created_by) VALUES ($1, 'running', $2) RETURNING id`,
+      [backup?.id ?? null, options.actorId ?? null],
+    )
+    // A check of a file that is not in the register has no row to point at: the
+    // foreign key says so, and a file that is not registered is not a copy this
+    // system made.
+    checkId = started?.id ?? null
+
     const outcome: DrillOutcome = await drill({
       path,
       backupId: backup?.id,
@@ -142,20 +165,44 @@ export async function runCheck(options: RunCheckOptions = {}): Promise<CheckOutc
       passed: outcome.passed,
       scratchDropped: outcome.scratchDropped,
       dropError: outcome.dropError,
+      // The drill ran and answered about the copy itself: there is nothing to
+      // translate, the detail is a comparison and not an error.
+      code: null,
     }
   } catch (error) {
     const message = (error as Error).message.slice(0, 1000)
+    const code =
+      error instanceof AppError
+        ? error.code
+        : (errorForPgCode((error as { code?: string }).code)?.code ?? 'RESTORE_CHECK_FAILED')
+    // The register keeps the English sentence: it is what support reads.
     if (checkId !== null) {
-      await query(
-        `UPDATE backup_checks SET status = 'failed', finished_at = now(), detail = $2 WHERE id = $1`,
-        [checkId, message],
-      )
+      try {
+        await query(
+          `UPDATE backup_checks SET status = 'failed', finished_at = now(), detail = $2 WHERE id = $1`,
+          [checkId, message],
+        )
+      } catch (writeError) {
+        // The row could not be written either. That is not a reason to lose the
+        // reason the drill failed, so the answer goes out unrecorded.
+        say(`the drill's row could not be updated: ${(writeError as Error).message}`)
+      }
     }
     const check =
       checkId === null
         ? synthetic(null, message)
-        : (await queryOne<CheckRow>(`${CHECK_SELECT} WHERE c.id = $1`, [checkId]))!
-    return { check, backup, result: null, scratch: null, passed: false, scratchDropped: false, dropError: null }
+        : (await queryOne<CheckRow>(`${CHECK_SELECT} WHERE c.id = $1`, [checkId]).catch(() => undefined)) ??
+          synthetic(null, message)
+    return {
+      check,
+      backup,
+      result: null,
+      scratch: null,
+      passed: false,
+      scratchDropped: false,
+      dropError: null,
+      code,
+    }
   }
 }
 
