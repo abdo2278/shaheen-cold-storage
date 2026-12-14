@@ -2294,7 +2294,9 @@ export type BackupStatus = {
   state: 'ok' | 'stale' | 'missing' | 'failing'
   ageHours: number | null
   lastDoneAt: string | null
-  lastError: { at: string; message: string } | null
+  /** The machine's English sentence is kept for the log; `code` is what the
+   *  screen says. */
+  lastError: { at: string; code: string | null; message: string } | null
   copy: {
     state: 'ok' | 'stale' | 'missing' | 'failed' | 'not_configured'
     ageHours: number | null
@@ -2318,7 +2320,13 @@ export interface BackupCheckOutcome {
   passed: boolean
   scratchDropped: boolean
   dropError: string | null
-  check: { detail: string | null; status: string }
+  check: {
+    detail: string | null
+    status: string
+    tablesCompared?: number | null
+    rowsCompared?: number | null
+    mismatchedTables?: string[]
+  }
   /**
    * Why the drill could not run, as a code this app has words for, or null when
    * the drill ran and the detail is a comparison rather than an error.

@@ -147,17 +147,74 @@ describe('a drill that cannot run', () => {
   })
 })
 
+describe('the last failed run', () => {
+  test('carries the code the screen speaks, beside the English sentence for the log', async () => {
+    arabicFor('PG_DUMP_VERSION')
+    // A copy that succeeded, then a run after it that failed the way a mismatched
+    // pg_dump fails. The page used to print the sentence itself, in English, in
+    // the middle of an Arabic panel.
+    await ownerSql(
+      `INSERT INTO backups (kind, status, started_at, finished_at, byte_size, sha256, file_name, created_by)
+       VALUES ('nightly', 'failed', now(), now(), null, null, null, $1)`,
+      [adminId],
+    )
+    await ownerSql(
+      `UPDATE backups SET error = $1, error_code = $2 WHERE status = 'failed'`,
+      ['pg_dump is version 14 and the database is version 17; the copy would not restore', 'PG_DUMP_VERSION'],
+    )
+
+    const status = await app.inject({
+      method: 'GET',
+      url: '/api/v1/backups/status',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(status.statusCode, 200, status.body)
+    const body = status.json() as {
+      lastError: { at: string; code: string | null; message: string } | null
+    }
+    assert.ok(body.lastError !== null)
+    assert.equal(body.lastError.code, 'PG_DUMP_VERSION')
+    // The sentence is still there for support; the screen does not print it.
+    assert.match(body.lastError.message, /pg_dump is version 14/)
+  })
+
+  test('a run recorded before the code was kept says the generic line instead of English', async () => {
+    await ownerSql(
+      `INSERT INTO backups (kind, status, started_at, finished_at, error, created_by)
+       VALUES ('nightly', 'failed', now(), now(), 'some old English sentence', $1)`,
+      [adminId],
+    )
+    const status = await app.inject({
+      method: 'GET',
+      url: '/api/v1/backups/status',
+      headers: authHeader(adminToken),
+    })
+    const body = status.json() as { lastError: { code: string | null } | null }
+    assert.equal(body.lastError?.code ?? null, null)
+  })
+})
+
 describe('the drill still works when the database is healthy', () => {
-  test('a copy that is not a real dump is a failed check with a reason, and the row records it', async () => {
+  test('a copy that is not a real dump is named as an unusable copy, not as a missing migration', async () => {
+    arabicFor('RESTORE_COPY_INCOMPLETE')
     const response = await drill()
     assert.equal(response.statusCode, 200, response.body)
-    const body = response.json() as CheckAnswer
-    // A probe file is not a backup of this database: the drill runs, compares and
-    // says so. The point here is that it answers at all, and that it recorded a
-    // row rather than leaving the register without one.
+    const body = response.json() as CheckAnswer & { scratchDropped: boolean; dropError: string | null }
+    // The probe file is not a dump of this database, so the restored copy has no
+    // tables to compare. That is the copy's fault, not the live database's: the
+    // operator must not be sent to run migrations.
     assert.equal(body.passed, false)
+    assert.equal(body.code, 'RESTORE_COPY_INCOMPLETE')
     assert.ok((body.check.detail ?? '').length > 0)
+    // And the drill did drop its scratch database: saying otherwise would send
+    // him to clean up something that is not there.
+    assert.equal(body.scratchDropped, true)
+    assert.equal(body.dropError, null)
     const rows = await appSql<{ n: string }>(`SELECT count(*)::text AS n FROM backup_checks`)
     assert.equal(rows[0]!.n, '1')
+    const left = await appSql<{ n: string }>(
+      `SELECT count(*)::text AS n FROM pg_database WHERE datname LIKE 'shaheen_restore_check_%'`,
+    )
+    assert.equal(left[0]!.n, '0')
   })
 })
