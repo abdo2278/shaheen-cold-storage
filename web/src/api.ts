@@ -2319,10 +2319,16 @@ export interface BackupCheckOutcome {
   scratchDropped: boolean
   dropError: string | null
   check: { detail: string | null; status: string }
+  /**
+   * Why the drill could not run, as a code this app has words for, or null when
+   * the drill ran and the detail is a comparison rather than an error.
+   */
+  code: string | null
 }
 
 export async function runBackupCheck(backupId?: string): Promise<BackupCheckOutcome> {
-  if (isMock()) return { passed: true, scratchDropped: true, dropError: null, check: { detail: null, status: 'passed' } }
+  if (isMock())
+    return { passed: true, scratchDropped: true, dropError: null, check: { detail: null, status: 'passed' }, code: null }
   return await call<BackupCheckOutcome>('/backups/check', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
