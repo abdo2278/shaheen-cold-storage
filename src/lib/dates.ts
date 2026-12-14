@@ -20,6 +20,16 @@ export function todayInCairo(now: Date = new Date()): string {
   }).format(now)
 }
 
+/**
+ * "Today in Cairo" as a SQL expression, for the queries that compare a stored
+ * date to today.
+ *
+ * CURRENT_DATE is the database session's date, and a server set to UTC is a day
+ * behind Cairo between midnight and 2am. Naming the zone in the statement makes
+ * the answer the same whatever the server's clock is set to.
+ */
+export const CAIRO_TODAY_SQL = "(now() AT TIME ZONE 'Africa/Cairo')::date"
+
 /** True for a real calendar date written as YYYY-MM-DD (2026-02-30 is false). */
 export function isIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false

@@ -140,7 +140,8 @@ describe('the Cairo day boundary', () => {
       })
       assert.equal(exported.statusCode, 200, exported.body.slice(0, 200))
       const workbook = new ExcelJS.Workbook()
-      await workbook.xlsx.load(exported.rawPayload)
+      // ExcelJS wants its own Buffer type; the payload is the response bytes.
+      await workbook.xlsx.load(exported.rawPayload as unknown as ExcelJS.Buffer)
       const text = workbook.worksheets
         .flatMap((worksheet) => {
           const cells: string[] = []

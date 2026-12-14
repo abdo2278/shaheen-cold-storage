@@ -132,6 +132,10 @@ const PERMIT_SELECT = `
           SELECT m.qty, m.movement_date AS d, m.type::text AS dir, NULL::text AS conflict_code
             FROM movements m
            WHERE m.permit_id = p.id
+             /* A reversal points at the permit it undoes, so it carries the same
+                permit_id. It is not a line: counting it made an undone permit read
+                as twice its lines with twice its quantity. */
+             AND m.reverses_movement_id IS NULL
              AND NOT EXISTS (SELECT 1 FROM permit_lines pl2 WHERE pl2.movement_id = m.id)
         ) x
     ) l ON true
