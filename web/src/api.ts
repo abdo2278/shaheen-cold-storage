@@ -140,6 +140,22 @@ export async function sendSubmission(item: OutboxItem): Promise<SendResult> {
     // conflict screen can be reached by hand as well as by the ?screen=conflict URL.
     const lines = (item.payload.lines as Array<{ qty?: number }> | undefined) ?? []
     const qty = lines.reduce((sum, line) => sum + Number(line.qty ?? 0), 0)
+    // A number the mock register already holds is refused the way the API
+    // refuses it, envelope and all, so the duplicate card can be reached from
+    // the form and not only from a fixture URL.
+    const permitNo = String((item.payload as { permitNo?: unknown }).permitNo ?? '')
+    if (MOCK_PERMITS.some((permit) => permit.permitNo === permitNo)) {
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: 'PERMIT_DUPLICATE',
+            message: `Permit ${permitNo} already exists for 2026`,
+            details: { permitNo },
+          },
+        },
+      }
+    }
     if (qty > 200) {
       return {
         status: 409,
@@ -569,7 +585,10 @@ export async function rejectPermit(permitId: string, reason: string) {
 export async function refreshSession(): Promise<Me | null> {
   const response = await fetch(`${API}/auth/refresh`, { method: 'POST', credentials: 'include' })
   if (!response.ok) {
-    setAccessToken(null)
+    // The token this tab holds is not touched here. A failed refresh means the
+    // refresh cookie was not sent, which happens on an install served over plain
+    // http; the access token can still be perfectly good, and wiping it logged
+    // the office out at every reload (owner, 2026-12-14).
     return null
   }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>

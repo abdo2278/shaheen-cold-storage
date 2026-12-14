@@ -44,6 +44,8 @@ export const resources = {
         permitHint: 'اكتب رقم الإذن من الورقة',
         destination: 'الوجهة',
         receiver: 'المستلم',
+        destinationRequired: 'اختار الوجهة الأول قبل ما تسجل الصرف.',
+        receiverRequired: 'اكتب اسم المستلم قبل ما تسجل الصرف.',
         submit: 'تسجيل الصرف',
         more: 'زيادة',
         less: 'إنقاص',
@@ -75,6 +77,11 @@ export const resources = {
         refresh: 'تحديث الكمية',
         reduce: 'إنقاص إلى المتاح',
         cancel: 'إلغاء الطلب',
+        duplicate: {
+          title: 'رقم الإذن مستخدم',
+          body: 'رقم الإذن ده متسجل قبل كده.',
+          back: 'رجوع إلى صرف',
+        },
         reasons: {
           BATCH_CHANGED: 'تغيّر رصيد الدفعة',
           // The system posts this now and takes the balance negative, so the line
@@ -130,6 +137,8 @@ export const resources = {
         permitHint: 'Type the number printed on the paper',
         destination: 'Destination',
         receiver: 'Receiver',
+        destinationRequired: 'Choose the destination before recording the dispatch.',
+        receiverRequired: 'Type the receiver before recording the dispatch.',
         submit: 'Record dispatch',
         more: 'Increase',
         less: 'Decrease',
@@ -161,6 +170,11 @@ export const resources = {
         refresh: 'Refresh quantity',
         reduce: 'Reduce to available',
         cancel: 'Cancel request',
+        duplicate: {
+          title: 'Permit number already used',
+          body: 'That permit number is already recorded.',
+          back: 'Back to the dispatch',
+        },
         reasons: {
           BATCH_CHANGED: 'Batch balance changed',
           INSUFFICIENT_STOCK: 'Balance will go negative',

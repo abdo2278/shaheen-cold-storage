@@ -89,6 +89,7 @@ import { Home } from './screens/Home'
 import type { Tab } from './nav'
 import { DispatchScreen } from './screens/Dispatch'
 import { ConflictScreen, OutboxScreen } from './screens/Outbox'
+import { switchLanguage } from './lang'
 import { ApprovalsScreen } from './screens/Approvals'
 
 /**
@@ -354,7 +355,7 @@ function useMenuClose(open: boolean, close: () => void) {
 }
 
 export default function App() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const online = useOnline()
   const outbox = useOutbox()
   const desk = useIsDesk()
@@ -385,20 +386,26 @@ export default function App() {
           if (live && !new URLSearchParams(window.location.search).has('forced')) setSession(demo)
           return
         }
+        // The token this tab already holds is tried first: it is the session he
+        // is in the middle of, and a refresh is only worth asking for when there
+        // is none. The other order asked the server first, and any failure there
+        // threw away a good token and showed the sign-in screen.
+        if (getAccessToken()) {
+          const current = await me().catch((problem) => {
+            if (problem instanceof PasswordChangeRequired && live) setForced({ username: null, current: '' })
+            return null
+          })
+          if (current !== null) {
+            if (live) setSession(current)
+            return
+          }
+        }
         const refreshed = await refreshSession().catch((problem) => {
           if (problem instanceof PasswordChangeRequired && live) setForced({ username: null, current: '' })
           return null
         })
         if (refreshed) {
           if (live) setSession(refreshed)
-          return
-        }
-        if (getAccessToken()) {
-          const current = await me().catch((problem) => {
-            if (problem instanceof PasswordChangeRequired && live) setForced({ username: null, current: '' })
-            return null
-          })
-          if (live) setSession(current)
         }
       } finally {
         if (live) setBooting(false)
@@ -477,8 +484,15 @@ export default function App() {
   async function reduceTo(qty: number) {
     const item = outbox.items.find((candidate) => candidate.status === 'conflict')
     if (!item) return
+    // The reduced quantity goes into the line it is about. A top-level `qty` was
+    // added before, which the dispatch schema refuses outright, so the replay
+    // failed for a reason that had nothing to do with the stock.
+    const payload = { ...(item.payload as Record<string, unknown>) }
+    const lines = Array.isArray(payload.lines) ? (payload.lines as Array<Record<string, unknown>>) : []
+    if (lines.length === 1) payload.lines = [{ ...lines[0], qty }]
+    delete payload.qty
     await outbox.drop(item.clientUuid)
-    await outbox.enqueue({ ...item.payload, qty })
+    await outbox.enqueue(payload)
     await outbox.flush()
   }
 
@@ -722,11 +736,7 @@ export default function App() {
                       type="button"
                       role="menuitem"
                       className="usermenu-item"
-                      onClick={() => {
-                        window.location.assign(
-                          `${window.location.pathname}?lang=${document.documentElement.dir === 'rtl' ? 'en' : 'ar'}`,
-                        )
-                      }}
+                      onClick={() => switchLanguage(i18n)}
                     >
                       <Languages size={18} aria-hidden="true" />
                       {document.documentElement.dir === 'rtl' ? 'English' : 'عربي'}
@@ -808,7 +818,17 @@ export default function App() {
 
         <main className="content" id="main">
           {conflict ? (
-            <ConflictScreen item={conflict} onReduce={(qty) => void reduceTo(qty)} onCancel={() => void outbox.drop(conflict.clientUuid)} />
+            <ConflictScreen
+              item={conflict}
+              onReduce={(qty) => void reduceTo(qty)}
+              onCancel={() => void outbox.drop(conflict.clientUuid)}
+              onReturn={() => {
+                // The number is already used: the queued item can never succeed,
+                // so it is dropped and the form comes back with nothing lost.
+                void outbox.drop(conflict.clientUuid)
+                go('dispatch')
+              }}
+            />
           ) : activeTab === 'home' ? (
             <Home
               session={session}

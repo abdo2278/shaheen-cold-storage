@@ -14,6 +14,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { normalizePermitNo } from '../permit-no'
 import i18next from 'i18next'
 import { decideKey, matchItems, missingLine, wrapCursor } from '../permit-keys'
 import { readDispatchSnapshot, saveDispatchSnapshot, snapshotClock } from '../snapshot'
@@ -483,8 +484,22 @@ export function DispatchScreen({
     }
     if (all.length === 0) return
     const name = receiver.trim()
+    const permitNo = normalizePermitNo(permit)
+    // A new صادر permit names where it went and who took it. The server accepts
+    // them as optional, so a permit recorded without them looked complete on the
+    // floor and could not be traced afterwards (owner, 2026-12-14).
+    if (destinationId === '') {
+      setFailure(t('dispatch.destinationRequired'))
+      setSaved('none')
+      return
+    }
+    if (name === '') {
+      setFailure(t('dispatch.receiverRequired'))
+      setSaved('none')
+      return
+    }
     const outcome = await onSubmit({
-      permitNo: permit.trim(),
+      permitNo,
       // The day the صرف was made, not the day the phone gets an answer: a
       // dispatch queued at 11pm belongs to that day even if it syncs at 1am.
       permitDate: localToday(),
@@ -498,16 +513,19 @@ export function DispatchScreen({
       // permit instead of writing the same movements twice.
       clientUuid: newClientUuid(),
     })
-    if (name !== '') window.localStorage.setItem(RECEIVER_KEY, name)
-    if (destinationId !== '') window.localStorage.setItem(DESTINATION_KEY, destinationId)
-    setLines([])
-    setQtyText('')
-    setPermit('')
-    // A conflict replaces the screen with the decision card, so nothing is said
-    // here; anything else is reported on the button and in the queue.
+    // Nothing is cleared until the answer is in. The fields used to be emptied
+    // here, before the outcome was known, so a conflict or a refusal left him
+    // with an empty form and a permit number he had to retype (owner, 2026-12-14).
     if (outcome.status === 'conflict') {
       setSaved('none')
       return
+    }
+    if (outcome.status === 'sent' || outcome.status === 'queued') {
+      if (name !== '') window.localStorage.setItem(RECEIVER_KEY, name)
+      if (destinationId !== '') window.localStorage.setItem(DESTINATION_KEY, destinationId)
+      setLines([])
+      setQtyText('')
+      setPermit('')
     }
     if (outcome.status === 'sent') {
       setFailure('')

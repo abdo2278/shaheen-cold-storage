@@ -2,6 +2,7 @@
  * Request shapes for the permit document.
  */
 import { z } from 'zod'
+import { PERMIT_NO_MAX, normalizePermitNo } from '../../lib/permit-no.js'
 
 const isoDateSchema = z
   .string()
@@ -13,11 +14,20 @@ const isoDateSchema = z
 
 const directionSchema = z.enum(['inflow', 'outflow', 'return', 'adjustment', 'reversal'])
 
+/**
+ * The permit number, normalised before it is validated: the screen does the same
+ * thing, so the number stored and the number checked for a duplicate are the
+ * same string however it was typed (owner, 2026-12-14).
+ */
 const permitNoSchema = z
   .string()
-  .trim()
-  .min(1, 'permit number is required')
-  .max(40, 'permit number must be at most 40 characters')
+  .transform((value) => normalizePermitNo(value))
+  .pipe(
+    z
+      .string()
+      .min(1, 'permit number is required')
+      .max(PERMIT_NO_MAX, `permit number must be at most ${PERMIT_NO_MAX} characters`),
+  )
 
 export const permitDecisionBodySchema = z
   .object({ note: z.string().trim().max(500).optional() })
