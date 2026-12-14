@@ -884,3 +884,22 @@ input[type='radio'] {
   align-items: center;
   gap: var(--gap-2);
 }
+
+/* ---------- Nothing pushes the page sideways ----------
+ * A grid or flex child defaults to min-width: auto, so one wide table can force
+ * its panel, and then the whole page, wider than the window; الوجهات was cut
+ * off on both sides for exactly that. The scroll box keeps the overflow, the
+ * page never sees it. */
+.panel,
+.panel-body,
+.panel-head,
+.table-scroll,
+.page,
+.content,
+main {
+  min-width: 0;
+}
+
+.table-scroll {
+  max-width: 100%;
+}

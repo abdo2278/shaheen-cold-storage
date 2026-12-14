@@ -417,3 +417,105 @@
   color: #111;
   white-space: nowrap;
 }
+
+/* ---------------------------------------------------------------------------
+ * Paper, as a page rather than a screenshot of the app (owner, 2026-12-14).
+ *
+ * The desk shell is a two-column grid whose first column is the side navigation.
+ * Hiding the navigation left the column behind, so every printed sheet was
+ * pushed into a narrow strip at one side of the A4 page and its table collapsed
+ * into a stack. The shell is one column on paper.
+ * ------------------------------------------------------------------------ */
+@media print {
+  .app-desk,
+  .app-phone,
+  .app {
+    display: block !important;
+    min-height: 0;
+  }
+
+  .frame,
+  .content,
+  .screen,
+  .page {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .statusbar-strip,
+  .statusbar,
+  .demo-pill,
+  .rdoc-tools,
+  .rdoc-controls,
+  .rdoc-picker,
+  .toolbar,
+  .actionbar {
+    display: none !important;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    display: none !important;
+  }
+
+  .rdoc {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    gap: var(--gap-2);
+  }
+
+  .rdoc-table,
+  .sheet-table,
+  .data-table {
+    width: 100% !important;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  .rdoc-table th,
+  .rdoc-table td,
+  .sheet-table th,
+  .sheet-table td,
+  .data-table th,
+  .data-table td {
+    overflow-wrap: anywhere;
+    padding: 3px 4px;
+    font-size: 10.5px;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  tr,
+  .rdoc-block,
+  .sheet-card-box,
+  .rdoc-facts,
+  .chamber-totals {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  .rdoc,
+  .sheet-table {
+    direction: rtl;
+    text-align: start;
+  }
+}
