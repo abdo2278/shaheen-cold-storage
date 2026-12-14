@@ -333,6 +333,10 @@ const arPhase4 = {
     item: 'الصنف',
     band: 'الصلاحية',
     batches2: 'الدفعات',
+    production: 'الإنتاج',
+    expiryCol: 'الانتهاء',
+    batchRef: 'الدفعة',
+    itemTotal: '{{cartons}} كرتونة · {{count}} دفعة',
   },
 }
 
@@ -453,6 +457,11 @@ const enPhase4 = {
     item: 'Item',
     band: 'Freshness',
     batches2: 'Batches',
+    production: 'Produced',
+    expiryCol: 'Expires',
+    batchRef: 'Batch',
+    itemTotal_one: '{{cartons}} cartons · {{count}} batch',
+    itemTotal_other: '{{cartons}} cartons · {{count}} batches',
   },
 }
 
@@ -2345,6 +2354,17 @@ const arPermitLines = {
     lines_few: '{{count}} سطور',
     lines_many: '{{count}} سطراً',
     lines_other: '{{count}} سطر',
+    // A line that asks for more than its own batch holds. The same words are
+    // used on the queue row and in the panel, so the two never disagree.
+    shortLine: 'سطر قصير',
+    shortLines_one: 'سطر واحد قصير',
+    shortLines_two: 'سطران قصير',
+    shortLines_few: '{{count}} سطور قصيرة',
+    shortLines_many: '{{count}} سطراً قصيراً',
+    shortLines_other: '{{count}} سطر قصير',
+    shortLinesNotice:
+      'السطور المعلّمة أكثر من رصيد دفعتها. الاعتماد مش متوقف: الرصيد ينزل تحت الصفر ويتصلح بعدين.',
+    lineBalance: 'المتاح {{balance}}',
   },
   items: {
     ledger: {
@@ -2385,6 +2405,12 @@ const enPermitLines = {
   approvals: {
     lines_one: '{{count}} line',
     lines_other: '{{count}} lines',
+    shortLine: 'Short line',
+    shortLines_one: '{{count}} short line',
+    shortLines_other: '{{count}} short lines',
+    shortLinesNotice:
+      'The marked lines ask for more than their batch holds. Approval is not blocked: the balance goes below zero and is corrected later.',
+    lineBalance: 'Available {{balance}}',
   },
   items: {
     ledger: {

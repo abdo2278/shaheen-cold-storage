@@ -61,6 +61,7 @@ import {
   EmptyState,
   ErrorState,
   ForbiddenNotice,
+  ItemCell,
   PageHeader,
   Pager,
   Pill,
@@ -110,6 +111,13 @@ export function AdminQueue() {
     })
 
   const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id))
+
+  // A line that asks for more than its own batch holds. The decision is not
+  // blocked - the owner allows a negative balance - but the queue says which
+  // line is short, per line, instead of one figure for the whole document.
+  const shortLinesOf = (row: { lines?: { qty: number; batchQty: number }[] }) =>
+    (row.lines ?? []).filter((line) => line.qty > line.batchQty)
+  const balanceByLine = new Map((open?.lines ?? []).map((line) => [line.lineId, line.batchQty]))
 
   // The panel of a permit lists the lines the decision will write.
   useEffect(() => {
@@ -331,29 +339,33 @@ export function AdminQueue() {
                     </td>
                     <td dir="ltr">{row.warehouseCode === '' ? '—' : row.warehouseCode}</td>
                     <td>
-                      {arabic ? row.itemNameAr : row.itemCode}
+                      <ItemCell code={row.itemCode} name={arabic ? row.itemNameAr : null} />
                       {row.kind === 'permit' && row.lineCount > 1 && (
                         <span className="inline-note"> · {t('approvals.lines', { count: row.lineCount })}</span>
                       )}
                     </td>
                     <td className="num">{row.qtyRequested}</td>
-                    <td className="num">{row.availableQty}</td>
+                    {/* A permit spans chambers, so one «available» figure stood
+                        for lines that had nothing to do with each other. Its
+                        lines carry their own balances in the detail panel. */}
+                    <td className="num">{row.kind === 'permit' ? '—' : row.availableQty}</td>
                     <td>
                       {t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) })}
                     </td>
                     <td>
-                      {row.conflictDetail?.code ||
-                      (row.kind === 'submission' && row.qtyRequested > row.availableQty) ? (
-                        <Pill
-                          tone={
-                            row.conflictDetail?.code === undefined || row.conflictDetail.code === 'INSUFFICIENT_STOCK'
-                              ? 'warn'
-                              : 'bad'
-                          }
-                        >
-                          {t(`conflict.reasons.${row.conflictDetail?.code ?? 'INSUFFICIENT_STOCK'}`, {
-                            defaultValue: 'INSUFFICIENT_STOCK',
+                      {row.conflictDetail?.code ? (
+                        <Pill tone={row.conflictDetail.code === 'INSUFFICIENT_STOCK' ? 'warn' : 'bad'}>
+                          {t(`conflict.reasons.${row.conflictDetail.code}`, {
+                            defaultValue: row.conflictDetail.code,
                           })}
+                        </Pill>
+                      ) : shortLinesOf(row).length > 0 ? (
+                        <Pill tone="warn">
+                          {t('approvals.shortLines', { count: shortLinesOf(row).length })}
+                        </Pill>
+                      ) : row.kind === 'submission' && row.qtyRequested > row.availableQty ? (
+                        <Pill tone="warn">
+                          {t('conflict.reasons.INSUFFICIENT_STOCK', { defaultValue: 'INSUFFICIENT_STOCK' })}
                         </Pill>
                       ) : (
                         <Pill tone="warn">{t('queue.state.pending')}</Pill>
@@ -462,20 +474,35 @@ export function AdminQueue() {
                           {t(`conflict.reasons.${open.conflictDetail.code}`, { defaultValue: open.conflictDetail.code })}
                         </div>
                       )}
+                      {shortLinesOf(open).length > 0 && (
+                        <div className="notice">
+                          {t('approvals.shortLinesNotice', { count: shortLinesOf(open).length })}
+                        </div>
+                      )}
                       <ul className="lines-list">
-                        {permitLines.map((line) => (
-                          <li key={line.id}>
-                            <span>
-                              {t('dispatch.line', {
-                                chamber: line.chamberCode,
-                                qty: formatQty(line.qty),
-                              })}
-                            </span>
-                            <span className="muted" dir="ltr">
-                              {line.itemCode}
-                            </span>
-                          </li>
-                        ))}
+                        {permitLines.map((line) => {
+                          const balance = balanceByLine.get(line.id)
+                          const short = balance !== undefined && Number(line.qty) > balance
+                          return (
+                            <li key={line.id}>
+                              <span>
+                                {t('dispatch.line', {
+                                  chamber: line.chamberCode,
+                                  qty: formatQty(line.qty),
+                                })}
+                              </span>
+                              {balance !== undefined && (
+                                <span className={short ? 'inline-note qty-short' : 'inline-note'}>
+                                  {t('approvals.lineBalance', { balance: formatQty(balance) })}
+                                </span>
+                              )}
+                              {short && <Pill tone="warn">{t('approvals.shortLine')}</Pill>}
+                              <span className="muted" dir="ltr">
+                                {line.itemCode}
+                              </span>
+                            </li>
+                          )
+                        })}
                       </ul>
                       {problem && <div className="notice">{problem}</div>}
                       <label className="field">
@@ -511,7 +538,9 @@ export function AdminQueue() {
                     <>
                   <dl className="kv">
                     <dt>{t('admin.queue.item')}</dt>
-                    <dd>{arabic ? open.itemNameAr : open.itemCode}</dd>
+                    <dd>
+                      <ItemCell code={open.itemCode} name={arabic ? open.itemNameAr : null} />
+                    </dd>
                     <dt>{t('admin.queue.chamber')}</dt>
                     <dd dir="ltr">{open.warehouseCode}</dd>
                     <dt>{t('admin.queue.produced')}</dt>

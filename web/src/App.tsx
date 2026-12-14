@@ -924,7 +924,12 @@ export default function App() {
           ) : activeTab === 'account' ? (
             <AccountPassword />
           ) : (
-            <Viewer />
+            <Viewer
+              onOpenItem={(itemId) => {
+                setItemPageFocus(itemId)
+                go('item')
+              }}
+            />
           )}
         </main>
 

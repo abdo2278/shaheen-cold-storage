@@ -263,6 +263,50 @@ export function Qty({ value }: { value: number | string }) {
   )
 }
 
+/**
+ * An item in a table: the name and the code together.
+ *
+ * The owner's complaint on the المخزون screen: the الصنف column printed EX-001
+ * and nothing else, so a row said nothing a person on the floor could read. The
+ * code is how the office files an item and the name is how the store knows it,
+ * so every table that names an item shows both, through this one cell, instead
+ * of each screen choosing. When the name is missing or is the code itself, the
+ * code stands alone rather than repeating.
+ */
+export function ItemCell({
+  code,
+  name,
+  onOpen,
+}: {
+  code?: string | null
+  name?: string | null
+  /** Where the item's own page is. When given, the whole cell is the tap target:
+   *  the owner wants to reach the item from the stock table to edit it. */
+  onOpen?: () => void
+}) {
+  const itemCode = (code ?? '').trim()
+  const itemName = (name ?? '').trim()
+  const body =
+    itemName === '' || itemName === itemCode ? (
+      <span dir="ltr">{itemCode}</span>
+    ) : itemCode === '' ? (
+      <span>{itemName}</span>
+    ) : (
+      <span className="item-cell">
+        <span>{itemName}</span>
+        <span className="inline-note" dir="ltr">
+          {itemCode}
+        </span>
+      </span>
+    )
+  if (onOpen === undefined) return body
+  return (
+    <button type="button" className="item-cell-link" onClick={onOpen}>
+      {body}
+    </button>
+  )
+}
+
 /** The role column shows the Arabic role name; only an unfamiliar value is
  * printed as it came. */
 export function roleName(t: ReturnType<typeof useTranslation>['t'], value: string): string {

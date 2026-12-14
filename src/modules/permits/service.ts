@@ -1008,6 +1008,9 @@ export type QueuePermitRow = repo.PermitRow & {
   itemNames: string[]
   /** The tightest line: the least stock any of its batches still has. */
   availableQty: number
+  /** Every line, with the balance of its own batch: the queue shows a decision
+   *  per line rather than one figure standing for a whole document. */
+  lines: repo.QueueLine[]
 }
 
 export async function queue(): Promise<{ data: QueuePermitRow[] }> {
@@ -1028,6 +1031,7 @@ export async function queue(): Promise<{ data: QueuePermitRow[] }> {
       itemCodes: contents.get(row.id)?.itemCodes ?? [],
       itemNames: contents.get(row.id)?.itemNames ?? [],
       availableQty: contents.get(row.id)?.availableQty ?? 0,
+      lines: contents.get(row.id)?.lines ?? [],
     })),
   }
 }

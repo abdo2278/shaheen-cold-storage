@@ -5,10 +5,10 @@
  */
 import { useTranslation } from 'react-i18next'
 import { fetchKpis, fetchSummary, Forbidden, type Kpis, type SummaryRow } from './api'
-import { useEffect, useState } from 'react'
-import { EmptyState, ErrorState, Skeleton, cairoDaysAgo, cairoToday } from './ui'
+import { Fragment, useEffect, useState } from 'react'
+import { EmptyState, ErrorState, ItemCell, Skeleton, cairoDaysAgo, cairoToday, formatDate, formatQty } from './ui'
 
-export function Viewer() {
+export function Viewer({ onOpenItem }: { onOpenItem?: (itemId: string) => void }) {
   const { t } = useTranslation()
   const today = cairoToday()
   const monthAgo = cairoDaysAgo(30)
@@ -43,6 +43,37 @@ export function Viewer() {
   }, [monthAgo, today])
 
   if (forbidden) return <p className="muted">{t('admin.forbidden')}</p>
+
+  // The stock table is one row per batch, grouped by item inside its chamber, so
+  // two batches of one item read as one item with two batches instead of two
+  // rows that look like a duplicate (owner, 2026-12-14).
+  const groups: {
+    key: string
+    warehouseCode: string
+    itemId: string
+    itemCode: string
+    itemNameAr: string
+    cartons: number
+    rows: SummaryRow[]
+  }[] = []
+  for (const row of summary) {
+    const key = `${row.warehouseCode}|${row.itemCode}`
+    const last = groups[groups.length - 1]
+    if (last !== undefined && last.key === key) {
+      last.cartons += row.cartons
+      last.rows.push(row)
+      continue
+    }
+    groups.push({
+      key,
+      warehouseCode: row.warehouseCode,
+      itemId: row.itemId,
+      itemCode: row.itemCode,
+      itemNameAr: row.itemNameAr,
+      cartons: row.cartons,
+      rows: [row],
+    })
+  }
 
   const cartons = summary.reduce((sum, row) => sum + row.cartons, 0)
   // The same rows the table below shows, so a card and the table can never
@@ -85,25 +116,61 @@ export function Viewer() {
           width and scrolls sideways inside its own box instead of running off
           the edge of the screen. */}
       <div className="table-scroll" hidden={summary.length === 0}>
-        <table className="table">
+        <table className="table stock-table">
         <thead>
           <tr>
             <th>{t('viewer.chamber')}</th>
             <th>{t('viewer.item')}</th>
+            <th>{t('viewer.production')}</th>
+            <th>{t('viewer.expiryCol')}</th>
             <th>{t('viewer.band')}</th>
-            <th>{t('viewer.cartonsCol')}</th>
-            <th>{t('viewer.batches')}</th>
+            <th className="num">{t('viewer.cartonsCol')}</th>
+            <th>{t('viewer.batchRef')}</th>
           </tr>
         </thead>
         <tbody>
-          {summary.map((row, index) => (
-            <tr key={`${row.warehouseCode}-${row.itemCode}-${row.band}-${index}`}>
-              <td className="nowrap">{row.warehouseCode}</td>
-              <td className="nowrap">{row.itemCode}</td>
-              <td>{t('bandValue.' + row.band, { defaultValue: row.band })}</td>
-              <td>{row.cartons}</td>
-              <td>{row.batches}</td>
-            </tr>
+          {groups.map((group) => (
+            <Fragment key={group.key}>
+              {/* The item line: what the item is and how much of it this chamber
+                  holds, before the batches that make the number. */}
+              <tr className="stock-item">
+                <td className="nowrap">{group.warehouseCode}</td>
+                <td className="nowrap">
+                  <ItemCell
+                    code={group.itemCode}
+                    name={group.itemNameAr}
+                    onOpen={onOpenItem === undefined ? undefined : () => onOpenItem(group.itemId)}
+                  />
+                </td>
+                <td colSpan={3} className="inline-note">
+                  {t('viewer.itemTotal', {
+                    cartons: formatQty(group.cartons),
+                    count: group.rows.length,
+                  })}
+                </td>
+                <td className="num">{formatQty(group.cartons)}</td>
+                <td />
+              </tr>
+              {group.rows.map((row) => (
+                <tr key={row.batchId} className="stock-batch">
+                  <td />
+                  <td />
+                  <td className="nowrap" dir="ltr">
+                    {formatDate(row.productionDate)}
+                  </td>
+                  <td className="nowrap" dir="ltr">
+                    {formatDate(row.expiryDate)}
+                  </td>
+                  {/* The word stays beside the date: the date says when, the word
+                      says how close, and the owner asked for both. */}
+                  <td className="nowrap">{t('bandValue.' + row.band, { defaultValue: row.band })}</td>
+                  <td className="num">{formatQty(row.cartons)}</td>
+                  <td className="nowrap inline-note" dir="ltr">
+                    {row.batchId === '' ? '—' : row.batchId.slice(0, 8)}
+                  </td>
+                </tr>
+              ))}
+            </Fragment>
           ))}
           </tbody>
         </table>
