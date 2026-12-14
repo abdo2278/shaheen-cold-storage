@@ -760,6 +760,7 @@ export function Chambers({
                                 way to reach the last two columns. The same facts
                                 now stack under their own column headings, so
                                 nothing is hidden and nothing scrolls sideways. */}
+                            <div className="chamber-items-scroll">
                             <ul className="list-plain chamber-items">
                               {detail.data[0]?.items.map((item: ChamberItem) => {
                                 const band = worstBand(item.bands)
@@ -821,6 +822,7 @@ export function Chambers({
                                 )
                               })}
                             </ul>
+                            </div>
                             </>
                           )}
 

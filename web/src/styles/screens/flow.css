@@ -90,7 +90,24 @@
 }
 
 .batch-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
   margin-block-end: var(--gap-2);
+}
+
+/* The name and the two things you can do to it sit together at the start of the
+   row; the space that is left stays empty rather than pushing them apart. */
+.batch-head-main {
+  min-width: 0;
+}
+
+.batch-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
 }
 
 .meta-line {
@@ -157,7 +174,16 @@
   }
 }
 
-/* The quantity block: stepper on one side, the exact figure on the other. */
+/* The quantity block: the figure in the middle of the stepper is the field, the
+   quick steps hang under it, and one sentence says what will happen. */
+.qty-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  margin-block-end: var(--gap-2);
+}
+
 .qty-row {
   display: flex;
   gap: var(--gap-3);
@@ -183,6 +209,29 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   min-height: 64px;
+}
+
+/* The same box, but typed into: the stepper's middle cell. */
+.qty-input {
+  width: 100%;
+  padding-inline: var(--gap-2);
+  text-align: center;
+  font-family: inherit;
+  color: var(--text);
+}
+
+.qty-chips {
+  align-items: center;
+}
+
+.qty-note {
+  margin: var(--gap-2) 0 0;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.qty-note-warn {
+  color: var(--warn);
 }
 
 .qty-side {

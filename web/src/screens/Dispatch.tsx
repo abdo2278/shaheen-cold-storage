@@ -243,6 +243,13 @@ export function DispatchScreen({
   const stepScreenRef = useRef<HTMLDivElement | null>(null)
   /** A line that was started and not finished, named when he presses Ctrl+Enter. */
   const [incomplete, setIncomplete] = useState('')
+  /* The two auto-advances (one chamber, one batch) are a convenience for the
+     first pass, and they must never fight the person: each fires once per
+     arrival at its step, and the تغيير buttons re-arm it. Without the guard,
+     تغيير set the batch to null and the effect picked the only batch straight
+     back, so the button looked dead (owner, 2026-12-14). */
+  const autoChamberFor = useRef<string | null>(null)
+  const autoBatchFor = useRef<string | null>(null)
   const itemRef = useRef<HTMLInputElement | null>(null)
   const qtyRef = useRef<HTMLInputElement | null>(null)
   const destinationRef = useRef<HTMLSelectElement | null>(null)
@@ -459,6 +466,8 @@ export function DispatchScreen({
     setChamberId(null)
     setBatch(null)
     setItemQuery('')
+    autoChamberFor.current = null
+    autoBatchFor.current = null
     window.setTimeout(() => itemRef.current?.focus(), 0)
   }
 
@@ -520,17 +529,28 @@ export function DispatchScreen({
   }
 
   function backToItems() {
-    setItemId(null)
-    setChamberId(null)
-    setBatch(null)
-    setQtyText('')
-    setLines([])
+    // The lines already in the draft are not this button's business: changing the
+    // item used to empty them, which lost a permit's lines without a word.
+    clearEntry()
   }
 
   function backToChambers() {
     setChamberId(null)
     setBatch(null)
     setQtyText('')
+    autoBatchFor.current = null
+  }
+
+  /** Drop the line being written and leave the draft's lines alone. */
+  function clearEntry() {
+    setItemId(null)
+    setChamberId(null)
+    setBatch(null)
+    setQtyText('')
+    setItemQuery('')
+    setIncomplete('')
+    autoChamberFor.current = null
+    autoBatchFor.current = null
   }
 
   /* --- The entry row's keyboard model -------------------------------------
@@ -571,19 +591,36 @@ export function DispatchScreen({
   }, [load, itemId, lines.length])
 
   // One chamber and one batch are not choices: picking the item lands the cursor
-  // in the quantity, which is the next thing he would have typed anyway.
+  // in the quantity, which is the next thing he would have typed anyway. Once
+  // per arrival, so تغيير is not undone by the same rule.
   useEffect(() => {
-    if (itemId !== null && chamberId === null && chambers.length === 1) setChamberId(chambers[0]!.warehouseId)
+    if (itemId === null || chamberId !== null) return
+    if (chambers.length !== 1) return
+    if (autoChamberFor.current === itemId) return
+    autoChamberFor.current = itemId
+    setChamberId(chambers[0]!.warehouseId)
   }, [itemId, chamberId, chambers])
 
   useEffect(() => {
-    if (chamberId !== null && batch === null && chamberBatches.length === 1) setBatch(chamberBatches[0]!)
-  }, [chamberId, batch, chamberBatches])
+    if (chamberId === null || batch !== null) return
+    if (chamberBatches.length !== 1) return
+    const key = `${itemId ?? ''}:${chamberId}`
+    if (autoBatchFor.current === key) return
+    autoBatchFor.current = key
+    setBatch(chamberBatches[0]!)
+  }, [itemId, chamberId, batch, chamberBatches])
 
   useEffect(() => {
     if (batch !== null) qtyRef.current?.focus()
     else if (itemId !== null) itemRef.current?.focus()
   }, [batch, itemId])
+
+  /** A batch chosen by hand is a settled step, so تغيير is not undone by the
+   *  auto-advance that fills a single-batch chamber. */
+  function pickBatch(option: BatchView) {
+    setBatch(option)
+    autoBatchFor.current = `${itemId ?? ''}:${chamberId ?? ''}`
+  }
 
   function pickItem(option: StockItem) {
     setItemId(option.itemId)
@@ -591,6 +628,9 @@ export function DispatchScreen({
     setBatch(null)
     setQtyText('')
     setItemQuery('')
+    // A new item is a new pass through the steps, so both auto-advances arm again.
+    autoChamberFor.current = null
+    autoBatchFor.current = null
   }
 
   /** Why Ctrl+Enter cannot save yet, in the clerk's words; '' when it can. */
@@ -867,6 +907,8 @@ export function DispatchScreen({
                     onClick={() => {
                       setChamberId(option.warehouseId)
                       setBatch(null)
+                      // A chamber he chose himself may auto-advance once more.
+                      autoBatchFor.current = null
                     }}
                   >
                     <span className="batch-name">
@@ -920,7 +962,7 @@ export function DispatchScreen({
                     ? 'tap tap-secondary batch-row dispatch-match is-current'
                     : 'tap tap-secondary batch-row dispatch-match'
                 }
-                onClick={() => setBatch(option)}
+                onClick={() => pickBatch(option)}
               >
                 <span className="batch-name">
                   {t('dispatch.produced')} <span className="stamp">{formatDate(option.productionDate)}</span>
@@ -965,11 +1007,19 @@ export function DispatchScreen({
         {/* One compact block: the item, where it is, its two dates and what is
             left. Three separate rows here pushed the quantity block under the
             footer on a 640-tall phone, which is a real Android size. */}
-        <div className="row-between batch-head">
-          <div className="value-lg">{arabic ? batch.itemName : batch.itemNameEn}</div>
-          <button type="button" className="tap tap-secondary tap-small" onClick={() => setBatch(null)}>
-            {t('dispatch.changeBatch')}
-          </button>
+        <div className="batch-head">
+          <div className="batch-head-main">
+            <div className="value-lg">{arabic ? batch.itemName : batch.itemNameEn}</div>
+          </div>
+          {/* The two things he can do to this line, beside the name they act on. */}
+          <div className="batch-head-actions">
+            <button type="button" className="tap tap-secondary tap-small" onClick={() => setBatch(null)}>
+              {t('dispatch.changeBatch')}
+            </button>
+            <button type="button" className="tap tap-secondary tap-small" onClick={clearEntry}>
+              {t('dispatch.remove')}
+            </button>
+          </div>
         </div>
         <div className="meta-line muted">
           <span>
@@ -1061,14 +1111,12 @@ export function DispatchScreen({
 
       {batch !== null && (
       <div className="card">
-        <div className="row-between">
-          <span className="label">
-            {t('dispatch.cartons')}{' '}
-            <span className="inline-note">{t('dispatch.ofBatch', { qty: formatQty(batchRoom) })}</span>
-          </span>
-          <span className={needsApproval ? 'pill pill-queued' : 'pill pill-ok'}>
-            {needsApproval ? t('dispatch.approval') : t('dispatch.auto')}
-          </span>
+        {/* One quantity, one place to put it: the figure in the middle of the
+            stepper is the field. The quick steps sit under it, and the sentence
+            under them says what will happen to this line when it is recorded. */}
+        <div className="qty-head">
+          <span className="label">{t('dispatch.cartons')}</span>
+          <span className="inline-note">{t('dispatch.ofBatch', { qty: formatQty(batchRoom) })}</span>
         </div>
         {overChamber && chamber !== null && (
           <div className="pill pill-off">{t('dispatch.overChamber', { qty: formatQty(chamber.qty) })}</div>
@@ -1084,9 +1132,24 @@ export function DispatchScreen({
             >
               −
             </button>
-            <output className="qty" aria-live="polite">
-              {qty === 0 ? '0' : formatQty(qty)}
-            </output>
+            <input
+              ref={qtyRef}
+              className="qty qty-input"
+              type="text"
+              dir="ltr"
+              inputMode="decimal"
+              autoComplete="off"
+              value={qtyText}
+              placeholder="0"
+              aria-label={t('dispatch.cartons')}
+              onChange={(event) => setQtyText(sanitiseQtyInput(event.target.value))}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                if (canAddLine) addLine()
+                else setIncomplete(overBalance && qty > 0 ? t('dispatch.incompleteOver') : t('dispatch.incompleteQty'))
+              }}
+            />
             <button
               type="button"
               className="tap tap-stepper"
@@ -1096,41 +1159,21 @@ export function DispatchScreen({
               +
             </button>
           </div>
-          <div className="qty-side">
-            <label className="qty-field">
-              <span className="label">{t('dispatch.decimal')}</span>
-              <input
-                ref={qtyRef}
-                className="tap tap-input qty-decimal"
-                type="text"
-                dir="ltr"
-                inputMode="decimal"
-                autoComplete="off"
-                value={qtyText}
-                placeholder="0"
-                aria-label={t('dispatch.decimal')}
-                onChange={(event) => setQtyText(sanitiseQtyInput(event.target.value))}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter') return
-                  event.preventDefault()
-                  if (canAddLine) addLine()
-                  else setIncomplete(overBalance && qty > 0 ? t('dispatch.incompleteOver') : t('dispatch.incompleteQty'))
-                }}
-              />
-            </label>
-            <div className="chips">
-              <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 1)}>
-                +1
-              </button>
-              <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 10)}>
-                +10
-              </button>
-              <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 0.5)}>
-                {t('dispatch.half')}
-              </button>
-            </div>
+          <div className="chips qty-chips">
+            <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 1)}>
+              +1
+            </button>
+            <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 10)}>
+              +10
+            </button>
+            <button type="button" className="tap tap-chip" onClick={() => setQuantity(qty + 0.5)}>
+              {t('dispatch.half')}
+            </button>
           </div>
         </div>
+        <p className={needsApproval ? 'qty-note qty-note-warn' : 'qty-note'}>
+          {needsApproval ? t('dispatch.approval') : t('dispatch.auto')}
+        </p>
       </div>
       )}
 

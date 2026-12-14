@@ -104,9 +104,47 @@
 
 .items-toolbar {
   display: flex;
-  align-items: center;
+  /* The labels sit above their own controls, so the row aligns on the controls'
+     bottom edge; centred, a toolbar with a date field in it read as scattered. */
+  align-items: flex-end;
   gap: var(--gap-2);
   flex-wrap: wrap;
+}
+
+.items-toolbar > .field {
+  flex: 0 1 200px;
+}
+
+.chamber-items-scroll {
+  padding-inline-end: var(--gap-1);
+}
+
+/* On a desk the panel itself is bounded to the screen: its head, the three
+   totals and the actions stay put at the top and the rest of the panel scrolls
+   inside it, so opening a chamber no longer means scrolling the page past every
+   batch in it (owner, 2026-12-14). */
+@media (min-width: 900px) {
+  .split-chambers > .split-aside {
+    position: sticky;
+    top: var(--gap-3);
+    display: flex;
+    flex-direction: column;
+    max-height: max(360px, calc(100vh - 260px));
+    overflow: hidden;
+  }
+
+  .split-chambers > .split-aside > .panel-body {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
+/* On a phone the list is bounded on its own, so the page under it still scrolls. */
+@media (max-width: 899px) {
+  .chamber-items-scroll {
+    max-height: 55vh;
+    overflow-y: auto;
+  }
 }
 
 .items-search {

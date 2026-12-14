@@ -537,6 +537,10 @@ export default function App() {
   // are reachable without a nav entry of their own.
   const reachable = new Set<Tab>(NAV_ENTRIES.filter((entry) => canOpen(session, entry.id)).map((entry) => entry.id))
   if (session.capabilities.includes('masterdata.read')) reachable.add('item')
+  // The desk twin of الموافقات: that nav entry points at 'queue' on a desk, and a
+  // tab that is not in this set falls back to Home, which is how the approvals
+  // screen became unopenable from the side nav (owner, 2026-12-14).
+  if (session.capabilities.includes('approval.decide')) reachable.add('queue')
   // Everyone may change their own password.
   reachable.add('account')
   const activeTab: Tab = reachable.has(tab) ? tab : 'home'
