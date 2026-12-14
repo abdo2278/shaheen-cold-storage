@@ -687,3 +687,19 @@
     display: none;
   }
 }
+
+/* The phone copy of a report table must not draw beside the table on a desk:
+   both were rendered, so every report repeated its whole table underneath
+   itself as a stack of cards (owner, 2026-12-14). */
+@media (min-width: 900px) {
+  .rdoc-stack {
+    display: none !important;
+  }
+}
+
+/* Paper uses the table, never the phone's card copy of it. */
+@media print {
+  .rdoc-stack {
+    display: none !important;
+  }
+}
