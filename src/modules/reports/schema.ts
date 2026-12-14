@@ -3,12 +3,24 @@ import { z } from 'zod'
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
 
+/**
+ * A period is two dates in the order a person reads them, and no longer than a
+ * year. An inverted range used to be accepted and answered with an empty report:
+ * a sheet that says "nothing moved" about a period nobody could have read.
+ */
+const ordered = (value: { from: string; to: string }) => value.from <= value.to
+
 export const kpiQuerySchema = z
   .object({
     from: isoDate,
     to: isoDate,
   })
   .strict()
+  .refine(ordered, { message: 'the range ends before it starts', path: ['to'] })
+  .refine((value) => Date.parse(value.to) - Date.parse(value.from) <= 366 * 86_400_000, {
+    message: 'A report covers at most one year',
+    path: ['to'],
+  })
 
 export const permitGapQuerySchema = z
   .object({
@@ -28,6 +40,7 @@ export const movementReportQuerySchema = z
     destinationId: z.string().uuid().optional(),
   })
   .strict()
+  .refine(ordered, { message: 'the range ends before it starts', path: ['to'] })
   .refine((value) => Date.parse(value.to) - Date.parse(value.from) <= 366 * 86_400_000, {
     message: 'A report covers at most one year',
     path: ['to'],
@@ -47,6 +60,11 @@ export const storekeeperReportQuerySchema = z
     to: isoDate,
   })
   .strict()
+  .refine(ordered, { message: 'the range ends before it starts', path: ['to'] })
+  .refine((value) => Date.parse(value.to) - Date.parse(value.from) <= 366 * 86_400_000, {
+    message: 'A report covers at most one year',
+    path: ['to'],
+  })
 
 /**
  * The owner's daily sheet is read either for one day or for a range of days.

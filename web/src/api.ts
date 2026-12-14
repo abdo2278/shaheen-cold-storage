@@ -1020,6 +1020,7 @@ export interface Reconciliation {
     batchId: string
     opening: number
     inflow: number
+    returned: number
     outflow: number
     adjustmentIn: number
     adjustmentOut: number
@@ -1029,6 +1030,7 @@ export interface Reconciliation {
   totals: {
     opening: number
     inflow: number
+    returned: number
     outflow: number
     adjustmentIn: number
     adjustmentOut: number
@@ -1050,9 +1052,9 @@ export const fetchReconciliation = (date: string) =>
     ? Promise.resolve({
         date,
         rows: [
-          { batchId: 'b1', opening: 100, inflow: 0, outflow: 30, adjustmentIn: 4, adjustmentOut: 2, reversal: 0, closing: 72 },
+          { batchId: 'b1', opening: 100, inflow: 0, returned: 0, outflow: 30, adjustmentIn: 4, adjustmentOut: 2, reversal: 0, closing: 72 },
         ],
-        totals: { opening: 100, inflow: 0, outflow: 30, adjustmentIn: 4, adjustmentOut: 2, reversal: 0, closing: 72 },
+        totals: { opening: 100, inflow: 0, returned: 0, outflow: 30, adjustmentIn: 4, adjustmentOut: 2, reversal: 0, closing: 72 },
       } as Reconciliation)
     : call<Reconciliation>(`/reports/reconciliation?date=${date}`)
 

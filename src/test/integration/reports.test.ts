@@ -355,7 +355,7 @@ describe('GET /reports/expiry and /reports/reconciliation', () => {
     assert.ok(body.data.every((row) => row.daysRemaining >= 0 || row.band === 'expired'))
   })
 
-  test('the daily reconciliation adds up: opening + inflow - outflow + adjustmentIn - adjustmentOut + reversal = closing', async () => {
+  test('the daily reconciliation adds up: opening + inflow + returned - outflow + adjustmentIn - adjustmentOut + reversal = closing', async () => {
     await approveDispatch(30, '1')
 
     const response = await app.inject({
@@ -368,6 +368,7 @@ describe('GET /reports/expiry and /reports/reconciliation', () => {
       rows: {
         opening: number
         inflow: number
+        returned: number
         outflow: number
         adjustmentIn: number
         adjustmentOut: number
@@ -377,6 +378,7 @@ describe('GET /reports/expiry and /reports/reconciliation', () => {
       totals: {
         opening: number
         inflow: number
+        returned: number
         outflow: number
         adjustmentIn: number
         adjustmentOut: number
@@ -390,7 +392,13 @@ describe('GET /reports/expiry and /reports/reconciliation', () => {
     assert.equal(row.outflow, 30)
     assert.equal(row.closing, 70)
     assert.equal(
-      row.opening + row.inflow - row.outflow + row.adjustmentIn - row.adjustmentOut + row.reversal,
+      row.opening +
+        row.inflow +
+        row.returned -
+        row.outflow +
+        row.adjustmentIn -
+        row.adjustmentOut +
+        row.reversal,
       row.closing,
     )
     assert.equal(body.totals.closing, 70)
@@ -438,5 +446,143 @@ describe('GET /reports/expiry and /reports/reconciliation', () => {
     assert.equal(totals.adjustmentOut, 3)
     // Net is the whole day: the seeded opening of 100, then +5 and -3.
     assert.equal(totals.net, 102)
+  })
+})
+
+/**
+ * The pages the owner adds up himself.
+ *
+ * Every one of these was a figure the sheet could not produce: a مرتجع that
+ * reached the closing balance without a line of its own, a batch the ledger holds
+ * below zero that no report showed, a period nobody could have read answered with
+ * an empty sheet, and a عكس whose sign contradicted the net beside it.
+ */
+describe('the reports add up', () => {
+  /** One movement in the ledger, so a test can reverse it. */
+  async function movementIdOf(type: 'inflow' | 'outflow'): Promise<string> {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/movements?batchId=${batchId}&type=${type}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as { data: Array<{ id: string }> }
+    assert.ok(body.data.length > 0, `the ledger holds a ${type} to work with`)
+    return body.data[0]!.id
+  }
+
+  test('a مرتجع is a line of its own on the daily page, and the page reaches its own closing', async () => {
+    await approveDispatch(30, '1')
+    const back = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/return',
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 4, movementDate: today() },
+    })
+    assert.equal(back.statusCode, 201, back.body)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/reconciliation?date=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as {
+      rows: Array<Record<string, number>>
+      totals: Record<string, number>
+    }
+    const row = body.rows[0]!
+    assert.equal(row.returned, 4, 'the cartons that came back are a figure on the page')
+    assert.equal(row.closing, 74)
+    assert.equal(
+      row.opening! +
+        row.inflow! +
+        row.returned! -
+        row.outflow! +
+        row.adjustmentIn! -
+        row.adjustmentOut! +
+        row.reversal!,
+      row.closing,
+      'the lines add up to the closing figure the page prints',
+    )
+    assert.equal(body.totals.returned, 4)
+  })
+
+  test('a batch below zero is a row on the stock sheet, not a missing one', async () => {
+    const out = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 130, movementDate: today(), permitNo: '9001' },
+    })
+    assert.equal(out.statusCode, 201, out.body)
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/stock?asOf=${today()}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as { data: Array<{ batchId: string; qty: number }> }
+    assert.equal(body.data.length, 1, 'the batch is still on the sheet')
+    assert.equal(body.data[0]!.qty, -30, 'and it says what the ledger says')
+  })
+
+  test('a period that ends before it starts is refused, not answered with an empty sheet', async () => {
+    const paths = [
+      `/api/v1/reports/movements?from=${today()}&to=2020-01-01&groupBy=day`,
+      `/api/v1/dashboards/kpis?from=${today()}&to=2020-01-01`,
+      `/api/v1/reports/storekeeper/${storekeeperId}?from=${today()}&to=2020-01-01`,
+    ]
+    for (const url of paths) {
+      const response = await app.inject({ method: 'GET', url, headers: authHeader(adminToken) })
+      assert.equal(response.statusCode, 422, `${url} -> ${response.body}`)
+    }
+  })
+
+  test('the movement columns add up to the net beside them, a عكس of an inflow included', async () => {
+    await approveDispatch(30, '1')
+    const back = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/return',
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 4, movementDate: today() },
+    })
+    assert.equal(back.statusCode, 201, back.body)
+
+    // A reversal undoes what it points at: the outflow comes back in, and the
+    // inflow the batch opened with goes back out. The two have opposite signs.
+    for (const type of ['outflow', 'inflow'] as const) {
+      const id = await movementIdOf(type)
+      const reversed = await app.inject({
+        method: 'POST',
+        url: `/api/v1/movements/${id}/reverse`,
+        headers: authHeader(adminToken),
+        payload: { reason: 'خطأ في التسجيل' },
+      })
+      assert.equal(reversed.statusCode, 201, reversed.body)
+    }
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/reports/movements?from=${today()}&to=${today()}&groupBy=type`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(response.statusCode, 200, response.body)
+    const body = response.json() as {
+      rows: Array<{ key: string; reversal: number }>
+      totals: Record<string, number>
+    }
+    const reversalRow = body.rows.find((row) => row.key === 'reversal')
+    assert.ok(reversalRow !== undefined, 'the reversal is a group of its own')
+    assert.equal(reversalRow.reversal, -70, '+30 back in from the outflow, -100 out again from the inflow')
+
+    const t = body.totals
+    assert.equal(
+      t.inflow! + t.returned! - t.outflow! + t.adjustmentIn! - t.adjustmentOut! + t.reversal!,
+      t.net,
+      'the columns add up to the net printed beside them',
+    )
+    assert.equal(t.net, 4, 'what the balance really moved by')
   })
 })

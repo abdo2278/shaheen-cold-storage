@@ -18,7 +18,7 @@
 import { createHash } from 'node:crypto'
 import { query } from '../../db/pool.js'
 import { renderPdf } from '../../lib/permit-pdf.js'
-import { bandFor, loadThresholds } from '../../lib/expiry.js'
+import { bandFor, daysUntil, loadThresholds } from '../../lib/expiry.js'
 import { printContext } from '../../lib/paper-context.js'
 import type { PrintLanguage } from '../../lib/print-words.js'
 import { errors } from '../../lib/errors.js'
@@ -102,8 +102,12 @@ export async function dailyReport(
   date: string,
   actorUserId: string,
   options: PrintOptions = {},
+  scopeWarehouseIds?: string[],
 ): Promise<GeneratedDocument> {
-  const daily = await reports.dailyManagement(date)
+  // A storekeeper prints the same page for his own chambers. The daily page was
+  // the one report that ignored the chamber scope: his copy carried every
+  // chamber's opening and closing figures.
+  const daily = await reports.dailyManagement(date, scopeWarehouseIds)
 
   const data: DailyReportData = {
     date,
@@ -123,6 +127,40 @@ export async function dailyReport(
   )
 }
 
+/**
+ * The stock page's lines, from the batches the ledger holds at that date.
+ *
+ * One line per chamber and item: the cartons of every batch of that item in that
+ * chamber added together, the batches counted, and the band taken from the
+ * soonest expiry among them. A batch below zero is a real line and a real
+ * negative figure: the page totals what the ledger holds, shortages included.
+ */
+export function stockReportLines(
+  batches: { chamberCode: string; itemCode: string; expiryDate: string; qty: number }[],
+  asOf: string,
+  thresholds: ReturnType<typeof loadThresholds> extends Promise<infer T> ? T : never,
+): { chamber: string; item: string; band: string; cartons: number; batches: number }[] {
+  const lines = new Map<string, { chamber: string; item: string; days: number; cartons: number; batches: number }>()
+  for (const row of batches) {
+    const days = daysUntil(row.expiryDate, asOf)
+    const key = `${row.chamberCode}\u0000${row.itemCode}`
+    const line = lines.get(key) ?? { chamber: row.chamberCode, item: row.itemCode, days, cartons: 0, batches: 0 }
+    line.days = Math.min(line.days, days)
+    line.cartons += row.qty
+    line.batches += 1
+    lines.set(key, line)
+  }
+  return [...lines.values()]
+    .sort((a, b) => a.chamber.localeCompare(b.chamber) || a.item.localeCompare(b.item))
+    .map((line) => ({
+      chamber: line.chamber,
+      item: line.item,
+      band: bandFor(line.days, thresholds),
+      cartons: line.cartons,
+      batches: line.batches,
+    }))
+}
+
 export async function stockReport(
   asOf: string,
   actorUserId: string,
@@ -130,31 +168,18 @@ export async function stockReport(
   options: PrintOptions = {},
 ): Promise<GeneratedDocument> {
   const thresholds = await loadThresholds()
-  const rows = await query<{ chamber: string; item: string; days: number; cartons: number; batches: number }>(
-    `SELECT w.code AS chamber, i.code AS item,
-            min(b.expiry_date - $1::date)::int AS days,
-            sum(bb.qty_on_hand)::numeric(14,3) AS cartons,
-            count(*)::int AS batches
-       FROM batch_balances bb
-       JOIN batches b ON b.id = bb.batch_id
-       JOIN warehouses w ON w.id = b.warehouse_id
-       JOIN items i ON i.id = b.item_id
-      WHERE bb.qty_on_hand > 0${scopeWarehouseIds === undefined ? '' : ' AND b.warehouse_id = ANY($2::uuid[])'}
-      GROUP BY w.code, i.code
-      ORDER BY w.code, i.code`,
-    scopeWarehouseIds === undefined ? [asOf] : [asOf, scopeWarehouseIds],
-  )
+  // The page is the stock report the screen and the workbook already show, read
+  // at the day printed in its own header. It used to read today's balances from
+  // batch_balances and print the requested date over them, so a sheet kept as the
+  // record of a past day showed the stock of the day it was printed, and a batch
+  // that had gone below zero was missing from both.
+  const batches = await reports.stockAsOf({ asOf, scopeWarehouseIds })
+  const rows = stockReportLines(batches, asOf, thresholds)
 
   const data: StockReportData = {
     asOf,
     generatedAt: printedAt(asOf),
-    rows: rows.map((row) => ({
-      chamber: row.chamber,
-      item: row.item,
-      band: bandFor(row.days, thresholds),
-      cartons: row.cartons,
-      batches: row.batches,
-    })),
+    rows,
   }
 
   const context = await printContext('stock', asOf, options)
@@ -172,27 +197,15 @@ export async function expiryReport(
   scopeWarehouseIds?: string[],
   options: PrintOptions = {},
 ): Promise<GeneratedDocument> {
-  const thresholds = await loadThresholds()
-  const rows = await query<{
-    chamber: string
-    item: string
-    productionDate: string
-    expiryDate: string
-    days: number
-    qty: number
-  }>(
-    `SELECT w.code AS chamber, i.code AS item,
-            b.production_date::text AS "productionDate",
-            b.expiry_date::text AS "expiryDate",
-            (b.expiry_date - $1::date)::int AS days,
-            bb.qty_on_hand AS qty
-       FROM batch_balances bb
-       JOIN batches b ON b.id = bb.batch_id
-       JOIN warehouses w ON w.id = b.warehouse_id
-       JOIN items i ON i.id = b.item_id
-      WHERE bb.qty_on_hand > 0${scopeWarehouseIds === undefined ? '' : ' AND b.warehouse_id = ANY($2::uuid[])'}
-      ORDER BY b.expiry_date, w.code, i.code`,
-    scopeWarehouseIds === undefined ? [asOf] : [asOf, scopeWarehouseIds],
+  // Same rule as the stock page: the batches and the cartons are the ledger at
+  // the day in the header, from the same function the expiry screen reads, so
+  // the paper and the screen cannot disagree about a batch.
+  const reported = await reports.expiryReport({ asOf, scopeWarehouseIds })
+  const rows = [...reported].sort(
+    (a, b) =>
+      a.expiryDate.localeCompare(b.expiryDate) ||
+      a.chamberCode.localeCompare(b.chamberCode) ||
+      a.itemCode.localeCompare(b.itemCode),
   )
 
   const data: ExpiryReportData = {
@@ -201,14 +214,17 @@ export async function expiryReport(
     // The cartons already past their date, over the same rows and the same
     // scope as the page: a report that says 42 beside rows totalling 42 can be
     // checked by the man holding it.
-    expiredCartons: rows.filter((row) => row.days < 0).reduce((sum, row) => sum + Number(row.qty), 0),
+    expiredCartons: rows.filter((row) => row.daysRemaining < 0).reduce((sum, row) => sum + Number(row.qty), 0),
     rows: rows.map((row) => ({
-      chamber: row.chamber,
-      item: row.item,
+      chamber: row.chamberCode,
+      item: row.itemCode,
       productionDate: row.productionDate,
       expiryDate: row.expiryDate,
-      daysRemaining: row.days,
-      band: bandFor(row.days, thresholds),
+      daysRemaining: row.daysRemaining,
+      // The shared band names the fresh state `ok`; the printed sheet's own
+      // dictionary spells it that way, so the report's `green` is translated
+      // back before the page looks the word up.
+      band: row.band === 'green' ? 'ok' : row.band,
       qty: row.qty,
     })),
   }

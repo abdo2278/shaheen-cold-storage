@@ -172,7 +172,15 @@ export type MovementReportRow = {
    */
   adjustmentIn: number
   adjustmentOut: number
+  /**
+   * A reversal, signed: it undoes an inflow (stock leaves, so the figure is
+   * negative) or an outflow (stock comes back). Signed rather than a magnitude,
+   * because the columns have to add up to `net` on the row they sit on: with the
+   * magnitude, the reversal of an inflow printed as a positive number the total
+   * then contradicted.
+   */
   reversal: number
+  /** inflow + returned - outflow + adjustmentIn - adjustmentOut + reversal. */
   net: number
 }
 
@@ -269,12 +277,19 @@ export async function dispatchDailyRange(
   to: string,
   scopeWarehouseIds?: string[],
 ): Promise<{ from: string; to: string; days: DispatchDailyReport[] }> {
+  // The days listed are the days this reader has something to show for. A
+  // storekeeper's range used to include every day anything moved anywhere, so a
+  // week of his own work came back with blank sheets for the other chambers'
+  // days: paper that reads "nothing moved" about a day he was not even in.
   const rows = await query<{ day: string }>(
     `SELECT DISTINCT m.movement_date::text AS day
        FROM movements m
-      WHERE m.movement_date BETWEEN $1::date AND $2::date
+      ${scopeWarehouseIds === undefined ? '' : 'JOIN batches b ON b.id = m.batch_id'}
+      WHERE m.movement_date BETWEEN $1::date AND $2::date${
+        scopeWarehouseIds === undefined ? '' : ' AND b.warehouse_id = ANY($3::uuid[])'
+      }
       ORDER BY day ASC`,
-    [from, to],
+    scopeWarehouseIds === undefined ? [from, to] : [from, to, scopeWarehouseIds],
   )
 
   const days: DispatchDailyReport[] = []
@@ -346,7 +361,7 @@ export async function movements(params: {
             coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS outflow,
             coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta > 0 THEN m.qty_delta ELSE 0 END), 0)::numeric(14,3) AS "adjustmentIn",
             coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta < 0 THEN -m.qty_delta ELSE 0 END), 0)::numeric(14,3) AS "adjustmentOut",
-            coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty ELSE 0 END), 0)::numeric(14,3) AS reversal,
+            coalesce(sum(CASE WHEN m.type = 'reversal' THEN m.qty_delta ELSE 0 END), 0)::numeric(14,3) AS reversal,
             coalesce(sum(m.qty_delta), 0)::numeric(14,3) AS net
        FROM movements m
        JOIN batches b ON b.id = m.batch_id
@@ -393,6 +408,12 @@ export type StockAsOfRow = {
  * Stock as of a date, rebuilt from the ledger (plan table 50): a batch's balance
  * on that date is the sum of every movement up to and including it. Nothing is
  * read from batch_balances, which only knows today.
+ *
+ * A batch whose balance went below zero is a row like any other. The system
+ * accepts negative stock on purpose (owner, 2026-12-10: "خليها تسلب"), and a
+ * report that dropped those rows showed a total the ledger could not produce:
+ * the cartons were gone from the sheet and the shortage was never named. Only a
+ * batch with nothing on hand and nothing against it is left out.
  */
 export async function stockAsOf(params: {
   asOf: string
@@ -432,7 +453,7 @@ export async function stockAsOf(params: {
       WHERE true
       ${filters.join('\n      ')}
       GROUP BY b.id, w.code, i.code, i.name_ar
-     HAVING coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0) > 0
+     HAVING coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0) <> 0
       ORDER BY b.production_date, b.id`,
     values,
   )
@@ -489,8 +510,12 @@ export async function slowMovingReport(params: {
   scopeWarehouseIds?: string[]
 }): Promise<SlowMovingReport> {
   const days = await loadSlowMovingDays()
+  // The report is read as of a day, and every figure on it is that day's: the
+  // cartons it counts, the last time stock left, the days since. The cartons
+  // used to be today's balance beside a past date's expiry count, so a report
+  // reprinted for last month answered with this month's stock.
   const filters: string[] = []
-  const values: unknown[] = []
+  const values: unknown[] = [params.asOf]
   if (params.warehouseId !== undefined) {
     values.push(params.warehouseId)
     filters.push(`AND b.warehouse_id = $${values.length}::uuid`)
@@ -519,9 +544,9 @@ export async function slowMovingReport(params: {
             i.name_ar AS "itemNameAr",
             b.production_date::text AS "productionDate",
             b.expiry_date::text AS "expiryDate",
-            coalesce(sum(m.qty_delta), 0)::numeric(14,3)::text AS qty,
-            max(m.movement_date) FILTER (WHERE m.type = 'outflow')::text AS "lastOutflowDate",
-            coalesce(max(m.movement_date) FILTER (WHERE m.type = 'outflow'), b.created_at::date)::text AS "idleSince"
+            coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::numeric(14,3)::text AS qty,
+            max(m.movement_date) FILTER (WHERE m.type = 'outflow' AND m.movement_date <= $1::date)::text AS "lastOutflowDate",
+            coalesce(max(m.movement_date) FILTER (WHERE m.type = 'outflow' AND m.movement_date <= $1::date), b.created_at::date)::text AS "idleSince"
        FROM batches b
        JOIN warehouses w ON w.id = b.warehouse_id
        JOIN items i ON i.id = b.item_id
@@ -529,7 +554,7 @@ export async function slowMovingReport(params: {
       WHERE true
       ${filters.join('\n      ')}
       GROUP BY b.id, w.code, i.code, i.name_ar
-     HAVING coalesce(sum(m.qty_delta), 0) > 0
+     HAVING coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0) > 0
       ORDER BY "idleSince", b.expiry_date, b.id`,
     values,
   )
@@ -754,10 +779,13 @@ export type ReconciliationRow = {
   productionDate: string
   opening: number
   inflow: number
+  /** Cartons that came back into the chamber that day (type `return`). */
+  returned: number
   outflow: number
   /** The two directions of a تسوية, both as positive cartons. */
   adjustmentIn: number
   adjustmentOut: number
+  /** A reversal, signed the way it moved the balance (see MovementReportRow). */
   reversal: number
   closing: number
 }
@@ -769,8 +797,13 @@ export type ReconciliationRow = {
  * The other half of the plan's comparison is the workbook's numbers for the same
  * day, which arrive with the Excel import in a later phase. Until then this is
  * the system side of the page, and the admin puts it beside the workbook. It is
- * built from the ledger only, so the four lines always add up to the closing
- * figure: opening + inflow - outflow + adjustmentIn - adjustmentOut + reversal = closing.
+ * built from the ledger only, so the lines always add up to the closing figure:
+ * opening + inflow + returned - outflow + adjustmentIn - adjustmentOut +
+ * reversal = closing.
+ *
+ * مرتجع is its own line. It was missing, and a day with a return on it printed a
+ * page whose lines did not reach its own closing figure: the cartons were in the
+ * total and nowhere above it (owner, 2026-12-14: "كلها غلطات").
  */
 /**
  * التقرير الإداري اليومي: one line per chamber for one day, opening to closing.
@@ -782,6 +815,7 @@ export type DailyManagementRow = {
   chamber: string
   opening: number
   inflow: number
+  returned: number
   outflow: number
   adjustmentIn: number
   adjustmentOut: number
@@ -797,10 +831,22 @@ export type DailyManagement = {
   oldestPendingHours: number
 }
 
-export async function dailyManagement(date: string): Promise<DailyManagement> {
-  const sheet = await reconciliation(date)
+/**
+ * One line per chamber for one day.
+ *
+ * A storekeeper's copy holds his own chambers and nothing else, the same rule
+ * every other report follows: the page is printed and exported by whoever may
+ * read a report, so the narrowing has to happen here rather than on the screen.
+ */
+export async function dailyManagement(date: string, scopeWarehouseIds?: string[]): Promise<DailyManagement> {
+  const sheet = await reconciliation(date, undefined, scopeWarehouseIds)
 
-  const chambers = await query<{ code: string }>(`SELECT code FROM warehouses ORDER BY code`)
+  const chambers = await query<{ code: string }>(
+    scopeWarehouseIds === undefined
+      ? `SELECT code FROM warehouses ORDER BY code`
+      : `SELECT code FROM warehouses WHERE id = ANY($1::uuid[]) ORDER BY code`,
+    scopeWarehouseIds === undefined ? [] : [scopeWarehouseIds],
+  )
   const batchChamber = await query<{ batchId: string; code: string }>(
     `SELECT b.id AS "batchId", w.code FROM batches b JOIN warehouses w ON w.id = b.warehouse_id`,
   )
@@ -812,6 +858,7 @@ export async function dailyManagement(date: string): Promise<DailyManagement> {
       chamber: chamber.code,
       opening: 0,
       inflow: 0,
+      returned: 0,
       outflow: 0,
       adjustmentIn: 0,
       adjustmentOut: 0,
@@ -825,6 +872,7 @@ export async function dailyManagement(date: string): Promise<DailyManagement> {
     if (line === undefined) continue
     line.opening += row.opening
     line.inflow += row.inflow
+    line.returned += row.returned
     line.outflow += row.outflow
     line.adjustmentIn += row.adjustmentIn
     line.adjustmentOut += row.adjustmentOut
@@ -832,31 +880,59 @@ export async function dailyManagement(date: string): Promise<DailyManagement> {
     line.closing += row.closing
   }
 
+  // A chamber line is printed when any figure on it is not zero, not only the
+  // four that were there first: a chamber whose whole day was a تسوية and a
+  // مرتجع moved stock, and dropping the line printed a sheet that said the
+  // chamber was untouched.
+  const touched = (line: DailyManagementRow) =>
+    line.opening !== 0 ||
+    line.inflow !== 0 ||
+    line.returned !== 0 ||
+    line.outflow !== 0 ||
+    line.adjustmentIn !== 0 ||
+    line.adjustmentOut !== 0 ||
+    line.reversal !== 0 ||
+    line.closing !== 0
+
   const pending = await query<{ count: number; oldestHours: number }>(
     `SELECT count(*)::int AS count,
-            coalesce(round(max(extract(epoch FROM (now() - received_at)) / 3600))::int, 0) AS "oldestHours"
-       FROM dispatch_submissions WHERE status = 'pending'`,
+            coalesce(round(max(extract(epoch FROM (now() - s.received_at)) / 3600))::int, 0) AS "oldestHours"
+       FROM dispatch_submissions s
+       JOIN batches b ON b.id = s.batch_id
+      WHERE s.status = 'pending'${
+        scopeWarehouseIds === undefined ? '' : ' AND b.warehouse_id = ANY($1::uuid[])'
+      }`,
+    scopeWarehouseIds === undefined ? [] : [scopeWarehouseIds],
   )
 
   return {
     date,
-    rows: [...lines.values()].filter(
-      (line) => line.opening !== 0 || line.inflow !== 0 || line.outflow !== 0 || line.closing !== 0,
-    ),
+    rows: [...lines.values()].filter(touched),
     totals: sheet.totals,
     pendingApprovals: pending[0]?.count ?? 0,
     oldestPendingHours: pending[0]?.oldestHours ?? 0,
   }
 }
 
-export async function reconciliation(date: string, warehouseId?: string): Promise<{
+export async function reconciliation(
+  date: string,
+  warehouseId?: string,
+  scopeWarehouseIds?: string[],
+): Promise<{
   date: string
   rows: ReconciliationRow[]
   totals: Omit<ReconciliationRow, 'batchId' | 'itemId' | 'productionDate'>
 }> {
   const values: unknown[] = [date]
-  const filter = warehouseId === undefined ? '' : `AND b.warehouse_id = $2::uuid`
-  if (warehouseId !== undefined) values.push(warehouseId)
+  const filters: string[] = []
+  if (warehouseId !== undefined) {
+    values.push(warehouseId)
+    filters.push(`AND b.warehouse_id = $${values.length}::uuid`)
+  }
+  if (scopeWarehouseIds !== undefined) {
+    values.push(scopeWarehouseIds)
+    filters.push(`AND b.warehouse_id = ANY($${values.length}::uuid[])`)
+  }
 
   const rows = await query<ReconciliationRow>(
     `SELECT b.id AS "batchId",
@@ -864,6 +940,7 @@ export async function reconciliation(date: string, warehouseId?: string): Promis
             b.production_date::text AS "productionDate",
             coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date < $1::date), 0)::numeric(14,3) AS opening,
             coalesce(sum(CASE WHEN m.type = 'inflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS inflow,
+            coalesce(sum(CASE WHEN m.type = 'return' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS returned,
             coalesce(sum(CASE WHEN m.type = 'outflow' THEN m.qty ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS outflow,
             coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta > 0 THEN m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS "adjustmentIn",
             coalesce(sum(CASE WHEN m.type = 'adjustment' AND m.qty_delta < 0 THEN -m.qty_delta ELSE 0 END) FILTER (WHERE m.movement_date = $1::date), 0)::numeric(14,3) AS "adjustmentOut",
@@ -871,7 +948,7 @@ export async function reconciliation(date: string, warehouseId?: string): Promis
             coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0)::numeric(14,3) AS closing
        FROM batches b
        LEFT JOIN movements m ON m.batch_id = b.id AND m.movement_date <= $1::date
-      WHERE true ${filter}
+      WHERE true ${filters.join(' ')}
       GROUP BY b.id
      HAVING coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date <= $1::date), 0) <> 0
          OR coalesce(sum(m.qty_delta) FILTER (WHERE m.movement_date = $1::date), 0) <> 0
@@ -883,13 +960,23 @@ export async function reconciliation(date: string, warehouseId?: string): Promis
     (acc, row) => ({
       opening: acc.opening + row.opening,
       inflow: acc.inflow + row.inflow,
+      returned: acc.returned + row.returned,
       outflow: acc.outflow + row.outflow,
       adjustmentIn: acc.adjustmentIn + row.adjustmentIn,
       adjustmentOut: acc.adjustmentOut + row.adjustmentOut,
       reversal: acc.reversal + row.reversal,
       closing: acc.closing + row.closing,
     }),
-    { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
+    {
+      opening: 0,
+      inflow: 0,
+      returned: 0,
+      outflow: 0,
+      adjustmentIn: 0,
+      adjustmentOut: 0,
+      reversal: 0,
+      closing: 0,
+    },
   )
 
   return { date, rows, totals }

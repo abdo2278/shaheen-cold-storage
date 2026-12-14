@@ -39,6 +39,7 @@ export type DailyReportData = {
     chamber: string
     opening: number
     inflow: number
+    returned: number
     outflow: number
     adjustmentIn: number
     adjustmentOut: number
@@ -48,6 +49,7 @@ export type DailyReportData = {
   totals: {
     opening: number
     inflow: number
+    returned: number
     outflow: number
     adjustmentIn: number
     adjustmentOut: number
@@ -72,6 +74,10 @@ export type DailyReportData = {
  * the same kind of fact. The two approval figures belong to the day's work and
  * stay, as facts beside the date. The expired cartons belong to the expiry
  * report and are not a movement figure, so they are not printed here.
+ *
+ * مرتجع is a column of its own between وارد and صادر. The page is added up by
+ * whoever holds it, and a day with a return on it used to print a closing figure
+ * its own columns could not reach.
  */
 export function renderDailyReport(
   data: DailyReportData,
@@ -85,14 +91,16 @@ export function renderDailyReport(
 
   const table = `<table class="lines">
     <colgroup>
-      <col style="width:17%" /><col style="width:11%" /><col style="width:10%" /><col style="width:10%" />
-      <col style="width:13%" /><col style="width:13%" /><col style="width:10%" /><col style="width:16%" />
+      <col style="width:11%" /><col style="width:15%" /><col style="width:10%" /><col style="width:9%" />
+      <col style="width:9%" /><col style="width:11%" /><col style="width:11%" /><col style="width:9%" />
+      <col style="width:15%" />
     </colgroup>
     <thead>
       <tr>
         <th>${escapeHtml(S.common.chamber)}</th>
         <th>${escapeHtml(S.daily.opening)}</th>
         <th>${escapeHtml(S.daily.inflow)}</th>
+        <th>${escapeHtml(S.daily.returned)}</th>
         <th>${escapeHtml(S.daily.outflow)}</th>
         <th>${escapeHtml(S.daily.adjustmentIn)}</th>
         <th>${escapeHtml(S.daily.adjustmentOut)}</th>
@@ -103,13 +111,14 @@ export function renderDailyReport(
     <tbody>
       ${
         data.rows.length === 0
-          ? `<tr class="empty"><td colspan="8">${escapeHtml(L.emptyDay)}</td></tr>`
+          ? `<tr class="empty"><td colspan="9">${escapeHtml(L.emptyDay)}</td></tr>`
           : data.rows
               .map(
                 (entry) =>
                   `<tr><td class="c">${escapeHtml(entry.chamber)}</td>${[
                     entry.opening,
                     entry.inflow,
+                    entry.returned,
                     entry.outflow,
                     entry.adjustmentIn,
                     entry.adjustmentOut,
@@ -126,6 +135,7 @@ export function renderDailyReport(
         ${[
           data.totals.opening,
           data.totals.inflow,
+          data.totals.returned,
           data.totals.outflow,
           data.totals.adjustmentIn,
           data.totals.adjustmentOut,

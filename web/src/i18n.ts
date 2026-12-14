@@ -2057,7 +2057,7 @@ const arReports2 = {
       pickStorekeeper: 'اختر أمين المخزن',
       rangeInverted: 'تاريخ البداية بعد تاريخ النهاية. اختر مدى صحيحًا.',
       group: { day: 'باليوم', item: 'بالصنف', warehouse: 'بالعنبر', type: 'بالنوع' },
-      movementType: { inflow: 'وارد', outflow: 'صادر', adjustment: 'تسوية', reversal: 'عكس' },
+      movementType: { inflow: 'وارد', outflow: 'صادر', return: 'مرتجع', adjustment: 'تسوية', reversal: 'عكس' },
       movementCol: {
         /* One label per grouping: the column is not always a period. */
         day: 'اليوم',
@@ -2094,7 +2094,13 @@ const enReports2 = {
       pickStorekeeper: 'Pick a storekeeper',
       rangeInverted: 'The start date is after the end date. Pick a valid range.',
       group: { day: 'By day', item: 'By item', warehouse: 'By chamber', type: 'By type' },
-      movementType: { inflow: 'Inbound', outflow: 'Outbound', adjustment: 'Adjustment', reversal: 'Reversal' },
+      movementType: {
+        inflow: 'Inbound',
+        outflow: 'Outbound',
+        return: 'Returned',
+        adjustment: 'Adjustment',
+        reversal: 'Reversal',
+      },
       movementCol: {
         day: 'Day',
         item: 'Item',

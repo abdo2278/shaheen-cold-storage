@@ -33,11 +33,19 @@ const HEAD = {
     sheet: 'تقرير الحركة',
     group: 'المجموعة',
     inflow: 'وارد',
+    returned: 'مرتجع',
     outflow: 'صادر',
     adjustmentIn: 'تسوية زيادة',
     adjustmentOut: 'تسوية نقص',
-    reversal: 'مرتجع',
+    reversal: 'عكس',
     net: 'الصافي',
+    type: {
+      inflow: 'وارد',
+      outflow: 'صادر',
+      return: 'مرتجع',
+      adjustment: 'تسوية',
+      reversal: 'عكس',
+    },
     totals: 'الإجمالي',
   },
   daily: {
@@ -94,6 +102,7 @@ const HEAD = {
     chamber: 'العنبر',
     opening: 'الرصيد الافتتاحي',
     inflow: 'وارد',
+    returned: 'مرتجع',
     outflow: 'صادر',
     adjustmentIn: 'تسوية وارد',
     adjustmentOut: 'تسوية صادر',
@@ -295,16 +304,27 @@ export async function movementsXlsx(params: {
   head(ws, [
     HEAD.movements.group,
     HEAD.movements.inflow,
+    HEAD.movements.returned,
     HEAD.movements.outflow,
     HEAD.movements.adjustmentIn,
     HEAD.movements.adjustmentOut,
     HEAD.movements.reversal,
     HEAD.movements.net,
   ])
+  // A group of type `outflow` is a word a person reads, not the enum member the
+  // ledger stores: the sheet used to print the English token in an Arabic column.
+  const groupLabel = (row: { key: string; keyLabel: string }): string | Date | null => {
+    if (params.groupBy === 'day') return dateCell(row.keyLabel)
+    if (params.groupBy === 'type') {
+      return (HEAD.movements.type as Record<string, string>)[row.key] ?? row.keyLabel
+    }
+    return row.keyLabel
+  }
   for (const row of report.rows) {
     ws.addRow([
-      params.groupBy === 'day' ? dateCell(row.keyLabel) : row.keyLabel,
+      groupLabel(row),
       row.inflow,
+      row.returned,
       row.outflow,
       row.adjustmentIn,
       row.adjustmentOut,
@@ -318,17 +338,18 @@ export async function movementsXlsx(params: {
     [
       HEAD.movements.totals,
       total.inflow,
+      total.returned,
       total.outflow,
       total.adjustmentIn,
       total.adjustmentOut,
       total.reversal,
       total.net,
     ],
-    [2, 3, 4, 5, 6, 7],
+    [2, 3, 4, 5, 6, 7, 8],
   )
   if (params.groupBy === 'day') ws.getColumn(1).numFmt = DATE
-  formatQuantities(ws, [2, 3, 4, 5, 6, 7])
-  fit(ws, 7)
+  formatQuantities(ws, [2, 3, 4, 5, 6, 7, 8])
+  fit(ws, 8)
   return { filename: `movements-${params.from}-${params.to}.xlsx`, buffer: await bytes(wb) }
 }
 
@@ -591,13 +612,17 @@ export async function ledgerXlsx(params: {
  * التقرير الإداري اليومي: one line per chamber for one day, opening to closing,
  * with the three figures the printed page carries beside the table.
  */
-export async function dailyManagementXlsx(params: { date: string }): Promise<Sheet> {
-  const daily = await reports.dailyManagement(params.date)
+export async function dailyManagementXlsx(params: {
+  date: string
+  scopeWarehouseIds?: string[]
+}): Promise<Sheet> {
+  const daily = await reports.dailyManagement(params.date, params.scopeWarehouseIds)
   const { wb, ws } = await book(HEAD.management.sheet, `${HEAD.frame.asOf} ${paperDate(params.date)}`)
   head(ws, [
     HEAD.management.chamber,
     HEAD.management.opening,
     HEAD.management.inflow,
+    HEAD.management.returned,
     HEAD.management.outflow,
     HEAD.management.adjustmentIn,
     HEAD.management.adjustmentOut,
@@ -609,6 +634,7 @@ export async function dailyManagementXlsx(params: { date: string }): Promise<She
       row.chamber,
       Number(row.opening),
       Number(row.inflow),
+      Number(row.returned),
       Number(row.outflow),
       Number(row.adjustmentIn),
       Number(row.adjustmentOut),
@@ -622,20 +648,21 @@ export async function dailyManagementXlsx(params: { date: string }): Promise<She
       HEAD.movements.totals,
       Number(daily.totals.opening),
       Number(daily.totals.inflow),
+      Number(daily.totals.returned),
       Number(daily.totals.outflow),
       Number(daily.totals.adjustmentIn),
       Number(daily.totals.adjustmentOut),
       Number(daily.totals.reversal),
       Number(daily.totals.closing),
     ],
-    [2, 3, 4, 5, 6, 7, 8],
+    [2, 3, 4, 5, 6, 7, 8, 9],
   )
   // The three figures the printed page prints beside the table, named on the sheet.
   ws.addRow([])
   const pending = ws.addRow([HEAD.management.pending, daily.pendingApprovals])
   const oldest = ws.addRow([HEAD.management.oldest, daily.oldestPendingHours])
   for (const row of [pending, oldest]) row.getCell(1).font = { bold: true }
-  formatQuantities(ws, [2, 3, 4, 5, 6, 7, 8])
-  fit(ws, 8)
+  formatQuantities(ws, [2, 3, 4, 5, 6, 7, 8, 9])
+  fit(ws, 9)
   return { filename: `daily-management-${params.date}.xlsx`, buffer: await bytes(wb) }
 }

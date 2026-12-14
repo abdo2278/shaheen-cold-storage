@@ -32,10 +32,12 @@ function sendPdf(reply: FastifyReply, document: service.GeneratedDocument, filen
 
 export async function daily(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(dailyQuerySchema, request.query)
-  const document = await service.dailyReport(query.date, request.auth!.userId, {
-    lang: query.lang,
-    baseUrl: originOf(request),
-  })
+  const document = await service.dailyReport(
+    query.date,
+    request.auth!.userId,
+    { lang: query.lang, baseUrl: originOf(request) },
+    chamberScope(request.auth!),
+  )
   return sendPdf(reply, document, `daily-${query.date}${suffix(query.lang)}.pdf`)
 }
 

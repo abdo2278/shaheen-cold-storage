@@ -115,14 +115,15 @@ describe('report exports', () => {
     const ws = wb.worksheets[0]!
     assert.equal(ws.name, 'تقرير الحركة')
     assert.equal(ws.getRow(HEADER_ROW).getCell(1).value, 'المجموعة', 'the heading is Arabic, in his words')
-    assert.equal(ws.getRow(HEADER_ROW).getCell(3).value, 'صادر')
+    assert.equal(ws.getRow(HEADER_ROW).getCell(3).value, 'مرتجع')
+    assert.equal(ws.getRow(HEADER_ROW).getCell(4).value, 'صادر')
 
     const days = column(ws, 1).map((value) => (value === 'الإجمالي' ? value : isoDay(value)))
     assert.deepEqual(days.filter((value) => value !== 'الإجمالي'), [daysAgo(2)], 'one day in the window')
     const outflow: unknown[] = []
     ws.eachRow((row, rowNumber) => {
       if (rowNumber > HEADER_ROW && String(row.getCell(1).value) !== 'الإجمالي') {
-        outflow.push(row.getCell(3).value)
+        outflow.push(row.getCell(4).value)
       }
     })
     assert.deepEqual(outflow, [5], 'a quantity is a number, and the day outside the range is not there')
@@ -324,7 +325,7 @@ describe('report exports', () => {
     const wb = await workbookOf(`/exports/daily-management.xlsx?date=${day}`, adminToken)
     const ws = wb.worksheets[0]!
     assert.equal(ws.name, 'التقرير الإداري اليومي')
-    assert.equal(ws.getRow(HEADER_ROW).getCell(8).value, 'الرصيد الختامي')
+    assert.equal(ws.getRow(HEADER_ROW).getCell(9).value, 'الرصيد الختامي')
 
     const sheet = await app.inject({
       method: 'GET',
@@ -342,9 +343,10 @@ describe('report exports', () => {
     assert.equal(totalLine[1], 'الإجمالي')
     assert.equal(Number(totalLine[2]), Number(totals.opening), 'opening ties to the report')
     assert.equal(Number(totalLine[3]), Number(totals.inflow), 'inflow ties to the report')
-    assert.equal(Number(totalLine[4]), Number(totals.outflow), 'outflow ties to the report')
-    assert.equal(Number(totalLine[8]), Number(totals.closing), 'closing ties to the report')
-    assert.equal(typeof totalLine[4], 'number', 'the outflow is a number, not text')
+    assert.equal(Number(totalLine[4]), Number(totals.returned), 'مرتجع ties to the report')
+    assert.equal(Number(totalLine[5]), Number(totals.outflow), 'outflow ties to the report')
+    assert.equal(Number(totalLine[9]), Number(totals.closing), 'closing ties to the report')
+    assert.equal(typeof totalLine[5], 'number', 'the outflow is a number, not text')
   })
 
   test('an inverted range is refused, not exported empty', async () => {
@@ -354,5 +356,103 @@ describe('report exports', () => {
       headers: authHeader(adminToken),
     })
     assert.equal(response.statusCode, 422, response.body)
+  })
+})
+
+describe('the sheets the owner adds up', () => {
+  /** One outflow and one مرتجع on the same day, so the row has both directions. */
+  async function dayWithAReturn(batchId: string, date: string): Promise<void> {
+    const out = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 30, movementDate: date, permitNo: '7101' },
+    })
+    assert.equal(out.statusCode, 201, out.body)
+    const back = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/return',
+      headers: authHeader(adminToken),
+      payload: { batchId, qty: 4, movementDate: date },
+    })
+    assert.equal(back.statusCode, 201, back.body)
+  }
+
+  test('the movement sheet carries مرتجع, names a reversal عكس, and its columns add up to the net', async () => {
+    const batch = await seedBatch({
+      warehouseId: chamberOne,
+      itemId,
+      productionDate: daysAgo(30),
+      qty: 100,
+      actorUserId: adminId,
+    })
+    await dayWithAReturn(batch.id, daysAgo(2))
+
+    const wb = await workbookOf(
+      `/exports/movements.xlsx?from=${daysAgo(5)}&to=${daysAgo(1)}&groupBy=day`,
+      adminToken,
+    )
+    const ws = wb.worksheets[0]!
+    const headings = [1, 2, 3, 4, 5, 6, 7, 8].map((index) =>
+      String(ws.getRow(HEADER_ROW).getCell(index).value),
+    )
+    assert.deepEqual(headings, [
+      'المجموعة',
+      'وارد',
+      'مرتجع',
+      'صادر',
+      'تسوية زيادة',
+      'تسوية نقص',
+      'عكس',
+      'الصافي',
+    ])
+
+    const row = ws.getRow(HEADER_ROW + 1)
+    const figures = [2, 3, 4, 5, 6, 7, 8].map((index) => Number(row.getCell(index).value))
+    assert.equal(row.getCell(3).value, 4, 'the cartons that came back are on the sheet')
+    const [inflow, returned, outflow, adjustmentIn, adjustmentOut, reversal, net] = figures as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ]
+    assert.equal(inflow + returned - outflow + adjustmentIn - adjustmentOut + reversal, net)
+  })
+
+  test('the daily management sheet carries the مرتجع line, and a storekeeper gets his own chamber only', async () => {
+    const mine = await seedBatch({
+      warehouseId: chamberOne,
+      itemId,
+      productionDate: daysAgo(30),
+      qty: 100,
+      actorUserId: adminId,
+    })
+    await seedBatch({ warehouseId: chamberTwo, itemId, productionDate: daysAgo(31), qty: 50, actorUserId: adminId })
+    const back = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/return',
+      headers: authHeader(adminToken),
+      payload: { batchId: mine.id, qty: 6, movementDate: daysAgo(0) },
+    })
+    assert.equal(back.statusCode, 201, back.body)
+
+    const asAdmin = await workbookOf(`/exports/daily-management.xlsx?date=${daysAgo(0)}`, adminToken)
+    const adminSheet = asAdmin.worksheets[0]!
+    assert.equal(adminSheet.getRow(HEADER_ROW).getCell(4).value, 'مرتجع')
+    const chambers = column(adminSheet, 1)
+      .map(String)
+      .filter((value) => value.startsWith('CH'))
+    assert.deepEqual([...chambers].sort(), ['CH01', 'CH02'])
+    const returnedCell = adminSheet.getRow(HEADER_ROW + 1).getCell(4).value
+    assert.equal(returnedCell, 6, 'the مرتجع column holds the cartons that came back')
+
+    const asKeeper = await workbookOf(`/exports/daily-management.xlsx?date=${daysAgo(0)}`, keeperToken)
+    const keeperChambers = column(asKeeper.worksheets[0]!, 1)
+      .map(String)
+      .filter((value) => value.startsWith('CH'))
+    assert.deepEqual(keeperChambers, ['CH01'], 'his own chamber only')
   })
 })

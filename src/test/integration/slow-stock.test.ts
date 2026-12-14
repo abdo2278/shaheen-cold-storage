@@ -225,3 +225,36 @@ describe('GET /reports/slow-stock', () => {
     assert.equal(after[0]!.audit, before[0]!.audit)
   })
 })
+
+describe('the slow list at a past date', () => {
+  test('counts the stock of the day it was read for, not the stock of today', async () => {
+    // Opened 90 days ago, 10 cartons in, and 5 of them left 10 days ago. Read for
+    // 70 days ago, the batch held 10 cartons: the 5 that left had not left yet.
+    const batch = await seedBatch({
+      warehouseId,
+      itemId,
+      productionDate: daysAgo(200),
+      qty: 0,
+      actorUserId: adminId,
+    })
+    await appSql(`UPDATE batches SET created_at = now() - interval '90 days' WHERE id = $1`, [batch.id])
+    const arrived = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/inflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: batch.id, qty: 10, movementDate: daysAgo(80) },
+    })
+    assert.equal(arrived.statusCode, 201, arrived.body)
+    await outflow(batch.id, 5, daysAgo(10))
+    await setDays(1)
+
+    const past = await readReport(adminToken, daysAgo(70))
+    const row = past.data.find((entry) => entry.batchId === batch.id)
+    assert.ok(row !== undefined, 'the batch sat there 70 days ago too')
+    assert.equal(row.qty, 10, 'the cartons it held that day')
+    assert.equal(row.lastOutflowDate, null, 'nothing had left it yet')
+
+    const now = await readReport(adminToken, daysAgo(0))
+    assert.equal(now.data.find((entry) => entry.batchId === batch.id)?.qty, 5, 'and five left since')
+  })
+})

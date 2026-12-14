@@ -66,9 +66,9 @@ export function documentStrings(language: PrintLanguage | undefined): typeof DOC
  * made it.
  */
 export const TEMPLATE_VERSIONS = {
-  daily: 'daily-report/4',
-  stock: 'stock-report/4',
-  expiry: 'expiry-report/4',
+  daily: 'daily-report/5',
+  stock: 'stock-report/5',
+  expiry: 'expiry-report/5',
   dispatchNote: 'dispatch-note/3',
   inboundNote: 'receipt-note/1',
   permit: 'permit/3',

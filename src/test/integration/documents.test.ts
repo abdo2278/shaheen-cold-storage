@@ -7,8 +7,9 @@ import { appSql, closeTestPools, ensureSchema, resetDatabase } from '../helpers/
 import { createCategory, createItem, createUser, createWarehouse, seedBatch } from '../helpers/factories.js'
 import { closePool } from '../../db/pool.js'
 import { renderDailyReport, renderDispatchNote, renderExpiryReport, renderInboundNote } from '../../modules/documents/templates.js'
+import { stockReportLines } from '../../modules/documents/service.js'
 import { TEMPLATE_VERSIONS } from '../../modules/documents/strings.js'
-import { bandFor } from '../../lib/expiry.js'
+import { bandFor, loadThresholds } from '../../lib/expiry.js'
 import { verifyPath } from '../../lib/print-token.js'
 import { NO_COMPANY } from '../../lib/company.js'
 
@@ -129,14 +130,14 @@ describe('printed documents', () => {
     assert.equal(first.sha, second.sha, 'the same document must hash the same twice')
     assert.equal(first.body.length, second.body.length)
     assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
-    assert.equal(first.version, 'daily-report/4')
+    assert.equal(first.version, 'daily-report/5')
   })
 
   test('the stock and expiry reports print', async () => {
     const stock = await pdf(`/documents/stock-report.pdf?asOf=${today()}`)
     const expiry = await pdf(`/documents/expiry-report.pdf?asOf=${today()}`)
-    assert.equal(stock.version, 'stock-report/4')
-    assert.equal(expiry.version, 'expiry-report/4')
+    assert.equal(stock.version, 'stock-report/5')
+    assert.equal(expiry.version, 'expiry-report/5')
     assert.ok(stock.body.length > 1000)
     assert.ok(expiry.body.length > 1000)
   })
@@ -219,7 +220,7 @@ describe('printed documents', () => {
     const body = response.json() as { data: { kind: string; templateVersion: string; sha256: string }[] }
     assert.ok(body.data.length >= 1)
     assert.equal(body.data[0]!.kind, 'stock')
-    assert.equal(body.data[0]!.templateVersion, 'stock-report/4')
+    assert.equal(body.data[0]!.templateVersion, 'stock-report/5')
     assert.match(body.data[0]!.sha256, /^[0-9a-f]{64}$/)
   })
 
@@ -237,7 +238,7 @@ describe('printed documents', () => {
     }
     assert.equal(body.strings.daily.title, 'التقرير الإداري اليومي')
     assert.equal(body.stringsEn.daily.title, 'Daily management report')
-    assert.equal(body.templateVersions.daily, 'daily-report/4')
+    assert.equal(body.templateVersions.daily, 'daily-report/5')
   })
 })
 
@@ -255,6 +256,7 @@ describe('the company in the header', () => {
         totals: {
           opening: 0,
           inflow: 0,
+          returned: 0,
           outflow: 0,
           adjustmentIn: 0,
           adjustmentOut: 0,
@@ -264,7 +266,7 @@ describe('the company in the header', () => {
         pendingApprovals: 0,
         oldestPendingHours: 0,
       },
-      'daily-report/4',
+      'daily-report/5',
       {
         company: {
           ...NO_COMPANY,
@@ -286,11 +288,20 @@ describe('the company in the header', () => {
         date: today(),
         generatedAt: '08-12-2026 00:00',
         rows: [],
-        totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
+        totals: {
+          opening: 0,
+          inflow: 0,
+          returned: 0,
+          outflow: 0,
+          adjustmentIn: 0,
+          adjustmentOut: 0,
+          reversal: 0,
+          closing: 0,
+        },
         pendingApprovals: 0,
         oldestPendingHours: 0,
       },
-      'daily-report/4',
+      'daily-report/5',
       { company: NO_COMPANY },
     )
     // The A4 frame prints the document's own subtitle under the company name,
@@ -379,11 +390,20 @@ describe('the code on the page', () => {
         date: today(),
         generatedAt: '08-12-2026 00:00',
         rows: [],
-        totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
+        totals: {
+          opening: 0,
+          inflow: 0,
+          returned: 0,
+          outflow: 0,
+          adjustmentIn: 0,
+          adjustmentOut: 0,
+          reversal: 0,
+          closing: 0,
+        },
         pendingApprovals: 0,
         oldestPendingHours: 0,
       },
-      'daily-report/4',
+      'daily-report/5',
       { qr: { svg: '<svg class="qr"></svg>', caption: 'امسح للتحقق' } },
     )
     assert.ok(html.includes('class="doc-qr"'), 'the band has a place for the code')
@@ -430,18 +450,27 @@ describe('the English print', () => {
     const arabic = await pdf(`/documents/daily-report.pdf?date=${today()}`)
     const english = await pdf(`/documents/daily-report.pdf?date=${today()}&lang=en`)
     assert.notEqual(arabic.sha, english.sha, 'the English page is its own document')
-    assert.equal(english.version, 'daily-report/4')
+    assert.equal(english.version, 'daily-report/5')
 
     const html = renderDailyReport(
       {
         date: today(),
         generatedAt: '08-12-2026 00:00',
         rows: [],
-        totals: { opening: 0, inflow: 0, outflow: 0, adjustmentIn: 0, adjustmentOut: 0, reversal: 0, closing: 0 },
+        totals: {
+          opening: 0,
+          inflow: 0,
+          returned: 0,
+          outflow: 0,
+          adjustmentIn: 0,
+          adjustmentOut: 0,
+          reversal: 0,
+          closing: 0,
+        },
         pendingApprovals: 0,
         oldestPendingHours: 0,
       },
-      'daily-report/4',
+      'daily-report/5',
       { lang: 'en' },
     )
     assert.ok(html.includes('lang="en" dir="ltr"'), 'the page direction follows the language')
@@ -484,5 +513,100 @@ describe('the English print', () => {
       headers: authHeader(adminToken),
     })
     assert.equal(response.statusCode, 422, response.body)
+  })
+})
+
+/**
+ * The figures on the printed pages, and whose chambers they cover.
+ *
+ * The daily page printed a closing figure its own columns could not reach on a
+ * day with a مرتجع, the stock page printed today's balances under a past date,
+ * and a storekeeper's daily page carried every chamber in the building.
+ */
+describe('the printed report figures', () => {
+  test('the daily page has a مرتجع column, and its value is on the page', () => {
+    const html = renderDailyReport(
+      {
+        date: '2026-12-14',
+        generatedAt: '14-12-2026 00:00',
+        rows: [
+          {
+            chamber: 'CH-1',
+            opening: 0,
+            inflow: 100,
+            returned: 4,
+            outflow: 30,
+            adjustmentIn: 0,
+            adjustmentOut: 0,
+            reversal: 0,
+            closing: 74,
+          },
+        ],
+        totals: {
+          opening: 0,
+          inflow: 100,
+          returned: 4,
+          outflow: 30,
+          adjustmentIn: 0,
+          adjustmentOut: 0,
+          reversal: 0,
+          closing: 74,
+        },
+        pendingApprovals: 0,
+        oldestPendingHours: 0,
+      },
+      TEMPLATE_VERSIONS.daily,
+      { company: NO_COMPANY },
+    )
+    assert.ok(html.includes('مرتجع'), 'the column is named in his words')
+    assert.ok(html.includes('>4<'), 'and the four cartons that came back are printed')
+  })
+
+  test('the stock page totals what the ledger holds, a shortage included', async () => {
+    const thresholds = await loadThresholds()
+    const lines = stockReportLines(
+      [
+        { chamberCode: 'CH-1', itemCode: 'CHK-01', expiryDate: '2027-06-01', qty: 12 },
+        { chamberCode: 'CH-1', itemCode: 'CHK-01', expiryDate: '2027-01-01', qty: -32 },
+      ],
+      '2026-12-14',
+      thresholds,
+    )
+    assert.equal(lines.length, 1, 'one line per chamber and item')
+    assert.equal(lines[0]!.cartons, -20, 'the shortage is on the line, not dropped')
+    assert.equal(lines[0]!.batches, 2)
+    assert.equal(lines[0]!.band, bandFor(18, thresholds), 'the band is the soonest expiry on the line')
+  })
+
+  test('a storekeeper prints the daily page for his own chambers', async () => {
+    const admin = await pdf(`/documents/daily-report.pdf?date=${today()}`)
+
+    // A second chamber with stock in it: the admin's page holds it, his does not.
+    const other = await createWarehouse({ code: 'CH-2' })
+    const category = await createCategory({ nameAr: 'دواجن' })
+    const item = await createItem({ code: 'CHK-02', categoryId: category.id, effectiveFrom: '2025-01-01' })
+    const rows = await appSql<{ id: string }>(`SELECT id FROM users WHERE username = 'admin1'`)
+    await seedBatch({
+      warehouseId: other.id,
+      itemId: item.id,
+      productionDate: '2026-11-02',
+      qty: 90,
+      actorUserId: rows[0]!.id,
+    })
+
+    const adminAfter = await pdf(`/documents/daily-report.pdf?date=${today()}`)
+    assert.notEqual(adminAfter.sha, admin.sha, 'the admin page grew a chamber')
+
+    const keeper = await app.inject({
+      method: 'GET',
+      url: `/api/v1/documents/daily-report.pdf?date=${today()}`,
+      headers: authHeader(storeToken),
+    })
+    assert.equal(keeper.statusCode, 200, keeper.body.slice(0, 300))
+    assert.notEqual(
+      String(keeper.headers['x-document-sha256']),
+      adminAfter.sha,
+      'his page is not the admin page: the other chamber is not on it',
+    )
   })
 })

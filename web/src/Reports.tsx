@@ -748,6 +748,7 @@ export function AdminReports({
                         [
                           ['opening', sheet.totals.opening],
                           ['inflow', sheet.totals.inflow],
+                          ['returned', sheet.totals.returned],
                           ['outflow', sheet.totals.outflow],
                           ['adjustmentIn', sheet.totals.adjustmentIn],
                           ['adjustmentOut', sheet.totals.adjustmentOut],
@@ -814,7 +815,7 @@ export function AdminReports({
                       </tbody>
                       <tfoot>
                         <tr>
-                          <td>{movementsTable.filtered ? t('repdoc.sumShown') : t('repdoc.total')}</td>
+                          <td>{t('repdoc.total')}</td>
                           <td className="rdoc-num" dir="ltr">
                             {agingRows.reduce((sum, bucket) => sum + bucket.count, 0)}
                           </td>
@@ -919,7 +920,11 @@ export function AdminReports({
                     <tbody>
                       {movementsTable.visible.map(({ row, offPage }) => (
                         <tr key={row.key} className={rowClass(offPage)}>
-                          <td>{row.keyLabel}</td>
+                          <td>
+                            {movementReport.groupBy === 'type'
+                              ? t(`admin.reports.movementType.${row.key}`, { defaultValue: row.keyLabel })
+                              : row.keyLabel}
+                          </td>
                           <td className="rdoc-num" dir="ltr">
                             {formatQty(row.inflow)}
                           </td>

@@ -284,3 +284,31 @@ describe('storekeeper chamber scope', () => {
     assert.doesNotThrow(() => assertChamberAllowed(keeper, chamberOne))
   })
 })
+
+describe('a storekeeper range of days', () => {
+  test('lists only the days his own chambers moved', async () => {
+    // The other chamber moved three days ago; his own chambers moved today only.
+    const theirs = await makeBatch(chamberTwo, 20, daysAgo(60))
+    const out = await app.inject({
+      method: 'POST',
+      url: '/api/v1/movements/outflow',
+      headers: authHeader(adminToken),
+      payload: { batchId: theirs, qty: 5, movementDate: daysAgo(3), permitNo: '6001' },
+    })
+    assert.equal(out.statusCode, 201, out.body)
+
+    const range = `/reports/dispatch-daily?from=${daysAgo(5)}&to=${daysAgo(1)}`
+    const admin = await get(range, adminToken)
+    assert.equal(admin.statusCode, 200, admin.body)
+    const adminDays = (admin.json() as { days: Array<{ date: string }> }).days.map((day) => day.date)
+    assert.deepEqual(adminDays, [daysAgo(3)], 'the admin sees the day the other chamber moved')
+
+    const keeper = await get(range, oneToken)
+    assert.equal(keeper.statusCode, 200, keeper.body)
+    assert.deepEqual(
+      (keeper.json() as { days: Array<{ date: string }> }).days.map((day) => day.date),
+      [],
+      'his sheet is not filled with blank days from chambers that are not his',
+    )
+  })
+})

@@ -79,5 +79,5 @@ export async function ledger(request: FastifyRequest, reply: FastifyReply) {
 
 export async function dailyManagement(request: FastifyRequest, reply: FastifyReply) {
   const query = parse(dailyManagementExportQuerySchema, request.query)
-  return sendSheet(reply, await service.dailyManagementXlsx(query))
+  return sendSheet(reply, await service.dailyManagementXlsx({ ...query, scopeWarehouseIds: chamberScope(request.auth!) }))
 }
