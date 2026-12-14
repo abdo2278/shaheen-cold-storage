@@ -858,3 +858,29 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Checkboxes and radios ----------
+ * A checkbox is not a text field. The .field rules give every input a 48px box,
+ * a border and the full width of the column, which drew «إظهار غير المغلقة» on
+ * الأصناف as a big blue square the size of a button. One size, one accent, the
+ * label beside it on the same line, on every screen that uses one
+ * (owner, 2026-12-14). */
+input[type='checkbox'],
+input[type='radio'] {
+  inline-size: 20px;
+  block-size: 20px;
+  width: 20px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--primary);
+  flex: none;
+}
+
+/* The label that carries one: the box and its words on one line, in the middle. */
+.field:has(> input[type='checkbox']),
+.field:has(> input[type='radio']) {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gap-2);
+}
