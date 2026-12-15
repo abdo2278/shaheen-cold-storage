@@ -5,6 +5,7 @@ import {
   asOfQuerySchema,
   countSheetQuerySchema,
   movementsReportQuerySchema,
+  slowStockQuerySchema,
   storekeeperReportQuerySchema,
   dailyQuerySchema,
   dispatchNoteQuerySchema,
@@ -51,6 +52,16 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
     baseUrl: originOf(request),
   })
   return sendPdf(reply, document, `stock-${query.asOf}${suffix(query.lang)}.pdf`)
+}
+
+/** الأصناف الراكدة: the batches nothing has left, as of a day. */
+export async function slowStock(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(slowStockQuerySchema, request.query)
+  const document = await service.slowStockReport(query.asOf, request.auth!.userId, chamberScope(request.auth!), {
+    lang: query.lang,
+    baseUrl: originOf(request),
+  })
+  return sendPdf(reply, document, `slow-stock-${query.asOf}${suffix(query.lang)}.pdf`)
 }
 
 /** تقرير أمين المخزن: one storekeeper's work over a period. */

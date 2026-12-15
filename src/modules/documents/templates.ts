@@ -542,7 +542,7 @@ export function renderStorekeeperReport(
     <tbody>
       ${
         data.permits.length === 0
-          ? `<tr class="empty"><td colspan="7">${escapeHtml(L.emptyStock)}</td></tr>`
+          ? `<tr class="empty"><td colspan="7">${escapeHtml(W.emptyPermits)}</td></tr>`
           : data.permits
               .map(
                 (row) =>
@@ -561,6 +561,93 @@ export function renderStorekeeperReport(
     refLabel: C.date,
     refValue: formatDate(data.to),
     body: section(L.reportSection, factsTable(facts)) + section(W.permits, table),
+    notes: null,
+    signatures: [{ role: W.signature }],
+    footer: { label: L.templateVersion, value: templateVersion },
+    longSheet: true,
+    ...context,
+  })
+}
+
+export type SlowStockReportData = {
+  asOf: string
+  generatedAt: string
+  days: number
+  rows: {
+    chamber: string
+    item: string
+    itemName: string
+    productionDate: string
+    expiryDate: string
+    qty: number
+    lastOutflowDate: string | null
+    daysWithoutOutflow: number
+    daysToExpiry: number
+  }[]
+}
+
+/**
+ * الأصناف الراكدة: the batches nothing has left for the chosen number of days.
+ *
+ * Read as of a day, so every figure on the sheet is that day's: the cartons, the
+ * last day stock left, the days since. A batch that has never been issued says so
+ * in words rather than printing a dash the reader has to interpret.
+ */
+export function renderSlowStockReport(
+  data: SlowStockReportData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const W = S.slow
+
+  const table = `<table class="lines">
+    <colgroup>
+      <col style="width:11%" /><col style="width:23%" /><col style="width:12%" /><col style="width:12%" />
+      <col style="width:10%" /><col style="width:12%" /><col style="width:10%" /><col style="width:10%" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>${escapeHtml(W.chamber)}</th>
+        <th>${escapeHtml(W.item)}</th>
+        <th>${escapeHtml(W.production)}</th>
+        <th>${escapeHtml(W.expiry)}</th>
+        <th>${escapeHtml(W.qty)}</th>
+        <th>${escapeHtml(W.lastOutflow)}</th>
+        <th>${escapeHtml(W.daysWithout)}</th>
+        <th>${escapeHtml(W.daysToExpiry)}</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        data.rows.length === 0
+          ? `<tr class="empty"><td colspan="8">${escapeHtml(W.empty)}</td></tr>`
+          : data.rows
+              .map(
+                (row) =>
+                  `<tr><td class="c">${escapeHtml(row.chamber)}</td>${itemCell(row.itemName, row.item)}<td class="num">${dateOrDash(row.productionDate)}</td><td class="num">${dateOrDash(row.expiryDate)}</td>${num(row.qty)}<td class="num">${row.lastOutflowDate === null ? escapeHtml(W.never) : ltr(formatDate(row.lastOutflowDate))}</td>${num(row.daysWithoutOutflow)}${num(row.daysToExpiry)}</tr>`,
+              )
+              .join('')
+      }
+    </tbody>
+  </table>`
+
+  const facts: Fact[] = [
+    { label: C.date, html: ltr(formatDate(data.asOf)) },
+    { label: W.days, html: escapeHtml(String(data.days)) },
+    { label: W.rows, html: escapeHtml(String(data.rows.length)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${W.title} ${formatDate(data.asOf)}`,
+    heading: W.title,
+    subheading: W.subtitle,
+    badge: `${W.days}: ${data.days}`,
+    refLabel: C.date,
+    refValue: formatDate(data.asOf),
+    body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
     notes: null,
     signatures: [{ role: W.signature }],
     footer: { label: L.templateVersion, value: templateVersion },

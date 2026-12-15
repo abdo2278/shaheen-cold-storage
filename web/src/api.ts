@@ -2458,6 +2458,11 @@ export function fetchStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promi
   return fetchReportPdf(`/documents/stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
 }
 
+/** الأصناف الراكدة: the batches nothing has left, as of a day, as the printed document. */
+export function fetchSlowStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promise<Blob> {
+  return fetchReportPdf(`/documents/slow-stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
+}
+
 /** تقرير أمين المخزن: one storekeeper's work over a period, as the printed document. */
 export function fetchStorekeeperReportPdf(
   userId: string,

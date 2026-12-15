@@ -27,6 +27,7 @@ import {
   fetchExpiry,
   fetchExpiryReportPdf,
   fetchMovementsReportPdf,
+  fetchSlowStockReportPdf,
   fetchStorekeeperReportPdf,
   fetchKpis,
   fetchMovementReport,
@@ -457,6 +458,7 @@ export function AdminReports({
       if (report === 'expiry') return await fetchExpiryReportPdf(to, printLang)
       if (report === 'movements') return await fetchMovementsReportPdf(period.from, period.to, groupBy, printLang)
       if (report === 'keeper') return await fetchStorekeeperReportPdf(keeperId, period.from, period.to, printLang)
+      if (report === 'slow') return await fetchSlowStockReportPdf(to, printLang)
       return null
     } catch (failure) {
       // A document the server could not make is said out loud, never silently

@@ -31,6 +31,7 @@ import { loadCompany } from '../../lib/company.js'
 import {
   renderCountSheet,
   renderMovementsReport,
+  renderSlowStockReport,
   renderStorekeeperReport,
   renderDailyReport,
   renderDispatchNote,
@@ -39,6 +40,7 @@ import {
   renderStockReport,
   type CountSheetData,
   type MovementsReportData,
+  type SlowStockReportData,
   type StorekeeperReportData,
   type DailyReportData,
   type DispatchNoteData,
@@ -366,6 +368,44 @@ export async function storekeeperReport(
     'storekeeper',
     renderStorekeeperReport(data, TEMPLATE_VERSIONS.storekeeper, context),
     { userId, from: report.from, to: report.to, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
+}
+
+/**
+ * الأصناف الراكدة: the batches nothing has left for the configured number of days.
+ *
+ * The rows come from reports.slowMovingReport, the function the screen reads, so
+ * the paper and the screen cannot disagree about which batch is slow.
+ */
+export async function slowStockReport(
+  asOf: string,
+  actorUserId: string,
+  scopeWarehouseIds?: string[],
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const report = await reports.slowMovingReport({ asOf, scopeWarehouseIds })
+  const data: SlowStockReportData = {
+    asOf,
+    generatedAt: printedAt(asOf),
+    days: report.days,
+    rows: report.rows.map((row) => ({
+      chamber: row.chamberCode,
+      item: row.itemCode,
+      itemName: row.itemNameAr,
+      productionDate: row.productionDate,
+      expiryDate: row.expiryDate,
+      qty: row.qty,
+      lastOutflowDate: row.lastOutflowDate,
+      daysWithoutOutflow: row.daysWithoutOutflow,
+      daysToExpiry: row.daysToExpiry,
+    })),
+  }
+  const context = await printContext('slow', asOf, options)
+  return generate(
+    'slow',
+    renderSlowStockReport(data, TEMPLATE_VERSIONS.slow, context),
+    { asOf, lang: options.lang ?? 'ar' },
     actorUserId,
   )
 }
