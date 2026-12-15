@@ -2458,6 +2458,21 @@ export function fetchStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promi
   return fetchReportPdf(`/documents/stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
 }
 
+/** الحركات اليدوية: one page of the ledger with its filters, as the printed document. */
+export function fetchLedgerPdf(
+  filters: { itemId?: string; expiryDate?: string; types?: string[]; page?: number; limit?: number },
+  lang: PrintLang = 'ar',
+): Promise<Blob> {
+  const params = new URLSearchParams({
+    page: String(filters.page ?? 1),
+    limit: String(filters.limit ?? 30),
+  })
+  if (filters.itemId !== undefined) params.set('itemId', filters.itemId)
+  if (filters.expiryDate !== undefined) params.set('expiryDate', filters.expiryDate)
+  if (filters.types !== undefined && filters.types.length > 0) params.set('types', filters.types.join(','))
+  return fetchReportPdf(`/documents/ledger.pdf?${params.toString()}`, lang)
+}
+
 /** الأصناف الراكدة: the batches nothing has left, as of a day, as the printed document. */
 export function fetchSlowStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promise<Blob> {
   return fetchReportPdf(`/documents/slow-stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)

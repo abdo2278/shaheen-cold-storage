@@ -28,6 +28,7 @@ import {
   type ChamberRow,
   type ItemOption,
   type MovementRow,
+  fetchLedgerPdf,
   fetchMovementPage,
   downloadExport,
 } from './api'
@@ -358,6 +359,39 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   if (ledger.forbidden) return <ForbiddenNotice />
   if (actions.length === 0) return <ForbiddenNotice />
 
+  /**
+   * The ledger on paper.
+   *
+   * It used to be window.print() on the screen, so the sheet left as a picture of
+   * the app. It now prints the server's A4 document for the same filters and the
+   * same page the screen is showing (owner, 2026-12-15). If the document cannot be
+   * fetched the screen says so rather than quietly printing a different thing.
+   */
+  async function printLedger(): Promise<void> {
+    try {
+      const blob = await fetchLedgerPdf({
+        ...(ledgerItem === '' ? {} : { itemId: ledgerItem }),
+        ...(ledgerExpiry === '' ? {} : { expiryDate: ledgerExpiry }),
+        types: ledgerTypes,
+        page: ledgerPage,
+        limit: LEDGER_PAGE,
+      })
+      const tab = window.open('', '_blank')
+      const url = URL.createObjectURL(blob)
+      if (tab === null) {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `ledger-${ledgerPage}.pdf`
+        link.click()
+      } else {
+        tab.location.href = url
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }
+
   const rows = ledger.data?.rows ?? []
   const ledgerTotal = ledger.data?.total ?? rows.length
   const ledgerPages = Math.max(1, Math.ceil(ledgerTotal / LEDGER_PAGE))
@@ -381,7 +415,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
         </div>
       </div>
       <PageHeader title={t('manual.title')} sub={t('manual.sub')}>
-        <button type="button" className="btn btn-ghost no-print" onClick={() => window.print()}>
+        <button type="button" className="btn btn-ghost no-print" onClick={() => void printLedger()}>
           {t('manual.printLedger')}
         </button>
         <button type="button" className="btn btn-ghost no-print" onClick={() => void exportLedger()}>

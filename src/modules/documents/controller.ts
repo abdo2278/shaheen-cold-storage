@@ -5,6 +5,7 @@ import {
   asOfQuerySchema,
   countSheetQuerySchema,
   movementsReportQuerySchema,
+  ledgerQuerySchema,
   slowStockQuerySchema,
   storekeeperReportQuerySchema,
   dailyQuerySchema,
@@ -52,6 +53,23 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
     baseUrl: originOf(request),
   })
   return sendPdf(reply, document, `stock-${query.asOf}${suffix(query.lang)}.pdf`)
+}
+
+/** الحركات اليدوية: one page of the ledger, as the printed document. */
+export async function ledger(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(ledgerQuerySchema, request.query)
+  const document = await service.ledgerReport(
+    request.auth!,
+    {
+      ...(query.itemId === undefined ? {} : { itemId: query.itemId }),
+      ...(query.expiryDate === undefined ? {} : { expiryDate: query.expiryDate }),
+      types: query.types === undefined || query.types === '' ? [] : query.types.split(',').filter((token) => token !== ''),
+      page: query.page,
+      limit: query.limit,
+    },
+    { lang: query.lang, baseUrl: originOf(request) },
+  )
+  return sendPdf(reply, document, `ledger-${query.page}${suffix(query.lang)}.pdf`)
 }
 
 /** الأصناف الراكدة: the batches nothing has left, as of a day. */

@@ -656,6 +656,96 @@ export function renderSlowStockReport(
   })
 }
 
+export type LedgerReportData = {
+  asOf: string
+  generatedAt: string
+  filters: { item: string; expiry: string; types: string }
+  page: number
+  pages: number
+  total: number
+  rows: {
+    date: string
+    type: string
+    item: string
+    chamber: string
+    qty: string
+    permit: string
+    reason: string
+  }[]
+}
+
+/**
+ * الحركات اليدوية: the ledger as the screen holds it, on paper.
+ *
+ * The sheet prints the same page of the same filtered list the screen shows, and
+ * says so in its facts box: a filtered print that does not name its filters reads
+ * as the whole ledger (owner, 2026-12-12). The columns are the screen's columns.
+ */
+export function renderLedgerReport(
+  data: LedgerReportData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const W = S.ledger
+
+  const table = `<table class="lines">
+    <colgroup>
+      <col style="width:14%" /><col style="width:12%" /><col style="width:25%" />
+      <col style="width:9%" /><col style="width:14%" /><col style="width:26%" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>${escapeHtml(W.date)}</th>
+        <th>${escapeHtml(W.type)}</th>
+        <th>${escapeHtml(W.item)}</th>
+        <th>${escapeHtml(W.cartons)}</th>
+        <th>${escapeHtml(W.permit)}</th>
+        <th>${escapeHtml(W.reason)}</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        data.rows.length === 0
+          ? `<tr class="empty"><td colspan="6">${escapeHtml(W.empty)}</td></tr>`
+          : data.rows
+              .map(
+                (row) =>
+                  `<tr><td class="num nowrap">${ltr(formatDate(row.date))}</td><td class="c">${escapeHtml(row.type)}</td>${itemCell(row.item, row.chamber)}${num(row.qty)}<td class="num nowrap">${escapeHtml(row.permit)}</td><td>${escapeHtml(row.reason)}</td></tr>`,
+              )
+              .join('')
+      }
+    </tbody>
+  </table>`
+
+  const facts: Fact[] = [
+    { label: W.filters, html: escapeHtml(data.filters.item) },
+    { label: W.expiry, html: data.filters.expiry === '' ? DASH : ltr(formatDate(data.filters.expiry)) },
+    { label: W.type, html: escapeHtml(data.filters.types) },
+    { label: W.page, html: ltr(`${data.page} / ${data.pages}`) },
+    { label: W.total, html: escapeHtml(String(data.total)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${W.title} ${formatDate(data.asOf)}`,
+    heading: W.title,
+    subheading: W.subtitle,
+    // The badge is plain text, so the two numbers are wrapped in the Unicode
+    // left-to-right isolates: without them "1 / 3" prints as "3/1" on an Arabic page.
+    badge: `\u2066${data.page} / ${data.pages}\u2069`,
+    refLabel: C.date,
+    refValue: formatDate(data.asOf),
+    body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
+    notes: null,
+    signatures: [],
+    footer: { label: L.templateVersion, value: templateVersion },
+    longSheet: true,
+    ...context,
+  })
+}
+
 export type ExpiryReportData = {
   asOf: string
   generatedAt: string

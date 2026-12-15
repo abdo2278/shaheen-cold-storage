@@ -27,6 +27,7 @@ export const PRINT_KINDS = [
   'movements',
   'storekeeper',
   'slow',
+  'ledger',
   'dispatchNote',
   'inboundNote',
   'permit',

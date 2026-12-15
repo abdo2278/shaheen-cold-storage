@@ -71,6 +71,22 @@ type ReportId = 'stock' | 'daily' | 'movements' | 'keeper' | 'expiry' | 'slow'
 /** The reports the page can produce, in the order they are offered. */
 const REPORTS: ReportId[] = ['stock', 'daily', 'movements', 'keeper', 'expiry', 'slow']
 
+/**
+ * The report sections the server prints as their own document. A section named
+ * here prints from the template; every other section prints from the screen.
+ *
+ * The stock report's three sections (الملخص, المطابقة, الأعمار) are not in this map:
+ * the server prints the stock table as its own document, but not those three, so
+ * they still leave through the browser's printer.
+ */
+const SECTION_DOCUMENTS: Partial<Record<ReportId, string>> = {
+  daily: 'daily',
+  movements: 'movements',
+  keeper: 'keeper',
+  expiry: 'expiry',
+  slow: 'slow',
+}
+
 /** A label and its value in the ruled key-value block; two pairs to a row. */
 function Facts({ pairs }: { pairs: Array<[string, ReactNode]> }) {
   const rows: Array<Array<[string, ReactNode]>> = []
@@ -483,9 +499,24 @@ export function AdminReports({
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
-  /** One section on its own, under the same document header. */
+  /**
+   * One section on its own, under the same document header.
+   *
+   * Where the server prints that section as its own document, the section print
+   * opens that document: the sheet then leaves on the shared A4 template instead of
+   * as a picture of the screen, and still only holds the section that was asked for
+   * (owner, 2026-12-12). Sections the server has no document for keep the browser's
+   * printer, which is what prints them today.
+   */
   async function printSection(id: string) {
     if (needsReading && !(await read())) return
+    if (SECTION_DOCUMENTS[report] === id) {
+      const document = await reportDocument()
+      if (document !== null) {
+        await openPdf(document)
+        return
+      }
+    }
     setPrintOnly(id)
     await new Promise((resolve) => setTimeout(resolve, 250))
     window.print()

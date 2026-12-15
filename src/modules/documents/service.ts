@@ -24,12 +24,14 @@ import type { PrintLanguage } from '../../lib/print-words.js'
 import { errors } from '../../lib/errors.js'
 import * as reports from '../reports/service.js'
 import * as counts from '../counts/service.js'
+import * as movements from '../movements/service.js'
 import type { AuthContext } from '../../types/fastify.js'
 import { todayInCairo } from '../../lib/dates.js'
 import { printWords } from '../../lib/print-words.js'
 import { loadCompany } from '../../lib/company.js'
 import {
   renderCountSheet,
+  renderLedgerReport,
   renderMovementsReport,
   renderSlowStockReport,
   renderStorekeeperReport,
@@ -39,6 +41,7 @@ import {
   renderInboundNote,
   renderStockReport,
   type CountSheetData,
+  type LedgerReportData,
   type MovementsReportData,
   type SlowStockReportData,
   type StorekeeperReportData,
@@ -407,6 +410,72 @@ export async function slowStockReport(
     renderSlowStockReport(data, TEMPLATE_VERSIONS.slow, context),
     { asOf, lang: options.lang ?? 'ar' },
     actorUserId,
+  )
+}
+
+/**
+ * الحركات اليدوية: one page of the ledger, with the filters that produced it.
+ *
+ * The rows come from the same movements.list the screen reads, with the same
+ * filters and the same paging, so the paper holds exactly what the screen holds.
+ * The sheet names its filters in the facts box, because a filtered print that does
+ * not say what it filtered reads as the whole ledger (owner, 2026-12-12).
+ */
+export async function ledgerReport(
+  actor: AuthContext,
+  filters: { itemId?: string; expiryDate?: string; types?: string[]; page: number; limit: number },
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const limit = Math.min(Math.max(filters.limit, 1), 200)
+  const page = Math.max(filters.page, 1)
+  const listed = await movements.list(
+    {
+      ...(filters.itemId === undefined ? {} : { itemId: filters.itemId }),
+      ...(filters.expiryDate === undefined ? {} : { expiryDate: filters.expiryDate }),
+      ...(filters.types === undefined || filters.types.length === 0 ? {} : { types: filters.types }),
+      limit,
+      offset: (page - 1) * limit,
+    },
+    actor,
+  )
+  const W = printWords(options.lang).ledger
+  const typeLabel = (row: (typeof listed.rows)[number]): string =>
+    row.type === 'adjustment'
+      ? row.qtyDelta < 0
+        ? W.types.adjustmentOut
+        : W.types.adjustmentIn
+      : ((W.types as Record<string, string>)[row.type] ?? row.type)
+  const itemName = listed.rows.length === 0 ? '' : listed.rows[0]!.itemNameAr
+  const data: LedgerReportData = {
+    asOf: listed.rows.length === 0 ? todayInCairo() : listed.rows[0]!.movementDate,
+    generatedAt: printedAt(todayInCairo()),
+    filters: {
+      item: filters.itemId === undefined ? W.allItems : itemName,
+      expiry: filters.expiryDate ?? '',
+      types:
+        filters.types === undefined || filters.types.length === 0
+          ? W.allTypes
+          : filters.types.map((token) => (W.types as Record<string, string>)[token] ?? token).join(' · '),
+    },
+    page,
+    pages: Math.max(1, Math.ceil(listed.total / limit)),
+    total: listed.total,
+    rows: listed.rows.map((row) => ({
+      date: row.movementDate,
+      type: typeLabel(row),
+      item: row.itemNameAr,
+      chamber: row.warehouseCode,
+      qty: String(row.type === 'adjustment' ? row.qtyDelta : row.qty),
+      permit: row.permitNo === null ? (row.source === 'app' ? W.types.app : '—') : `#${row.permitNo}`,
+      reason: row.reason ?? '—',
+    })),
+  }
+  const context = await printContext('ledger', data.asOf, options)
+  return generate(
+    'ledger',
+    renderLedgerReport(data, TEMPLATE_VERSIONS.ledger, context),
+    { page, limit, itemId: filters.itemId ?? null, expiryDate: filters.expiryDate ?? null, types: filters.types ?? [], lang: options.lang ?? 'ar' },
+    actor.userId,
   )
 }
 

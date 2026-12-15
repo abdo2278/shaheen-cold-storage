@@ -12,6 +12,17 @@ export const dispatchNoteQuerySchema = z
   .object({ movementId: z.string().uuid(), lang: printLanguage })
   .strict()
 export const inboundNoteQuerySchema = dispatchNoteQuerySchema
+/** الحركات اليدوية: one page of the ledger, with the screen's filters. */
+export const ledgerQuerySchema = z
+  .object({
+    itemId: z.string().uuid().optional(),
+    expiryDate: isoDate.optional(),
+    types: z.string().max(200).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(30),
+    lang: printLanguage,
+  })
+  .strict()
 /** الأصناف الراكدة: read as of a day. */
 export const slowStockQuerySchema = z
   .object({ asOf: isoDate, warehouseId: z.string().uuid().optional(), lang: printLanguage })
