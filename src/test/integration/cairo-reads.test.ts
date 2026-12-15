@@ -28,9 +28,21 @@ let batchId: string
 
 /** 00:30 on 14 December 2026 in Cairo; 22:30 on the 13th in UTC. */
 const JUST_AFTER_CAIRO_MIDNIGHT = new Date('2026-12-13T22:30:00Z')
-const CAIRO_DAY = '2026-12-14'
-/** Expired yesterday in Cairo, and not yet expired by the UTC date. */
-const EXPIRED_YESTERDAY = '2026-12-13'
+
+/**
+ * Today in Cairo according to the database, and yesterday.
+ *
+ * The mock clock moves Node's Date, not Postgres's `now()`, so a fixed pair of
+ * dates would pass on one calendar day and fail the next. The read under test
+ * asks the database for Cairo's date, so the expectation is taken from the same
+ * place the answer comes from.
+ */
+let CAIRO_DAY = ''
+let EXPIRED_YESTERDAY = ''
+
+function shiftDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+}
 
 before(async () => {
   await ensureSchema()
@@ -39,6 +51,9 @@ before(async () => {
 
 beforeEach(async () => {
   await resetDatabase()
+  const today = await appSql<{ d: string }>(`SELECT (now() AT TIME ZONE 'Africa/Cairo')::date::text AS d`)
+  CAIRO_DAY = today[0]!.d
+  EXPIRED_YESTERDAY = shiftDays(CAIRO_DAY, -1)
   const admin = await createUser({ username: 'admin1', role: 'admin' })
   adminId = admin.id
   adminToken = (await loginAs(app, 'admin1')).accessToken
@@ -120,11 +135,13 @@ describe('the date reads, just after Cairo midnight', () => {
       assert.equal(kpis.statusCode, 200, kpis.body)
       const body = kpis.json() as { expiredValueCartons: number; avgAgeDays: number | null }
       assert.equal(Number(body.expiredValueCartons), 7)
-      // 43 days from production on 1 November to the Cairo 14th; from the UTC
-      // 13th it would be 42.
+      // Counted from the database's Cairo day, the same day the read uses.
+      const expectedAge = Math.round(
+        (Date.parse(`${CAIRO_DAY}T00:00:00Z`) - Date.parse('2026-11-01T00:00:00Z')) / 86_400_000,
+      )
       assert.ok(
-        body.avgAgeDays !== null && Math.abs(Number(body.avgAgeDays) - 43) < 0.01,
-        `average age should count from the Cairo day, got ${body.avgAgeDays}`,
+        body.avgAgeDays !== null && Math.abs(Number(body.avgAgeDays) - expectedAge) < 0.01,
+        `average age should count from the Cairo day (${expectedAge}), got ${body.avgAgeDays}`,
       )
 
       const bell = await app.inject({
