@@ -1,25 +1,19 @@
 /**
  * The language switch. One button that shows the language you would switch TO,
  * written in that language, so it can be found by someone who cannot read the
- * current one. The choice is kept in this browser; the page reloads so every
- * screen, the text direction and the date isolates start clean.
+ * current one. The choice is kept in this browser and applied in place: the page
+ * does not reload, so the session and whatever is half typed stay where they are.
  */
 import { useTranslation } from 'react-i18next'
+import { LANG_KEY, switchLanguage } from './lang'
 
-export const LANG_KEY = 'shaheen.lang'
+export { LANG_KEY }
 
 export function LangToggle() {
   const { i18n } = useTranslation()
   const arabic = i18n.language === 'ar'
   function switchTo() {
-    try {
-      window.localStorage.setItem(LANG_KEY, arabic ? 'en' : 'ar')
-    } catch {
-      /* storage can be blocked: the URL still carries the choice below */
-    }
-    const url = new URL(window.location.href)
-    url.searchParams.set('lang', arabic ? 'en' : 'ar')
-    window.location.assign(url.toString())
+    switchLanguage(i18n)
   }
   return (
     <button type="button" className="btn btn-ghost btn-sm lang-toggle" onClick={switchTo} lang={arabic ? 'en' : 'ar'}>

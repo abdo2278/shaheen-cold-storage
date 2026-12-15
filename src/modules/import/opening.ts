@@ -189,7 +189,7 @@ export async function resolveNegativeBatch(input: ResolveInput): Promise<{ movem
     if (delta !== 0) {
       const inserted = await tx.query<{ id: string }>(
         `INSERT INTO movements (batch_id, type, qty, qty_delta, movement_date, storekeeper_user_id, approved_by, approved_at, reason, source)
-         VALUES ($1, 'adjustment', $2, $3, CURRENT_DATE, $4, $4, now(), $5, 'app')
+         VALUES ($1, 'adjustment', $2, $3, (now() AT TIME ZONE 'Africa/Cairo')::date, $4, $4, now(), $5, 'app')
          RETURNING id`,
         [input.batchId, Math.abs(delta), delta, input.actor.userId, input.reason],
       )

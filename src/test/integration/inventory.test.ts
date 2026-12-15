@@ -177,7 +177,11 @@ describe('GET /inventory/stock and /inventory/summary', () => {
     assert.equal(rows[0]!.qtyOnHand, 7)
   })
 
-  test('summary adds the cartons per chamber, item and band', async () => {
+  test('summary carries one row per batch, and the screen is what adds them up', async () => {
+    // The owner read two EX-001 rows as a duplicate (2026-12-14): two batches of
+    // one item had been added together, and the only thing telling them apart,
+    // their dates, was not on the screen. So the rows are per batch and the
+    // screen groups them by item and prints the subtotal.
     await seedBatch({ warehouseId, itemId, productionDate: daysAgo(10), qty: 7, actorUserId: adminId })
     await seedBatch({ warehouseId, itemId, productionDate: daysAgo(8), qty: 3, actorUserId: adminId })
 
@@ -188,11 +192,31 @@ describe('GET /inventory/stock and /inventory/summary', () => {
     })
 
     assert.equal(response.statusCode, 200)
-    const rows = (response.json() as { data: Array<{ cartons: number; batches: number; warehouseCode: string }> }).data
-    assert.equal(rows.length, 1)
-    assert.equal(rows[0]!.cartons, 10)
-    assert.equal(rows[0]!.batches, 2)
-    assert.equal(rows[0]!.warehouseCode, 'CH01')
+    const rows = (
+      response.json() as {
+        data: Array<{
+          cartons: number
+          batches: number
+          warehouseCode: string
+          itemCode: string
+          batchId: string
+          expiryDate: string
+        }>
+      }
+    ).data
+    assert.equal(rows.length, 2)
+    for (const row of rows) {
+      assert.equal(row.warehouseCode, 'CH01')
+      assert.equal(row.itemCode, 'FEFO-01')
+      assert.equal(row.batches, 1)
+      assert.ok(row.batchId.length > 0)
+    }
+    // Each row is its own batch's balance; the two together are the item's stock.
+    assert.deepEqual(
+      rows.map((row) => row.cartons).sort((a, b) => a - b),
+      [3, 7],
+    )
+    assert.equal(new Set(rows.map((row) => row.batchId)).size, 2)
   })
 })
 

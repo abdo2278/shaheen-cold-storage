@@ -6,24 +6,69 @@ import { useTranslation } from 'react-i18next'
 import type { OutboxItem } from '../outbox'
 import { formatStamp, payloadTotals, refusalText } from './shared'
 
-export function ConflictScreen({ item, onReduce, onCancel }: { item: OutboxItem; onReduce: (qty: number) => void; onCancel: () => void }) {
+/** The three reasons the quantity card is about. Anything else is not a balance
+ *  problem and must not be offered «إنقاص إلى المتاح». */
+const QUANTITY_REASONS = new Set(['BATCH_CHANGED', 'INSUFFICIENT_STOCK', 'BATCH_EXPIRED'])
+
+export function ConflictScreen({
+  item,
+  onReduce,
+  onCancel,
+  onReturn,
+}: {
+  item: OutboxItem
+  onReduce: (qty: number) => void
+  onCancel: () => void
+  /** A refusal that can never succeed: drop it and go back to the form. */
+  onReturn: () => void
+}) {
   const { t } = useTranslation()
-  const detail = item.conflictDetail ?? {}
-  /* The dispatch endpoint answers with `requested` and `available` beside the
-     batch it is about (src/modules/submissions/service.ts). This screen read
-     `requestedQty` and `currentQty`, the shape the older single-batch submission
-     used, so every dispatch conflict showed المطلوب 0 and الحالي 0 — a storekeeper
-     told the stock had changed to nothing, about a batch that had hundreds of
-     cartons (owner, 2026-12-12). Both spellings are read now, and when neither
-     number is in the answer the screen says the balance could not be read instead
-     of printing a zero it does not know. */
+  /* The outbox stores the whole answer body. The API answers a 409 as
+     `{ error: { code, message, details } }`, and older paths answered flat, so
+     both are read: reading only the flat one left every card without a reason,
+     a number or a code (owner, 2026-12-14). */
+  const stored = (item.conflictDetail ?? {}) as Record<string, unknown>
+  const envelope = (stored.error ?? stored) as Record<string, unknown>
+  const facts = (envelope.details ?? {}) as Record<string, unknown>
+  const code = String(envelope.code ?? stored.code ?? facts.code ?? 'BATCH_CHANGED')
   const known = (value: unknown): number | null => {
     const number = Number(value)
     return value === undefined || value === null || Number.isNaN(number) ? null : number
   }
-  const requested = known(detail.requestedQty) ?? known(detail.requested) ?? payloadTotals(item.payload).qty
-  const current = known(detail.currentQty) ?? known(detail.available)
-  const reasonKey = String(detail.reason ?? detail.code ?? 'BATCH_CHANGED')
+  const requested =
+    known(facts.requestedQty) ??
+    known(facts.requested) ??
+    known(envelope.requested) ??
+    known(stored.requested) ??
+    payloadTotals(item.payload).qty
+  const current =
+    known(facts.currentQty) ?? known(facts.available) ?? known(envelope.available) ?? known(stored.available)
+  const permitNo = String((item.payload as { permitNo?: unknown }).permitNo ?? '')
+
+  // A permit number that is already recorded will never be accepted, so the
+  // quantity card is the wrong screen: it offers to reduce a quantity that is
+  // not the problem, and a retry that fails again.
+  if (!QUANTITY_REASONS.has(code)) {
+    return (
+      <div className="screen">
+        <h1 className="danger">{t('conflict.duplicate.title')}</h1>
+        <p className="muted">{t('err.PERMIT_DUPLICATE', { defaultValue: t('conflict.duplicate.body') })}</p>
+        {permitNo !== '' && (
+          <div className="card">
+            <div className="row-between">
+              <span className="label">{t('dispatch.permit')}</span>
+              <span className="value-lg" dir="ltr">
+                {permitNo}
+              </span>
+            </div>
+          </div>
+        )}
+        <button type="button" className="tap tap-primary" onClick={onReturn}>
+          {t('conflict.duplicate.back')}
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="screen">
@@ -41,7 +86,7 @@ export function ConflictScreen({ item, onReduce, onCancel }: { item: OutboxItem;
         </div>
         <div className="row-between">
           <span className="label">{t('conflict.reason')}</span>
-          <span>{t(`conflict.reasons.${reasonKey}`)}</span>
+          <span>{t(`conflict.reasons.${code}`, { defaultValue: code })}</span>
         </div>
       </div>
 

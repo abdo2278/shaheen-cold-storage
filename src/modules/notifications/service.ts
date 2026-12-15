@@ -12,6 +12,7 @@
  * a viewer's job is to look.
  */
 import type { AuthContext } from '../../types/fastify.js'
+import { todayInCairo } from '../../lib/dates.js'
 import * as repo from './repository.js'
 
 export type NotificationSource =
@@ -136,8 +137,9 @@ async function loadNotifyDays(): Promise<number> {
 
 function daysUntil(date: string): number {
   const oneDay = 86_400_000
-  const today = new Date()
-  const midnight = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  // Cairo's midnight, not the server's: a bell that counts from yesterday calls a
+  // batch that expires today "1 day left" for the first two hours of the day.
+  const midnight = Date.parse(`${todayInCairo()}T00:00:00Z`)
   return Math.round((Date.parse(`${date}T00:00:00Z`) - midnight) / oneDay)
 }
 

@@ -535,3 +535,36 @@
     display: none !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Paper gets the desk copy of every table (owner, 2026-12-14: the daily report
+ * printed its header and then nothing, on 25 blank sheets).
+ *
+ * The narrow-screen rules below 900px hide the desk table and show the phone's
+ * card copy instead. Paper is 794px wide at 96dpi, so those rules apply on
+ * paper too: the table was hidden by the phone rule and the card copy was
+ * hidden by the print rule, which left an empty page. Paper is never a phone.
+ * ------------------------------------------------------------------------ */
+@media print {
+  .rdoc-table-desk,
+  .queue-desk,
+  .settings-tables,
+  .backups-table,
+  .backups-health,
+  .detail-tables,
+  .audit-detail,
+  .permits-lines {
+    display: revert !important;
+  }
+
+  .counts-phone,
+  .counts-lines-phone,
+  .queue-phone,
+  .import-phone,
+  .audit-phone,
+  .pager-phone,
+  .items-phone,
+  .rdoc-stack {
+    display: none !important;
+  }
+}

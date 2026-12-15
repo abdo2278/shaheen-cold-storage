@@ -10,12 +10,21 @@ import { appendAudit } from '../../plugins/audit.js'
 import { errors } from '../../lib/errors.js'
 import { bandSql, loadThresholds, type ExpiryBand, type ExpiryThresholds } from '../../lib/expiry.js'
 import { assertChamberAllowed, assertReadInChamber, chamberScope } from '../../lib/scope.js'
+import { todayInCairo } from '../../lib/dates.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as movementsRepo from '../movements/repository.js'
 import * as repo from './repository.js'
 
+/**
+ * Today as a business day: Cairo's calendar date, not UTC's.
+ *
+ * This is the date stamped on an opening movement and the date a production date
+ * is checked against. Between midnight and 2am in Cairo the UTC date is still
+ * yesterday, so goods produced today were refused as "in the future" and a
+ * receipt taken after midnight landed on the previous day (2026-12-14).
+ */
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return todayInCairo()
 }
 
 export async function list(filters: repo.ListFilters, actor: AuthContext): Promise<repo.BatchRow[]> {

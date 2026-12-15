@@ -424,6 +424,24 @@ screen from a fixture. Without those parameters the app talks to the real API.
 - A real network drop mid-flush. The outbox logic is unit-tested; the browser
   path was exercised by hand, not by a device going in and out of coverage.
 
+## Updating a machine that is already running
+
+After any pull that adds migrations, two commands, in this order, and the service
+restarted afterwards:
+
+```powershell
+npm run migrate
+npm run db:grants
+```
+
+`npm run db:grants` is the one that gets forgotten, and forgetting it is not a
+harmless omission: the migration creates a table and the app role is left with no
+privilege on it, so the feature that uses the table answers "Something went wrong
+on the server" while the reason sits in the log. The app now names that case
+(`DB_PERMISSION_DENIED`) and says to run `npm run db:grants`, and a missing table
+is named `DB_SCHEMA_OUT_OF_DATE` and says to run `npm run migrate` — but running
+both is what keeps either from happening.
+
 ## The copies: what runs, and how to prove one works
 
 A copy is a plain-SQL dump of the `public` schema, gzipped, with ownership and

@@ -44,6 +44,8 @@ export const resources = {
         permitHint: 'اكتب رقم الإذن من الورقة',
         destination: 'الوجهة',
         receiver: 'المستلم',
+        destinationRequired: 'اختار الوجهة الأول قبل ما تسجل الصرف.',
+        receiverRequired: 'اكتب اسم المستلم قبل ما تسجل الصرف.',
         submit: 'تسجيل الصرف',
         more: 'زيادة',
         less: 'إنقاص',
@@ -75,6 +77,11 @@ export const resources = {
         refresh: 'تحديث الكمية',
         reduce: 'إنقاص إلى المتاح',
         cancel: 'إلغاء الطلب',
+        duplicate: {
+          title: 'رقم الإذن مستخدم',
+          body: 'رقم الإذن ده متسجل قبل كده.',
+          back: 'رجوع إلى صرف',
+        },
         reasons: {
           BATCH_CHANGED: 'تغيّر رصيد الدفعة',
           // The system posts this now and takes the balance negative, so the line
@@ -130,6 +137,8 @@ export const resources = {
         permitHint: 'Type the number printed on the paper',
         destination: 'Destination',
         receiver: 'Receiver',
+        destinationRequired: 'Choose the destination before recording the dispatch.',
+        receiverRequired: 'Type the receiver before recording the dispatch.',
         submit: 'Record dispatch',
         more: 'Increase',
         less: 'Decrease',
@@ -161,6 +170,11 @@ export const resources = {
         refresh: 'Refresh quantity',
         reduce: 'Reduce to available',
         cancel: 'Cancel request',
+        duplicate: {
+          title: 'Permit number already used',
+          body: 'That permit number is already recorded.',
+          back: 'Back to the dispatch',
+        },
         reasons: {
           BATCH_CHANGED: 'Batch balance changed',
           INSUFFICIENT_STOCK: 'Balance will go negative',
@@ -333,6 +347,17 @@ const arPhase4 = {
     item: 'الصنف',
     band: 'الصلاحية',
     batches2: 'الدفعات',
+    production: 'الإنتاج',
+    expiryCol: 'الانتهاء',
+    batchRef: 'الدفعة',
+    // Arabic counts in four forms: one batch, two (دفعتين), 3-10 (دفعات), 11+
+    // (دفعة). One key printed «2 دفعة», which reads wrong to the owner.
+    itemTotal_zero: '{{cartons}} كرتونة · لا دفعات',
+    itemTotal_one: '{{cartons}} كرتونة · دفعة واحدة',
+    itemTotal_two: '{{cartons}} كرتونة · دفعتين',
+    itemTotal_few: '{{cartons}} كرتونة · {{count}} دفعات',
+    itemTotal_many: '{{cartons}} كرتونة · {{count}} دفعة',
+    itemTotal_other: '{{cartons}} كرتونة · {{count}} دفعة',
   },
 }
 
@@ -453,6 +478,11 @@ const enPhase4 = {
     item: 'Item',
     band: 'Freshness',
     batches2: 'Batches',
+    production: 'Produced',
+    expiryCol: 'Expires',
+    batchRef: 'Batch',
+    itemTotal_one: '{{cartons}} cartons · {{count}} batch',
+    itemTotal_other: '{{cartons}} cartons · {{count}} batches',
   },
 }
 
@@ -583,7 +613,7 @@ const arPhase5 = {
     health: 'حالة النسخ',
     healthNeedsServer: 'حالة النسخ تُقرأ من السيرفر، مش متاحة في العرض التجريبي.',
     lastCopy: 'آخر نسخة',
-    lastFailed: 'آخر محاولة فشلت: {{message}}',
+    lastFailed: 'آخر محاولة فشلت: {{why}}',
     secondCopy: 'نسخة تانية',
     lastCheck: 'تجربة الاسترجاع',
     hours_zero: 'الآن',
@@ -906,7 +936,7 @@ const enPhase5 = {
     health: 'How the copies are doing',
     healthNeedsServer: 'The state of the copies comes from the server, so it is not part of the demo.',
     lastCopy: 'Last copy',
-    lastFailed: 'The last run failed: {{message}}',
+    lastFailed: 'The last run failed: {{why}}',
     secondCopy: 'Second copy',
     lastCheck: 'Restore check',
     hours_one: '{{count}} hour',
@@ -2345,6 +2375,17 @@ const arPermitLines = {
     lines_few: '{{count}} سطور',
     lines_many: '{{count}} سطراً',
     lines_other: '{{count}} سطر',
+    // A line that asks for more than its own batch holds. The same words are
+    // used on the queue row and in the panel, so the two never disagree.
+    shortLine: 'سطر قصير',
+    shortLines_one: 'سطر واحد قصير',
+    shortLines_two: 'سطران قصير',
+    shortLines_few: '{{count}} سطور قصيرة',
+    shortLines_many: '{{count}} سطراً قصيراً',
+    shortLines_other: '{{count}} سطر قصير',
+    shortLinesNotice:
+      'السطور المعلّمة أكثر من رصيد دفعتها. الاعتماد مش متوقف: الرصيد ينزل تحت الصفر ويتصلح بعدين.',
+    lineBalance: 'المتاح {{balance}}',
   },
   items: {
     ledger: {
@@ -2385,6 +2426,12 @@ const enPermitLines = {
   approvals: {
     lines_one: '{{count}} line',
     lines_other: '{{count}} lines',
+    shortLine: 'Short line',
+    shortLines_one: '{{count}} short line',
+    shortLines_other: '{{count}} short lines',
+    shortLinesNotice:
+      'The marked lines ask for more than their batch holds. Approval is not blocked: the balance goes below zero and is corrected later.',
+    lineBalance: 'Available {{balance}}',
   },
   items: {
     ledger: {
@@ -4046,6 +4093,10 @@ const arErrorWords = {
     NETWORK_FAILED: 'الاتصال بالسيرفر انقطع قبل ما يوصل الرد، فمش معروف إذا كانت العملية اتسجلت ولا لأ. راجع السجل (الحركات أو القائمة اللي فيها السطر) قبل ما تجرّب تاني، عشان مايتسجلش نفس الشيء مرتين.',
     PG_DUMP_VERSION: 'برنامج النسخ على السيرفر (pg_dump) إصداره مختلف عن إصدار قاعدة البيانات، فالنسخة مش هتترجع. لازم pg_dump يبقى بنفس إصدار قاعدة البيانات.',
     failureUnrecorded: 'المحاولة دي فشلت، والتفاصيل في السجل.',
+    DB_PERMISSION_DENIED: 'السيرفر مش مسموح له بالكتابة في الجدول المطلوب. شغّل npm run db:grants على السيرفر وجرّب تاني.',
+    DB_SCHEMA_OUT_OF_DATE: 'جداول جديدة مش موجودة على قاعدة البيانات. شغّل npm run migrate على السيرفر وجرّب تاني.',
+    RESTORE_CHECK_FAILED: 'تجربة الاسترجاع ما كملتش. السبب مكتوب في السجل على السيرفر.',
+    RESTORE_COPY_INCOMPLETE: 'النسخة نفسها ناقصة أو مش مقروءة، فمش ممكن نتأكد إنها هترجع. جرّب نسخة أحدث، ولو نفس الحكاية اتكررت يبقى النسخ على السيرفر فيه مشكلة.',
     DISK_LOW: 'المساحة على القرص قرّبت تخلص، فمافيش مكان للنسخة.',
     RESTORE_NO_CREATEDB: 'أداة إنشاء قاعدة البيانات (createdb) مش موجودة على السيرفر، فتجرِبة الاسترجاع مش هتشتغل.',
     CONFLICT: 'فيه حاجة بنفس الاسم موجودة بالفعل.',
@@ -4131,6 +4182,10 @@ const enErrorWords = {
     NETWORK_FAILED: 'The connection to the server dropped before the reply arrived, so whether it was recorded is not known. Check the record (the movement history, or the list that holds the row) before trying again, so the same thing is not recorded twice.',
     PG_DUMP_VERSION: 'The backup program on the server (pg_dump) is a different version from the database, so the copy would not restore. pg_dump has to match the database version.',
     failureUnrecorded: 'That attempt failed; the detail is in the log.',
+    DB_PERMISSION_DENIED: 'The server is not allowed to write that table. Run npm run db:grants on the server and try again.',
+    DB_SCHEMA_OUT_OF_DATE: 'The database is missing tables this version needs. Run npm run migrate on the server and try again.',
+    RESTORE_CHECK_FAILED: 'The restore test did not finish. The reason is in the server log.',
+    RESTORE_COPY_INCOMPLETE: 'The copy itself is incomplete or unreadable, so it cannot be proved. Try a newer copy; if it keeps happening, the copying on the server is the problem.',
     DISK_LOW: 'The disk is nearly full, so there is no room for the copy.',
     RESTORE_NO_CREATEDB: 'The createdb tool is not installed on the server, so the restore test cannot run.',
     CONFLICT: 'Something with that name already exists.',

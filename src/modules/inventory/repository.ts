@@ -21,7 +21,15 @@ export type SummaryRow = {
   warehouseCode: string
   itemId: string
   itemCode: string
+  /** The item's Arabic name: a code alone is not a name the floor knows. */
+  itemNameAr: string
+  /** The batch this row is: two batches of one item used to collapse into one
+   *  row that hid which one expires when, so the row carries its own batch. */
+  batchId: string
+  productionDate: string
+  expiryDate: string
   band: ExpiryBand
+  /** This batch's own balance. */
   cartons: number
   batches: number
 }
@@ -42,21 +50,28 @@ export async function summary(
     where.push(`b.warehouse_id = ANY($${params.length}::uuid[])`)
   }
 
+  // One row per batch, not per item: the owner read two EX-001 rows as a
+  // duplicate (2026-12-14) because the two batches were added together and the
+  // only thing telling them apart, their dates, was not on the screen. The
+  // screen groups these rows by item itself and prints the subtotal.
   return query<SummaryRow>(
     `SELECT w.id AS "warehouseId",
             w.code AS "warehouseCode",
             i.id AS "itemId",
             i.code AS "itemCode",
+            i.name_ar AS "itemNameAr",
+            b.id AS "batchId",
+            b.production_date::text AS "productionDate",
+            b.expiry_date::text AS "expiryDate",
             ${bandExpression} AS "band",
-            SUM(bal.qty_on_hand)::numeric(14,3) AS "cartons",
-            COUNT(*)::int AS "batches"
+            bal.qty_on_hand::numeric(14,3)::float8 AS "cartons",
+            1 AS "batches"
        FROM batches b
        JOIN warehouses w ON w.id = b.warehouse_id
        JOIN items i ON i.id = b.item_id
        JOIN batch_balances bal ON bal.batch_id = b.id
       WHERE ${where.join(' AND ')}
-      GROUP BY w.id, w.code, i.id, i.code, ${bandExpression}
-      ORDER BY w.code ASC, i.code ASC, "band" ASC`,
+      ORDER BY w.code ASC, i.name_ar ASC, b.production_date ASC, b.expiry_date ASC`,
     params,
   )
 }

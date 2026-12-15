@@ -140,6 +140,22 @@ export async function sendSubmission(item: OutboxItem): Promise<SendResult> {
     // conflict screen can be reached by hand as well as by the ?screen=conflict URL.
     const lines = (item.payload.lines as Array<{ qty?: number }> | undefined) ?? []
     const qty = lines.reduce((sum, line) => sum + Number(line.qty ?? 0), 0)
+    // A number the mock register already holds is refused the way the API
+    // refuses it, envelope and all, so the duplicate card can be reached from
+    // the form and not only from a fixture URL.
+    const permitNo = String((item.payload as { permitNo?: unknown }).permitNo ?? '')
+    if (MOCK_PERMITS.some((permit) => permit.permitNo === permitNo)) {
+      return {
+        status: 409,
+        body: {
+          error: {
+            code: 'PERMIT_DUPLICATE',
+            message: `Permit ${permitNo} already exists for 2026`,
+            details: { permitNo },
+          },
+        },
+      }
+    }
     if (qty > 200) {
       return {
         status: 409,
@@ -256,6 +272,24 @@ export async function decide(
  * comes back as `forbidden` so a screen can say "this is not for your role"
  * instead of showing an empty table.
  */
+/**
+ * One line of a queued permit, with the balance of the batch it draws from.
+ *
+ * A permit can span chambers, so one «available» figure for the document said
+ * nothing: a line could be short while another was covered. The queue carries
+ * every line and its own batch's balance so the screen can show both.
+ */
+export interface QueuePermitLine {
+  lineId: string
+  itemCode: string
+  itemName: string
+  chamberCode: string
+  qty: number
+  batchId: string
+  /** That batch's balance right now. */
+  batchQty: number
+}
+
 export interface QueueRow {
   id: string
   /** Where the decision lands: a permit document, or an old single-batch row. */
@@ -270,6 +304,8 @@ export interface QueueRow {
   expiryDate?: string
   qtyRequested: number
   availableQty: number
+  /** Every line of a permit with its own balance; empty on a legacy row. */
+  lines: QueuePermitLine[]
   permitNo: string
   receiverName: string | null
   storekeeperUsername: string
@@ -549,7 +585,10 @@ export async function rejectPermit(permitId: string, reason: string) {
 export async function refreshSession(): Promise<Me | null> {
   const response = await fetch(`${API}/auth/refresh`, { method: 'POST', credentials: 'include' })
   if (!response.ok) {
-    setAccessToken(null)
+    // The token this tab holds is not touched here. A failed refresh means the
+    // refresh cookie was not sent, which happens on an install served over plain
+    // http; the access token can still be perfectly good, and wiping it logged
+    // the office out at every reload (owner, 2026-12-14).
     return null
   }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
@@ -734,6 +773,7 @@ async function loadQueue(): Promise<QueueRow[]> {
       itemNameAr: row.itemNames.join('، '),
       qtyRequested: Number(row.qtyTotal),
       availableQty: row.availableQty,
+      lines: row.lines ?? [],
       permitNo: row.permitNo,
       receiverName: row.receiverName,
       storekeeperUsername: row.storekeeperName ?? '',
@@ -755,6 +795,8 @@ export interface PermitQueueRow {
   itemCodes: string[]
   itemNames: string[]
   availableQty: number
+  /** Every line with the balance of its own batch, in line order. */
+  lines: QueuePermitLine[]
   storekeeperName: string | null
   receiverName: string | null
   destinationName: string | null
@@ -904,7 +946,15 @@ export const bulkRejectPermits = (ids: string[], reason: string) =>
 
 export interface SummaryRow {
   warehouseCode: string
+  /** The item's id: the stock table opens the item's page from it. */
+  itemId: string
   itemCode: string
+  /** The item's Arabic name: the stock table shows the code and the name. */
+  itemNameAr: string
+  /** The row is one batch, so the screen can say which batch and when it expires. */
+  batchId: string
+  productionDate: string
+  expiryDate: string
   band: string
   cartons: number
   batches: number
@@ -913,8 +963,56 @@ export interface SummaryRow {
 export const fetchSummary = () =>
   isMock()
     ? Promise.resolve([
-        { warehouseCode: 'CH-3', itemCode: 'CHK-01', band: 'green', cartons: 210, batches: 2 },
-        { warehouseCode: 'CH-5', itemCode: 'BEEF-02', band: 'yellow', cartons: 90, batches: 1 },
+        // One row per batch: two EX-001 batches in one chamber, each with its own
+        // production date, expiry and status, so the screen shows what differs.
+        {
+          warehouseCode: 'CH-1',
+          itemId: 'it-ex-001',
+          itemCode: 'EX-001',
+          itemNameAr: 'دجاج مجمد',
+          batchId: '7c1a9e04-2b51-4f6d-9a11-0000000000a1',
+          productionDate: '2026-11-20',
+          expiryDate: '2027-02-10',
+          band: 'yellow',
+          cartons: 30,
+          batches: 1,
+        },
+        {
+          warehouseCode: 'CH-1',
+          itemId: 'it-ex-001',
+          itemCode: 'EX-001',
+          itemNameAr: 'دجاج مجمد',
+          batchId: 'd2f45b18-7e30-4c02-8f77-0000000000a2',
+          productionDate: '2026-09-05',
+          expiryDate: '2026-12-20',
+          band: 'orange',
+          cartons: 8,
+          batches: 1,
+        },
+        {
+          warehouseCode: 'CH-1',
+          itemId: 'it-ex-003',
+          itemCode: 'EX-003',
+          itemNameAr: 'لحم بقري مفروم',
+          batchId: '31be70c6-91aa-4d55-9c23-0000000000a3',
+          productionDate: '2026-10-01',
+          expiryDate: '2026-12-28',
+          band: 'orange',
+          cartons: 0.9,
+          batches: 1,
+        },
+        {
+          warehouseCode: 'CH-5',
+          itemId: 'it-ex-020',
+          itemCode: 'EX-020',
+          itemNameAr: 'فراخ كاملة',
+          batchId: 'a45c09d1-3f7e-4b18-bd6a-0000000000a4',
+          productionDate: '2026-12-01',
+          expiryDate: '2027-06-01',
+          band: 'green',
+          cartons: 5000,
+          batches: 1,
+        },
       ] as SummaryRow[])
     : // The endpoint answers { data: [...] }. Reading it as a bare array made
       // every card and the stock table read zero with real stock in the
@@ -926,7 +1024,7 @@ export const fetchSummary = () =>
  * opened and looked at without a database (`?mock=1`). They are never used when
  * the real API answers, and they are shaped exactly like the real responses.
  */
-const MOCK_QUEUE: Array<Omit<QueueRow, 'kind' | 'lineCount'>> = [
+const MOCK_QUEUE: Array<Omit<QueueRow, 'kind' | 'lineCount' | 'lines'>> = [
   {
     id: '9f1c1c7e-0000-4000-8000-000000000101',
     batchId: '9f1c1c7e-0000-4000-8000-000000000001',
@@ -979,23 +1077,45 @@ const MOCK_QUEUE: Array<Omit<QueueRow, 'kind' | 'lineCount'>> = [
 
 const mockQueue = () => [
   // A permit that needed approval: one row, two lines, decided as one document.
+  // One line fits its batch, the other asks for more than its batch holds, so the
+  // queue has to show both pictures on one row.
   {
     id: 'pm-q1',
     kind: 'permit' as const,
     lineCount: 2,
     batchId: '',
-    warehouseCode: '',
-    itemCode: '',
-    itemNameAr: '',
-    qtyRequested: 40,
-    availableQty: 0,
+    warehouseCode: 'CH-3، CH-5',
+    itemCode: 'CHK-01، BEEF-02',
+    itemNameAr: 'دجاج مجمد، لحم بقري',
+    qtyRequested: 180,
+    availableQty: 18,
+    lines: [
+      {
+        lineId: 'pm-q1-l1',
+        itemCode: 'CHK-01',
+        itemName: 'دجاج مجمد',
+        chamberCode: 'CH-3',
+        qty: 120,
+        batchId: '9f1c1c7e-0000-4000-8000-000000000001',
+        batchQty: 400,
+      },
+      {
+        lineId: 'pm-q1-l2',
+        itemCode: 'BEEF-02',
+        itemName: 'لحم بقري',
+        chamberCode: 'CH-5',
+        qty: 60,
+        batchId: '9f1c1c7e-0000-4000-8000-000000000003',
+        batchQty: 18,
+      },
+    ],
     permitNo: '88421',
     receiverName: 'عميل تجريبي',
     storekeeperUsername: 'storekeeper',
     receivedAt: '2026-12-08T13:05:00Z',
     conflictDetail: null,
   },
-  ...MOCK_QUEUE.map((row) => ({ ...row, kind: 'submission' as const, lineCount: 1 })),
+  ...MOCK_QUEUE.map((row) => ({ ...row, kind: 'submission' as const, lineCount: 1, lines: [] })),
 ]
 
 export interface ExpiryRow {
@@ -2174,7 +2294,9 @@ export type BackupStatus = {
   state: 'ok' | 'stale' | 'missing' | 'failing'
   ageHours: number | null
   lastDoneAt: string | null
-  lastError: { at: string; message: string } | null
+  /** The machine's English sentence is kept for the log; `code` is what the
+   *  screen says. */
+  lastError: { at: string; code: string | null; message: string } | null
   copy: {
     state: 'ok' | 'stale' | 'missing' | 'failed' | 'not_configured'
     ageHours: number | null
@@ -2198,11 +2320,23 @@ export interface BackupCheckOutcome {
   passed: boolean
   scratchDropped: boolean
   dropError: string | null
-  check: { detail: string | null; status: string }
+  check: {
+    detail: string | null
+    status: string
+    tablesCompared?: number | null
+    rowsCompared?: number | null
+    mismatchedTables?: string[]
+  }
+  /**
+   * Why the drill could not run, as a code this app has words for, or null when
+   * the drill ran and the detail is a comparison rather than an error.
+   */
+  code: string | null
 }
 
 export async function runBackupCheck(backupId?: string): Promise<BackupCheckOutcome> {
-  if (isMock()) return { passed: true, scratchDropped: true, dropError: null, check: { detail: null, status: 'passed' } }
+  if (isMock())
+    return { passed: true, scratchDropped: true, dropError: null, check: { detail: null, status: 'passed' }, code: null }
   return await call<BackupCheckOutcome>('/backups/check', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

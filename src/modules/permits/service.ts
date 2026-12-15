@@ -22,6 +22,7 @@ import { withTransaction, type Tx } from '../../db/pool.js'
 import * as movementsRepo from '../movements/repository.js'
 import { cartonThreshold } from '../submissions/service.js'
 import { appendAudit } from '../../plugins/audit.js'
+import { todayInCairo } from '../../lib/dates.js'
 import { errors } from '../../lib/errors.js'
 import { readLimit } from '../../lib/pagination.js'
 import type { AuthContext } from '../../types/fastify.js'
@@ -84,7 +85,7 @@ async function decideInTx(
 
   const total = lines.reduce((sum, line) => sum + Number(line.qty), 0)
   const direction: repo.Direction = permit.direction ?? 'outflow'
-  const movementDate = permit.permitDate ?? new Date().toISOString().slice(0, 10)
+  const movementDate = permit.permitDate ?? todayInCairo()
 
   // Above the threshold the whole permit waits, and nothing is written yet.
   if (mode === 'submit' && total > threshold) {
@@ -457,7 +458,7 @@ export async function addLine(
      lineDate a client still sends is ignored rather than rejected: an older
      app build cannot put a second day on the document, and nothing that is
      already in the ledger is rewritten. */
-  const lineDate = permit.permitDate ?? input.lineDate ?? new Date().toISOString().slice(0, 10)
+  const lineDate = permit.permitDate ?? input.lineDate ?? todayInCairo()
 
   const batch = await repo.batchFacts(input.batchId)
   if (batch === undefined) {
@@ -836,7 +837,7 @@ export async function reverseWhole(
       balances.set(original.batchId, balance.qtyOnHand)
     }
 
-    const movementDate = new Date().toISOString().slice(0, 10)
+    const movementDate = todayInCairo()
     const reversalIds: string[] = []
     for (const { original } of ordered) {
       // The reversal undoes exactly what the original did, so the delta is the
@@ -917,7 +918,7 @@ export async function dispatch(
   actor: AuthContext,
   input: DispatchInput,
 ): Promise<PermitDecision & { replayed: boolean }> {
-  const permitDate = input.permitDate ?? new Date().toISOString().slice(0, 10)
+  const permitDate = input.permitDate ?? todayInCairo()
   const permitYear = Number(permitDate.slice(0, 4))
   const threshold = await cartonThreshold()
 
@@ -1008,6 +1009,9 @@ export type QueuePermitRow = repo.PermitRow & {
   itemNames: string[]
   /** The tightest line: the least stock any of its batches still has. */
   availableQty: number
+  /** Every line, with the balance of its own batch: the queue shows a decision
+   *  per line rather than one figure standing for a whole document. */
+  lines: repo.QueueLine[]
 }
 
 export async function queue(): Promise<{ data: QueuePermitRow[] }> {
@@ -1028,6 +1032,7 @@ export async function queue(): Promise<{ data: QueuePermitRow[] }> {
       itemCodes: contents.get(row.id)?.itemCodes ?? [],
       itemNames: contents.get(row.id)?.itemNames ?? [],
       availableQty: contents.get(row.id)?.availableQty ?? 0,
+      lines: contents.get(row.id)?.lines ?? [],
     })),
   }
 }

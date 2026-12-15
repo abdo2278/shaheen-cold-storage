@@ -903,3 +903,59 @@ main {
 .table-scroll {
   max-width: 100%;
 }
+
+/* The item cell: the name over the code, one shape on every table so a code is
+   never printed bare (owner, 2026-12-14). */
+.item-cell {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.35;
+}
+
+/* The stock table: the item line carries the chamber and the subtotal, and the
+   batch lines sit under it with their own dates and reference (owner,
+   2026-12-14). A tinted item line keeps the two levels apart on paper too. */
+.stock-item td {
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  font-weight: 600;
+}
+.stock-batch td {
+  font-size: var(--fs-small);
+}
+.stock-batch td:first-child,
+.stock-batch td:nth-child(2) {
+  border: none;
+}
+
+/* A line that asks for more than its batch holds: the figure is marked in the
+   line itself, in the same words as the queue row's pill. */
+.qty-short {
+  color: var(--warn, #c98a12);
+  font-weight: 700;
+}
+
+/* The item cell as a link to the item's own page. The whole cell is the tap
+   target, with room around it on a phone, so the code is not a 12px bullseye. */
+.item-cell-link {
+  display: inline-block;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--line, rgba(255, 255, 255, 0.25));
+  text-underline-offset: 3px;
+}
+.item-cell-link:hover {
+  text-decoration-color: currentColor;
+}
+@media (max-width: 899px) {
+  .item-cell-link {
+    padding: 6px 2px;
+    margin: -6px -2px;
+  }
+}

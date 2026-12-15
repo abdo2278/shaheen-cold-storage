@@ -25,7 +25,7 @@ import { createGunzip } from 'node:zlib'
 import pg from 'pg'
 import { env } from '../../config/env.js'
 import { applyGrants } from '../../db/grants.js'
-import { errors } from '../../lib/errors.js'
+import { AppError, errors } from '../../lib/errors.js'
 import { digestsOf, tablesOf, type TableManifest } from './manifest.js'
 import { dumpTool } from './service.js'
 
@@ -398,6 +398,9 @@ export type DrillOptions = {
   onProgress?: (line: string) => void
 }
 
+/** What happened to the scratch database, for a drill that threw. */
+export type ScratchInfo = { scratch: string; scratchDropped: boolean; dropError: string | null }
+
 export type DrillOutcome = {
   scratch: string
   restoredBytes: number
@@ -428,17 +431,41 @@ export async function drill(options: DrillOptions): Promise<DrillOutcome> {
   await createScratch(scratch)
 
   let outcome: DrillOutcome | null = null
+  let failure: unknown
+  // Tracked outside `outcome` because a drill that threw never set one, and the
+  // screen was then told the scratch database had been left behind when it had
+  // been dropped: an instruction to go and clean up something that is not there
+  // (owner, 2026-12-14).
+  let scratchDropped = false
+  let dropError: string | null = null
+
   try {
     say(`restoring ${options.path} into ${scratch}`)
     await restoreFile(options.path, scratch)
 
-    say('applying the app role privileges')
-    await grantOn(scratch)
+    // Everything from here to the comparison reads the restored copy. A failure
+    // in this block is the copy's business, not the live database's: a dump that
+    // came back without the tables this build expects is an unusable copy, and
+    // naming it "run npm run migrate" would send the operator to the wrong
+    // problem (owner, 2026-12-14).
+    let result: CheckResult
+    let appRoleError: string | null
+    try {
+      say('applying the app role privileges')
+      await grantOn(scratch)
 
-    say('comparing the two databases')
-    const restoredUrl = urlFor(adminUrl(), scratch)
-    const result = await compareDatabases(sourceUrl, restoredUrl, options.manifest ?? null)
-    const appRoleError = await appRoleCanRead(scratch)
+      say('comparing the two databases')
+      const restoredUrl = urlFor(adminUrl(), scratch)
+      result = await compareDatabases(sourceUrl, restoredUrl, options.manifest ?? null)
+      appRoleError = await appRoleCanRead(scratch)
+    } catch (error) {
+      if (error instanceof AppError) throw error
+      throw new AppError(
+        'RESTORE_COPY_INCOMPLETE',
+        409,
+        `the restored copy could not be read: ${(error as Error).message}`,
+      )
+    }
     if (appRoleError !== null) result.mismatches.push(`the app role cannot read the restored copy: ${appRoleError}`)
 
     outcome = {
@@ -450,6 +477,8 @@ export async function drill(options: DrillOptions): Promise<DrillOutcome> {
       scratchDropped: false,
       dropError: null,
     }
+  } catch (error) {
+    failure = error
   } finally {
     // The drop runs whatever happened above: a restore that failed halfway has
     // already created tables, and leaving the database behind would fill the
@@ -460,14 +489,25 @@ export async function drill(options: DrillOptions): Promise<DrillOutcome> {
       say(`dropping ${scratch}`)
       try {
         await dropScratch(scratch)
-        if (outcome !== null) outcome.scratchDropped = true
+        scratchDropped = true
       } catch (error) {
-        if (outcome !== null) outcome.dropError = (error as Error).message
-        say(`could not drop ${scratch}: ${(error as Error).message}`)
+        dropError = (error as Error).message
+        say(`could not drop ${scratch}: ${dropError}`)
       }
     }
   }
-  return outcome! // set in the try; a throw there propagates instead
+
+  if (outcome === null) {
+    // The caller needs to know what happened to the scratch database even when
+    // the drill itself failed, so it travels on the error.
+    const error = failure instanceof Error ? failure : new Error(String(failure))
+    ;(error as Error & { scratchInfo?: ScratchInfo }).scratchInfo = { scratch, scratchDropped, dropError }
+    throw error
+  }
+
+  outcome.scratchDropped = scratchDropped
+  outcome.dropError = dropError
+  return outcome
 }
 
 /**

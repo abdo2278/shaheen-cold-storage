@@ -132,6 +132,10 @@ const PERMIT_SELECT = `
           SELECT m.qty, m.movement_date AS d, m.type::text AS dir, NULL::text AS conflict_code
             FROM movements m
            WHERE m.permit_id = p.id
+             /* A reversal points at the permit it undoes, so it carries the same
+                permit_id. It is not a line: counting it made an undone permit read
+                as twice its lines with twice its quantity. */
+             AND m.reverses_movement_id IS NULL
              AND NOT EXISTS (SELECT 1 FROM permit_lines pl2 WHERE pl2.movement_id = m.id)
         ) x
     ) l ON true
@@ -248,12 +252,30 @@ export async function findById(id: string): Promise<PermitRow | undefined> {
   return queryOne<PermitRow>(`${PERMIT_SELECT} WHERE p.id = $1`, [id])
 }
 
-/** What each permit in a list holds: its chambers, its items, and the tightest
- *  stock any of its lines has left. One query for the whole queue. */
+/** One line of a queued permit, with the balance of its own batch. */
+export type QueueLine = {
+  lineId: string
+  itemCode: string
+  itemName: string
+  chamberCode: string
+  qty: number
+  batchId: string
+  /** That batch's balance right now (batch_balances.qty_on_hand). */
+  batchQty: number
+}
+
+/** What each permit in a list holds: its chambers, its items, and every line with
+ *  the balance of the batch it draws from, so the queue can show a decision per
+ *  line instead of one figure for the whole document. One query for the queue. */
 export async function queueContents(
   permitIds: string[],
-): Promise<Map<string, { chamberCodes: string[]; itemCodes: string[]; itemNames: string[]; availableQty: number }>> {
-  const out = new Map<string, { chamberCodes: string[]; itemCodes: string[]; itemNames: string[]; availableQty: number }>()
+): Promise<
+  Map<string, { chamberCodes: string[]; itemCodes: string[]; itemNames: string[]; availableQty: number; lines: QueueLine[] }>
+> {
+  const out = new Map<
+    string,
+    { chamberCodes: string[]; itemCodes: string[]; itemNames: string[]; availableQty: number; lines: QueueLine[] }
+  >()
   if (permitIds.length === 0) return out
   const rows = await query<{
     permitId: string
@@ -261,12 +283,24 @@ export async function queueContents(
     itemCodes: string[]
     itemNames: string[]
     availableQty: number
+    lines: QueueLine[]
   }>(
     `SELECT pl.permit_id AS "permitId",
             array_agg(DISTINCT pl.chamber_code) AS "chamberCodes",
             array_agg(DISTINCT pl.item_code) AS "itemCodes",
             array_agg(DISTINCT pl.item_name_ar) AS "itemNames",
-            coalesce(min(bb.qty_on_hand), 0)::float8 AS "availableQty"
+            coalesce(min(bb.qty_on_hand), 0)::float8 AS "availableQty",
+            json_agg(
+              json_build_object(
+                'lineId', pl.id,
+                'itemCode', pl.item_code,
+                'itemName', pl.item_name_ar,
+                'chamberCode', pl.chamber_code,
+                'qty', pl.qty::float8,
+                'batchId', pl.batch_id,
+                'batchQty', coalesce(bb.qty_on_hand, 0)::float8
+              ) ORDER BY pl.position
+            ) AS "lines"
        FROM permit_lines pl
        LEFT JOIN batch_balances bb ON bb.batch_id = pl.batch_id
       WHERE pl.permit_id = ANY($1::uuid[])

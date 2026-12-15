@@ -9,6 +9,7 @@
  * `null` means no narrowing, which is what an admin and a viewer get.
  */
 import { query } from '../../db/pool.js'
+import { CAIRO_TODAY_SQL } from '../../lib/dates.js'
 
 /** Builds "AND <column> = ANY($n::uuid[])" and keeps the parameter list in step. */
 function scope(column: string, warehouseIds: string[] | null, params: unknown[]): string {
@@ -126,8 +127,8 @@ export async function expiring(warehouseIds: string[] | null, withinDays: number
        JOIN items i ON i.id = b.item_id
        JOIN warehouses w ON w.id = b.warehouse_id
       WHERE bb.qty_on_hand > 0
-        AND b.expiry_date >= CURRENT_DATE
-        AND b.expiry_date <= CURRENT_DATE + $1::int${scope('b.warehouse_id', warehouseIds, params)}
+        AND b.expiry_date >= ${CAIRO_TODAY_SQL}
+        AND b.expiry_date <= ${CAIRO_TODAY_SQL} + $1::int${scope('b.warehouse_id', warehouseIds, params)}
       GROUP BY b.id, b.warehouse_id, w.name_ar, i.id, i.name_ar, b.expiry_date
       ORDER BY b.expiry_date ASC
       LIMIT 50`,
@@ -148,7 +149,7 @@ export async function expired(warehouseIds: string[] | null): Promise<ExpiringRo
        JOIN items i ON i.id = b.item_id
        JOIN warehouses w ON w.id = b.warehouse_id
       WHERE bb.qty_on_hand > 0
-        AND b.expiry_date < CURRENT_DATE${scope('b.warehouse_id', warehouseIds, params)}
+        AND b.expiry_date < ${CAIRO_TODAY_SQL}${scope('b.warehouse_id', warehouseIds, params)}
       GROUP BY b.id, b.warehouse_id, w.name_ar, i.id, i.name_ar, b.expiry_date
       ORDER BY b.expiry_date ASC
       LIMIT 50`,
@@ -172,8 +173,8 @@ export async function expiringSummary(
        FROM batch_balances bb
        JOIN batches b ON b.id = bb.batch_id
       WHERE bb.qty_on_hand > 0
-        AND b.expiry_date >= CURRENT_DATE
-        AND b.expiry_date <= CURRENT_DATE + $1::int${scope('b.warehouse_id', warehouseIds, params)}`,
+        AND b.expiry_date >= ${CAIRO_TODAY_SQL}
+        AND b.expiry_date <= ${CAIRO_TODAY_SQL} + $1::int${scope('b.warehouse_id', warehouseIds, params)}`,
     params,
   )
   return rows[0] ?? { batches: 0, cartons: 0 }

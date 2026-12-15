@@ -25,9 +25,15 @@ function contextOf(request: FastifyRequest): service.RequestContext {
 }
 
 function setRefreshCookie(reply: FastifyReply, token: string, expiresAt: Date): void {
+  // A Secure cookie is silently dropped over plain http. The office runs the
+  // server on its own machine over http, so the refresh cookie never came back,
+  // and every reload (switching language, for one) asked for a sign-in again
+  // (owner, 2026-12-14). Secure now follows the request it is answering: kept
+  // on https, dropped on http so the session can survive a reload there.
+  const secure = env.cookieSecure && reply.request.protocol === 'https'
   reply.setCookie(REFRESH_COOKIE, token, {
     httpOnly: true,
-    secure: env.cookieSecure,
+    secure,
     sameSite: 'strict',
     path: REFRESH_COOKIE_PATH,
     expires: expiresAt,
