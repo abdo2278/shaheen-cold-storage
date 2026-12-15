@@ -163,6 +163,8 @@ export function renderDailyReport(
     notes: null,
     signatures: [{ role: S.daily.signature }],
     footer: { label: L.templateVersion, value: templateVersion },
+    // A report runs to as many pages as the day needs, so its head repeats.
+    longSheet: true,
     ...context,
   })
 }
@@ -259,6 +261,8 @@ export function renderStockReport(
     notes: null,
     signatures: [{ role: S.stock.signature }],
     footer: { label: L.templateVersion, value: templateVersion },
+    // A report runs to as many pages as the day needs, so its head repeats.
+    longSheet: true,
     ...context,
   })
 }
@@ -353,6 +357,8 @@ export function renderExpiryReport(
     notes: null,
     signatures: [{ role: S.expiry.signature }],
     footer: { label: L.templateVersion, value: templateVersion },
+    // A report runs to as many pages as the day needs, so its head repeats.
+    longSheet: true,
     ...context,
   })
 }

@@ -158,6 +158,17 @@ export type PageSpec = {
   company?: CompanyIdentity
   /** The square that proves the sheet, when the caller could build one. */
   qr?: PaperQr
+  /**
+   * This sheet is expected to run past one page, so its head repeats.
+   *
+   * A report of four pages used to carry the owner's mark, the company and the
+   * title on page one and a bare table after that (owner, 2026-12-14). Chromium
+   * repeats a table's `<thead>` on every page it prints, so for these sheets the
+   * head goes there. The one-page documents — the permit, the two notes — keep
+   * the plain markup they had, because their head is already at the foot of
+   * nothing and their signature block must stay pinned to the bottom.
+   */
+  longSheet?: boolean
 }
 
 /*
@@ -185,6 +196,13 @@ function printCss(language: PrintLanguage | undefined): string {
   body { font-family: ${FONT_STACK}; font-size: 10.5pt; line-height: 1.45; color: #000; background: #fff; }
 
   .sheet { min-height: 264mm; display: flex; flex-direction: column; }
+
+  /* A long sheet is one table whose head is the repeating <thead>: the mark, the
+     company, the title, the date box and the code land on every page. */
+  .long { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .long > thead > tr > td, .long > tbody > tr > td { border: 0; padding: 0; }
+  .long > tbody > tr { break-inside: auto; }
+  .long .sheet { min-height: 234mm; }
   .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
   .doc-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4mm; padding-bottom: 3mm; border-bottom: 1.5pt solid #000; }
@@ -275,16 +293,7 @@ export function renderA4Page(spec: PageSpec): string {
     ? `<span>${escapeHtml(spec.footer.label)}: ${ltr(spec.footer.value)}</span>`
     : ''
 
-  return `<!doctype html>
-<html lang="${language === 'en' ? 'en' : 'ar'}" dir="${language === 'en' ? 'ltr' : 'rtl'}">
-<head>
-<meta charset="utf-8" />
-<title>${escapeHtml(spec.docTitle)}</title>
-<style>${paperFontFaceCss()}${printCss(language)}</style>
-</head>
-<body>
-<main class="sheet">
-  <header class="doc-head">
+  const head = `<header class="doc-head">
     <div class="org">
       <div class="org-mark">${mark}</div>
       <div>
@@ -305,8 +314,9 @@ export function renderA4Page(spec: PageSpec): string {
       ${qr}
     </div>
   </header>
-  <div class="rule"></div>
-  ${spec.body}
+  <div class="rule"></div>`
+
+  const inner = `${spec.body}
   ${
     spec.notesBox === true || (spec.notes !== null && spec.notes !== '')
       ? `<section class="block">
@@ -322,8 +332,25 @@ export function renderA4Page(spec: PageSpec): string {
       <span>${escapeHtml(words.layout.printedAt)} ${ltr(formatDateTime(cairoNow()))}</span>
       ${footerRef}
     </footer>
-  </div>
-</main>
+  </div>`
+
+  // A one-page document keeps exactly the markup it had: the head inside the
+  // sheet, so the sheet's height still pins the signature to the foot.
+  const page =
+    spec.longSheet === true
+      ? `<table class="long"><thead><tr><td>${head}</td></tr></thead>` +
+        `<tbody><tr><td><main class="sheet">${inner}</main></td></tr></tbody></table>`
+      : `<main class="sheet">${head}${inner}</main>`
+
+  return `<!doctype html>
+<html lang="${language === 'en' ? 'en' : 'ar'}" dir="${language === 'en' ? 'ltr' : 'rtl'}">
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(spec.docTitle)}</title>
+<style>${paperFontFaceCss()}${printCss(language)}</style>
+</head>
+<body>
+${page}
 </body>
 </html>`
 }
