@@ -123,9 +123,15 @@ async function setSetting(key: string, value: unknown): Promise<void> {
 }
 
 describe('printed documents', () => {
-  test('the daily management report prints, and printing it twice gives the same bytes', async () => {
+  test('the daily management report prints, and printing it twice gives the same bytes', async (t) => {
+    // The page footer prints the wall clock ("طُبع في ..."), which is deliberate:
+    // it says when the sheet came off the printer. Two renders a second apart can
+    // straddle a minute and differ there, so the clock is frozen for both renders
+    // and the bytes are still compared as they are.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
     const first = await pdf(`/documents/daily-report.pdf?date=${today()}`)
     const second = await pdf(`/documents/daily-report.pdf?date=${today()}`)
+    t.mock.timers.reset()
 
     assert.equal(first.sha, second.sha, 'the same document must hash the same twice')
     assert.equal(first.body.length, second.body.length)
