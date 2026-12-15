@@ -148,6 +148,15 @@ describe('printed documents', () => {
     assert.ok(expiry.body.length > 1000)
   })
 
+  test('the slow-moving sheet prints, and printing it twice gives the same bytes', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
+    const first = await pdf(`/documents/slow-stock-report.pdf?asOf=${today()}`)
+    const second = await pdf(`/documents/slow-stock-report.pdf?asOf=${today()}`)
+    t.mock.timers.reset()
+    assert.equal(first.version, 'slow-stock-report/1')
+    assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
+  })
+
   test('the storekeeper report prints for a keeper and a period', async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
     const keeper = await appSql<{ id: string }>(`SELECT id FROM users WHERE username = 'store1'`)
