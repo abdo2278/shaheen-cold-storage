@@ -119,6 +119,33 @@ export function section(title: string, inner: string): string {
   return `<section class="block"><h2 class="block-title">${escapeHtml(title)}</h2>${inner}</section>`
 }
 
+/**
+ * Where the signature belongs inside a long sheet's table. A report template puts
+ * this marker as the last thing in the row group that carries its final row and
+ * its totals, and renderA4Page turns it into the signature row. Keeping the three
+ * in one unbreakable group is what stops a sheet ending on a page that holds
+ * nothing but a signature (owner, 2026-12-15).
+ */
+export const CLOSING_SLOT = '<!--closing-->'
+
+/**
+ * Puts the signature row inside a sheet's table, in one unbreakable group with the
+ * last row and the totals: the closing markup goes after the total row, and a new
+ * row group opens at the last data row so the engine cannot break between them.
+ * Returns null when the sheet has no totals row, and the caller then leaves the
+ * signature where it was.
+ */
+function spliceClosingRow(body: string, closingRow: string): string | null {
+  const totalAt = body.lastIndexOf('<tr class="total">')
+  if (totalAt === -1) return null
+  const tbodyEnd = body.indexOf('</tbody>', totalAt)
+  const lastRowAt = body.lastIndexOf('<tr', totalAt - 1)
+  if (tbodyEnd === -1 || lastRowAt === -1) return null
+  const keep = body.slice(lastRowAt, tbodyEnd)
+  const close = '</tbody>'
+  return `${body.slice(0, lastRowAt)}${close}<tbody class="keep">${keep}${closingRow}${close}${body.slice(tbodyEnd + close.length)}`
+}
+
 /** A signature box; a known name is printed, otherwise the line is left to fill by hand. */
 export type Signature = { role: string; name?: string | null }
 
@@ -247,6 +274,11 @@ function printCss(language: PrintLanguage | undefined): string {
   .lines td.c { text-align: center; }
   .lines td.num { text-align: center; direction: ltr; font-variant-numeric: tabular-nums; }
   .lines tr.total td { background: #e3e3e3; font-weight: 700; border-top: 1.2pt solid #000; }
+  /* The final row, the totals and the signature are one group: a break inside it
+     is refused, so the signature never sits on a page of its own. */
+  .lines tbody.keep { break-inside: avoid; }
+  .lines tr.closing-row > td,
+  .lines tbody tr.closing-row:nth-child(even) > td { border: 0; padding: 0; background: none; }
   .lines tr.empty td { text-align: center; color: #555; padding: 5mm; }
   /* An item is its name first and its code under it: the code alone is not a
      name the floor knows, and the name alone cannot be looked up in the system
@@ -316,7 +348,24 @@ export function renderA4Page(spec: PageSpec): string {
   </header>
   <div class="rule"></div>`
 
-  const inner = `${spec.body}
+  const closing = `<div class="closing">
+    ${signatureBlock(spec.signatures, language)}
+    <footer class="doc-foot">
+      <span>${escapeHtml(words.layout.printedAt)} ${ltr(formatDateTime(cairoNow()))}</span>
+      ${footerRef}
+    </footer>
+  </div>`
+
+  // A long sheet carries the signature inside its own table, in the same
+  // unbreakable group as its last row and its totals, so the engine moves that
+  // group to the next page rather than leaving a page with a signature alone.
+  const spliced =
+    spec.longSheet === true
+      ? spliceClosingRow(spec.body, `<tr class="closing-row"><td colspan="40">${closing}</td></tr>`)
+      : null
+  const inTable = spliced !== null
+  const body = spliced ?? spec.body
+  const inner = `${body}
   ${
     spec.notesBox === true || (spec.notes !== null && spec.notes !== '')
       ? `<section class="block">
@@ -325,14 +374,7 @@ export function renderA4Page(spec: PageSpec): string {
   </section>`
       : ''
   }
-  <div class="grow"></div>
-  <div class="closing">
-    ${signatureBlock(spec.signatures, language)}
-    <footer class="doc-foot">
-      <span>${escapeHtml(words.layout.printedAt)} ${ltr(formatDateTime(cairoNow()))}</span>
-      ${footerRef}
-    </footer>
-  </div>`
+  ${inTable ? '' : `<div class="grow"></div>${closing}`}`
 
   // A one-page document keeps exactly the markup it had: the head inside the
   // sheet, so the sheet's height still pins the signature to the foot.
