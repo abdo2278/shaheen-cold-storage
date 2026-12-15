@@ -334,6 +334,11 @@ export function renderCountSheet(
     docTitle: `${W.title} ${formatDate(data.date)}`,
     heading: W.title,
     subheading: W.subtitle,
+    // The chamber rides in the head, not only in the facts box: the head repeats
+    // on every page, so a sheet that has lost its first page still says which
+    // chamber it belongs to and two chambers' sheets cannot be shuffled together
+    // (owner, 2026-12-15).
+    badge: `${data.chamberNameAr} · ${data.chamberCode}`,
     refLabel: C.date,
     refValue: formatDate(data.date),
     body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
