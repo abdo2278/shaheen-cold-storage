@@ -12,6 +12,10 @@ export const dispatchNoteQuerySchema = z
   .object({ movementId: z.string().uuid(), lang: printLanguage })
   .strict()
 export const inboundNoteQuerySchema = dispatchNoteQuerySchema
+/** تقرير أمين المخزن: one storekeeper and a period. */
+export const storekeeperReportQuerySchema = z
+  .object({ userId: z.string().uuid(), from: isoDate, to: isoDate, lang: printLanguage })
+  .strict()
 /** تقرير الحركات: a period, and how the screen grouped it. */
 export const movementsReportQuerySchema = z
   .object({

@@ -25,6 +25,7 @@ export const PRINT_KINDS = [
   'stock',
   'expiry',
   'movements',
+  'storekeeper',
   'dispatchNote',
   'inboundNote',
   'permit',

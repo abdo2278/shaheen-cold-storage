@@ -31,6 +31,7 @@ import { loadCompany } from '../../lib/company.js'
 import {
   renderCountSheet,
   renderMovementsReport,
+  renderStorekeeperReport,
   renderDailyReport,
   renderDispatchNote,
   renderExpiryReport,
@@ -38,6 +39,7 @@ import {
   renderStockReport,
   type CountSheetData,
   type MovementsReportData,
+  type StorekeeperReportData,
   type DailyReportData,
   type DispatchNoteData,
   type ExpiryReportData,
@@ -310,6 +312,60 @@ export async function movementsReport(
     'movements',
     renderMovementsReport(data, TEMPLATE_VERSIONS.movements, context),
     { from: report.from, to: report.to, groupBy: report.groupBy, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
+}
+
+/**
+ * تقرير أمين المخزن: one storekeeper's work over a period.
+ *
+ * The figures come from reports.storekeeperReport, the function the screen reads,
+ * and the permits behind the recorded figure are listed under it. The keeper's
+ * name is read from the users table so the paper names him even if the account
+ * has since been deactivated, which is the same reason the report counts by id.
+ */
+export async function storekeeperReport(
+  userId: string,
+  from: string,
+  to: string,
+  actorUserId: string,
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const report = await reports.storekeeperReport(userId, from, to)
+  const keeper = await query<{ username: string; fullName: string }>(
+    `SELECT username, full_name AS "fullName" FROM users WHERE id = $1`,
+    [userId],
+  )
+  const data: StorekeeperReportData = {
+    from: report.from,
+    to: report.to,
+    generatedAt: printedAt(report.to),
+    // The paper names the man, not his login: a sheet signed by "keeper" tells
+    // nobody which keeper.
+    keeperName: keeper[0]?.fullName ?? keeper[0]?.username ?? userId,
+    counts: {
+      submissions: report.submissions,
+      approvals: report.approvals,
+      rejections: report.rejections,
+      pending: report.pending,
+      conflicted: report.conflicted,
+      adjustments: report.adjustments,
+    },
+    permits: report.permits.map((permit) => ({
+      permitNo: permit.permitNo,
+      permitDate: permit.permitDate ?? '',
+      status: permit.status,
+      qty: permit.qty,
+      lines: permit.lines,
+      items: permit.items,
+      chambers: permit.chambers,
+    })),
+  }
+  const context = await printContext('storekeeper', report.to, options)
+  return generate(
+    'storekeeper',
+    renderStorekeeperReport(data, TEMPLATE_VERSIONS.storekeeper, context),
+    { userId, from: report.from, to: report.to, lang: options.lang ?? 'ar' },
     actorUserId,
   )
 }

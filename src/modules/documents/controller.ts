@@ -5,6 +5,7 @@ import {
   asOfQuerySchema,
   countSheetQuerySchema,
   movementsReportQuerySchema,
+  storekeeperReportQuerySchema,
   dailyQuerySchema,
   dispatchNoteQuerySchema,
   inboundNoteQuerySchema,
@@ -50,6 +51,16 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
     baseUrl: originOf(request),
   })
   return sendPdf(reply, document, `stock-${query.asOf}${suffix(query.lang)}.pdf`)
+}
+
+/** تقرير أمين المخزن: one storekeeper's work over a period. */
+export async function storekeeperReport(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(storekeeperReportQuerySchema, request.query)
+  const document = await service.storekeeperReport(query.userId, query.from, query.to, request.auth!.userId, {
+    lang: query.lang,
+    baseUrl: originOf(request),
+  })
+  return sendPdf(reply, document, `storekeeper-${query.from}-${query.to}${suffix(query.lang)}.pdf`)
 }
 
 /** تقرير الحركات: the movement over a period, as the printed document. */

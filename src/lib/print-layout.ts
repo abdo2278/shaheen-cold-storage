@@ -136,14 +136,17 @@ export const CLOSING_SLOT = '<!--closing-->'
  * signature where it was.
  */
 function spliceClosingRow(body: string, closingRow: string): string | null {
-  const totalAt = body.lastIndexOf('<tr class="total">')
-  if (totalAt === -1) return null
-  const tbodyEnd = body.indexOf('</tbody>', totalAt)
-  const lastRowAt = body.lastIndexOf('<tr', totalAt - 1)
-  if (tbodyEnd === -1 || lastRowAt === -1) return null
-  const keep = body.slice(lastRowAt, tbodyEnd)
+  const tbodyEnd = body.lastIndexOf('</tbody>')
+  if (tbodyEnd === -1) return null
+  const lastRowAt = body.lastIndexOf('<tr', tbodyEnd)
+  if (lastRowAt === -1) return null
+  // The group that travels with the signature is the last row or two: a totals
+  // row and the row above it, or just the last rows when the sheet has no totals.
+  const headEnd = body.lastIndexOf('</thead>', lastRowAt)
+  const prevRowAt = body.lastIndexOf('<tr', lastRowAt - 1)
+  const keepFrom = prevRowAt === -1 || prevRowAt < headEnd ? lastRowAt : prevRowAt
   const close = '</tbody>'
-  return `${body.slice(0, lastRowAt)}${close}<tbody class="keep">${keep}${closingRow}${close}${body.slice(tbodyEnd + close.length)}`
+  return `${body.slice(0, keepFrom)}${close}<tbody class="keep">${body.slice(keepFrom, tbodyEnd)}${closingRow}${close}${body.slice(tbodyEnd + close.length)}`
 }
 
 /** A signature box; a known name is printed, otherwise the line is left to fill by hand. */
@@ -230,6 +233,10 @@ function printCss(language: PrintLanguage | undefined): string {
   .long > thead > tr > td, .long > tbody > tr > td { border: 0; padding: 0; }
   .long > tbody > tr { break-inside: auto; }
   .long .sheet { min-height: 234mm; }
+  /* A sheet that closes inside its own table is as tall as its rows: the minimum
+     that pins a free-standing signature to the foot would push the last row group
+     onto a page of its own. */
+  .long .sheet.sheet-tight { min-height: 0; }
   .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
   .doc-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4mm; padding-bottom: 3mm; border-bottom: 1.5pt solid #000; }
@@ -381,7 +388,10 @@ export function renderA4Page(spec: PageSpec): string {
   const page =
     spec.longSheet === true
       ? `<table class="long"><thead><tr><td>${head}</td></tr></thead>` +
-        `<tbody><tr><td><main class="sheet">${inner}</main></td></tr></tbody></table>`
+        // A sheet that closes inside its own table sets its own height: the
+        // minimum that pins a free-standing signature to the foot would push the
+        // last row group onto a page of its own.
+        `<tbody><tr><td><main class="sheet${inTable ? ' sheet-tight' : ''}">${inner}</main></td></tr></tbody></table>`
       : `<main class="sheet">${head}${inner}</main>`
 
   return `<!doctype html>

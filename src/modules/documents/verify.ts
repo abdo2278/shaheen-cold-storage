@@ -71,6 +71,39 @@ export async function verification(kind: PrintKind, reference: string): Promise<
     }
   }
 
+  if (kind === 'storekeeper') {
+    // The code carries the period's last day; the page names the keeper and the
+    // period the sheet was printed for.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(reference)) return undefined
+    const stored = await query<{ from: string; userId: string; templateVersion: string; sha256: string; generatedAt: string }>(
+      `SELECT params->>'from' AS "from", params->>'userId' AS "userId",
+              template_version AS "templateVersion", encode(sha256, 'hex') AS sha256,
+              to_char(generated_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD HH24:MI') AS "generatedAt"
+         FROM documents
+        WHERE kind = 'storekeeper' AND params->>'to' = $1
+        ORDER BY generated_at DESC
+        LIMIT 1`,
+      [reference],
+    )
+    const keeper = await query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [
+      stored[0]?.userId ?? '00000000-0000-0000-0000-000000000000',
+    ])
+    return {
+      kind,
+      reference,
+      facts: [
+        { label: words.storekeeper.keeper, value: keeper[0]?.username ?? '—' },
+        numeric(
+          words.storekeeper.period,
+          `${formatDate(stored[0]?.from ?? reference)} — ${formatDate(reference)}`,
+        ),
+      ],
+      templateVersion: stored[0]?.templateVersion ?? TEMPLATE_VERSIONS[kind],
+      hash: stored[0]?.sha256 ?? null,
+      firstPrintedAt: stored[0] === undefined ? null : formatDateTime(stored[0].generatedAt),
+    }
+  }
+
   if (kind === 'movements') {
     // The code carries the period's last day; the page names the whole period so
     // the sheet in the reader's hand can be matched to what was printed.

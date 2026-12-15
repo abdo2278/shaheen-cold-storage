@@ -16,12 +16,14 @@
 import { escapeHtml, formatDate, isolate, ltr, paperDocument, type PaperContext } from '../../lib/paper.js'
 import { printWords } from '../../lib/print-words.js'
 import {
+  DASH,
   dateOrDash,
   factsTable,
   renderA4Page,
   section,
   type Fact,
 } from '../../lib/print-layout.js'
+import { statusLabel } from '../../lib/permit-words.js'
 import { documentStrings } from './strings.js'
 
 export { escapeHtml, formatDate, ltr }
@@ -461,6 +463,104 @@ export function renderMovementsReport(
     refLabel: C.date,
     refValue: formatDate(data.to),
     body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
+    notes: null,
+    signatures: [{ role: W.signature }],
+    footer: { label: L.templateVersion, value: templateVersion },
+    longSheet: true,
+    ...context,
+  })
+}
+
+export type StorekeeperReportData = {
+  from: string
+  to: string
+  generatedAt: string
+  keeperName: string
+  counts: {
+    submissions: number
+    approvals: number
+    rejections: number
+    pending: number
+    conflicted: number
+    adjustments: number
+  }
+  permits: {
+    permitNo: string
+    permitDate: string
+    status: string
+    qty: string
+    lines: number
+    items: string
+    chambers: string
+  }[]
+}
+
+/**
+ * تقرير أمين المخزن: one storekeeper's work over a period.
+ *
+ * The six figures are the screen's six cells, each with the date it counts named
+ * beside it, and the permits behind the recorded figure are listed under them so
+ * the number can be checked against its own rows.
+ */
+export function renderStorekeeperReport(
+  data: StorekeeperReportData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const W = S.storekeeper
+
+  const facts: Fact[] = [
+    { label: W.keeper, html: escapeHtml(data.keeperName) },
+    { label: W.period, html: ltr(`${formatDate(data.from)} → ${formatDate(data.to)}`) },
+    { label: W.submissions, html: escapeHtml(String(data.counts.submissions)) },
+    { label: W.approvals, html: escapeHtml(String(data.counts.approvals)) },
+    { label: W.rejections, html: escapeHtml(String(data.counts.rejections)) },
+    { label: W.pending, html: escapeHtml(String(data.counts.pending)) },
+    { label: W.conflicted, html: escapeHtml(String(data.counts.conflicted)) },
+    { label: W.adjustments, html: escapeHtml(String(data.counts.adjustments)) },
+  ]
+
+  const table = `<table class="lines">
+    <colgroup>
+      <col style="width:14%" /><col style="width:12%" /><col style="width:13%" /><col style="width:11%" />
+      <col style="width:9%" /><col style="width:23%" /><col style="width:18%" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>${escapeHtml(W.permitNo)}</th>
+        <th>${escapeHtml(W.permitDate)}</th>
+        <th>${escapeHtml(W.status)}</th>
+        <th>${escapeHtml(W.qty)}</th>
+        <th>${escapeHtml(W.lines)}</th>
+        <th>${escapeHtml(W.items)}</th>
+        <th>${escapeHtml(W.chambers)}</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        data.permits.length === 0
+          ? `<tr class="empty"><td colspan="7">${escapeHtml(L.emptyStock)}</td></tr>`
+          : data.permits
+              .map(
+                (row) =>
+                  `<tr><td class="num">${escapeHtml(row.permitNo)}</td><td class="num">${row.permitDate === '' ? DASH : ltr(formatDate(row.permitDate))}</td><td class="c">${escapeHtml(statusLabel(row.status, context.lang))}</td>${num(row.qty)}${num(row.lines)}<td>${escapeHtml(row.items)}</td><td class="c">${escapeHtml(row.chambers)}</td></tr>`,
+              )
+              .join('')
+      }
+    </tbody>
+  </table>`
+
+  return renderA4Page({
+    docTitle: `${W.title} ${formatDate(data.from)} — ${formatDate(data.to)}`,
+    heading: W.title,
+    subheading: W.subtitle,
+    badge: data.keeperName,
+    refLabel: C.date,
+    refValue: formatDate(data.to),
+    body: section(L.reportSection, factsTable(facts)) + section(W.permits, table),
     notes: null,
     signatures: [{ role: W.signature }],
     footer: { label: L.templateVersion, value: templateVersion },

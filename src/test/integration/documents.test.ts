@@ -148,6 +148,16 @@ describe('printed documents', () => {
     assert.ok(expiry.body.length > 1000)
   })
 
+  test('the storekeeper report prints for a keeper and a period', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
+    const keeper = await appSql<{ id: string }>(`SELECT id FROM users WHERE username = 'store1'`)
+    const first = await pdf(`/documents/storekeeper-report.pdf?userId=${keeper[0]!.id}&from=${today()}&to=${today()}`)
+    const second = await pdf(`/documents/storekeeper-report.pdf?userId=${keeper[0]!.id}&from=${today()}&to=${today()}`)
+    t.mock.timers.reset()
+    assert.equal(first.version, 'storekeeper-report/1')
+    assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
+  })
+
   test('the movements report prints for a period, and printing it twice gives the same bytes', async (t) => {
     // The footer carries the wall clock, so the clock is frozen for the two
     // renders the way the daily page's test does it.

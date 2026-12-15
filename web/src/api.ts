@@ -2458,6 +2458,17 @@ export function fetchStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promi
   return fetchReportPdf(`/documents/stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
 }
 
+/** تقرير أمين المخزن: one storekeeper's work over a period, as the printed document. */
+export function fetchStorekeeperReportPdf(
+  userId: string,
+  from: string,
+  to: string,
+  lang: PrintLang = 'ar',
+): Promise<Blob> {
+  const params = new URLSearchParams({ userId, from, to })
+  return fetchReportPdf(`/documents/storekeeper-report.pdf?${params.toString()}`, lang)
+}
+
 /** تقرير الحركات: the movement over a period, grouped the way the screen grouped it. */
 export function fetchMovementsReportPdf(
   from: string,
