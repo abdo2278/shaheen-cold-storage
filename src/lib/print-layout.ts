@@ -281,6 +281,9 @@ function printCss(language: PrintLanguage | undefined): string {
   .lines td.c { text-align: center; }
   .lines td.num { text-align: center; direction: ltr; font-variant-numeric: tabular-nums; }
   .lines tr.total td { background: #e3e3e3; font-weight: 700; border-top: 1.2pt solid #000; }
+  /* A date or a code must stay on one line: a wrapped permit date reads as two
+     numbers (owner, 2026-12-15). */
+  .lines td.nowrap { white-space: nowrap; }
   /* The final row, the totals and the signature are one group: a break inside it
      is refused, so the signature never sits on a page of its own. */
   .lines tbody.keep { break-inside: avoid; }

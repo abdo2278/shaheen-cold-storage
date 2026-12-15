@@ -525,8 +525,8 @@ export function renderStorekeeperReport(
 
   const table = `<table class="lines">
     <colgroup>
-      <col style="width:14%" /><col style="width:12%" /><col style="width:13%" /><col style="width:11%" />
-      <col style="width:9%" /><col style="width:23%" /><col style="width:18%" />
+      <col style="width:13%" /><col style="width:15%" /><col style="width:12%" /><col style="width:10%" />
+      <col style="width:8%" /><col style="width:24%" /><col style="width:18%" />
     </colgroup>
     <thead>
       <tr>
@@ -546,7 +546,7 @@ export function renderStorekeeperReport(
           : data.permits
               .map(
                 (row) =>
-                  `<tr><td class="num">${escapeHtml(row.permitNo)}</td><td class="num">${row.permitDate === '' ? DASH : ltr(formatDate(row.permitDate))}</td><td class="c">${escapeHtml(statusLabel(row.status, context.lang))}</td>${num(row.qty)}${num(row.lines)}<td>${escapeHtml(row.items)}</td><td class="c">${escapeHtml(row.chambers)}</td></tr>`,
+                  `<tr><td class="num">${escapeHtml(row.permitNo)}</td><td class="num nowrap">${row.permitDate === '' ? DASH : ltr(formatDate(row.permitDate))}</td><td class="c">${escapeHtml(statusLabel(row.status, context.lang))}</td>${num(row.qty)}${num(row.lines)}<td>${escapeHtml(row.items)}</td><td class="c">${escapeHtml(row.chambers)}</td></tr>`,
               )
               .join('')
       }
