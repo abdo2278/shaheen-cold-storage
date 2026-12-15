@@ -32,6 +32,7 @@ export const DOCUMENT_STRINGS = {
   daily: PRINT_WORDS.ar.daily,
   stock: PRINT_WORDS.ar.stock,
   expiry: PRINT_WORDS.ar.expiry,
+  countSheet: PRINT_WORDS.ar.countSheet,
   dispatchNote: PRINT_WORDS.ar.dispatchNote,
   receiptNote: PRINT_WORDS.ar.receiptNote,
   permit: PRINT_WORDS.ar.permit,
@@ -44,6 +45,7 @@ export const DOCUMENT_STRINGS_EN = {
   daily: PRINT_WORDS.en.daily,
   stock: PRINT_WORDS.en.stock,
   expiry: PRINT_WORDS.en.expiry,
+  countSheet: PRINT_WORDS.en.countSheet,
   dispatchNote: PRINT_WORDS.en.dispatchNote,
   receiptNote: PRINT_WORDS.en.receiptNote,
   permit: PRINT_WORDS.en.permit,
@@ -69,6 +71,9 @@ export const TEMPLATE_VERSIONS = {
   daily: 'daily-report/5',
   stock: 'stock-report/5',
   expiry: 'expiry-report/5',
+  // The sheet the counter carries into the chamber: the last of the documents to
+  // leave the browser's printer for the server's own page.
+  countSheet: 'count-sheet/1',
   dispatchNote: 'dispatch-note/3',
   inboundNote: 'receipt-note/1',
   permit: 'permit/3',

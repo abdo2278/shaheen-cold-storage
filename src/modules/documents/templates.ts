@@ -267,6 +267,84 @@ export function renderStockReport(
   })
 }
 
+/**
+ * The sheet the counter carries into the chamber.
+ *
+ * Blind on purpose: no book balance is in this data at all, so it cannot be
+ * printed or read off the paper (the assistant's call, accepted by the owner on
+ * 9 December). The columns are the ones the count screen shows, in the same
+ * order, so a number written here lands on the line the counter wrote.
+ */
+export type CountSheetData = {
+  date: string
+  generatedAt: string
+  chamberNameAr: string
+  chamberCode: string
+  countLabel: string
+  rows: { itemCode: string; itemName: string; productionDate: string; expiryDate: string }[]
+}
+
+export function renderCountSheet(
+  data: CountSheetData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const W = S.countSheet
+
+  const table = `<table class="lines">
+    <colgroup>
+      <col style="width:7%" /><col style="width:15%" /><col style="width:27%" />
+      <col style="width:15%" /><col style="width:15%" /><col style="width:21%" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>${escapeHtml(W.lineNo)}</th>
+        <th>${escapeHtml(C.itemCode)}</th>
+        <th>${escapeHtml(C.item)}</th>
+        <th>${escapeHtml(W.production)}</th>
+        <th>${escapeHtml(W.expiry)}</th>
+        <th>${escapeHtml(W.qty)}</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        data.rows.length === 0
+          ? `<tr class="empty"><td colspan="6">${escapeHtml(L.emptyStock)}</td></tr>`
+          : data.rows
+              .map(
+                (row, index) =>
+                  `<tr><td class="c">${index + 1}</td><td class="num">${escapeHtml(row.itemCode)}</td>${itemCell(row.itemName, '')}<td class="num">${dateOrDash(row.productionDate)}</td><td class="num">${dateOrDash(row.expiryDate)}</td><td class="blank"></td></tr>`,
+              )
+              .join('')
+      }
+    </tbody>
+  </table>`
+
+  const facts: Fact[] = [
+    { label: C.chamber, html: `${escapeHtml(data.chamberNameAr)} <span class="ltr">${escapeHtml(data.chamberCode)}</span>` },
+    { label: W.count, html: ltr(data.countLabel) },
+    { label: C.date, html: ltr(formatDate(data.date)) },
+    { label: W.lines, html: escapeHtml(String(data.rows.length)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${W.title} ${formatDate(data.date)}`,
+    heading: W.title,
+    subheading: W.subtitle,
+    refLabel: C.date,
+    refValue: formatDate(data.date),
+    body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
+    notes: W.foot,
+    signatures: [{ role: `${W.countedBy} / ${W.signature}` }],
+    footer: { label: L.templateVersion, value: templateVersion },
+    longSheet: true,
+    ...context,
+  })
+}
+
 export type ExpiryReportData = {
   asOf: string
   generatedAt: string

@@ -23,12 +23,19 @@ import { printContext } from '../../lib/paper-context.js'
 import type { PrintLanguage } from '../../lib/print-words.js'
 import { errors } from '../../lib/errors.js'
 import * as reports from '../reports/service.js'
+import * as counts from '../counts/service.js'
+import type { AuthContext } from '../../types/fastify.js'
+import { todayInCairo } from '../../lib/dates.js'
+import { printWords } from '../../lib/print-words.js'
+import { loadCompany } from '../../lib/company.js'
 import {
+  renderCountSheet,
   renderDailyReport,
   renderDispatchNote,
   renderExpiryReport,
   renderInboundNote,
   renderStockReport,
+  type CountSheetData,
   type DailyReportData,
   type DispatchNoteData,
   type ExpiryReportData,
@@ -199,6 +206,52 @@ export async function stockReport(
     renderStockReport(data, TEMPLATE_VERSIONS.stock, context),
     { asOf, lang: options.lang ?? 'ar' },
     actorUserId,
+  )
+}
+
+/**
+ * The blind count sheet: the paper the counter carries into a chamber.
+ *
+ * Blind by the owner's decision (Dec 9): no book balance is printed, only the
+ * lines the count will hold and an empty column for the number written by hand.
+ * The rows come from the same function the count screen reads, so the numbers
+ * typed back land on the line the counter wrote. It prints before a count is
+ * open, so it is asked for by chamber; when a draft is already open the sheet
+ * names it.
+ */
+export async function countSheet(
+  actor: AuthContext,
+  warehouseId: string,
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const sheet = await counts.sheetFor(actor, warehouseId)
+  const date = todayInCairo()
+  const open = await query<{ id: string }>(
+    `SELECT id FROM stock_counts WHERE warehouse_id = $1 AND status = 'draft' LIMIT 1`,
+    [warehouseId],
+  )
+  const words = printWords(options.lang).countSheet
+  const data: CountSheetData = {
+    date,
+    generatedAt: printedAt(date),
+    chamberNameAr: sheet.warehouse.nameAr,
+    chamberCode: sheet.warehouse.code,
+    countLabel: open.length > 0 ? `#${open[0]!.id.slice(0, 8)}` : words.noCount,
+    rows: sheet.lines.map((line) => ({
+      itemCode: line.itemCode,
+      itemName: line.itemNameAr,
+      productionDate: line.productionDate,
+      expiryDate: line.expiryDate,
+    })),
+  }
+  // No code in the corner of this one: the sheet leaves blank, and there is no
+  // figure on it a phone could check against a stored record.
+  const context: PaperContext = { lang: options.lang, company: await loadCompany() }
+  return generate(
+    'countSheet',
+    renderCountSheet(data, TEMPLATE_VERSIONS.countSheet, context),
+    { warehouseId, date, lang: options.lang ?? 'ar' },
+    actor.userId,
   )
 }
 

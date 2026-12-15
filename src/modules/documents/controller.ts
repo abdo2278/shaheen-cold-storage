@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { parse } from '../../lib/validate.js'
 import {
   asOfQuerySchema,
+  countSheetQuerySchema,
   dailyQuerySchema,
   dispatchNoteQuerySchema,
   inboundNoteQuerySchema,
@@ -48,6 +49,15 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
     baseUrl: originOf(request),
   })
   return sendPdf(reply, document, `stock-${query.asOf}${suffix(query.lang)}.pdf`)
+}
+
+/** ورقة الجرد: the blind sheet for one chamber, printed before a count is open. */
+export async function countSheet(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(countSheetQuerySchema, request.query)
+  const document = await service.countSheet(request.auth!, query.warehouseId, {
+    lang: query.lang,
+  })
+  return sendPdf(reply, document, `count-sheet-${query.warehouseId.slice(0, 8)}${suffix(query.lang)}.pdf`)
 }
 
 export async function expiry(request: FastifyRequest, reply: FastifyReply) {

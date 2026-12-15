@@ -185,10 +185,17 @@ export function SheetPreview({
   meta,
   lines,
   onBack,
+  onPrint,
 }: {
   meta: SheetMeta
   lines: SheetLine[]
   onBack: () => void
+  /**
+   * The server's own A4 sheet for this chamber. Without it the button falls back
+   * to the browser's printer, which prints the screen: the sheet leaves the same
+   * office as the reports, so it prints from the same template (owner, 2026-12-14).
+   */
+  onPrint?: () => void
 }) {
   const { t } = useTranslation()
   return (
@@ -197,7 +204,7 @@ export function SheetPreview({
         <button type="button" className="btn btn-ghost" onClick={onBack}>
           {t('counts.sheet.back')}
         </button>
-        <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+        <button type="button" className="btn btn-primary" onClick={() => (onPrint === undefined ? window.print() : onPrint())}>
           {t('counts.sheet.print')}
         </button>
       </div>

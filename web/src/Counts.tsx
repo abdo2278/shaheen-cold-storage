@@ -19,6 +19,7 @@ import {
   fetchChambers,
   fetchCount,
   fetchCountSheet,
+  fetchCountSheetPdf,
   fetchCounts,
   openStockCount,
   refreshCount,
@@ -30,6 +31,28 @@ import {
 import { ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useAsync } from './ui'
 
 const PAGE = 30
+
+/**
+ * The server's own A4 sheet for one chamber, opened the way the reports are.
+ *
+ * The sheet used to be window.print() on the screen, so it left as a picture of
+ * the app. It now leaves from the same template as every other printed page
+ * (owner, 2026-12-14).
+ */
+async function openSheetPdf(warehouseId: string): Promise<void> {
+  const blob = await fetchCountSheetPdf(warehouseId)
+  const tab = window.open('', '_blank')
+  const url = URL.createObjectURL(blob)
+  if (tab === null) {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'count-sheet.pdf'
+    link.click()
+  } else {
+    tab.location.href = url
+  }
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
 
 export function Counts({ canCount }: { canCount: boolean }) {
   const { t } = useTranslation()
@@ -78,7 +101,14 @@ export function Counts({ canCount }: { canCount: boolean }) {
   }
 
   if (blank !== null) {
-    return <SheetPreview meta={blank.meta} lines={blank.lines} onBack={() => setBlank(null)} />
+    return (
+      <SheetPreview
+        meta={blank.meta}
+        lines={blank.lines}
+        onBack={() => setBlank(null)}
+        onPrint={() => void run(async () => openSheetPdf(sheetFor))}
+      />
+    )
   }
 
   const rows = list.data?.data ?? []
@@ -393,6 +423,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
           expiryDate: line.expiryDate,
         }))}
         onBack={() => setSheet(false)}
+        onPrint={() => void openSheetPdf(detail.count.warehouseId)}
       />
     )
   }

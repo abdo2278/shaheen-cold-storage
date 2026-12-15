@@ -12,6 +12,8 @@ export const dispatchNoteQuerySchema = z
   .object({ movementId: z.string().uuid(), lang: printLanguage })
   .strict()
 export const inboundNoteQuerySchema = dispatchNoteQuerySchema
+/** The blind count sheet is asked for by chamber, not by count: it prints before one is open. */
+export const countSheetQuerySchema = z.object({ warehouseId: z.string().uuid(), lang: printLanguage }).strict()
 export const listQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }).strict()
 
 /** The public page a printed sheet's code opens. */

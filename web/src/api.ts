@@ -2458,6 +2458,11 @@ export function fetchStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promi
   return fetchReportPdf(`/documents/stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
 }
 
+/** ورقة الجرد: the blind count sheet for one chamber, as the printed document. */
+export function fetchCountSheetPdf(warehouseId: string, lang: PrintLang = 'ar'): Promise<Blob> {
+  return fetchReportPdf(`/documents/count-sheet.pdf?warehouseId=${encodeURIComponent(warehouseId)}`, lang)
+}
+
 /** الصلاحية: the batches that have expired or are about to, as a document. */
 export function fetchExpiryReportPdf(asOf: string, lang: PrintLang = 'ar'): Promise<Blob> {
   return fetchReportPdf(`/documents/expiry-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)

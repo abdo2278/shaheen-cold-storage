@@ -142,6 +142,40 @@ describe('printed documents', () => {
     assert.ok(expiry.body.length > 1000)
   })
 
+  test('the blind count sheet prints for a chamber, and printing it twice gives the same bytes', async () => {
+    // The sheet the counter carries in: one line per batch, an empty column for
+    // the number written by hand, and no book balance anywhere on the paper.
+    const first = await pdf(`/documents/count-sheet.pdf?warehouseId=${warehouseId}`)
+    const second = await pdf(`/documents/count-sheet.pdf?warehouseId=${warehouseId}`)
+    assert.equal(first.version, 'count-sheet/1')
+    assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
+
+    const stored = await appSql<{ kind: string; params: { warehouseId: string } }>(
+      `SELECT kind, params FROM documents WHERE kind = 'countSheet' ORDER BY generated_at DESC LIMIT 1`,
+    )
+    assert.equal(stored[0]!.kind, 'countSheet')
+    assert.equal(stored[0]!.params.warehouseId, warehouseId)
+  })
+
+  test('a storekeeper prints the sheet for his own chamber and not for another', async () => {
+    const mine = await app.inject({
+      method: 'GET',
+      url: `/api/v1/documents/count-sheet.pdf?warehouseId=${warehouseId}`,
+      headers: authHeader(storeToken),
+    })
+    assert.equal(mine.statusCode, 200, mine.body.slice(0, 300))
+
+    const other = (await createWarehouse({ code: 'CH-9' })).id
+    const foreign = await app.inject({
+      method: 'GET',
+      url: `/api/v1/documents/count-sheet.pdf?warehouseId=${other}`,
+      headers: authHeader(storeToken),
+    })
+    // The same "not found" every other out-of-scope read answers, so the sheet
+    // cannot be used to learn that a chamber exists.
+    assert.equal(foreign.statusCode, 404)
+  })
+
   test('the expiry sheet names an expired batch instead of colouring it', () => {
     // The band is decided by one rule (lib/expiry.ts) and printed in the words the
     // workbook writes, so an expired batch reads منتهي and never a colour. The
