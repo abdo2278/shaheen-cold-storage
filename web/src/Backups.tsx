@@ -46,7 +46,14 @@ export function Backups() {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const [drilling, setDrilling] = useState(false)
-  const [drillResult, setDrillResult] = useState<{ passed: boolean; detail: string } | null>(null)
+  const [drillResult, setDrillResult] = useState<{
+    passed: boolean
+    code: string | null
+    detail: string
+    tables: number | null
+    rows: number | null
+    mismatched: string[]
+  } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   // A missing pg_dump is not a failure to read: it is a machine that has to be
   // told where the program is, and that instruction belongs on the page.
@@ -92,7 +99,13 @@ export function Backups() {
       const outcome = await runBackupCheck()
       setDrillResult({
         passed: outcome.passed,
-        detail: outcome.check.detail ?? (outcome.scratchDropped ? '' : t('backups.drillKept')),
+        code: outcome.code ?? null,
+        // The server's `detail` is English prose for the log and the register.
+        // What the screen says is built from the numbers and from the code.
+        detail: outcome.scratchDropped ? '' : t('backups.drillKept'),
+        tables: outcome.check.tablesCompared ?? null,
+        rows: outcome.check.rowsCompared ?? null,
+        mismatched: outcome.check.mismatchedTables ?? [],
       })
       status.reload()
       list.reload()
@@ -182,6 +195,21 @@ export function Backups() {
           {drillResult !== null && (
             <p className={drillResult.passed ? 'inline-note' : 'form-problem'} role="status">
               {drillResult.passed ? t('backups.drillPassed') : t('backups.drillFailed')}
+              {/* An error the server named speaks the screen's language; the
+                  English sentence stays in the log. A comparison result has no
+                  code, so it is said in words and numbers instead of printed. */}
+              {drillResult.code !== null ? (
+                <> · {errorText(drillResult.code, t('errors.RESTORE_CHECK_FAILED'))}</>
+              ) : (
+                <>
+                  {drillResult.tables !== null && (
+                    <> · {t('backups.checkCounts', { tables: drillResult.tables, rows: drillResult.rows ?? 0 })}</>
+                  )}
+                  {drillResult.mismatched.length > 0 && (
+                    <> · {t('backups.checkTables', { tables: drillResult.mismatched.join(', ') })}</>
+                  )}
+                </>
+              )}
               {drillResult.detail !== '' && <> · {drillResult.detail}</>}
             </p>
           )}
@@ -313,7 +341,13 @@ export function BackupHealth({ status }: { status: BackupStatus }) {
         )}
         {status.lastError !== null && (
           <div className="ci-sub">
-            <span>{t('backups.lastFailed', { message: status.lastError.message })}</span>
+            {/* The row keeps the machine's English sentence for the log; the
+                screen says the failure in the language it is written in. */}
+            <span>
+              {t('backups.lastFailed', {
+                why: storedFailure(status.lastError.code, t),
+              })}
+            </span>
           </div>
         )}
       </li>

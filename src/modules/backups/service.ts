@@ -625,7 +625,12 @@ export type BackupState = {
   state: 'ok' | 'stale' | 'missing' | 'failing'
   ageHours: number | null
   lastDoneAt: string | null
-  lastError: { at: string; message: string } | null
+  /**
+   * The last run that failed. `code` is what the screen speaks; `message` is the
+   * machine's English sentence, kept for the log and for support, and never
+   * printed on a screen (owner, 2026-12-14).
+   */
+  lastError: { at: string; code: string | null; message: string } | null
   copy: {
     state: 'ok' | 'stale' | 'missing' | 'failed' | 'not_configured'
     ageHours: number | null
@@ -650,8 +655,9 @@ export async function state(): Promise<BackupState> {
             copy_path AS "copyPath", copy_at AS "copyAt", copy_error AS "copyError"
        FROM backups WHERE status = 'done' ORDER BY finished_at DESC LIMIT 1`,
   )
-  const failure = await queryOne<{ startedAt: string; message: string }>(
-    `SELECT started_at AS "startedAt", coalesce(error, 'no reason recorded') AS message
+  const failure = await queryOne<{ startedAt: string; errorCode: string | null; message: string }>(
+    `SELECT started_at AS "startedAt", error_code AS "errorCode",
+            coalesce(error, 'no reason recorded') AS message
        FROM backups
       WHERE status = 'failed'
         AND started_at > coalesce((SELECT max(finished_at) FROM backups WHERE status = 'done'), '-infinity'::timestamptz)
@@ -708,7 +714,10 @@ export async function state(): Promise<BackupState> {
     state: backupState,
     ageHours: newest?.ageHours ?? null,
     lastDoneAt: newest?.finishedAt ?? null,
-    lastError: failure === undefined ? null : { at: failure.startedAt, message: failure.message },
+    lastError:
+      failure === undefined
+        ? null
+        : { at: failure.startedAt, code: failure.errorCode ?? null, message: failure.message },
     copy: copyState,
     check,
     diskFreeBytes: free,

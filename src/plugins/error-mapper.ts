@@ -9,7 +9,7 @@
  * phone has one parser, and a new endpoint cannot invent a second shape.
  */
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import { AppError } from '../lib/errors.js'
+import { AppError, errorForPgCode } from '../lib/errors.js'
 
 type ErrorBody = {
   error: {
@@ -97,6 +97,18 @@ export function registerErrorMapper(app: FastifyInstance): void {
       send(422, 'VALIDATION_FAILED', 'A value breaks a rule the database enforces', {
         constraint: (error as { constraint?: string }).constraint ?? null,
       })
+      return
+    }
+
+    // A permission the database refused, or a table this build expects and the
+    // database does not have. Both are the operator's to fix, and both used to
+    // arrive as "Something went wrong on the server" with the reason only in the
+    // log. The sentence stays in English (it goes to the log and to whoever runs
+    // the database); the screen speaks the code.
+    const named = errorForPgCode(pgCode)
+    if (named !== null) {
+      request.log.error({ err: error, code: named.code }, 'database refused the statement')
+      send(named.statusCode, named.code, named.message, named.details ?? null)
       return
     }
 
