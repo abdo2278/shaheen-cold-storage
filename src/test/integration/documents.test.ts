@@ -151,6 +151,7 @@ describe('printed documents', () => {
     const row = (daysRemaining: number, qty: number) => ({
       chamber: 'CH-1',
       item: 'CHK-01',
+      itemName: 'دجاج مشفى',
       productionDate: '2025-12-01',
       expiryDate: '2026-12-01',
       daysRemaining,
@@ -169,6 +170,11 @@ describe('printed documents', () => {
     assert.ok(html.includes('>منتهي<'), 'a batch past its date is named')
     assert.ok(html.includes('>قريب الانتهاء<'), 'a batch inside the red line is close to expiry')
     assert.ok(html.includes('>طازج<'), 'a batch past the yellow line is fresh')
+    // The item is its name and its code, both on the sheet: the code alone is not
+    // a name the floor knows, and the name alone cannot be looked up in the system
+    // (owner, 2026-12-15).
+    assert.ok(html.includes('دجاج مشفى'), 'the item name is on the sheet')
+    assert.ok(html.includes('CHK-01'), 'the item code is on the sheet too')
     assert.ok(!html.includes('أحمر'), 'the paper carries words, not colour names')
     assert.ok(html.includes('كراتين منتهية الصلاحية'), 'the expired cartons figure is a fact beside the date')
   })
@@ -566,8 +572,8 @@ describe('the printed report figures', () => {
     const thresholds = await loadThresholds()
     const lines = stockReportLines(
       [
-        { chamberCode: 'CH-1', itemCode: 'CHK-01', expiryDate: '2027-06-01', qty: 12 },
-        { chamberCode: 'CH-1', itemCode: 'CHK-01', expiryDate: '2027-01-01', qty: -32 },
+        { chamberCode: 'CH-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مشفى', expiryDate: '2027-06-01', qty: 12 },
+        { chamberCode: 'CH-1', itemCode: 'CHK-01', itemNameAr: 'دجاج مشفى', expiryDate: '2027-01-01', qty: -32 },
       ],
       '2026-12-14',
       thresholds,

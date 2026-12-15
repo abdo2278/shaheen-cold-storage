@@ -167,10 +167,24 @@ export function renderDailyReport(
   })
 }
 
+/** An item as the paper names it: its name, and its code under it. */
+function itemCell(name: string, code: string): string {
+  return `<td class="item"><span class="item-name">${escapeHtml(name)}</span><span class="item-code">${escapeHtml(code)}</span></td>`
+}
+
 export type StockReportData = {
   asOf: string
   generatedAt: string
-  rows: { chamber: string; item: string; band: string; cartons: number; batches: number }[]
+  rows: {
+    chamber: string
+    /** The item's code, which is what the system is keyed on. */
+    item: string
+    /** Its Arabic name, which is what the floor knows it by. Both are printed. */
+    itemName: string
+    band: string
+    cartons: number
+    batches: number
+  }[]
 }
 
 /**
@@ -218,7 +232,7 @@ export function renderStockReport(
           : data.rows
               .map(
                 (row) =>
-                  `<tr><td class="c">${escapeHtml(row.chamber)}</td><td>${escapeHtml(row.item)}</td><td class="c">${escapeHtml(bandLabel(row.band))}</td>${num(row.cartons)}${num(row.batches)}</tr>`,
+                  `<tr><td class="c">${escapeHtml(row.chamber)}</td>${itemCell(row.itemName, row.item)}<td class="c">${escapeHtml(bandLabel(row.band))}</td>${num(row.cartons)}${num(row.batches)}</tr>`,
               )
               .join('')
       }
@@ -260,7 +274,16 @@ export type ExpiryReportData = {
    * fact beside the date, next to the rows it is the total of.
    */
   expiredCartons: number
-  rows: { chamber: string; item: string; productionDate: string; expiryDate: string; daysRemaining: number; band: string; qty: number }[]
+  rows: {
+    chamber: string
+    item: string
+    itemName: string
+    productionDate: string
+    expiryDate: string
+    daysRemaining: number
+    band: string
+    qty: number
+  }[]
 }
 
 /**
@@ -304,7 +327,7 @@ export function renderExpiryReport(
           : data.rows
               .map(
                 (row) =>
-                  `<tr><td class="c">${escapeHtml(row.chamber)}</td><td>${escapeHtml(row.item)}</td><td class="num">${dateOrDash(row.productionDate)}</td><td class="num">${dateOrDash(row.expiryDate)}</td>${num(row.daysRemaining)}<td class="c">${escapeHtml(bandLabel(row.band))}</td>${num(row.qty)}</tr>`,
+                  `<tr><td class="c">${escapeHtml(row.chamber)}</td>${itemCell(row.itemName, row.item)}<td class="num">${dateOrDash(row.productionDate)}</td><td class="num">${dateOrDash(row.expiryDate)}</td>${num(row.daysRemaining)}<td class="c">${escapeHtml(bandLabel(row.band))}</td>${num(row.qty)}</tr>`,
               )
               .join('')
       }

@@ -136,15 +136,25 @@ export async function dailyReport(
  * negative figure: the page totals what the ledger holds, shortages included.
  */
 export function stockReportLines(
-  batches: { chamberCode: string; itemCode: string; expiryDate: string; qty: number }[],
+  batches: { chamberCode: string; itemCode: string; itemNameAr: string; expiryDate: string; qty: number }[],
   asOf: string,
   thresholds: ReturnType<typeof loadThresholds> extends Promise<infer T> ? T : never,
-): { chamber: string; item: string; band: string; cartons: number; batches: number }[] {
-  const lines = new Map<string, { chamber: string; item: string; days: number; cartons: number; batches: number }>()
+): { chamber: string; item: string; itemName: string; band: string; cartons: number; batches: number }[] {
+  const lines = new Map<
+    string,
+    { chamber: string; item: string; itemName: string; days: number; cartons: number; batches: number }
+  >()
   for (const row of batches) {
     const days = daysUntil(row.expiryDate, asOf)
     const key = `${row.chamberCode}\u0000${row.itemCode}`
-    const line = lines.get(key) ?? { chamber: row.chamberCode, item: row.itemCode, days, cartons: 0, batches: 0 }
+    const line = lines.get(key) ?? {
+      chamber: row.chamberCode,
+      item: row.itemCode,
+      itemName: row.itemNameAr,
+      days,
+      cartons: 0,
+      batches: 0,
+    }
     line.days = Math.min(line.days, days)
     line.cartons += row.qty
     line.batches += 1
@@ -155,6 +165,7 @@ export function stockReportLines(
     .map((line) => ({
       chamber: line.chamber,
       item: line.item,
+      itemName: line.itemName,
       band: bandFor(line.days, thresholds),
       cartons: line.cartons,
       batches: line.batches,
@@ -218,6 +229,7 @@ export async function expiryReport(
     rows: rows.map((row) => ({
       chamber: row.chamberCode,
       item: row.itemCode,
+      itemName: row.itemNameAr,
       productionDate: row.productionDate,
       expiryDate: row.expiryDate,
       daysRemaining: row.daysRemaining,

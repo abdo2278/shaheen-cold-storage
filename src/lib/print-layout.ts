@@ -230,6 +230,11 @@ function printCss(language: PrintLanguage | undefined): string {
   .lines td.num { text-align: center; direction: ltr; font-variant-numeric: tabular-nums; }
   .lines tr.total td { background: #e3e3e3; font-weight: 700; border-top: 1.2pt solid #000; }
   .lines tr.empty td { text-align: center; color: #555; padding: 5mm; }
+  /* An item is its name first and its code under it: the code alone is not a
+     name the floor knows, and the name alone cannot be looked up in the system
+     (owner, 2026-12-15). */
+  .lines td.item .item-name { display: block; }
+  .lines td.item .item-code { display: block; font-size: 8.5pt; color: #444; direction: ltr; text-align: start; }
 
   .notes-box { border: 0.6pt solid #000; min-height: 16mm; padding: 2mm 3mm; white-space: pre-wrap; }
   .grow { flex: 1 1 auto; min-height: 4mm; }
