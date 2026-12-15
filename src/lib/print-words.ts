@@ -49,6 +49,15 @@ const ar = {
     oldest: 'أقدمها (ساعة)',
     signature: 'توقيع المسؤول',
   },
+  stockSummary: {
+    title: 'الملخص',
+    subtitle: 'أربعة أرقام عن المخزون، كما هي على الشاشة',
+    period: 'الفترة',
+    turnover: 'معدل الدوران',
+    age: 'متوسط العمر (يوم)',
+    expired: 'منتهي (كراتين)',
+    perDay: 'صرف/يوم',
+  },
   ledger: {
     title: 'الحركات اليدوية',
     subtitle: 'دفتر الحركات كما هو على الشاشة، بنفس المرشّحات',
@@ -307,6 +316,15 @@ const en: Words = {
     pending: 'Awaiting approval',
     oldest: 'Oldest (hours)',
     signature: 'Manager signature',
+  },
+  stockSummary: {
+    title: 'Summary',
+    subtitle: 'Four figures about the stock, as they stand on the screen',
+    period: 'Period',
+    turnover: 'Turnover',
+    age: 'Average age (days)',
+    expired: 'Expired (cartons)',
+    perDay: 'Dispatched per day',
   },
   ledger: {
     title: 'Manual movements',

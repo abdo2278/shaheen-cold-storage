@@ -33,6 +33,7 @@ export const DOCUMENT_STRINGS = {
   movements: PRINT_WORDS.ar.movements,
   storekeeper: PRINT_WORDS.ar.storekeeper,
   slow: PRINT_WORDS.ar.slow,
+  stockSummary: PRINT_WORDS.ar.stockSummary,
   ledger: PRINT_WORDS.ar.ledger,
   stock: PRINT_WORDS.ar.stock,
   expiry: PRINT_WORDS.ar.expiry,
@@ -50,6 +51,7 @@ export const DOCUMENT_STRINGS_EN = {
   movements: PRINT_WORDS.en.movements,
   storekeeper: PRINT_WORDS.en.storekeeper,
   slow: PRINT_WORDS.en.slow,
+  stockSummary: PRINT_WORDS.en.stockSummary,
   ledger: PRINT_WORDS.en.ledger,
   stock: PRINT_WORDS.en.stock,
   expiry: PRINT_WORDS.en.expiry,
@@ -81,6 +83,7 @@ export const TEMPLATE_VERSIONS = {
   storekeeper: 'storekeeper-report/1',
   slow: 'slow-stock-report/1',
   ledger: 'movement-ledger/1',
+  stockSummary: 'stock-summary/1',
   stock: 'stock-report/5',
   expiry: 'expiry-report/5',
   // The sheet the counter carries into the chamber: the last of the documents to

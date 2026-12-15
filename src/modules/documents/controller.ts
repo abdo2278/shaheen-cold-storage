@@ -6,6 +6,7 @@ import {
   countSheetQuerySchema,
   movementsReportQuerySchema,
   ledgerQuerySchema,
+  stockSummaryQuerySchema,
   slowStockQuerySchema,
   storekeeperReportQuerySchema,
   dailyQuerySchema,
@@ -53,6 +54,15 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
     baseUrl: originOf(request),
   })
   return sendPdf(reply, document, `stock-${query.asOf}${suffix(query.lang)}.pdf`)
+}
+
+/** الملخص: the stock report's summary section on its own sheet. */
+export async function stockSummary(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(stockSummaryQuerySchema, request.query)
+  const document = await service.stockSummary(query.from, query.to, request.auth!.userId, chamberScope(request.auth!), {
+    lang: query.lang,
+  })
+  return sendPdf(reply, document, `stock-summary-${query.to}${suffix(query.lang)}.pdf`)
 }
 
 /** الحركات اليدوية: one page of the ledger, as the printed document. */

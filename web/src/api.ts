@@ -2458,6 +2458,11 @@ export function fetchStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promi
   return fetchReportPdf(`/documents/stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
 }
 
+/** الملخص: the stock report's summary section on its own sheet. */
+export function fetchStockSummaryPdf(from: string, to: string, lang: PrintLang = 'ar'): Promise<Blob> {
+  return fetchReportPdf(`/documents/stock-summary.pdf?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, lang)
+}
+
 /** الحركات اليدوية: one page of the ledger with its filters, as the printed document. */
 export function fetchLedgerPdf(
   filters: { itemId?: string; expiryDate?: string; types?: string[]; page?: number; limit?: number },

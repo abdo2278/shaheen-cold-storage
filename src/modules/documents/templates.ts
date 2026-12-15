@@ -656,6 +656,58 @@ export function renderSlowStockReport(
   })
 }
 
+export type StockSummaryData = {
+  from: string
+  to: string
+  generatedAt: string
+  turnover: number | null
+  avgAgeDays: number | null
+  expiredValueCartons: number
+  dispatchPerDay: number
+}
+
+/**
+ * الملخص: the stock report's summary section, on its own sheet.
+ *
+ * The four figures are the screen's four, with the same names and the same
+ * definitions behind them (reports.kpis): a turnover ratio in cartons, the age of
+ * the stock on hand in days, the cartons already past their date, and the outbound
+ * movements per day over the period. Nothing here is a substitute for the stock
+ * table; it is the block the screen shows under الملخص.
+ */
+export function renderStockSummary(
+  data: StockSummaryData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const W = S.stockSummary
+  const shown = (value: number | null): string => (value === null ? '—' : String(value))
+
+  const facts: Fact[] = [
+    { label: W.period, html: ltr(`${formatDate(data.from)} → ${formatDate(data.to)}`) },
+    { label: W.turnover, html: ltr(shown(data.turnover)) },
+    { label: W.age, html: ltr(shown(data.avgAgeDays)) },
+    { label: W.expired, html: ltr(shown(data.expiredValueCartons)) },
+    { label: W.perDay, html: ltr(shown(data.dispatchPerDay)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${W.title} ${formatDate(data.to)}`,
+    heading: W.title,
+    subheading: W.subtitle,
+    refLabel: C.date,
+    refValue: formatDate(data.to),
+    body: section(L.reportSection, factsTable(facts)),
+    notes: null,
+    signatures: [],
+    footer: { label: L.templateVersion, value: templateVersion },
+    ...context,
+  })
+}
+
 export type LedgerReportData = {
   asOf: string
   generatedAt: string

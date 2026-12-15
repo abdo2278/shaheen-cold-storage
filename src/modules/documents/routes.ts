@@ -6,6 +6,8 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
   app.get('/documents/daily-report.pdf', { config: { capability: 'masterdata.read' } }, controller.daily)
   app.get('/documents/stock-report.pdf', { config: { capability: 'masterdata.read' } }, controller.stock)
   app.get('/documents/expiry-report.pdf', { config: { capability: 'masterdata.read' } }, controller.expiry)
+  // The stock report's summary section, printed on its own (owner, 2026-12-12).
+  app.get('/documents/stock-summary.pdf', { config: { capability: 'masterdata.read' } }, controller.stockSummary)
   app.get('/documents/ledger.pdf', { config: { capability: 'masterdata.read' } }, controller.ledger)
   app.get('/documents/slow-stock-report.pdf', { config: { capability: 'masterdata.read' } }, controller.slowStock)
   app.get('/documents/storekeeper-report.pdf', { config: { capability: 'masterdata.read' } }, controller.storekeeperReport)

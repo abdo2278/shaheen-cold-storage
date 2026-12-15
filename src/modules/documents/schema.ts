@@ -12,6 +12,10 @@ export const dispatchNoteQuerySchema = z
   .object({ movementId: z.string().uuid(), lang: printLanguage })
   .strict()
 export const inboundNoteQuerySchema = dispatchNoteQuerySchema
+/** الملخص: the stock report's summary section, for a period. */
+export const stockSummaryQuerySchema = z
+  .object({ from: isoDate, to: isoDate, lang: printLanguage })
+  .strict()
 /** الحركات اليدوية: one page of the ledger, with the screen's filters. */
 export const ledgerQuerySchema = z
   .object({

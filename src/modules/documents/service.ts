@@ -39,6 +39,7 @@ import {
   renderLedgerReport,
   renderMovementsReport,
   renderSlowStockReport,
+  renderStockSummary,
   renderStorekeeperReport,
   renderDailyReport,
   renderDispatchNote,
@@ -49,6 +50,7 @@ import {
   type LedgerReportData,
   type MovementsReportData,
   type SlowStockReportData,
+  type StockSummaryData,
   type StorekeeperReportData,
   type DailyReportData,
   type DispatchNoteData,
@@ -484,6 +486,39 @@ export async function ledgerReport(
     renderLedgerReport(data, TEMPLATE_VERSIONS.ledger, context),
     { page, limit, itemId: filters.itemId ?? null, expiryDate: filters.expiryDate ?? null, types: filters.types ?? [], lang: options.lang ?? 'ar' },
     actor.userId,
+  )
+}
+
+/**
+ * الملخص: the stock report's summary section as its own sheet.
+ *
+ * The figures come from reports.kpis, the function the screen reads, so the sheet
+ * and the block on the screen cannot disagree. No code in the corner: the block is
+ * four numbers about a period, and there is no record behind it a phone could check.
+ */
+export async function stockSummary(
+  from: string,
+  to: string,
+  actorUserId: string,
+  scopeWarehouseIds?: string[],
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const figures = await reports.kpis(from, to, scopeWarehouseIds)
+  const data: StockSummaryData = {
+    from: figures.from,
+    to: figures.to,
+    generatedAt: printedAt(figures.to),
+    turnover: figures.turnover,
+    avgAgeDays: figures.avgAgeDays,
+    expiredValueCartons: figures.expiredValueCartons,
+    dispatchPerDay: figures.dispatchPerDay,
+  }
+  const context: PaperContext = { lang: options.lang, company: await loadCompany() }
+  return generate(
+    'stockSummary',
+    renderStockSummary(data, TEMPLATE_VERSIONS.stockSummary, context),
+    { from, to, lang: options.lang ?? 'ar' },
+    actorUserId,
   )
 }
 
