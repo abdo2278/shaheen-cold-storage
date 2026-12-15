@@ -6,6 +6,7 @@ export async function documentRoutes(app: FastifyInstance): Promise<void> {
   app.get('/documents/daily-report.pdf', { config: { capability: 'masterdata.read' } }, controller.daily)
   app.get('/documents/stock-report.pdf', { config: { capability: 'masterdata.read' } }, controller.stock)
   app.get('/documents/expiry-report.pdf', { config: { capability: 'masterdata.read' } }, controller.expiry)
+  app.get('/documents/movements-report.pdf', { config: { capability: 'masterdata.read' } }, controller.movementsReport)
   // The blind count sheet: the last document to leave the browser's printer.
   app.get('/documents/count-sheet.pdf', { config: { capability: 'masterdata.read' } }, controller.countSheet)
   app.get('/documents/dispatch-note.pdf', { config: { capability: 'masterdata.read' } }, controller.dispatchNote)

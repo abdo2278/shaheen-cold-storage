@@ -4,6 +4,7 @@ import { parse } from '../../lib/validate.js'
 import {
   asOfQuerySchema,
   countSheetQuerySchema,
+  movementsReportQuerySchema,
   dailyQuerySchema,
   dispatchNoteQuerySchema,
   inboundNoteQuerySchema,
@@ -49,6 +50,26 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
     baseUrl: originOf(request),
   })
   return sendPdf(reply, document, `stock-${query.asOf}${suffix(query.lang)}.pdf`)
+}
+
+/** تقرير الحركات: the movement over a period, as the printed document. */
+export async function movementsReport(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(movementsReportQuerySchema, request.query)
+  const document = await service.movementsReport(
+    {
+      from: query.from,
+      to: query.to,
+      groupBy: query.groupBy,
+      ...(query.warehouseId === undefined ? {} : { warehouseId: query.warehouseId }),
+      ...(query.itemId === undefined ? {} : { itemId: query.itemId }),
+      ...(query.storekeeperId === undefined ? {} : { storekeeperId: query.storekeeperId }),
+      ...(query.destinationId === undefined ? {} : { destinationId: query.destinationId }),
+    },
+    request.auth!.userId,
+    chamberScope(request.auth!),
+    { lang: query.lang, baseUrl: originOf(request) },
+  )
+  return sendPdf(reply, document, `movements-${query.from}-${query.to}${suffix(query.lang)}.pdf`)
 }
 
 /** ورقة الجرد: the blind sheet for one chamber, printed before a count is open. */

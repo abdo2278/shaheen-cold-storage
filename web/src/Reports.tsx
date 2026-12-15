@@ -26,6 +26,7 @@ import {
   fetchDispatchDailyRange,
   fetchExpiry,
   fetchExpiryReportPdf,
+  fetchMovementsReportPdf,
   fetchKpis,
   fetchMovementReport,
   fetchReconciliation,
@@ -453,6 +454,7 @@ export function AdminReports({
       if (report === 'daily') return await fetchDailyReportPdf(day, printLang)
       if (report === 'stock') return await fetchStockReportPdf(to, printLang)
       if (report === 'expiry') return await fetchExpiryReportPdf(to, printLang)
+      if (report === 'movements') return await fetchMovementsReportPdf(period.from, period.to, groupBy, printLang)
       return null
     } catch (failure) {
       // A document the server could not make is said out loud, never silently

@@ -30,6 +30,7 @@ export const DOCUMENT_STRINGS = {
   common: { ...furniture, ...PRINT_WORDS.ar.common },
   bands: PRINT_WORDS.ar.bands,
   daily: PRINT_WORDS.ar.daily,
+  movements: PRINT_WORDS.ar.movements,
   stock: PRINT_WORDS.ar.stock,
   expiry: PRINT_WORDS.ar.expiry,
   countSheet: PRINT_WORDS.ar.countSheet,
@@ -43,6 +44,7 @@ export const DOCUMENT_STRINGS_EN = {
   common: { ...furniture, ...PRINT_WORDS.en.common },
   bands: PRINT_WORDS.en.bands,
   daily: PRINT_WORDS.en.daily,
+  movements: PRINT_WORDS.en.movements,
   stock: PRINT_WORDS.en.stock,
   expiry: PRINT_WORDS.en.expiry,
   countSheet: PRINT_WORDS.en.countSheet,
@@ -69,6 +71,7 @@ export function documentStrings(language: PrintLanguage | undefined): typeof DOC
  */
 export const TEMPLATE_VERSIONS = {
   daily: 'daily-report/5',
+  movements: 'movements-report/1',
   stock: 'stock-report/5',
   expiry: 'expiry-report/5',
   // The sheet the counter carries into the chamber: the last of the documents to

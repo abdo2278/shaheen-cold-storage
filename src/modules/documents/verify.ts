@@ -71,6 +71,35 @@ export async function verification(kind: PrintKind, reference: string): Promise<
     }
   }
 
+  if (kind === 'movements') {
+    // The code carries the period's last day; the page names the whole period so
+    // the sheet in the reader's hand can be matched to what was printed.
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(reference)) return undefined
+    const stored = await query<{ from: string; templateVersion: string; sha256: string; generatedAt: string }>(
+      `SELECT params->>'from' AS "from", template_version AS "templateVersion",
+              encode(sha256, 'hex') AS sha256,
+              to_char(generated_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD HH24:MI') AS "generatedAt"
+         FROM documents
+        WHERE kind = 'movements' AND params->>'to' = $1
+        ORDER BY generated_at DESC
+        LIMIT 1`,
+      [reference],
+    )
+    return {
+      kind,
+      reference,
+      facts: [
+        numeric(
+          words.movements.period,
+          `${formatDate(stored[0]?.from ?? reference)} — ${formatDate(reference)}`,
+        ),
+      ],
+      templateVersion: stored[0]?.templateVersion ?? TEMPLATE_VERSIONS[kind],
+      hash: stored[0]?.sha256 ?? null,
+      firstPrintedAt: stored[0] === undefined ? null : formatDateTime(stored[0].generatedAt),
+    }
+  }
+
   if (kind === 'dispatchNote' || kind === 'inboundNote' || kind === 'movement') {
     const rows = await query<{
       movementNo: string

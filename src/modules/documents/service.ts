@@ -30,12 +30,14 @@ import { printWords } from '../../lib/print-words.js'
 import { loadCompany } from '../../lib/company.js'
 import {
   renderCountSheet,
+  renderMovementsReport,
   renderDailyReport,
   renderDispatchNote,
   renderExpiryReport,
   renderInboundNote,
   renderStockReport,
   type CountSheetData,
+  type MovementsReportData,
   type DailyReportData,
   type DispatchNoteData,
   type ExpiryReportData,
@@ -252,6 +254,63 @@ export async function countSheet(
     renderCountSheet(data, TEMPLATE_VERSIONS.countSheet, context),
     { warehouseId, date, lang: options.lang ?? 'ar' },
     actor.userId,
+  )
+}
+
+/**
+ * تقرير الحركات: the movement over a period, grouped the way the screen groups it.
+ *
+ * The figures come from reports.movements, the function the screen and the Excel
+ * export already read, so the paper, the screen and the export cannot disagree
+ * about a period. The chamber scope is the caller's, so a storekeeper prints his
+ * own chambers' movement and no one else's.
+ */
+export async function movementsReport(
+  params: {
+    from: string
+    to: string
+    groupBy: 'day' | 'item' | 'warehouse' | 'type' | 'destination'
+    warehouseId?: string
+    itemId?: string
+    storekeeperId?: string
+    destinationId?: string
+  },
+  actorUserId: string,
+  scopeWarehouseIds?: string[],
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const report = await reports.movements({ ...params, scopeWarehouseIds })
+  const data: MovementsReportData = {
+    from: report.from,
+    to: report.to,
+    generatedAt: printedAt(report.to),
+    groupBy: report.groupBy,
+    rows: report.rows.map((row) => ({
+      label: row.keyLabel,
+      inflow: row.inflow,
+      returned: row.returned,
+      outflow: row.outflow,
+      adjustmentIn: row.adjustmentIn,
+      adjustmentOut: row.adjustmentOut,
+      reversal: row.reversal,
+      net: row.net,
+    })),
+    totals: {
+      inflow: report.totals.inflow,
+      returned: report.totals.returned,
+      outflow: report.totals.outflow,
+      adjustmentIn: report.totals.adjustmentIn,
+      adjustmentOut: report.totals.adjustmentOut,
+      reversal: report.totals.reversal,
+      net: report.totals.net,
+    },
+  }
+  const context = await printContext('movements', report.to, options)
+  return generate(
+    'movements',
+    renderMovementsReport(data, TEMPLATE_VERSIONS.movements, context),
+    { from: report.from, to: report.to, groupBy: report.groupBy, lang: options.lang ?? 'ar' },
+    actorUserId,
   )
 }
 

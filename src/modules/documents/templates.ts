@@ -350,6 +350,125 @@ export function renderCountSheet(
   })
 }
 
+export type MovementsReportData = {
+  from: string
+  to: string
+  generatedAt: string
+  groupBy: 'day' | 'item' | 'warehouse' | 'type' | 'destination'
+  rows: {
+    label: string
+    inflow: number
+    returned: number
+    outflow: number
+    adjustmentIn: number
+    adjustmentOut: number
+    reversal: number
+    net: number
+  }[]
+  totals: {
+    inflow: number
+    returned: number
+    outflow: number
+    adjustmentIn: number
+    adjustmentOut: number
+    reversal: number
+    net: number
+  }
+}
+
+/**
+ * تقرير الحركات: the movement the screen groups by day, item, chamber, type or
+ * destination, on paper.
+ *
+ * The columns are the screen's columns and the workbook's: وارد, مرتجع, صادر, the
+ * two تسوية figures kept apart rather than netted, the signed عكس, and the net.
+ * A تسوية of +5 and one of -3 are two corrections, not a net 2, which is why they
+ * never collapse into one column here.
+ */
+export function renderMovementsReport(
+  data: MovementsReportData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const D = printWords(context.lang).daily
+  const W = S.movements
+  const groupHeading = {
+    day: W.byDay,
+    item: W.byItem,
+    warehouse: W.byWarehouse,
+    type: W.byType,
+    destination: W.byDestination,
+  }[data.groupBy]
+
+  const table = `<table class="lines">
+    <colgroup>
+      <col style="width:22%" /><col style="width:11%" /><col style="width:11%" /><col style="width:11%" />
+      <col style="width:11%" /><col style="width:11%" /><col style="width:11%" /><col style="width:12%" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>${escapeHtml(groupHeading)}</th>
+        <th>${escapeHtml(D.inflow)}</th>
+        <th>${escapeHtml(D.returned)}</th>
+        <th>${escapeHtml(D.outflow)}</th>
+        <th>${escapeHtml(D.adjustmentIn)}</th>
+        <th>${escapeHtml(D.adjustmentOut)}</th>
+        <th>${escapeHtml(D.reversal)}</th>
+        <th>${escapeHtml(W.net)}</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        data.rows.length === 0
+          ? `<tr class="empty"><td colspan="8">${escapeHtml(L.emptyStock)}</td></tr>`
+          : data.rows
+              .map(
+                (row) =>
+                  `<tr><td class="c">${escapeHtml(row.label)}</td>${num(row.inflow)}${num(row.returned)}${num(row.outflow)}${num(row.adjustmentIn)}${num(row.adjustmentOut)}${num(row.reversal)}${num(row.net)}</tr>`,
+              )
+              .join('')
+      }
+      <tr class="total">
+        <td class="c">${escapeHtml(C.total)}</td>
+        ${num(data.totals.inflow)}
+        ${num(data.totals.returned)}
+        ${num(data.totals.outflow)}
+        ${num(data.totals.adjustmentIn)}
+        ${num(data.totals.adjustmentOut)}
+        ${num(data.totals.reversal)}
+        ${num(data.totals.net)}
+      </tr>
+    </tbody>
+  </table>`
+
+  const facts: Fact[] = [
+    // One left-to-right run, so the period reads from its first day to its last
+    // whatever the page direction is.
+    { label: W.period, html: ltr(`${formatDate(data.from)} → ${formatDate(data.to)}`) },
+    { label: W.rows, html: escapeHtml(String(data.rows.length)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${W.title} ${formatDate(data.from)} — ${formatDate(data.to)}`,
+    heading: W.title,
+    subheading: W.subtitle,
+    // The grouping rides in the head so a page of a report grouped by صنف cannot
+    // be read as one grouped by العنبر (owner, 2026-12-15).
+    badge: groupHeading,
+    refLabel: C.date,
+    refValue: formatDate(data.to),
+    body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
+    notes: null,
+    signatures: [{ role: W.signature }],
+    footer: { label: L.templateVersion, value: templateVersion },
+    longSheet: true,
+    ...context,
+  })
+}
+
 export type ExpiryReportData = {
   asOf: string
   generatedAt: string

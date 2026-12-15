@@ -2458,6 +2458,17 @@ export function fetchStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promi
   return fetchReportPdf(`/documents/stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
 }
 
+/** تقرير الحركات: the movement over a period, grouped the way the screen grouped it. */
+export function fetchMovementsReportPdf(
+  from: string,
+  to: string,
+  groupBy: MovementGroupBy,
+  lang: PrintLang = 'ar',
+): Promise<Blob> {
+  const params = new URLSearchParams({ from, to, groupBy })
+  return fetchReportPdf(`/documents/movements-report.pdf?${params.toString()}`, lang)
+}
+
 /** ورقة الجرد: the blind count sheet for one chamber, as the printed document. */
 export function fetchCountSheetPdf(warehouseId: string, lang: PrintLang = 'ar'): Promise<Blob> {
   return fetchReportPdf(`/documents/count-sheet.pdf?warehouseId=${encodeURIComponent(warehouseId)}`, lang)

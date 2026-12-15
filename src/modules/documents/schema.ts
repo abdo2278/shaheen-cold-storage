@@ -12,6 +12,19 @@ export const dispatchNoteQuerySchema = z
   .object({ movementId: z.string().uuid(), lang: printLanguage })
   .strict()
 export const inboundNoteQuerySchema = dispatchNoteQuerySchema
+/** تقرير الحركات: a period, and how the screen grouped it. */
+export const movementsReportQuerySchema = z
+  .object({
+    from: isoDate,
+    to: isoDate,
+    groupBy: z.enum(['day', 'item', 'warehouse', 'type', 'destination']),
+    warehouseId: z.string().uuid().optional(),
+    itemId: z.string().uuid().optional(),
+    storekeeperId: z.string().uuid().optional(),
+    destinationId: z.string().uuid().optional(),
+    lang: printLanguage,
+  })
+  .strict()
 /** The blind count sheet is asked for by chamber, not by count: it prints before one is open. */
 export const countSheetQuerySchema = z.object({ warehouseId: z.string().uuid(), lang: printLanguage }).strict()
 export const listQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }).strict()

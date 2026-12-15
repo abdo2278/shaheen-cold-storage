@@ -148,6 +148,17 @@ describe('printed documents', () => {
     assert.ok(expiry.body.length > 1000)
   })
 
+  test('the movements report prints for a period, and printing it twice gives the same bytes', async (t) => {
+    // The footer carries the wall clock, so the clock is frozen for the two
+    // renders the way the daily page's test does it.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
+    const first = await pdf(`/documents/movements-report.pdf?from=${today()}&to=${today()}&groupBy=day`)
+    const second = await pdf(`/documents/movements-report.pdf?from=${today()}&to=${today()}&groupBy=day`)
+    t.mock.timers.reset()
+    assert.equal(first.version, 'movements-report/1')
+    assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
+  })
+
   test('the blind count sheet prints for a chamber, and printing it twice gives the same bytes', async () => {
     // The sheet the counter carries in: one line per batch, an empty column for
     // the number written by hand, and no book balance anywhere on the paper.
