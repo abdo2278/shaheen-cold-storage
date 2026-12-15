@@ -12,6 +12,15 @@ export const dispatchNoteQuerySchema = z
   .object({ movementId: z.string().uuid(), lang: printLanguage })
   .strict()
 export const inboundNoteQuerySchema = dispatchNoteQuerySchema
+/** المطابقة: one day's reconciliation. */
+export const reconciliationQuerySchema = z.object({ date: isoDate, lang: printLanguage }).strict()
+/** الأعمار: the waiting permits, older than this many hours. */
+export const agingQuerySchema = z
+  .object({
+    olderThanHours: z.coerce.number().int().min(1).max(720).default(24),
+    lang: printLanguage,
+  })
+  .strict()
 /** الملخص: the stock report's summary section, for a period. */
 export const stockSummaryQuerySchema = z
   .object({ from: isoDate, to: isoDate, lang: printLanguage })

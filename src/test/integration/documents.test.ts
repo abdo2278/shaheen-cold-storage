@@ -169,6 +169,49 @@ describe('printed documents', () => {
     assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
   })
 
+  test('the stock summary prints the four figures for the period it names', async () => {
+    const sheet = await pdf(`/documents/stock-summary.pdf?from=${today()}&to=${today()}`)
+    assert.equal(sheet.version, 'stock-summary/1')
+    const stored = await appSql<{ params: { from: string; to: string } }>(
+      `SELECT params FROM documents WHERE kind = 'stockSummary' ORDER BY generated_at DESC LIMIT 1`,
+    )
+    assert.equal(stored[0]!.params.from, today())
+    assert.equal(stored[0]!.params.to, today())
+  })
+
+  test('the reconciliation prints the day it names, and only an auditor may ask for it', async () => {
+    const sheet = await pdf(`/documents/reconciliation.pdf?date=${today()}`)
+    assert.equal(sheet.version, 'reconciliation/1')
+    const stored = await appSql<{ params: { date: string } }>(
+      `SELECT params FROM documents WHERE kind = 'reconciliation' ORDER BY generated_at DESC LIMIT 1`,
+    )
+    assert.equal(stored[0]!.params.date, today())
+
+    // The block on the screen is behind audit.read, and the sheet is the same block.
+    const refused = await app.inject({
+      method: 'GET',
+      url: `/api/v1/documents/reconciliation.pdf?date=${today()}`,
+      headers: authHeader(storeToken),
+    })
+    assert.equal(refused.statusCode, 403)
+  })
+
+  test('the ageing sheet prints at the age it was asked for, and only an approver may ask', async () => {
+    const sheet = await pdf('/documents/aging.pdf?olderThanHours=48')
+    assert.equal(sheet.version, 'aging/1')
+    const stored = await appSql<{ params: { olderThanHours: number } }>(
+      `SELECT params FROM documents WHERE kind = 'aging' ORDER BY generated_at DESC LIMIT 1`,
+    )
+    assert.equal(stored[0]!.params.olderThanHours, 48)
+
+    const refused = await app.inject({
+      method: 'GET',
+      url: '/api/v1/documents/aging.pdf?olderThanHours=48',
+      headers: authHeader(storeToken),
+    })
+    assert.equal(refused.statusCode, 403)
+  })
+
   test('the storekeeper report prints for a keeper and a period, and records both', async () => {
     const keeper = await appSql<{ id: string }>(`SELECT id FROM users WHERE username = 'store1'`)
     const sheet = await pdf(`/documents/storekeeper-report.pdf?userId=${keeper[0]!.id}&from=${today()}&to=${today()}`)

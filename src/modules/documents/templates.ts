@@ -656,6 +656,138 @@ export function renderSlowStockReport(
   })
 }
 
+export type ReconciliationData = {
+  date: string
+  generatedAt: string
+  totals: {
+    opening: number
+    inflow: number
+    returned: number
+    outflow: number
+    adjustmentIn: number
+    adjustmentOut: number
+    reversal: number
+    closing: number
+  }
+}
+
+/**
+ * المطابقة: the day's figures line by line, as the screen's reconciliation block
+ * shows them. One column of lines, one of cartons, and the closing underneath them
+ * the way the screen puts it in the table's foot.
+ */
+export function renderReconciliation(
+  data: ReconciliationData,
+  templateVersion: string,
+  context: PaperContext = {},
+): string {
+  const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const W = S.reconciliation
+  const lines: Array<[string, number]> = [
+    [W.opening, data.totals.opening],
+    [W.inflow, data.totals.inflow],
+    [W.returned, data.totals.returned],
+    [W.outflow, data.totals.outflow],
+    [W.adjustmentIn, data.totals.adjustmentIn],
+    [W.adjustmentOut, data.totals.adjustmentOut],
+    [W.reversal, data.totals.reversal],
+  ]
+
+  const table = `<table class="lines">
+    <colgroup><col style="width:70%" /><col style="width:30%" /></colgroup>
+    <thead>
+      <tr><th>${escapeHtml(W.line)}</th><th>${escapeHtml(W.cartons)}</th></tr>
+    </thead>
+    <tbody>
+      ${lines.map(([label, value]) => `<tr><td>${escapeHtml(label)}</td>${num(value)}</tr>`).join('')}
+      <tr class="total"><td>${escapeHtml(W.closing)}</td>${num(data.totals.closing)}</tr>
+    </tbody>
+  </table>`
+
+  const facts: Fact[] = [{ label: C.date, html: ltr(formatDate(data.date)) }]
+
+  return renderA4Page({
+    docTitle: `${W.title} ${formatDate(data.date)}`,
+    heading: W.title,
+    subheading: W.subtitle,
+    refLabel: C.date,
+    refValue: formatDate(data.date),
+    body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
+    notes: null,
+    signatures: [],
+    footer: { label: L.templateVersion, value: templateVersion },
+    longSheet: true,
+    ...context,
+  })
+}
+
+export type AgingData = {
+  asOf: string
+  generatedAt: string
+  olderThanHours: number
+  buckets: { chamber: string; code: string; count: number; oldestHours: number }[]
+}
+
+/**
+ * الأعمار: the permits still waiting, by chamber, with the age of the oldest.
+ *
+ * The screen's ageing block, with the same three columns: the chamber, how many
+ * permits are waiting in it, and how many hours the oldest has waited.
+ */
+export function renderAging(data: AgingData, templateVersion: string, context: PaperContext = {}): string {
+  const S = documentStrings(context.lang)
+  const L = printWords(context.lang).layout
+  const C = printWords(context.lang).common
+  const W = S.aging
+  const total = data.buckets.reduce((sum, bucket) => sum + bucket.count, 0)
+
+  const table = `<table class="lines">
+    <colgroup><col style="width:56%" /><col style="width:22%" /><col style="width:22%" /></colgroup>
+    <thead>
+      <tr>
+        <th>${escapeHtml(W.chamber)}</th>
+        <th>${escapeHtml(W.count)}</th>
+        <th>${escapeHtml(W.oldest)}</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${
+        data.buckets.length === 0
+          ? `<tr class="empty"><td colspan="3">${escapeHtml(W.empty)}</td></tr>`
+          : data.buckets
+              .map(
+                (bucket) =>
+                  `<tr>${itemCell(bucket.chamber, bucket.code)}${num(bucket.count)}${num(bucket.oldestHours)}</tr>`,
+              )
+              .join('')
+      }
+      <tr class="total"><td>${escapeHtml(W.total)}</td>${num(total)}<td></td></tr>
+    </tbody>
+  </table>`
+
+  const facts: Fact[] = [
+    { label: C.date, html: ltr(formatDate(data.asOf)) },
+    { label: W.olderThan, html: escapeHtml(String(data.olderThanHours)) },
+  ]
+
+  return renderA4Page({
+    docTitle: `${W.title} ${formatDate(data.asOf)}`,
+    heading: W.title,
+    subheading: W.subtitle,
+    badge: `${W.olderThan}: ${data.olderThanHours}`,
+    refLabel: C.date,
+    refValue: formatDate(data.asOf),
+    body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
+    notes: null,
+    signatures: [],
+    footer: { label: L.templateVersion, value: templateVersion },
+    longSheet: true,
+    ...context,
+  })
+}
+
 export type StockSummaryData = {
   from: string
   to: string

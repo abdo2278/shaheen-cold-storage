@@ -29,6 +29,8 @@ import {
   fetchMovementsReportPdf,
   fetchSlowStockReportPdf,
   fetchStockSummaryPdf,
+  fetchReconciliationPdf,
+  fetchAgingPdf,
   fetchStorekeeperReportPdf,
   fetchKpis,
   fetchMovementReport,
@@ -511,6 +513,8 @@ export function AdminReports({
     if (report === 'stock' && id === 'summary') {
       return fetchStockSummaryPdf(period.from, period.to, printLang)
     }
+    if (report === 'stock' && id === 'reconciliation') return fetchReconciliationPdf(today, printLang)
+    if (report === 'stock' && id === 'aging') return fetchAgingPdf(24, printLang)
     return null
   }
 

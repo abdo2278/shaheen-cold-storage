@@ -2458,6 +2458,16 @@ export function fetchStockReportPdf(asOf: string, lang: PrintLang = 'ar'): Promi
   return fetchReportPdf(`/documents/stock-report.pdf?asOf=${encodeURIComponent(asOf)}`, lang)
 }
 
+/** المطابقة: one day's reconciliation on its own sheet. */
+export function fetchReconciliationPdf(date: string, lang: PrintLang = 'ar'): Promise<Blob> {
+  return fetchReportPdf(`/documents/reconciliation.pdf?date=${encodeURIComponent(date)}`, lang)
+}
+
+/** الأعمار: the waiting permits by chamber, on their own sheet. */
+export function fetchAgingPdf(olderThanHours = 24, lang: PrintLang = 'ar'): Promise<Blob> {
+  return fetchReportPdf(`/documents/aging.pdf?olderThanHours=${olderThanHours}`, lang)
+}
+
 /** الملخص: the stock report's summary section on its own sheet. */
 export function fetchStockSummaryPdf(from: string, to: string, lang: PrintLang = 'ar'): Promise<Blob> {
   return fetchReportPdf(`/documents/stock-summary.pdf?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, lang)

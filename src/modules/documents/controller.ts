@@ -7,6 +7,8 @@ import {
   movementsReportQuerySchema,
   ledgerQuerySchema,
   stockSummaryQuerySchema,
+  reconciliationQuerySchema,
+  agingQuerySchema,
   slowStockQuerySchema,
   storekeeperReportQuerySchema,
   dailyQuerySchema,
@@ -54,6 +56,22 @@ export async function stock(request: FastifyRequest, reply: FastifyReply) {
     baseUrl: originOf(request),
   })
   return sendPdf(reply, document, `stock-${query.asOf}${suffix(query.lang)}.pdf`)
+}
+
+/** المطابقة: one day's reconciliation on its own sheet. */
+export async function reconciliation(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(reconciliationQuerySchema, request.query)
+  const document = await service.reconciliationSheet(query.date, request.auth!.userId, chamberScope(request.auth!), {
+    lang: query.lang,
+  })
+  return sendPdf(reply, document, `reconciliation-${query.date}${suffix(query.lang)}.pdf`)
+}
+
+/** الأعمار: the waiting permits by chamber, on their own sheet. */
+export async function aging(request: FastifyRequest, reply: FastifyReply) {
+  const query = parse(agingQuerySchema, request.query)
+  const document = await service.agingSheet(query.olderThanHours, request.auth!.userId, { lang: query.lang })
+  return sendPdf(reply, document, `aging-${query.olderThanHours}${suffix(query.lang)}.pdf`)
 }
 
 /** الملخص: the stock report's summary section on its own sheet. */

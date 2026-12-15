@@ -30,6 +30,7 @@ import { errors } from '../../lib/errors.js'
 import * as reports from '../reports/service.js'
 import * as counts from '../counts/service.js'
 import * as movements from '../movements/service.js'
+import * as bulk from '../submissions/bulk.js'
 import type { AuthContext } from '../../types/fastify.js'
 import { todayInCairo } from '../../lib/dates.js'
 import { printWords } from '../../lib/print-words.js'
@@ -38,6 +39,8 @@ import {
   renderCountSheet,
   renderLedgerReport,
   renderMovementsReport,
+  renderAging,
+  renderReconciliation,
   renderSlowStockReport,
   renderStockSummary,
   renderStorekeeperReport,
@@ -49,6 +52,8 @@ import {
   type CountSheetData,
   type LedgerReportData,
   type MovementsReportData,
+  type AgingData,
+  type ReconciliationData,
   type SlowStockReportData,
   type StockSummaryData,
   type StorekeeperReportData,
@@ -518,6 +523,63 @@ export async function stockSummary(
     'stockSummary',
     renderStockSummary(data, TEMPLATE_VERSIONS.stockSummary, context),
     { from, to, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
+}
+
+/**
+ * المطابقة: the day's figures line by line, as the screen's block shows them.
+ *
+ * The figures are reports.reconciliation's own totals, so the sheet and the block
+ * cannot disagree; the per-batch rows behind them stay on the screen, where they
+ * can be scrolled, exactly as the block does today.
+ */
+export async function reconciliationSheet(
+  date: string,
+  actorUserId: string,
+  scopeWarehouseIds?: string[],
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const sheet = await reports.reconciliation(date, undefined, scopeWarehouseIds)
+  const data: ReconciliationData = { date: sheet.date, generatedAt: printedAt(sheet.date), totals: sheet.totals }
+  const context: PaperContext = { lang: options.lang, company: await loadCompany() }
+  return generate(
+    'reconciliation',
+    renderReconciliation(data, TEMPLATE_VERSIONS.reconciliation, context),
+    { date, lang: options.lang ?? 'ar' },
+    actorUserId,
+  )
+}
+
+/**
+ * الأعمار: the permits still waiting, by chamber, with the age of the oldest.
+ *
+ * The buckets come from the same bulk.aging the screen's ageing block reads, at the
+ * same 24 hours the screen asks for by default, so the paper and the screen agree.
+ */
+export async function agingSheet(
+  olderThanHours: number,
+  actorUserId: string,
+  options: PrintOptions = {},
+): Promise<GeneratedDocument> {
+  const asOf = todayInCairo()
+  const buckets = await bulk.aging(olderThanHours, 'warehouse')
+  const data: AgingData = {
+    asOf,
+    generatedAt: printedAt(asOf),
+    olderThanHours,
+    buckets: buckets.map((bucket) => ({
+      chamber: bucket.warehouseNameAr ?? bucket.storekeeper ?? '—',
+      code: bucket.warehouseCode ?? '',
+      count: bucket.count,
+      oldestHours: bucket.oldestHours,
+    })),
+  }
+  const context: PaperContext = { lang: options.lang, company: await loadCompany() }
+  return generate(
+    'aging',
+    renderAging(data, TEMPLATE_VERSIONS.aging, context),
+    { olderThanHours, asOf, lang: options.lang ?? 'ar' },
     actorUserId,
   )
 }
