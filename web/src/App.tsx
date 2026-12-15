@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  Printer,
   AlertTriangle,
   ArrowLeftRight,
   BarChart3,
@@ -51,6 +52,7 @@ import {
 import { createOutbox, openIdbStore, type OutboxItem } from './outbox'
 import { demoConflict, demoOutbox } from './demo'
 import {
+  fetchCountSheetPdf,
   fetchPendingApprovals,
   getAccessToken,
   isMock,
@@ -461,7 +463,38 @@ export default function App() {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [phoneSearchOpen, setPhoneSearchOpen] = useState(false)
+  /** Why the blind sheet did not open, if it did not. */
+  const [sheetProblem, setSheetProblem] = useState<string | null>(null)
   const userMenuRef = useMenuClose(userMenuOpen, () => setUserMenuOpen(false))
+
+  /**
+   * The blind sheet for one of his own chambers, printed from the server's A4 page.
+   *
+   * The keeper carries this paper into his own chamber, and count.post is his, but
+   * the only button that printed it lived on the admin count screen his nav never
+   * offers. This is that one action and nothing else: his own chambers, the same
+   * PDF the count screen prints, no book balance on it, and no way from here to
+   * open, settle or approve a count. The endpoint refuses any other chamber.
+   */
+  const printCountSheet = useCallback(async (warehouseId: string) => {
+    setSheetProblem(null)
+    try {
+      const blob = await fetchCountSheetPdf(warehouseId)
+      const tab = window.open('', '_blank')
+      const url = URL.createObjectURL(blob)
+      if (tab === null) {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'count-sheet.pdf'
+        link.click()
+      } else {
+        tab.location.href = url
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (failure) {
+      setSheetProblem(failure instanceof Error ? failure.message : String(failure))
+    }
+  }, [])
   const moreRef = useMenuClose(moreOpen, () => setMoreOpen(false))
 
   const query = new URLSearchParams(window.location.search)
@@ -727,7 +760,21 @@ export default function App() {
                               })}
                         </div>
                       )}
+                      {sheetProblem !== null && <div className="muted">{sheetProblem}</div>}
                     </div>
+                    {session.role === 'storekeeper' &&
+                      session.warehouses.map((chamber) => (
+                        <button
+                          key={chamber.id}
+                          type="button"
+                          role="menuitem"
+                          className="usermenu-item"
+                          onClick={() => void printCountSheet(chamber.id)}
+                        >
+                          <Printer size={18} aria-hidden="true" />
+                          {t('shell.printCountSheet', { chamber: chamber.nameAr })}
+                        </button>
+                      ))}
                     <button type="button" role="menuitem" className="usermenu-item" onClick={toggleSkin}>
                       {skin === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
                       {switchSkinLabel}
