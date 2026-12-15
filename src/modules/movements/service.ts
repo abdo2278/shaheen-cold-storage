@@ -15,6 +15,7 @@
  */
 import { withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
+import { todayInCairo } from '../../lib/dates.js'
 import { errors } from '../../lib/errors.js'
 import { assertReadInChamber, chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
@@ -321,7 +322,7 @@ export async function reverse(
       type: 'reversal',
       qty: Math.abs(delta),
       qtyDelta: delta,
-      movementDate: new Date().toISOString().slice(0, 10),
+      movementDate: todayInCairo(),
       permitId: null,
       destinationId: null,
       receiverName: null,

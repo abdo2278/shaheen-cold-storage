@@ -27,6 +27,13 @@ const { Pool } = pg
 const POOL_LIMITS = {
   max: 5,
   application_name: 'shaheen-test',
+  /**
+   * A server whose own timezone is Cairo hides the whole class of bug these tests
+   * are about: CURRENT_DATE would already be Cairo's date. The suite pins its
+   * sessions to UTC, which is what the production server runs on, so a read that
+   * forgets the zone fails here instead of passing by luck.
+   */
+  options: '-c timezone=UTC',
   /** Fail a statement that is blocked on a lock after five seconds. */
   lock_timeout: 5_000,
   /** Fail a statement that runs too long, rather than hanging the run. */

@@ -18,6 +18,7 @@
  */
 import { withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
+import { todayInCairo } from '../../lib/dates.js'
 import { errors } from '../../lib/errors.js'
 import { assertChamberAllowed, assertReadInChamber, chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
@@ -27,11 +28,15 @@ import * as repo from './repository.js'
 /** The reason every settlement of a count carries, so the ledger reads the same everywhere. */
 export const COUNT_REASON = 'جرد فعلي'
 
+/**
+ * The business day a count settles on: Cairo's calendar date.
+ *
+ * This used to be the server's own local date. A count closed at 00:30 in Cairo
+ * settled its adjustments on whatever day the machine thought it was, which on a
+ * UTC server is the day before (2026-12-14).
+ */
 function today(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-    now.getDate(),
-  ).padStart(2, '0')}`
+  return todayInCairo()
 }
 
 export async function list(

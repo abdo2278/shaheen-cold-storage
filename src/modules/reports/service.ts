@@ -5,6 +5,7 @@
  */
 import { query, queryOne } from '../../db/pool.js'
 import { bandFor, loadThresholds } from '../../lib/expiry.js'
+import { CAIRO_TODAY_SQL } from '../../lib/dates.js'
 import { findSetting } from '../../lib/settings-catalogue.js'
 
 export type Kpis = {
@@ -50,8 +51,8 @@ export async function kpis(from: string, to: string, scopeWarehouseIds?: string[
      ),
      held AS (
        SELECT coalesce(sum(bb.qty_on_hand), 0)::numeric(14,3) AS "onHandCartons",
-              coalesce(sum(bb.qty_on_hand * GREATEST(0, CURRENT_DATE - b.production_date)), 0)::float8 AS "ageWeighted",
-              coalesce(sum(CASE WHEN b.expiry_date < CURRENT_DATE THEN bb.qty_on_hand ELSE 0 END), 0)::numeric(14,3) AS "expiredCartons"
+              coalesce(sum(bb.qty_on_hand * GREATEST(0, ${CAIRO_TODAY_SQL} - b.production_date)), 0)::float8 AS "ageWeighted",
+              coalesce(sum(CASE WHEN b.expiry_date < ${CAIRO_TODAY_SQL} THEN bb.qty_on_hand ELSE 0 END), 0)::numeric(14,3) AS "expiredCartons"
          FROM batch_balances bb
          JOIN batches b ON b.id = bb.batch_id
         WHERE bb.qty_on_hand > 0${scopeParams}

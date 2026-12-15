@@ -9,6 +9,7 @@
  * yesterday is 'expired', a batch that expires today is 'red'.
  */
 import { query } from '../db/pool.js'
+import { CAIRO_TODAY_SQL, todayInCairo } from './dates.js'
 
 export type ExpiryBand = 'expired' | 'red' | 'orange' | 'yellow' | 'ok'
 
@@ -28,7 +29,7 @@ export function daysUntil(expiryDate: string, asOf: string = today()): number {
 }
 
 export function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return todayInCairo()
 }
 
 export function bandFor(daysRemaining: number, thresholds: ExpiryThresholds): ExpiryBand {
@@ -55,11 +56,12 @@ export function bandSql(expiryColumn: string, thresholds: ExpiryThresholds): str
     }
   }
 
+  const today = CAIRO_TODAY_SQL
   return `CASE
-            WHEN ${expiryColumn} < CURRENT_DATE THEN 'expired'
-            WHEN (${expiryColumn} - CURRENT_DATE) <= ${thresholds.red} THEN 'red'
-            WHEN (${expiryColumn} - CURRENT_DATE) <= ${thresholds.orange} THEN 'orange'
-            WHEN (${expiryColumn} - CURRENT_DATE) <= ${thresholds.yellow} THEN 'yellow'
+            WHEN ${expiryColumn} < ${today} THEN 'expired'
+            WHEN (${expiryColumn} - ${today}) <= ${thresholds.red} THEN 'red'
+            WHEN (${expiryColumn} - ${today}) <= ${thresholds.orange} THEN 'orange'
+            WHEN (${expiryColumn} - ${today}) <= ${thresholds.yellow} THEN 'yellow'
             ELSE 'ok'
           END`
 }
