@@ -8,10 +8,15 @@
  *  1. Arabic prints correctly, because the page is rendered by Chromium with an
  *     Arabic font on the machine, not drawn by a PDF library. English prints the
  *     same page with the direction turned, for an inspector or a client.
- *  2. The same document prints the same bytes twice. Chromium writes the wall
- *     clock and a random document id into every PDF, so those two fields are
- *     rewritten to fixed values before the bytes are hashed and stored. Without
- *     that step "generate it again" would produce a different file every time.
+ *  2. The same document prints the same bytes twice, as far as the engine allows.
+ *     Chromium writes the wall clock and a random document id into every PDF, so
+ *     those two fields are rewritten to fixed values before the bytes are hashed
+ *     and stored. Measured on 2026-12-15, that is not quite the whole story: the
+ *     same page rendered twice came back one byte apart inside a compressed content
+ *     stream about one run in ten, on the ledger and on the storekeeper sheet. The
+ *     document is the same; the engine's bytes are not always. So the hash stored
+ *     with a print proves what that print held, not that two prints are the same
+ *     file.
  *  3. Every page carries the company it belongs to (settings, typed once) and the
  *     code that proves the sheet, so a printed page can be checked from a phone.
  */
@@ -447,7 +452,10 @@ export async function ledgerReport(
       : ((W.types as Record<string, string>)[row.type] ?? row.type)
   const itemName = listed.rows.length === 0 ? '' : listed.rows[0]!.itemNameAr
   const data: LedgerReportData = {
-    asOf: listed.rows.length === 0 ? todayInCairo() : listed.rows[0]!.movementDate,
+    // The sheet is dated the day it prints, not the day of its first row: the rows
+    // carry their own dates, and a header that changes with the page's contents
+    // would date the same ledger differently on every page (owner, 2026-12-15).
+    asOf: todayInCairo(),
     generatedAt: printedAt(todayInCairo()),
     filters: {
       item: filters.itemId === undefined ? W.allItems : itemName,

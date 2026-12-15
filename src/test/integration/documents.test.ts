@@ -169,6 +169,49 @@ describe('printed documents', () => {
     assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
   })
 
+  test('the storekeeper report prints for a keeper and a period, and records both', async () => {
+    const keeper = await appSql<{ id: string }>(`SELECT id FROM users WHERE username = 'store1'`)
+    const sheet = await pdf(`/documents/storekeeper-report.pdf?userId=${keeper[0]!.id}&from=${today()}&to=${today()}`)
+    assert.equal(sheet.version, 'storekeeper-report/1')
+
+    // What it printed, not how many bytes: the keeper and the period are on the record.
+    const stored = await appSql<{ params: { userId: string; from: string; to: string } }>(
+      `SELECT params FROM documents WHERE kind = 'storekeeper' ORDER BY generated_at DESC LIMIT 1`,
+    )
+    assert.equal(stored[0]!.params.userId, keeper[0]!.id)
+    assert.equal(stored[0]!.params.from, today())
+    assert.equal(stored[0]!.params.to, today())
+  })
+
+  test('the movement ledger prints one page of the filtered list, and only that page', async () => {
+    const sheet = await pdf('/documents/ledger.pdf?page=2&limit=10')
+    assert.equal(sheet.version, 'movement-ledger/1')
+
+    // The page and the limit are on the record, so the sheet cannot quietly hold a
+    // different slice of the ledger than the one it names.
+    const stored = await appSql<{ params: { page: number; limit: number } }>(
+      `SELECT params FROM documents WHERE kind = 'ledger' ORDER BY generated_at DESC LIMIT 1`,
+    )
+    assert.equal(stored[0]!.params.page, 2)
+    assert.equal(stored[0]!.params.limit, 10)
+
+    const bad = await app.inject({
+      method: 'GET',
+      url: '/api/v1/documents/ledger.pdf?page=0',
+      headers: authHeader(adminToken),
+    })
+    assert.equal(bad.statusCode, 422)
+  })
+
+  test('the slow-moving sheet prints, and printing it twice gives the same bytes', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
+    const first = await pdf(`/documents/slow-stock-report.pdf?asOf=${today()}`)
+    const second = await pdf(`/documents/slow-stock-report.pdf?asOf=${today()}`)
+    t.mock.timers.reset()
+    assert.equal(first.version, 'slow-stock-report/1')
+    assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
+  })
+
   test('the storekeeper report prints for a keeper and a period', async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
     const keeper = await appSql<{ id: string }>(`SELECT id FROM users WHERE username = 'store1'`)

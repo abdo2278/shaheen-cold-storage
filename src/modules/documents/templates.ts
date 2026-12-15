@@ -725,16 +725,18 @@ export function renderLedgerReport(
     { label: W.expiry, html: data.filters.expiry === '' ? DASH : ltr(formatDate(data.filters.expiry)) },
     { label: W.type, html: escapeHtml(data.filters.types) },
     { label: W.page, html: ltr(`${data.page} / ${data.pages}`) },
-    { label: W.total, html: escapeHtml(String(data.total)) },
+    { label: W.totalFiltered, html: escapeHtml(String(data.total)) },
   ]
 
   return renderA4Page({
     docTitle: `${W.title} ${formatDate(data.asOf)}`,
     heading: W.title,
     subheading: W.subtitle,
-    // The badge is plain text, so the two numbers are wrapped in the Unicode
-    // left-to-right isolates: without them "1 / 3" prints as "3/1" on an Arabic page.
-    badge: `\u2066${data.page} / ${data.pages}\u2069`,
+    // The badge names the ledger page it holds, in words: a bare "1 / 3" beside the
+    // sheet's own "صفحة 1 من 3" reads as the same number twice for two different
+    // things (owner, 2026-12-15). The two figures sit inside left-to-right isolates
+    // so they keep their order on an Arabic page.
+    badge: `${W.page}: \u2066${data.page} / ${data.pages}\u2069`,
     refLabel: C.date,
     refValue: formatDate(data.asOf),
     body: section(L.reportSection, factsTable(facts)) + section(W.title, table),
