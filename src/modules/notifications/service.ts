@@ -55,6 +55,8 @@ export type NotificationItem = {
   /** Set for a locked account. */
   username: string | null
   lockedUntil: string | null
+  /** Set for a locked account: how many failures locked it. That is the why. */
+  attempts?: number | null
   /** Set for an import source: the run the notice is about. */
   runId?: string | null
   fileName?: string | null
@@ -337,6 +339,7 @@ export async function list(auth: AuthContext): Promise<{ count: number; items: N
         reason: null,
         username: row.username,
         lockedUntil: row.locked_until,
+        attempts: row.failed_attempts,
       })),
     )
   }

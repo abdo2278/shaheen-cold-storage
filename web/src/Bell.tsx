@@ -52,7 +52,11 @@ function detailOf(item: NotificationView, t: (key: string, options?: Record<stri
     return t('bell.detail.permitRejected', { no: item.permitNo ?? '', reason: item.reason ?? '' })
   }
   if (item.source === 'account_locked') {
-    return t('bell.detail.accountLocked', { username: item.username ?? '', until: clockOf(item.lockedUntil) })
+    return t('bell.detail.accountLocked', {
+      username: item.username ?? '',
+      until: clockOf(item.lockedUntil),
+      count: item.attempts ?? 0,
+    })
   }
   if (item.source === 'import_rejected') {
     return t('bell.detail.importRejected', { file: item.fileName ?? '', rows: item.rejectedRows ?? 0 })

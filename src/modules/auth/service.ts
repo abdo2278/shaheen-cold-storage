@@ -144,15 +144,15 @@ export async function login(
   }
 
   if (user.locked_until !== null && user.locked_until.getTime() > Date.now()) {
-    throw errors.accountLocked(user.locked_until)
+    throw errors.accountLocked(user.locked_until, user.failed_attempts)
   }
 
   const passwordMatches = await verifyPassword(user.password_hash, input.password)
 
   if (!passwordMatches) {
-    const lockedUntil = await recordFailedLogin(user, context)
-    if (lockedUntil !== null) {
-      throw errors.accountLocked(lockedUntil)
+    const lock = await recordFailedLogin(user, context)
+    if (lock !== null) {
+      throw errors.accountLocked(lock.lockedUntil, lock.attempts)
     }
     throw errors.invalidCredentials()
   }
@@ -195,7 +195,9 @@ export async function login(
  * previous failure recorded in the audit log, so the counter and the window
  * cannot drift apart.
  */
-async function recordFailedLogin(user: repo.UserRow, context: RequestContext): Promise<Date | null> {
+type FailedLogin = { lockedUntil: Date; attempts: number }
+
+async function recordFailedLogin(user: repo.UserRow, context: RequestContext): Promise<FailedLogin | null> {
   const lastFailure = await repo.lastFailedLoginAt(user.id)
   const windowStart = Date.now() - ATTEMPT_WINDOW_MINUTES * 60 * 1000
   const insideWindow = lastFailure !== null && lastFailure.getTime() >= windowStart
@@ -219,7 +221,7 @@ async function recordFailedLogin(user: repo.UserRow, context: RequestContext): P
     })
   })
 
-  return lockedUntil
+  return lockedUntil === null ? null : { lockedUntil, attempts }
 }
 
 export async function refresh(
@@ -324,7 +326,9 @@ async function revokeFamilyForReuse(
 export async function assertNotLocked(username: string): Promise<void> {
   const user = await repo.findUserByUsername(username)
   if (user?.locked_until != null && user.locked_until.getTime() > Date.now()) {
-    throw errors.accountLocked(user.locked_until)
+    // Same details as the login path: this hook is the one a locked account
+    // actually meets, so the count has to be here or the screen has no why.
+    throw errors.accountLocked(user.locked_until, user.failed_attempts)
   }
 }
 

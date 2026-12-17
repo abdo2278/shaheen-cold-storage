@@ -6,7 +6,14 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LangToggle } from './LangToggle'
 import { ApiError, login, PasswordChangeRequired, type Me } from './api'
-import { PasswordField } from './ui'
+import { PasswordField, formatDateTime } from './ui'
+
+/**
+ * What the server said about a lockout: until when, and after how many failures.
+ * A 423 from an older server carries no count, so both halves are optional and
+ * the screen falls back to the plain sentence when the time is missing.
+ */
+type LockDetails = { until: string | null; attempts: number | null }
 
 export function Login({
   onSignedIn,
@@ -23,6 +30,7 @@ export function Login({
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<'invalid' | 'locked' | 'server' | 'network' | null>(null)
+  const [lock, setLock] = useState<LockDetails | null>(null)
   const [requestId, setRequestId] = useState('')
 
   async function submit(event: FormEvent) {
@@ -30,6 +38,7 @@ export function Login({
     if (busy) return
     setBusy(true)
     setError(null)
+    setLock(null)
     try {
       onSignedIn(await login(username.trim(), password))
     } catch (problem) {
@@ -43,7 +52,15 @@ export function Login({
       setRequestId('')
       if (problem instanceof ApiError) {
         if (problem.status === 401) setError('invalid')
-        else if (problem.code === 'ACCOUNT_LOCKED' || problem.status === 423 || problem.status === 429) setError('locked')
+        else if (problem.code === 'ACCOUNT_LOCKED' || problem.status === 423 || problem.status === 429) {
+          const details = problem.details as { lockedUntil?: unknown; attempts?: unknown } | null
+          const until = typeof details?.lockedUntil === 'string' ? details.lockedUntil : null
+          setLock({
+            until: until !== null && !Number.isNaN(Date.parse(until)) ? until : null,
+            attempts: typeof details?.attempts === 'number' ? details.attempts : null,
+          })
+          setError('locked')
+        }
         else {
           setError('server')
           setRequestId(String((problem.details as { requestId?: unknown } | null)?.requestId ?? ''))
@@ -98,8 +115,24 @@ export function Login({
 
         {error && (
           <div className="error-state" role="alert">
-            <div className="error-title">{t('login.errorTitle')}</div>
-            <p className="muted">{t(`login.${error}`)}</p>
+            <div className="error-title">{error === 'locked' ? t('login.lockedTitle') : t('login.errorTitle')}</div>
+            {error === 'locked' ? (
+              <>
+                {/* The exact minute, not "try again in fifteen minutes": the lock
+                    may have been set fourteen minutes ago. */}
+                <p className="muted">
+                  {lock?.until !== null && lock?.until !== undefined
+                    ? t('login.lockedUntil', { time: formatDateTime(lock.until) })
+                    : t('login.locked')}
+                </p>
+                {lock?.attempts !== null && lock?.attempts !== undefined && (
+                  <p className="muted">{t('login.lockedAttempts', { count: lock.attempts })}</p>
+                )}
+                <p className="muted">{t('login.lockedHelp')}</p>
+              </>
+            ) : (
+              <p className="muted">{t(`login.${error}`)}</p>
+            )}
             {error === 'server' && requestId !== '' && (
               <p className="muted" dir="ltr">
                 {requestId}

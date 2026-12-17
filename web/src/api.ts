@@ -4109,9 +4109,10 @@ export interface NotificationView {
   lineCount: number | null
   decidedAt: string | null
   reason: string | null
-  /** The account source carries who and until when. */
+  /** The account source carries who, until when, and after how many failures. */
   username: string | null
   lockedUntil: string | null
+  attempts?: number | null
   /** The import sources carry the run they are about. */
   runId?: string | null
   fileName?: string | null

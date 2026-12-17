@@ -31,6 +31,11 @@ type Bell = {
     batches?: number | null
     cartons?: number | null
     withinDays?: number | null
+    /** The account source: who is locked, until when, after how many failures. */
+    username?: string | null
+    lockedUntil?: string | null
+    attempts?: number | null
+    href?: string
   }>
 }
 
@@ -389,10 +394,20 @@ describe('the bell', () => {
   test('a locked account is shown to the admin, not to the shop floor', async () => {
     const chamber = await createWarehouse({ code: 'CH01' })
     const locked = await createUser({ username: 'store1', role: 'storekeeper', warehouseIds: [chamber.id] })
-    await appSql("UPDATE users SET locked_until = now() + interval '10 minutes' WHERE id = $1", [locked.id])
+    await appSql(
+      "UPDATE users SET locked_until = now() + interval '10 minutes', failed_attempts = 5 WHERE id = $1",
+      [locked.id],
+    )
 
     const adminView = await bell(adminToken)
-    assert.equal(adminView.items.some((entry) => entry.key === `account_locked:${locked.id}`), true)
+    const notice = adminView.items.find((entry) => entry.key === `account_locked:${locked.id}`)
+    assert.ok(notice, 'the admin sees the locked account')
+    // Who, until when, and why: the count is what the bell says instead of sending
+    // the admin to the audit log to find out.
+    assert.equal(notice.username, 'store1')
+    assert.equal(notice.attempts, 5)
+    assert.equal(notice.href, '/?tab=users')
+    assert.ok(notice.lockedUntil !== null)
 
     const storekeeperView = await bell((await loginAs(app, 'admin1')).accessToken)
     assert.equal(storekeeperView.items.some((entry) => entry.source === 'account_locked'), true)

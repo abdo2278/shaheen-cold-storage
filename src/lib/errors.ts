@@ -157,9 +157,12 @@ export const errors = {
   },
 
   /** 423: too many failed logins; details.lockedUntil says until when. */
-  accountLocked(lockedUntil: Date): AppError {
+  accountLocked(lockedUntil: Date, attempts: number | null = null): AppError {
     return new AppError('ACCOUNT_LOCKED', 423, 'This account is locked', {
       lockedUntil: lockedUntil.toISOString(),
+      // How many failures got the account here. The sign-in screen says why, not
+      // only that the door is shut, and the admin sees the same count in the bell.
+      attempts,
     })
   },
 

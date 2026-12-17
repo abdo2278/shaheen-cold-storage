@@ -253,12 +253,19 @@ export async function rejectedPermitsFor(userId: string): Promise<RejectedPermit
   )
 }
 
-export type LockedAccountRow = { user_id: string; username: string; locked_until: string }
+export type LockedAccountRow = {
+  user_id: string
+  username: string
+  locked_until: string
+  /** The count is the why: five failures in the window is what locked it. */
+  failed_attempts: number
+}
 
 /** Accounts still inside their lockout. Admin only: it is an account fact, not stock. */
 export async function lockedAccounts(): Promise<LockedAccountRow[]> {
   return query<LockedAccountRow>(
-    `SELECT id AS user_id, username, to_char(locked_until, 'YYYY-MM-DD HH24:MI') AS locked_until
+    `SELECT id AS user_id, username, to_char(locked_until, 'YYYY-MM-DD HH24:MI') AS locked_until,
+            failed_attempts
        FROM users
       WHERE locked_until IS NOT NULL AND locked_until > now()
       ORDER BY locked_until DESC

@@ -58,6 +58,18 @@ function seenAt(activity: UserActivity | null | undefined): string | null {
   return activity?.lastSeenAt ?? activity?.lastLoginAt ?? null
 }
 
+/**
+ * A lock that has not expired yet, as the time it ends. The column is on the row
+ * because the admin looking at a person's account is exactly who needs to know
+ * the account is shut, and until when, without opening the audit log.
+ */
+function lockedUntilLabel(iso: string | null): string | null {
+  if (iso === null || iso === '') return null
+  const until = Date.parse(iso)
+  if (Number.isNaN(until) || until <= Date.now()) return null
+  return formatDateTime(iso)
+}
+
 const ROLES: Role[] = ['admin', 'storekeeper', 'viewer']
 /** How many accounts one page of the list holds. */
 const USERS_PAGE = 30
@@ -286,6 +298,9 @@ export function Users() {
                       <Pill tone={row.isActive ? 'ok' : 'bad'}>
                         {row.isActive ? t('users.active') : t('users.inactive')}
                       </Pill>
+                      {lockedUntilLabel(row.lockedUntil) !== null && (
+                        <Pill tone="bad">{t('users.lockedUntil', { time: lockedUntilLabel(row.lockedUntil) })}</Pill>
+                      )}
                     </td>
                     <td>
                       {seenAt(activity) ? (
@@ -364,6 +379,9 @@ export function Users() {
                     <Pill tone={row.isActive ? 'ok' : 'bad'}>
                       {row.isActive ? t('users.active') : t('users.inactive')}
                     </Pill>
+                    {lockedUntilLabel(row.lockedUntil) !== null && (
+                      <Pill tone="bad">{t('users.lockedUntil', { time: lockedUntilLabel(row.lockedUntil) })}</Pill>
+                    )}
                   </div>
                   <div className="ci-sub">
                     <span dir="ltr">{row.username}</span>

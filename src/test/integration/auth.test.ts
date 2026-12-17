@@ -107,7 +107,7 @@ describe('POST /auth/login', () => {
 })
 
 describe('lockout after five failures (plan section 6.4)', () => {
-  test('the fifth failure locks the account and says until when', async () => {
+  test('the fifth failure locks the account, says until when, and says why', async () => {
     await createUser({ username: 'store1', role: 'storekeeper' })
 
     for (let attempt = 1; attempt <= 4; attempt++) {
@@ -118,9 +118,11 @@ describe('lockout after five failures (plan section 6.4)', () => {
     const fifth = await loginRequest('store1', 'wrong-password-here')
     assert.equal(fifth.statusCode, 423)
 
-    const body = fifth.json() as { error: { code: string; details: { lockedUntil: string } } }
+    const body = fifth.json() as { error: { code: string; details: { lockedUntil: string; attempts: number } } }
     assert.equal(body.error.code, 'ACCOUNT_LOCKED')
     assert.ok(new Date(body.error.details.lockedUntil).getTime() > Date.now())
+    // The count is the why: the sign-in screen shows it, and so does the bell.
+    assert.equal(body.error.details.attempts, 5)
   })
 
   test('the correct password is refused while the account is locked', async () => {
@@ -132,6 +134,10 @@ describe('lockout after five failures (plan section 6.4)', () => {
 
     const response = await loginRequest('store1', TEST_PASSWORD)
     assert.equal(response.statusCode, 423)
+    // A locked account answers with the same details however it is asked.
+    const body = response.json() as { error: { details: { attempts: number; lockedUntil: string } } }
+    assert.equal(body.error.details.attempts, 5)
+    assert.ok(new Date(body.error.details.lockedUntil).getTime() > Date.now())
   })
 
   test('every failure is written to the audit log', async () => {
