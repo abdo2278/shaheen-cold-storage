@@ -121,7 +121,8 @@ export async function listLiveSessions(userId: string): Promise<LiveSessionRow[]
        FROM refresh_tokens
       WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()
       GROUP BY family_id
-      ORDER BY max(issued_at) DESC`,
+      ORDER BY max(issued_at) DESC
+      LIMIT 20`,
     [userId],
   )
 }
