@@ -21,6 +21,7 @@ import { checkPasswordRules, hashPassword, verifyPassword } from '../../lib/pass
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from '../../lib/tokens.js'
 import * as repo from './repository.js'
 import type { Tx } from '../../db/pool.js'
+import type { AuthContext } from '../../types/fastify.js'
 
 /** Plan section 6.4: five failures in fifteen minutes, locked for fifteen. */
 const MAX_FAILED_ATTEMPTS = 5
@@ -30,6 +31,8 @@ const LOCK_MINUTES = 15
 export type RequestContext = {
   requestId: string
   deviceId: string | null
+  /** The client's User-Agent header, kept so the session list can label it. */
+  userAgent: string | null
 }
 
 export type PublicUser = {
@@ -96,15 +99,17 @@ async function warehouseIdsOf(userId: string): Promise<string[]> {
 async function issueSession(
   tx: Tx,
   user: repo.UserRow,
-  input: { familyId?: string; deviceId: string | null },
+  input: { familyId?: string; deviceId: string | null; userAgent: string | null },
 ): Promise<IssuedSessionWithId> {
   const warehouseIds = await warehouseIdsOf(user.id)
+  const familyId = input.familyId ?? randomUUID()
 
   const accessToken = await signAccessToken({
     sub: user.id,
     role: user.role,
     epoch: user.token_epoch,
     wids: warehouseIds,
+    sid: familyId,
   })
 
   const { token, hash } = generateRefreshToken()
@@ -114,10 +119,11 @@ async function issueSession(
   // table through the pool, outside this transaction, and not see the row yet.
   const inserted = await repo.insertRefreshToken(tx, {
     userId: user.id,
-    familyId: input.familyId ?? randomUUID(),
+    familyId,
     tokenHash: hash,
     expiresAt,
     deviceId: input.deviceId,
+    userAgent: input.userAgent,
   })
 
   await repo.touchLastSeen(tx, user.id)
@@ -165,7 +171,10 @@ export async function login(
 
   const issued = await withTransaction(async (tx) => {
     await repo.recordSuccessfulLogin(tx, user.id)
-    const session = await issueSession(tx, user, { deviceId: context.deviceId })
+    const session = await issueSession(tx, user, {
+      deviceId: context.deviceId,
+      userAgent: context.userAgent,
+    })
 
     await appendAudit(tx, {
       actorUserId: user.id,
@@ -276,6 +285,7 @@ export async function refresh(
     const session = await issueSession(tx, user, {
       familyId: tokenRow.family_id,
       deviceId: context.deviceId,
+      userAgent: context.userAgent,
     })
 
     await repo.markRefreshTokenRotated(tx, tokenRow.id, session.refreshTokenId)
@@ -380,6 +390,76 @@ export async function logoutAll(userId: string, context: RequestContext): Promis
   })
 }
 
+export type SessionView = {
+  /** The token family: the session's identity for as long as it lasts. */
+  id: string
+  deviceId: string | null
+  userAgent: string | null
+  createdAt: string
+  lastUsedAt: string
+  expiresAt: string
+  /** The session this request is coming from, so the screen can say "this one". */
+  current: boolean
+}
+
+/**
+ * Where this account is signed in right now. One row per token family, which is
+ * what a session is: login starts one, rotation stays inside it, logout or a
+ * revoke ends it.
+ */
+export async function listSessions(auth: AuthContext): Promise<SessionView[]> {
+  const rows = await repo.listLiveSessions(auth.userId)
+  return rows.map((row) => ({
+    id: row.family_id,
+    deviceId: row.device_id,
+    userAgent: row.user_agent,
+    createdAt: row.first_issued_at.toISOString(),
+    lastUsedAt: row.last_issued_at.toISOString(),
+    expiresAt: row.expires_at.toISOString(),
+    current: auth.sessionId !== null && row.family_id === auth.sessionId,
+  }))
+}
+
+/**
+ * Ends one of this account's own sessions. The access token already handed out
+ * for it keeps working until it expires (15 minutes), because the epoch belongs
+ * to the whole account: bumping it would sign the person out of the very screen
+ * they pressed the button on. What the revoke does stop is the next refresh,
+ * which is what makes the session end for good.
+ */
+export async function revokeSession(
+  auth: AuthContext,
+  familyId: string,
+  context: RequestContext,
+): Promise<{ revoked: boolean; current: boolean }> {
+  const user = await repo.findUserById(auth.userId)
+  if (user === undefined) throw errors.unauthenticated()
+
+  return withTransaction(async (tx) => {
+    const revoked = await repo.revokeSessionFamily(tx, auth.userId, familyId)
+    if (revoked === 0 && !(await repo.familyBelongsToUser(tx, auth.userId, familyId))) {
+      // Not this user's session, or never existed. The two answers are the same
+      // one on purpose: a family id is not something to probe with.
+      throw errors.notFound('Session')
+    }
+
+    if (revoked > 0) {
+      await appendAudit(tx, {
+        actorUserId: auth.userId,
+        roleAtTime: user.role,
+        action: 'auth.session_revoked',
+        entity: 'user',
+        entityId: auth.userId,
+        after: { familyId, tokensRevoked: revoked },
+        requestId: context.requestId,
+        deviceId: context.deviceId,
+      })
+    }
+
+    return { revoked: revoked > 0, current: auth.sessionId === familyId }
+  })
+}
+
 /**
  * Changing your own password, forced (plan section 6.4) or by choice.
  *
@@ -439,7 +519,7 @@ export async function changePassword(
     return issueSession(
       tx,
       { ...user, token_epoch: user.token_epoch + 1, must_change_password: false },
-      { deviceId: context.deviceId },
+      { deviceId: context.deviceId, userAgent: context.userAgent },
     )
   })
 }

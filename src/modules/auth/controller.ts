@@ -9,7 +9,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { env } from '../../config/env.js'
 import { parse } from '../../lib/validate.js'
 import { deviceIdOf } from '../../plugins/auth.js'
-import { changePasswordBodySchema, loginBodySchema, unlockBodySchema } from './schema.js'
+import { changePasswordBodySchema, loginBodySchema, sessionParamsSchema, unlockBodySchema } from './schema.js'
 import * as service from './service.js'
 
 /**
@@ -21,7 +21,13 @@ export const REFRESH_COOKIE = 'shaheen_refresh'
 const REFRESH_COOKIE_PATH = '/api/v1/auth'
 
 function contextOf(request: FastifyRequest): service.RequestContext {
-  return { requestId: request.id, deviceId: deviceIdOf(request) }
+  const agent = request.headers['user-agent']
+  return {
+    requestId: request.id,
+    deviceId: deviceIdOf(request),
+    // Trimmed: a header is client input, and the column does not need a novel.
+    userAgent: typeof agent === 'string' && agent !== '' ? agent.slice(0, 200) : null,
+  }
 }
 
 function setRefreshCookie(reply: FastifyReply, token: string, expiresAt: Date): void {
@@ -100,5 +106,22 @@ export async function unlock(request: FastifyRequest, reply: FastifyReply) {
 
 export async function me(request: FastifyRequest, reply: FastifyReply) {
   const result = await service.me(request.auth!.userId)
+  return reply.status(200).send(result)
+}
+
+/** Where this account is signed in: the caller's own sessions, and nothing else. */
+export async function listSessions(request: FastifyRequest, reply: FastifyReply) {
+  const auth = request.auth
+  if (auth === null) throw new Error('listSessions reached without an auth context')
+  return reply.status(200).send({ sessions: await service.listSessions(auth) })
+}
+
+/** End one of them. Revoking the session you are on ends this one too. */
+export async function revokeSession(request: FastifyRequest, reply: FastifyReply) {
+  const auth = request.auth
+  if (auth === null) throw new Error('revokeSession reached without an auth context')
+  const params = parse(sessionParamsSchema, request.params)
+  const result = await service.revokeSession(auth, params.id, contextOf(request))
+  if (result.current) clearRefreshCookie(reply)
   return reply.status(200).send(result)
 }

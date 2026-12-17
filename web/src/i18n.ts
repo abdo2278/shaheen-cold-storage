@@ -2857,6 +2857,39 @@ const arImp = {
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arImp)
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, { users: { noChambers: 'لا عنبر مُسند' } })
+
+// Where this account is signed in. A session is a token family, so the screen
+// says when it started, when it was last used, and which one is this device.
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
+  sessions: {
+    title: 'الأجهزة والجلسات',
+    sub: 'كل مكان مسجّل الدخول منه على حسابك. إنهاء الجلسة يمنعها من التجديد، ويخرج صاحبها بعد انتهاء صلاحية جلسته الحالية.',
+    loading: 'جارٍ التحميل…',
+    empty: 'لا توجد جلسات أخرى.',
+    failed: 'تعذر تحميل الجلسات. أعد المحاولة.',
+    current: 'هذا الجهاز',
+    unknownDevice: 'جهاز غير معروف',
+    started: 'بدأت',
+    lastUsed: 'آخر استخدام',
+    end: 'إنهاء الجلسة',
+    ending: 'جارٍ الإنهاء…',
+  },
+})
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, {
+  sessions: {
+    title: 'Devices and sessions',
+    sub: 'Everywhere this account is signed in. Ending a session stops it from renewing; whoever holds it is signed out when their current session runs out.',
+    loading: 'Loading…',
+    empty: 'No other sessions.',
+    failed: 'Could not load the sessions. Try again.',
+    current: 'This device',
+    unknownDevice: 'Unknown device',
+    started: 'Started',
+    lastUsed: 'Last used',
+    end: 'End session',
+    ending: 'Ending…',
+  },
+})
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, { users: { noChambers: 'No chamber assigned' } })
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, {
   import: {

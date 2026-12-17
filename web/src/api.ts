@@ -4205,6 +4205,30 @@ const MOCK_NOTIFICATIONS: NotificationView[] = [
   }
 ]
 
+// ---------------------------------------------------------------------------
+// Where this account is signed in. A session is a refresh-token family: login
+// starts one, rotation stays inside it, a revoke ends it.
+// ---------------------------------------------------------------------------
+
+export interface SessionRow {
+  id: string
+  deviceId: string | null
+  userAgent: string | null
+  createdAt: string
+  lastUsedAt: string
+  expiresAt: string
+  /** The session this browser is using right now. */
+  current: boolean
+}
+
+export async function fetchSessions(): Promise<{ sessions: SessionRow[] }> {
+  return call('/auth/sessions')
+}
+
+export async function revokeSession(id: string): Promise<{ revoked: boolean; current: boolean }> {
+  return call(`/auth/sessions/${id}/revoke`, { method: 'POST' })
+}
+
 export async function fetchNotifications(): Promise<{ count: number; items: NotificationView[] }> {
   if (isMock()) return { count: MOCK_NOTIFICATIONS.length, items: MOCK_NOTIFICATIONS }
   return call('/notifications')

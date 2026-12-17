@@ -20,6 +20,12 @@ export type AuthContext = {
   requestId: string
   /** Sent by the phone as X-Device-Id; null on a browser or curl. */
   deviceId: string | null
+  /**
+   * The refresh-token family behind this access token: one signed-in session.
+   * Null on a token issued before the claim existed, which reads as "not this
+   * one" in the session list rather than as an error.
+   */
+  sessionId: string | null
 }
 
 /** One entry per registered route, captured in src/app.ts for the RBAC test. */

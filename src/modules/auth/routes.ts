@@ -111,5 +111,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     controller.unlock,
   )
 
+  // The sessions screen: where this account is signed in, and the way to end one
+  // of them. Own sessions only; the capability is the same one /auth/me uses.
+  app.get('/auth/sessions', { config: { capability: 'auth.self' } }, controller.listSessions)
+  app.post('/auth/sessions/:id/revoke', { config: { capability: 'auth.self' } }, controller.revokeSession)
+
   app.get('/auth/me', { config: { capability: 'auth.self' } }, controller.me)
 }

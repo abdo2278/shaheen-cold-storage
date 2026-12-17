@@ -646,3 +646,122 @@ describe('the limits on the routes off the login page', () => {
     })
   })
 })
+
+describe('sessions and devices: the account sees where it is signed in', () => {
+  async function loginWithAgent(username: string, agent: string) {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username, password: TEST_PASSWORD },
+      headers: { 'user-agent': agent },
+    })
+    assert.equal(response.statusCode, 200)
+    const cookie = response.cookies.find((entry) => entry.name === 'shaheen_refresh')
+    assert.ok(cookie, 'the login sets the refresh cookie')
+    return {
+      token: (response.json() as { accessToken: string }).accessToken,
+      refresh: cookie!.value,
+    }
+  }
+
+  type Session = { id: string; current: boolean; userAgent: string | null; createdAt: string; lastUsedAt: string }
+
+  async function sessionsOf(token: string): Promise<Session[]> {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/auth/sessions', headers: authHeader(token) })
+    assert.equal(response.statusCode, 200)
+    return (response.json() as { sessions: Session[] }).sessions
+  }
+
+  test('a second sign-in is a second session, labelled with the agent the client sent', async () => {
+    await createUser({ username: 'store1', role: 'storekeeper' })
+    await loginWithAgent('store1', 'Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537.36')
+    const phone = await loginWithAgent('store1', 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile')
+
+    const sessions = await sessionsOf(phone.token)
+    assert.equal(sessions.length, 2)
+    // Exactly one of them is the request that asked, so the screen can say "this one".
+    assert.equal(sessions.filter((session) => session.current).length, 1)
+    assert.equal(sessions.find((session) => session.current)!.id !== undefined, true)
+    const labels = sessions.map((session) => session.userAgent ?? '')
+    assert.ok(labels.some((label) => label.includes('Android')), 'the phone is labelled from its own header')
+    assert.ok(labels.some((label) => label.includes('Windows')), 'the desktop is labelled too')
+  })
+
+  test('ending one session stops it refreshing and leaves the other one working', async () => {
+    await createUser({ username: 'store1', role: 'storekeeper' })
+    const desktop = await loginWithAgent('store1', 'Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537.36')
+    const phone = await loginWithAgent('store1', 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile')
+
+    const sessions = await sessionsOf(phone.token)
+    const other = sessions.find((session) => !session.current)!
+
+    const revoked = await app.inject({
+      method: 'POST',
+      url: `/api/v1/auth/sessions/${other.id}/revoke`,
+      headers: authHeader(phone.token),
+    })
+    assert.equal(revoked.statusCode, 200)
+    assert.deepEqual(revoked.json(), { revoked: true, current: false })
+
+    // The ended session cannot refresh, which is what "ended" means for good.
+    const dead = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      cookies: { shaheen_refresh: desktop.refresh },
+    })
+    assert.equal(dead.statusCode, 401)
+
+    // The one that was not ended still refreshes.
+    const alive = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      cookies: { shaheen_refresh: phone.refresh },
+    })
+    assert.equal(alive.statusCode, 200)
+
+    const left = await sessionsOf(phone.token)
+    assert.equal(left.length, 1)
+    assert.equal(left[0]!.current, true)
+
+    // And the end of a session is in the audit log, not only in the table.
+    const rows = await appSql<{ count: number }>(
+      "SELECT count(*)::int AS count FROM audit_log WHERE action = 'auth.session_revoked'",
+    )
+    assert.equal(rows[0]!.count, 1)
+  })
+
+  test("another account's session is not found, not forbidden", async () => {
+    await createUser({ username: 'store1', role: 'storekeeper' })
+    await createUser({ username: 'store2', role: 'storekeeper' })
+    const mine = await loginWithAgent('store1', 'Mozilla/5.0 (Windows NT 10.0) Chrome/120')
+    const theirs = await loginWithAgent('store2', 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile')
+    const theirSession = (await sessionsOf(theirs.token))[0]!
+
+    const attempt = await app.inject({
+      method: 'POST',
+      url: `/api/v1/auth/sessions/${theirSession.id}/revoke`,
+      headers: authHeader(mine.token),
+    })
+    assert.equal(attempt.statusCode, 404)
+    assert.equal(attempt.json().error.code, 'NOT_FOUND')
+
+    // Their session is untouched, and the list only ever shows your own.
+    assert.equal((await sessionsOf(theirs.token)).length, 1)
+    assert.equal((await sessionsOf(mine.token)).length, 1)
+  })
+
+  test('ending the session you are on ends it, and says so', async () => {
+    await createUser({ username: 'store1', role: 'storekeeper' })
+    const phone = await loginWithAgent('store1', 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile')
+    const current = (await sessionsOf(phone.token)).find((session) => session.current)!
+
+    const revoked = await app.inject({
+      method: 'POST',
+      url: `/api/v1/auth/sessions/${current.id}/revoke`,
+      headers: authHeader(phone.token),
+    })
+    assert.equal(revoked.statusCode, 200)
+    assert.equal((revoked.json() as { current: boolean }).current, true)
+    assert.equal((await sessionsOf(phone.token)).length, 0)
+  })
+})

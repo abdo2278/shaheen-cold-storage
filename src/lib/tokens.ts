@@ -25,10 +25,19 @@ export type AccessTokenClaims = {
   role: Role
   epoch: number
   wids: string[]
+  /** The token family this access token belongs to: one signed-in session. */
+  sid: string | null
 }
 
 export async function signAccessToken(claims: AccessTokenClaims): Promise<string> {
-  return new SignJWT({ role: claims.role, epoch: claims.epoch, wids: claims.wids })
+  return new SignJWT({
+    role: claims.role,
+    epoch: claims.epoch,
+    wids: claims.wids,
+    // Present so the session list can say "this one" without a second lookup,
+    // and so revoking the session you are on is answerable from the token.
+    ...(claims.sid === null ? {} : { sid: claims.sid }),
+  })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(claims.sub)
     .setIssuedAt()
@@ -51,7 +60,13 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenClaim
 
     const wids = Array.isArray(payload.wids) ? payload.wids.filter((id): id is string => typeof id === 'string') : []
 
-    return { sub: payload.sub, role: payload.role as Role, epoch: payload.epoch, wids }
+    return {
+      sub: payload.sub,
+      role: payload.role as Role,
+      epoch: payload.epoch,
+      wids,
+      sid: typeof payload.sid === 'string' ? payload.sid : null,
+    }
   } catch {
     return null
   }

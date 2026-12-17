@@ -108,6 +108,7 @@ async function authenticate(request: FastifyRequest): Promise<void> {
     mustChangePassword: user.must_change_password,
     requestId: request.id,
     deviceId: deviceIdOf(request),
+    sessionId: claims.sid,
   }
 
   request.auth = context

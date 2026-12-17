@@ -77,15 +77,76 @@ export async function recordSuccessfulLogin(tx: Tx, userId: string): Promise<voi
 
 export async function insertRefreshToken(
   tx: Tx,
-  input: { userId: string; familyId: string; tokenHash: Buffer; expiresAt: Date; deviceId: string | null },
+  input: {
+    userId: string
+    familyId: string
+    tokenHash: Buffer
+    expiresAt: Date
+    deviceId: string | null
+    userAgent: string | null
+  },
 ): Promise<{ id: string }> {
   const result = await tx.query<{ id: string }>(
-    `INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, device_id)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, device_id, user_agent)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING id`,
-    [input.userId, input.familyId, input.tokenHash, input.expiresAt, input.deviceId],
+    [input.userId, input.familyId, input.tokenHash, input.expiresAt, input.deviceId, input.userAgent],
   )
   return result.rows[0]!
+}
+
+export type LiveSessionRow = {
+  family_id: string
+  first_issued_at: Date
+  last_issued_at: Date
+  expires_at: Date
+  device_id: string | null
+  user_agent: string | null
+}
+
+/**
+ * One row per signed-in session: the token family, when it started, when it was
+ * last used, and what the client said it was. Revoked and expired families are
+ * left out, because a session list that shows dead sessions is a list nobody
+ * trusts.
+ */
+export async function listLiveSessions(userId: string): Promise<LiveSessionRow[]> {
+  return query<LiveSessionRow>(
+    `SELECT family_id,
+            min(issued_at) AS first_issued_at,
+            max(issued_at) AS last_issued_at,
+            max(expires_at) AS expires_at,
+            (array_agg(device_id ORDER BY issued_at DESC))[1] AS device_id,
+            (array_agg(user_agent ORDER BY issued_at DESC))[1] AS user_agent
+       FROM refresh_tokens
+      WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()
+      GROUP BY family_id
+      ORDER BY max(issued_at) DESC`,
+    [userId],
+  )
+}
+
+/**
+ * Ends one session: every live token in the family. Returns the count, so the
+ * caller can tell "revoked it" from "there was nothing live to revoke".
+ */
+export async function revokeSessionFamily(tx: Tx, userId: string, familyId: string): Promise<number> {
+  const result = await tx.query(
+    `UPDATE refresh_tokens
+        SET revoked_at = now()
+      WHERE user_id = $1 AND family_id = $2 AND revoked_at IS NULL`,
+    [userId, familyId],
+  )
+  return result.rowCount ?? 0
+}
+
+/** Whether this family ever belonged to this user, live or not. */
+export async function familyBelongsToUser(tx: Tx, userId: string, familyId: string): Promise<boolean> {
+  const result = await tx.query(
+    'SELECT 1 FROM refresh_tokens WHERE user_id = $1 AND family_id = $2 LIMIT 1',
+    [userId, familyId],
+  )
+  return (result.rowCount ?? 0) > 0
 }
 
 /**

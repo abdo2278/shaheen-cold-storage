@@ -21,4 +21,7 @@ export const changePasswordBodySchema = z
 
 export const unlockBodySchema = z.object({ password: z.string().min(1).max(200) }).strict()
 
+/** A session is a token family, so its id is that family's uuid. */
+export const sessionParamsSchema = z.object({ id: z.string().uuid() }).strict()
+
 export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>
