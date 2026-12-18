@@ -905,3 +905,28 @@ is `web/src/Movements/` now:
 
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, the
 movements screen walked at 360x740 and 1366x800 Arabic light, 0 findings.
+
+### الاستيراد (import) into a folder (2026-12-18)
+
+`web/src/Import.tsx` was 836 lines: the file chosen, the preview, the storekeepers
+to link, the runs list and the three actions that change it. It is
+`web/src/Import/` now:
+
+- **`useImport.ts`** (275) — all of it: the file, the preview read, the keeper map
+  and the user it can create, the runs page, and read/commit/undo/discard.
+- **`PreviewPanel.tsx`** (317) — what the file holds, what it refuses and why, the
+  chambers it does not recognise, the storekeepers, and the one button that writes.
+- **`RunsPanel.tsx`** (284) — the runs, one run's detail, and the two ways to take
+  a run back.
+- **`index.tsx`** (56) — the page and the one question.
+- **`helpers.ts`** (32) — a file size, a refusal in the reader's language, and a
+  check's one-line comparison.
+
+One note on typing: the two panels take the hook's return as one prop, and where a
+table's row type could not be inferred through that indirection the callbacks name
+their row type explicitly (`ImportRunDetail['rejected'][number]`,
+`ImportRunDetail['issues'][number]`, `ImportRunRow`). That is annotation only; no
+shape or behaviour changed.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, the
+import screen walked at 360x740 and 1366x800 Arabic light, 0 findings.
