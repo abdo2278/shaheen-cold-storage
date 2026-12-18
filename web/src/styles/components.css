@@ -1195,11 +1195,23 @@ main {
   overflow: hidden;
 }
 
+/* The placeholder is a whole sentence, so the box is a minimum, not a cage: it
+   grows with its own words instead of clipping them. */
+.logo-preview {
+  min-width: 96px;
+  min-height: 96px;
+  width: auto;
+  height: auto;
+  max-width: 240px;
+  padding: 4px;
+}
+
 .logo-preview-none {
   color: var(--text-2);
   font-size: var(--fs-small);
   padding: var(--gap-2);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .logo-preview-img {

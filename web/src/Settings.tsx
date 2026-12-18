@@ -178,6 +178,10 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
   // label comes from the Arabic dictionary by the row's own key; a key with no
   // entry falls back to the description instead of showing a blank cell.
   function labelOf(row: SettingRow): string {
+    // The catalogue is the only place a label may come from. The server's own
+    // description is the last resort for a key the catalogue has never seen, and
+    // it is never preferred over a label: a description written in one language
+    // once turned up as Arabic copy on an English screen.
     return t(`settings.items.${row.key.replaceAll('.', '__')}.label`, {
       defaultValue: row.description ?? row.key,
     })
