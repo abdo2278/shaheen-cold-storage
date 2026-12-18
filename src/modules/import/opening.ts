@@ -14,7 +14,10 @@
  *                  he chose, then records it on the batch's resolution row.
  */
 import { query, queryOne, withTransaction, type Tx } from '../../db/pool.js'
+import { assertMovementDate } from '../../lib/dates.js'
 import { errors } from '../../lib/errors.js'
+import { assertChamberAllowed } from '../../lib/scope.js'
+import type { AuthContext } from '../../types/fastify.js'
 import { appendAudit } from '../../plugins/audit.js'
 import { addMonths, type ImportActor } from './service.js'
 
@@ -68,6 +71,17 @@ export async function postOpeningCount(input: OpeningCountInput): Promise<Openin
   )
   if (warehouse == null) throw errors.notFound('chamber')
 
+  // The route is the admin's now, so this refuses nobody who can reach it. It
+  // stays because the rule belongs to the write, not to the route: if the
+  // capability is ever widened, the chamber check is already here.
+  assertChamberAllowed(input.actor as AuthContext, input.warehouseId)
+
+  /* The count date is the date of the inflow it posts, so it goes through the
+     same check every other movement date does: not in the future (in Cairo), not
+     before the system can hold it, and not before the batch was produced. It
+     used to go straight into the INSERT as movement_date. */
+  assertMovementDate(input.countDate)
+
   return withTransaction(async (tx) => {
     const existing = await tx.query(
       `SELECT id FROM opening_counts WHERE warehouse_id = $1 AND count_date = $2::date`,
@@ -90,14 +104,30 @@ export async function postOpeningCount(input: OpeningCountInput): Promise<Openin
     let batchesCreated = 0
 
     for (const line of input.lines) {
+      assertMovementDate(input.countDate, { productionDate: line.productionDate })
       const months = await shelfLifeMonths(tx, line.itemId, line.productionDate)
       const expiryDate = addMonths(line.productionDate, months)
 
-      const found = await tx.query<{ id: string }>(
-        `SELECT id FROM batches WHERE warehouse_id = $1 AND item_id = $2 AND production_date = $3::date`,
+      const found = await tx.query<{ id: string; moved: boolean }>(
+        `SELECT b.id,
+                EXISTS (SELECT 1 FROM movements m WHERE m.batch_id = b.id) AS moved
+           FROM batches b
+          WHERE b.warehouse_id = $1 AND b.item_id = $2 AND b.production_date = $3::date`,
         [input.warehouseId, line.itemId, line.productionDate],
       )
       let batchId = found.rows[0]?.id
+      /* An opening count is where a batch's history starts. A batch that already
+         has a movement is not opening anything: it was received, dispatched or
+         adjusted, and posting an inflow here would add cartons on top of a
+         history that already exists. That is what the count screen is not for, so
+         the whole count is refused rather than one line of it. */
+      if (found.rows[0]?.moved === true) {
+        throw errors.conflict(
+          'OPENING_BATCH_HAS_MOVEMENTS',
+          'This batch already has movements, so an opening count cannot open it',
+          { batchId: found.rows[0]!.id, itemId: line.itemId, productionDate: line.productionDate },
+        )
+      }
       if (batchId === undefined) {
         const created = await tx.query<{ id: string }>(
           `INSERT INTO batches (warehouse_id, item_id, production_date, expiry_date, shelf_life_months_at_creation, created_by, pallets)
@@ -128,13 +158,17 @@ export async function postOpeningCount(input: OpeningCountInput): Promise<Openin
       )
     }
 
-    // Balances for every batch the count touched.
+    // Balances for every batch the count touched, including a batch counted at
+    // zero: the row is the batch's place in the ledger, and a batch with no
+    // movement at all still needs one, or the next dispatch reports it missing.
     await tx.query(
       `INSERT INTO batch_balances (batch_id, qty_on_hand)
-       SELECT m.batch_id, SUM(m.qty_delta)::numeric(14,3)
-         FROM movements m
-        WHERE m.batch_id IN (SELECT batch_id FROM opening_count_lines WHERE count_id = $1 AND batch_id IS NOT NULL)
-        GROUP BY m.batch_id
+       SELECT b.id, COALESCE(SUM(m.qty_delta), 0)::numeric(14,3)
+         FROM opening_count_lines l
+         JOIN batches b ON b.id = l.batch_id
+         LEFT JOIN movements m ON m.batch_id = b.id
+        WHERE l.count_id = $1
+        GROUP BY b.id
        ON CONFLICT (batch_id) DO UPDATE SET qty_on_hand = EXCLUDED.qty_on_hand, row_version = batch_balances.row_version + 1, updated_at = now()`,
       [countId],
     )

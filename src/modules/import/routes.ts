@@ -19,7 +19,14 @@ export async function importRoutes(app: FastifyInstance): Promise<void> {
   // An attempt that never wrote anything: its record and its staged rows go, and
   // no stock history is touched. A committed run is refused here.
   app.delete('/import/runs/:id', { config: { capability: 'import.run' } }, controller.discard)
-  // The opening count is its own flow: it posts stock, so it needs the count
-  // capability rather than the import one (plan 11.6.1).
-  app.post('/opening-inventory', { config: { capability: 'count.post' } }, controller.openingInventory)
+  // The opening count creates stock, and it is the admin's alone.
+  //
+  // It carried `count.post`, which the matrix gives a storekeeper, and it checked
+  // no chamber at all: a keeper could open stock in any chamber in the warehouse.
+  // It is `movement.create` rather than `import.run` because the screen that
+  // posts it is the manual movements screen, which is gated by exactly this
+  // capability (web/src/app/routes.ts), so the route and the screen now agree on
+  // who may do this. It is still the same act as the rest of the import flow, and
+  // the flow itself stays `import.run`.
+  app.post('/opening-inventory', { config: { capability: 'movement.create' } }, controller.openingInventory)
 }
