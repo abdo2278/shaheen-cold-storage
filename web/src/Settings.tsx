@@ -233,6 +233,19 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
   if (settings.forbidden) return <ForbiddenNotice />
 
   const rows = settings.data ?? []
+  /* The areas a setting can belong to, in the order they are shown. A key whose
+     prefix is not in this list still appears, at the end, under النظام: a setting
+     the server adds must never be invisible here. */
+  const SECTION_ORDER = ['expiry', 'stock', 'approval', 'permits', 'session', 'files', 'backup', 'system']
+  const sections = SECTION_ORDER.map((id) => ({
+    id,
+    rows: rows.filter((row) => {
+      const prefix = row.key.split('.')[0] ?? ''
+      const known = SECTION_ORDER.slice(0, -1)
+      return id === 'system' ? !known.includes(prefix) : prefix === id
+    }),
+  })).filter((section) => section.rows.length > 0)
+
   const dirty = rows.filter((row) => !row.locked && isDirty(row))
   const dirtyCount = dirty.length
   const hasInvalid = dirty.some((row) => isInvalid(row))
@@ -241,7 +254,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     <div className="page">
       <PageHeader
         title={t('settings.title')}
-        sub={t('settings.sub', { count: rows.length })}
+        sub={t('settings.lead')}
       />
 
       {/* Changing your own password lives here and nowhere else: it used to be a
@@ -299,15 +312,24 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
         </div>
       </section>
 
-      {!settings.loading && rows.length > 0 && (
-        <section className="panel settings-tables">
-          <DataTable
-            caption={t('settings.title')}
-            rows={rows}
-            rowKey={(row) => row.key}
-            rowClassName={() => 'row-static'}
-            hideHeader
-            columns={[
+      {/* One section per area, in the order an office meets them: a person
+          changing the expiry warning should not have to read past the session
+          timeout to find it, and the key it is stored under is not his word for
+          it. */}
+      {!settings.loading &&
+        sections.map((section) => (
+          <section className="panel settings-tables" key={section.id}>
+            <div className="panel-head">
+              <span className="panel-title">{t(`settings.section.${section.id}`)}</span>
+              <span className="inline-note">{t(`settings.section.${section.id}Hint`)}</span>
+            </div>
+            <DataTable
+              caption={t(`settings.section.${section.id}`)}
+              rows={section.rows}
+              rowKey={(row) => row.key}
+              rowClassName={() => 'row-static'}
+              hideHeader
+              columns={[
               {
                 key: 'label',
                 label: t('settings.title'),
@@ -316,9 +338,6 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
                   <>
                     <div className="strong">{labelOf(row)}</div>
                     {hintOf(row) !== '' && <div className="inline-note">{hintOf(row)}</div>}
-                    <div className="inline-note setting-key" dir="ltr">
-                      {row.key}
-                    </div>
                     {row.updatedByName && (
                       <div className="inline-note">{t('settings.updatedBy', { name: row.updatedByName })}</div>
                     )}
@@ -344,9 +363,9 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
                   ) : null,
               },
             ]}
-          />
-        </section>
-      )}
+            />
+          </section>
+        ))}
 
       {rows.length > 0 && (
         <div className="settings-savebar" role="region" aria-label={t('settings.saveBar')}>
@@ -419,9 +438,12 @@ function ResetPanel() {
   }
 
   return (
-    <section className="panel panel-danger">
+    <section className="panel panel-danger" aria-labelledby="settings-danger">
       <div className="panel-body">
-        <h3 className="panel-danger-title">{t('settings.reset.title')}</h3>
+        <p className="panel-danger-eyebrow">{t('settings.dangerZone')}</p>
+        <h3 className="panel-danger-title" id="settings-danger">
+          {t('settings.reset.title')}
+        </h3>
         <p className="inline-note panel-danger-body">{t('settings.reset.body')}</p>
         <p className="inline-note">{t('settings.reset.keeps')}</p>
         {scope !== null && (

@@ -225,10 +225,29 @@ export const enAdmin: Record<string, unknown> = {
       "wrongType": "The server refused the format: it must be PNG, JPEG or WebP.",
       "unreachable": "The request never reached the server. Check the network and that the server is running, then try again."
     },
-    "items": {
+    "items": {    "section": {
+      "expiry": "Expiry and alerts",
+      "expiryHint": "When the system warns you before stock goes off.",
+      "stock": "Stock",
+      "stockHint": "Balance rules and slow-moving stock.",
+      "approval": "Approvals and limits",
+      "approvalHint": "What needs a decision, and when.",
+      "permits": "Permits",
+      "permitsHint": "Permit numbering and the warnings on them.",
+      "session": "Sign-in and sessions",
+      "sessionHint": "When the screen locks itself.",
+      "files": "Files",
+      "filesHint": "Upload size and how long files are kept.",
+      "backup": "Backup",
+      "backupHint": "When it warns you that the backup is late.",
+      "system": "System",
+      "systemHint": "General settings."
+    },
+    "dangerZone": "Danger zone",
+
       "expiry__thresholds__red": {
         "label": "Red band upper bound, in days before expiry",
-        "hint": ""
+        "hint": "Days before expiry at which a batch is marked red."
       },
       "expiry__notifyDays": {
         "label": "Warn about expiry this many days ahead",
@@ -236,11 +255,11 @@ export const enAdmin: Record<string, unknown> = {
       },
       "expiry__thresholds__orange": {
         "label": "Orange band upper bound, in days before expiry",
-        "hint": ""
+        "hint": "Days before expiry at which a batch is marked orange."
       },
       "expiry__thresholds__yellow": {
         "label": "Yellow band upper bound, in days before expiry",
-        "hint": ""
+        "hint": "Days before expiry at which a batch is marked yellow, to keep an eye on."
       },
       "stock__slowMovingDays": {
         "label": "Slow-moving after (days with no outflow)",
@@ -256,11 +275,11 @@ export const enAdmin: Record<string, unknown> = {
       },
       "approval__requireOverrideApproval": {
         "label": "Any dispatch that used an override needs approval",
-        "hint": ""
+        "hint": "Dispatching over a batch balance needs a decision before it counts."
       },
       "approval__requireAdjustmentApproval": {
         "label": "Adjustments always need approval",
-        "hint": ""
+        "hint": "Any adjustment to a balance needs the admin to approve it."
       },
       "approval__countVarianceTolerance": {
         "label": "A count variance above this many cartons needs approval",
@@ -268,15 +287,15 @@ export const enAdmin: Record<string, unknown> = {
       },
       "approval__requireScanForOutflow": {
         "label": "Permit scan required before approval",
-        "hint": ""
+        "hint": "Nothing is dispatched until the barcode is scanned, so a dispatch is never just words."
       },
       "approval__requireApprovalOutsideAssigned": {
         "label": "Movements outside the storekeeper chambers need approval",
-        "hint": ""
+        "hint": "A dispatch from a chamber the storekeeper does not hold needs a decision."
       },
       "approval__agingHours": {
         "label": "When a pending submission appears on the aging list, in hours",
-        "hint": ""
+        "hint": "How many hours before a request counts as late and shows in the office alerts."
       },
       "stock__allowNegativeOverride": {
         "label": "Must stay off; shown so it is visible and locked",
@@ -288,27 +307,27 @@ export const enAdmin: Record<string, unknown> = {
       },
       "permits__gapWarningThreshold": {
         "label": "Warn when a permit number is this far below the highest",
-        "hint": ""
+        "hint": "Warns when the run of permit numbers has a gap bigger than this."
       },
       "files__maxUploadMb": {
         "label": "Attachment size limit in megabytes",
-        "hint": ""
+        "hint": "The largest file the import or an image upload will accept."
       },
       "files__pdfRetentionMonths": {
         "label": "How long generated PDFs are kept, in months",
-        "hint": ""
+        "hint": "How long generated PDFs are kept before they are deleted."
       },
       "backup__warnAfterHours": {
         "label": "Health turns amber after this many hours without a backup",
-        "hint": ""
+        "hint": "Warns in the bell when the backup is later than this."
       },
       "backup__failAfterHours": {
         "label": "Health turns red after this many hours without a backup",
-        "hint": ""
+        "hint": "Past this, the backup counts as failed and says so plainly."
       },
       "sync__offlineStaleHours": {
         "label": "A queued item older than this is held for review",
-        "hint": ""
+        "hint": "After this long offline, the stock on the device is treated as stale and you are warned."
       },
       "sync__minAppVersion": {
         "label": "Phones below this version are told to update",
@@ -316,11 +335,11 @@ export const enAdmin: Record<string, unknown> = {
       },
       "ui__defaultLocale": {
         "label": "Default interface language",
-        "hint": ""
+        "hint": "The screen language a new account starts in."
       },
       "report__dailyHour": {
         "label": "Hour of the day the daily report is generated",
-        "hint": ""
+        "hint": "The hour the daily report is prepared automatically."
       },
       "company__nameAr": {
         "label": "Company name on the paper (Arabic)",
@@ -336,11 +355,11 @@ export const enAdmin: Record<string, unknown> = {
       },
       "company__phone": {
         "label": "Phone",
-        "hint": ""
+        "hint": "The number printed on the header of permits and reports."
       },
       "company__registerNo": {
         "label": "Commercial register number",
-        "hint": ""
+        "hint": "The commercial register number printed on paper documents."
       },
       "company__logoPath": {
         "label": "Logo",
@@ -354,6 +373,7 @@ export const enAdmin: Record<string, unknown> = {
     },
     "yes": "Yes",
     "no": "No",
+    "lead": "Store settings: every number here changes how the system behaves. Change what you need and save.",
     "sub": {
       "one": "{{count}} setting",
       "other": "{{count}} settings"
