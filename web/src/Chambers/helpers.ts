@@ -28,6 +28,8 @@ export function movementTypeLabel(
   i18n: { exists: (key: string) => boolean },
   type: string,
 ): string {
-  const key = `movements.type.${type}`
+  // The same entry the item detail reads (itemDetail.move.*): one word for a
+  // movement type in the whole app, never the raw enum.
+  const key = `itemDetail.move.${type}`
   return i18n.exists(key) ? t(key) : type
 }

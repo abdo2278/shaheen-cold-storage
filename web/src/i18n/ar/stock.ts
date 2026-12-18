@@ -7,6 +7,18 @@
  */
 export const arStock: Record<string, unknown> = {
   "items": {
+    "card": {
+      "cartons": "كرتونة",
+      "noStock": "لا يوجد في أي عنبر",
+      "noExpiry": "لا دفعات",
+      "stopped": "موقوف"
+    },
+    "sort": {
+      "label": "الترتيب",
+      "expiry": "أقرب انتهاء",
+      "qty": "الأكثر كمية",
+      "name": "الاسم"
+    },
     "title": "الأصناف",
     "pagerState": "صفحة {{page}} من {{pages}} · {{total}} صنف",
     "sub_one": "صنف واحد",

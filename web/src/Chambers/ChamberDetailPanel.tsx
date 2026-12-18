@@ -233,20 +233,21 @@ export function ChamberDetailPanel({ s, onGo }: { s: ChambersState; onGo?: (tab:
       {(detail.data[1]?.length ?? 0) === 0 ? (
         <p className="muted">{t('chambers.movementsEmpty')}</p>
       ) : (
-        <ul className="list-plain">
+        <ul className="move-list">
           {detail.data[1]?.map((movement: ChamberMovement) => (
-            <li key={movement.id} className={canReverse ? 'list-with-action' : undefined}>
-              <span className="num" dir="ltr">
+            <li key={movement.id} className="move-row">
+              <span className="move-when num" dir="ltr">
                 {formatDate(movement.movementDate)}
               </span>
-              <span>{movement.itemNameAr}</span>
-              <span className="num" dir="ltr">
+              <span className="move-what">
+                <span className="move-item">{movement.itemNameAr}</span>
+                <span className="move-kind">{movementTypeLabel(t, i18n, movement.type)}</span>
+              </span>
+              <span className="move-qty num" dir="ltr">
                 {cartons(movement.qtyDelta)}
               </span>
-              <span className="inline-note">
-                {movement.permitNo
-                  ? t('chambers.permit', { no: movement.permitNo })
-                  : `${movementTypeLabel(t, i18n, movement.type)} · ${t('chambers.noPermit')}`}
+              <span className="move-permit">
+                {movement.permitNo === null ? t('chambers.noPermit') : t('chambers.permit', { no: movement.permitNo })}
               </span>
               {canReverse && (
                 <Button variant="ghost" size="sm" type="button" onClick={() => startReverse(movement)}>

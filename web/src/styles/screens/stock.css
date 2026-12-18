@@ -1064,3 +1064,299 @@
 .inside-batch-qty {
   font-weight: 800;
 }
+
+/* آخر حركات: one movement per row, each fact its own element, so the line reads
+   as a movement rather than as a hyphenated code. */
+.move-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.move-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--gap-2);
+  padding: var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.move-when {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.move-what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.move-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-kind {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.move-qty {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.move-permit {
+  grid-column: 1 / -1;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.move-row .btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* ---------------------------------------------------------------------------
+ * الأصناف as a catalogue (phase 3): a card per item, chips over the grid, and a
+ * bar that says where the stock sits.
+ * ------------------------------------------------------------------------ */
+
+.item-tools {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  margin-block-end: var(--gap-2);
+}
+
+.item-chips {
+  display: flex;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.chip {
+  min-height: 44px;
+  padding: var(--gap-1) var(--gap-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.chip.is-on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.item-sort {
+  min-width: 160px;
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-2);
+}
+
+@media (min-width: 600px) {
+  .item-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  .item-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.item-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  text-align: start;
+  padding: var(--gap-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  min-height: 148px;
+}
+
+.item-card:hover {
+  border-color: var(--primary);
+}
+
+.item-card.is-stopped {
+  opacity: 0.62;
+}
+
+.item-card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+
+.item-card-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.item-card-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-card-code {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.cat-mark {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.cat-mark-poultry {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.cat-mark-meat {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.cat-mark-fish {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.cat-mark-veg {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.item-card-qty {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+  font-size: var(--fs-head);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-card-unit {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.dist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dist-empty {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.dist-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.dist-block {
+  flex: 1;
+  border-radius: 2px;
+}
+
+.dist-tone-0 {
+  background: var(--primary);
+}
+
+.dist-tone-1 {
+  background: var(--ok);
+}
+
+.dist-tone-2 {
+  background: var(--warn);
+}
+
+.dist-tone-3 {
+  background: var(--text-2);
+}
+
+.dist-labels {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.dist-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dist-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dist-label-qty {
+  font-weight: 800;
+}
+
+.item-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+  margin-block-start: auto;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.item-card-expiry {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+}
+
+.split-items.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}

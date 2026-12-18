@@ -7,6 +7,18 @@
  */
 export const enStock: Record<string, unknown> = {
   "items": {
+    "card": {
+      "cartons": "cartons",
+      "noStock": "In no chamber",
+      "noExpiry": "No batches",
+      "stopped": "Stopped"
+    },
+    "sort": {
+      "label": "Sort",
+      "expiry": "Nearest expiry",
+      "qty": "Most stock",
+      "name": "Name"
+    },
     "title": "Items",
     "sub_one": "{{count}} item",
     "sub_other": "{{count}} items",
