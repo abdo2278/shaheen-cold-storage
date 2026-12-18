@@ -186,5 +186,35 @@ describe('the one-off reconcile migration', () => {
     assert.equal(await balanceOf(drifted), 3)
     assert.equal(await balanceOf(floored), -4)
     assert.equal(await balanceOf(missing), 0)
+
+    // The repair is not one-way: every row it touched is in the backup table with
+    // the number it held before and the number it was set to.
+    const backup = await appSql<{
+      batch_id: string
+      warehouse_code: string
+      old_qty: number | null
+      new_qty: number
+      action: string
+    }>(
+      `SELECT batch_id, warehouse_code, old_qty::float8 AS old_qty, new_qty::float8 AS new_qty, action
+         FROM batch_balance_reconcile_backup
+        WHERE batch_id = ANY($1::uuid[])`,
+      [[drifted, floored, missing]],
+    )
+    const byBatch = new Map(backup.map((row) => [row.batch_id, row]))
+
+    assert.deepEqual(
+      { old: byBatch.get(drifted)!.old_qty, next: byBatch.get(drifted)!.new_qty, action: byBatch.get(drifted)!.action },
+      { old: 40, next: 3, action: 'updated' },
+    )
+    assert.deepEqual(
+      { old: byBatch.get(floored)!.old_qty, next: byBatch.get(floored)!.new_qty, action: byBatch.get(floored)!.action },
+      { old: 0, next: -4, action: 'updated' },
+    )
+    assert.deepEqual(
+      { old: byBatch.get(missing)!.old_qty, next: byBatch.get(missing)!.new_qty, action: byBatch.get(missing)!.action },
+      { old: null, next: 0, action: 'inserted' },
+    )
+    assert.equal(byBatch.get(drifted)!.warehouse_code, 'CH01', 'the record names the chamber')
   })
 })

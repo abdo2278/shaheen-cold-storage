@@ -113,6 +113,15 @@ const DELETABLE = [
  */
 const READ_ONLY_VIEWS = ['item_shelf_life_current']
 
+/**
+ * Evidence written by a migration, not by the app.
+ *
+ * batch_balance_reconcile_backup records every balance migration 102 changed,
+ * with the number it held before. The app never writes it and never should: it is
+ * a record of what a repair did, and a screen that shows it only reads.
+ */
+const READ_ONLY_TABLES = ['batch_balance_reconcile_backup']
+
 export function grantStatements(role = APP_ROLE): string[] {
   const statements = [`GRANT USAGE ON SCHEMA public TO ${role}`]
 
@@ -133,6 +142,11 @@ export function grantStatements(role = APP_ROLE): string[] {
 
   for (const view of READ_ONLY_VIEWS) {
     statements.push(`GRANT SELECT ON ${view} TO ${role}`)
+  }
+
+  for (const table of READ_ONLY_TABLES) {
+    statements.push(`GRANT SELECT ON ${table} TO ${role}`)
+    statements.push(`REVOKE INSERT, UPDATE, DELETE ON ${table} FROM ${role}`)
   }
 
   // bigserial on audit_log: without this the app cannot insert.
