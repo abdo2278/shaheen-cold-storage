@@ -863,3 +863,26 @@ largest file 158 lines:
 
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, chambers
 walked at 360x740 and 1366x800 Arabic light for all three roles, 0 findings.
+
+### الإدارة (admin) into a folder (2026-12-18)
+
+`web/src/Admin.tsx` was 879 lines and held two screens: the approval queue with its
+bulk decision and detail panel, and the audit log with its action-code map. It is
+`web/src/Admin/` now:
+
+- **`Queue.tsx`** (476) — the queue: the poll, the optimistic removal with its
+  rollback, the selection, the bulk decision and its result panel, the table and the
+  confirm dialog.
+- **`QueueDetail.tsx`** (179) — the opened request: a permit's lines with each
+  line's own balance, or one submission's batch facts, and the two decisions on it.
+- **`Audit.tsx`** (325) — the log, the period picker, the chain check and the
+  action-code map.
+- **`index.ts`** (8) — the two exports the shell imports, so the tab-to-screen
+  switch still names two components.
+
+The queue's logic stayed in its component rather than moving to a hook: it is one
+screen's state, and the only piece worth reading apart was the opened request, which
+is now its own file. Nothing over 500 lines.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, queue and
+audit walked at 360x740 and 1366x800 Arabic light, 0 findings.
