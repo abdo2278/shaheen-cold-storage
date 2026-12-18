@@ -282,11 +282,15 @@ describe('printed documents', () => {
     assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
   })
 
-  test('the blind count sheet prints for a chamber, and printing it twice gives the same bytes', async () => {
+  test('the blind count sheet prints for a chamber, and printing it twice gives the same bytes', async (t) => {
     // The sheet the counter carries in: one line per batch, an empty column for
     // the number written by hand, and no book balance anywhere on the paper.
+    // The footer says when the sheet came off the printer, so the clock is frozen
+    // for both renders: the bytes are compared as they are, over one moment.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
     const first = await pdf(`/documents/count-sheet.pdf?warehouseId=${warehouseId}`)
     const second = await pdf(`/documents/count-sheet.pdf?warehouseId=${warehouseId}`)
+    t.mock.timers.reset()
     assert.equal(first.version, 'count-sheet/1')
     assert.ok(first.body.equals(second.body), 'the bytes must be identical, not just the hash')
 
@@ -353,9 +357,14 @@ describe('printed documents', () => {
     assert.ok(html.includes('كراتين منتهية الصلاحية'), 'the expired cartons figure is a fact beside the date')
   })
 
-  test('the dispatch note prints for a movement, and is the same twice', async () => {
+  test('the dispatch note prints for a movement, and is the same twice', async (t) => {
+    // Frozen clock, for the same reason as the daily report: the printed-at line
+    // is the moment of the print, and two prints either side of a minute are two
+    // different sheets.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
     const first = await pdf(`/documents/dispatch-note.pdf?movementId=${movementId}`)
     const second = await pdf(`/documents/dispatch-note.pdf?movementId=${movementId}`)
+    t.mock.timers.reset()
     assert.equal(first.version, 'dispatch-note/3')
     assert.ok(first.body.equals(second.body))
   })
@@ -518,9 +527,11 @@ describe('the company in the header', () => {
 })
 
 describe('the goods received note', () => {
-  test('it prints for stock coming in, and is the same twice', async () => {
+  test('it prints for stock coming in, and is the same twice', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T09:00:00Z') })
     const first = await pdf(`/documents/receipt-note.pdf?movementId=${inflowId}`)
     const second = await pdf(`/documents/receipt-note.pdf?movementId=${inflowId}`)
+    t.mock.timers.reset()
     assert.equal(first.version, 'receipt-note/1')
     assert.ok(first.body.equals(second.body))
     assert.ok(first.body.length > 1000)
