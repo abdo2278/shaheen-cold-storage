@@ -60,12 +60,39 @@
 }
 
 /* One pickable row: name, the facts, and the number that decides. */
+/* Two lines at a phone's width: the batch and how much is in it, then its dates
+   and its band. As one flex row the four pieces overlapped each other on a 360
+   screen, which is how a storekeeper read two dates as one. */
 .batch-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--gap-2);
+  gap: 4px var(--gap-2);
   width: 100%;
   text-align: start;
+}
+
+.batch-row .batch-name {
+  grid-column: 1;
+}
+
+.batch-row .batch-qty {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-row .batch-meta {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.batch-row .pill {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
 }
 
 .batch-name {
@@ -513,4 +540,178 @@
 .scan-camera-idle .scan-video,
 .scan-camera-starting .scan-video {
   visibility: hidden;
+}
+
+/* ---------------------------------------------------------------------------
+ * The withdrawal, as four steps: where he is, what he has chosen, and what the
+ * send button will do.
+ * ------------------------------------------------------------------------ */
+
+.dispatch-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.dispatch-step-count {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.dispatch-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.dispatch-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: 999px;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.dispatch-step-no {
+  font-weight: 800;
+}
+
+.dispatch-step.is-done {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.dispatch-step.is-now {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.dispatch-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.dispatch-summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dispatch-summary-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--gap-2);
+}
+
+.dispatch-summary-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.dispatch-summary-meta {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.dispatch-summary-qty {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.dispatch-consequence {
+  text-align: center;
+}
+
+/* ---------------------------------------------------------------------------
+ * The phone's approval card: enough of the document to decide from, and the
+ * decision asked for once more with the lines in front of him.
+ * ------------------------------------------------------------------------ */
+
+.approve-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-1) var(--gap-2);
+  margin: 0;
+}
+
+.approve-facts dt {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.approve-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.approve-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.approve-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.approve-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 2px var(--gap-2);
+  padding: var(--gap-1) var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+}
+
+.approve-line-item {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approve-line-meta {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.approve-line-qty {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.approve-line-expiry {
+  grid-column: 1 / -1;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+/* The item picker has no band pill, so its second line gets the whole width: the
+   code and the chamber count are one sentence, and a separator that wraps to the
+   start of the next line reads as a fragment. */
+.dispatch-item-row .batch-meta {
+  grid-column: 1 / -1;
+  white-space: nowrap;
 }

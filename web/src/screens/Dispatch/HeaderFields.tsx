@@ -14,8 +14,14 @@ export function HeaderFields({ s }: { s: DispatchState }) {
   return (
     <>
       <label className="card">
-        <span className="label">{t('dispatch.destination')}</span>
+        <span className="label">
+          {t('dispatch.destination')}
+          <span className="field-required" aria-hidden="true">
+            {' *'}
+          </span>
+        </span>
         <select
+          aria-required="true"
           ref={refs.destination}
           className="tap tap-input"
           value={submit.destinationId}
@@ -43,8 +49,15 @@ export function HeaderFields({ s }: { s: DispatchState }) {
       </label>
 
       <label className="card">
-        <span className="label">{t('dispatch.permit')}</span>
+        <span className="label">
+          {t('dispatch.permit')}
+          <span className="field-required" aria-hidden="true">
+            {' *'}
+          </span>
+        </span>
+        <span className="inline-note">{t('dispatch.permitWhy')}</span>
         <input
+          aria-required="true"
           className="tap tap-input"
           inputMode="text"
           autoComplete="off"

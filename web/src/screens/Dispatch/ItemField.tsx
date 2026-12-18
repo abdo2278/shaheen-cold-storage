@@ -67,7 +67,11 @@ export function ItemField({ s, showAll }: { s: DispatchState; showAll: boolean }
               >
                 <span className="batch-name">{arabic ? option.itemName : option.itemNameEn}</span>
                 <span className="batch-meta">
-                  <span dir="ltr">{option.itemCode}</span> · {t('dispatch.chambersCount', { count: option.chambers })}
+                  <span dir="ltr">{option.itemCode}</span>
+                  {' · '}
+                  {option.chambers === 0
+                    ? t('dispatch.chambersNone')
+                    : t('dispatch.chambersCount', { count: option.chambers })}
                 </span>
                 <span className="batch-qty">
                   {formatQty(option.qty)} {t('dispatch.cartons')}
@@ -82,10 +86,18 @@ export function ItemField({ s, showAll }: { s: DispatchState; showAll: boolean }
         <ul className="list">
           {items.map((option) => (
             <li key={option.itemId}>
-              <button type="button" className="tap tap-secondary batch-row" onClick={() => pickItem(option)}>
+              <button
+                type="button"
+                className="tap tap-secondary batch-row dispatch-item-row"
+                onClick={() => pickItem(option)}
+              >
                 <span className="batch-name">{arabic ? option.itemName : option.itemNameEn}</span>
                 <span className="batch-meta">
-                  <span dir="ltr">{option.itemCode}</span> · {t('dispatch.chambersCount', { count: option.chambers })}
+                  <span dir="ltr">{option.itemCode}</span>
+                  {' · '}
+                  {option.chambers === 0
+                    ? t('dispatch.chambersNone')
+                    : t('dispatch.chambersCount', { count: option.chambers })}
                 </span>
                 <span className="batch-qty">
                   {formatQty(option.qty)} {t('dispatch.cartons')}

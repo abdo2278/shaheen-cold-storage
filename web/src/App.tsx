@@ -31,7 +31,7 @@ import { useIsDesk, useOnline } from './app/useViewport'
 import { useOutbox } from './app/useOutbox'
 import { useNavigation } from './app/navigation'
 import { useSession, useSkin } from './app/session'
-import { BOTTOM_NAV, NAV_ENTRIES, NAV_GROUPS, canOpen } from './app/routes'
+import { NAV_GROUPS, SCREEN_ENTRIES, bottomEntries, canOpen, landing, menuEntry } from './app/routes'
 import { Shell, SnowflakeMark } from './app/Shell'
 import { Screen } from './app/Screen'
 import { Login } from './Login'
@@ -151,7 +151,7 @@ export default function App() {
   // A screen is drawn only when the matrix allows it. The item page and the
   // account page are pages you arrive at rather than places to stand, so they
   // are reachable without a nav entry of their own.
-  const reachable = new Set<Tab>(NAV_ENTRIES.filter((entry) => canOpen(session, entry.id)).map((entry) => entry.id))
+  const reachable = new Set<Tab>(SCREEN_ENTRIES.filter((entry) => canOpen(session, entry.id)).map((entry) => entry.id))
   if (session.capabilities.includes('masterdata.read')) reachable.add('item')
   // The desk twin of الموافقات: that nav entry points at 'queue' on a desk, and a
   // tab that is not in this set falls back to Home, which is how the approvals
@@ -177,14 +177,20 @@ export default function App() {
    *  resolved so "where am I" reads the same in the bar and on the screen. */
   const groups = NAV_GROUPS.map((group) => ({
     ...group,
-    tabs: group.tabs.filter((id) => reachable.has(id)),
-  })).filter((group) => group.tabs.length > 0)
+    entries: group.entries
+      .map((id) => menuEntry(id))
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
+      .filter((entry) => landing(entry, reachable) !== null),
+  })).filter((group) => group.entries.length > 0)
 
-  const bottomTabs = BOTTOM_NAV.filter((id) => reachable.has(id)).slice(0, 4)
-  const bottomSet = new Set<Tab>(bottomTabs)
+  const bottomTabs = bottomEntries(session).filter((slot) => reachable.has(slot.id))
+  const bottomSet = new Set<Tab>(bottomTabs.map((slot) => slot.id))
   const sheetGroups = groups
-    .map((group) => ({ ...group, tabs: group.tabs.filter((id) => !bottomSet.has(id)) }))
-    .filter((group) => group.tabs.length > 0)
+    .map((group) => ({
+      ...group,
+      entries: group.entries.filter((entry) => !entry.tabs.some((tab) => bottomSet.has(tab))),
+    }))
+    .filter((group) => group.entries.length > 0)
   const sheetHasAccount = !bottomSet.has('account')
   const moreNeeded = sheetGroups.length > 0 || sheetHasAccount
 

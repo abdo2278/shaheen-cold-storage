@@ -108,7 +108,12 @@ export function AddItemForm({ s }: { s: ChambersState }) {
 
       <div className="field-row">
         <label className="field">
-          <span>{t('chambers.addItem.production')}</span>
+          <span>
+            {t('chambers.addItem.production')}
+            <span className="field-required" aria-hidden="true">
+              {' *'}
+            </span>
+          </span>
           <DateField value={addProduction} onChange={setAddProduction} />
         </label>
         {addExisting === '' && (
@@ -119,7 +124,12 @@ export function AddItemForm({ s }: { s: ChambersState }) {
         )}
       </div>
       <label className="field">
-        <span>{t('chambers.addItem.cartons')}</span>
+        <span>
+          {t('chambers.addItem.cartons')}
+          <span className="field-required" aria-hidden="true">
+            {' *'}
+          </span>
+        </span>
         <input
           dir="ltr"
           inputMode="decimal"
@@ -128,6 +138,13 @@ export function AddItemForm({ s }: { s: ChambersState }) {
         />
       </label>
       {addProblem !== null && <p className="form-error">{addProblem}</p>}
+      {/* What the button writes, in one line, because this one adds stock. */}
+      <p className="inline-note">
+        {t('chambers.addItem.consequence', {
+          cartons: addCartons === '' ? '0' : addCartons,
+          chamber: addExisting === '' ? t('chambers.addItem.newItem') : '',
+        })}
+      </p>
       <div className="row-actions">
         <Button
           variant="primary"

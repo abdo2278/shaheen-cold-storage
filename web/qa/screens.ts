@@ -64,7 +64,6 @@ export const SCREENS: Record<Tab, ScreenSpec> = {
   dispatch: { tab: 'dispatch', capability: 'submission.create' },
   outbox: { tab: 'outbox', capability: 'submission.create' },
   approvals: { tab: 'approvals', capability: 'approval.decide' },
-  overview: { tab: 'overview', capability: 'masterdata.read' },
   queue: { tab: 'queue', capability: 'approval.decide' },
   reports: { tab: 'reports', capability: 'masterdata.read' },
   audit: { tab: 'audit', capability: 'audit.read' },

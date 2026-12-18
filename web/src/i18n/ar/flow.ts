@@ -25,7 +25,7 @@ export const arFlow: Record<string, unknown> = {
       "admin": {
         "0": "اضبط الإعدادات والصلاحيات",
         "1": "راجع الأصناف والعنابر",
-        "2": "راجع طلبات الموافقة"
+        "2": "راجع الأذون اللي في الانتظار"
       },
       "viewer": {
         "0": "افتح شاشة المخزون",
@@ -49,6 +49,16 @@ export const arFlow: Record<string, unknown> = {
     "numberTurnover": "معدل الدوران",
     "numberAvgAge": "متوسط عمر المخزون (يوم)",
     "numberDispatch": "صرف في اليوم",
+    "numberExpired": "كرتونة منتهية",
+    "numberBacklog": "أذون في الانتظار",
+    "agingTitle": "الأقدم في العنابر",
+    "agingHint": "أقدم مخزون لسه واقف في كل عنبر، بالساعات.",
+    "agingHours": "أقدمه {{hours}} ساعة",
+    "agingCount_one": "حركة واحدة في الانتظار",
+    "agingCount_two": "حركتان في الانتظار",
+    "agingCount_few": "{{count}} حركات في الانتظار",
+    "agingCount_many": "{{count}} حركة في الانتظار",
+    "agingCount_other": "{{count}} حركة في الانتظار",
     "wayin": "تصفح المخزون والأصناف والدفعات."
   },
   "scan": {
@@ -79,6 +89,14 @@ export const arFlow: Record<string, unknown> = {
   },
   "dispatch": {
     "title": "صرف كراتين",
+    "stepOf": "خطوة {{step}} من {{total}}",
+    "stepItem": "الصنف",
+    "stepChamber": "العنبر",
+    "stepBatch": "الدفعة",
+    "stepForm": "الكمية والورقة",
+    "chosen": "اللي اخترته",
+    "permitWhy": "رقم الإذن اللي مكتوب على الورق. الإذن ما يتسجلش من غيره.",
+    "consequence": "هيتسجل إذن صرف بـ{{qty}} كرتونة في {{lines}} سطر، والرصيد ينقص من العنبر.",
     "chamber": "عنبر",
     "batch": "رقم الدفعة",
     "item": "الصنف",
@@ -109,8 +127,8 @@ export const arFlow: Record<string, unknown> = {
     "changeBatch": "تغيير",
     "produced": "الإنتاج",
     "expires": "الانتهاء",
-    "approval": "يحتاج موافقة",
-    "auto": "يُسجل مباشرة",
+    "approval": "{{qty}} كرتونة، وفوق حد {{limit}}: يحتاج اعتماد المدير قبل ما يتحسب.",
+    "auto": "{{qty}} كرتونة، وتحت حد {{limit}}: يُسجل من غير اعتماد.",
     "saved": "تم التسجيل",
     "queuedOffline": "محفوظ على الجهاز وسيُرسل عند عودة الشبكة",
     "recorded": "تم تسجيل الصرف",
@@ -133,11 +151,13 @@ export const arFlow: Record<string, unknown> = {
     "chambersCount_few": "{{count}} عنابر",
     "chambersCount_many": "{{count}} عنبراً",
     "chambersCount_other": "{{count}} عنبر",
+    "chambersNone": "مفيش عنبر فيه رصيد",
     "batchesCount_one": "دفعة واحدة",
     "batchesCount_two": "دفعتان",
     "batchesCount_few": "{{count}} دفعات",
     "batchesCount_many": "{{count}} دفعة",
     "batchesCount_other": "{{count}} دفعة",
+    "batchesNone": "مفيش دفعات",
     "lines": "سطور الإذن",
     "addLine": "أضف سطراً",
     "remove": "احذف السطر",
@@ -155,20 +175,6 @@ export const arFlow: Record<string, unknown> = {
     "incompleteOver": "الكمية أكبر من المتاح في الدفعة دي",
     "incompleteItem": "في كمية مكتوبة من غير صنف",
     "incompletePermit": "رقم الإذن لسه ناقص",
-    "chambersCount": {
-      "_one": "عنبر واحد",
-      "_two": "عنبرين",
-      "_few": "{{count}} عنابر",
-      "_many": "{{count}} عنبرًا",
-      "_other": "{{count}} عنبر"
-    },
-    "batchesCount": {
-      "_one": "دفعة واحدة",
-      "_two": "دفعتين",
-      "_few": "{{count}} دفعات",
-      "_many": "{{count}} دفعة",
-      "_other": "{{count}} دفعة"
-    },
     "receiverHint": "اسم المستلم",
     "notRecorded": "لم يُسجل الصرف",
     "openOutbox": "افتح قائمة الانتظار",

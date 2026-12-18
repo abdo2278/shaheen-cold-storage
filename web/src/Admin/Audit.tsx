@@ -215,7 +215,7 @@ export function AdminAudit() {
 
   return (
     <div className="page">
-      <PageHeader title={t('admin.audit.title')} sub={t('admin.audit.count', { count: audit.data?.page.total ?? rows.length })}>
+      <PageHeader title={t('admin.audit.title')} sub={t('admin.audit.lead')}>
         {/* من and إلى on their own say nothing about what they filter by, so the
             heading names the control and the fields stay two words. */}
         <div className="date-filter">

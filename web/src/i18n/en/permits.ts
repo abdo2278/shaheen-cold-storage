@@ -7,6 +7,12 @@
  */
 export const enPermits: Record<string, unknown> = {
   "permits": {
+    "noMatch": {
+      "title": "No permit matches those filters",
+      "body": "Change the status or the dates, or clear the filters to see every permit.",
+      "clear": "Clear filters"
+    },
+    "lead": "Dispatch permits: what was recorded, what is waiting for a decision, and what was cancelled.",
     "note": {
       "label": "Permit note",
       "placeholder": "Write a note that stays with the permit",
@@ -179,7 +185,23 @@ export const enPermits: Record<string, unknown> = {
     }
   },
   "approvals": {
-    "title": "Waiting for approval",
+    "lead": "Every dispatch waiting for a decision: open the card, read the item, the chamber and the destination, then decide.",
+    "cartons": "cartons",
+    "item": "Item",
+    "chamber": "Chamber",
+    "destination": "Destination",
+    "noDestination": "No destination",
+    "requester": "Asked by",
+    "expiry": "Expires",
+    "confirmApprove": "Approve this permit?",
+    "confirmReject": "Reject this permit?",
+    "confirmBody": "Permit {{permit}}, {{qty}} cartons. Check it before you decide.",
+    "reasonReject": "Reason for refusing (optional)",
+    "reasonApprove": "Note on the approval (optional)",
+    "reasonHint": "A word for the storekeeper",
+    "approveNow": "Confirm approval",
+    "rejectNow": "Confirm refusal",
+    "title": "Waiting for a decision",
     "empty": "Nothing waiting",
     "emptyHint": "Anything that needs your approval appears here, oldest first.",
     "loading": "Loading requests…",

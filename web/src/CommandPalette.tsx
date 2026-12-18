@@ -18,7 +18,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { searchAll, type Me, type SearchHit, type SearchResults } from './api'
 import { arabicScore, matchesArabic } from './arabic'
-import { canOpen, NAV_ENTRIES } from './app/routes'
+import { MENU, SCREEN_ENTRIES, canOpen, landing } from './app/routes'
 import { readRecentRecords } from './recent'
 import { Dialog } from './ui'
 import type { Tab } from './nav'
@@ -92,12 +92,21 @@ export function CommandPalette({
 
   const items = useMemo<Item[]>(() => {
     const rows: Item[] = []
-    const screens = NAV_ENTRIES.filter((entry) => canOpen(session, entry.id))
-      .map((entry) => ({ entry, label: t(`nav.${entry.id}`), score: arabicScore(t(`nav.${entry.id}`), text) }))
+    // The thirteen places in the menu, not the twenty screens behind them: a
+    // person looks for المخزون, and the strip inside it says which tab.
+    const reachable = new Set<Tab>(
+      SCREEN_ENTRIES.filter((entry) => canOpen(session, entry.id)).map((entry) => entry.id),
+    )
+    const screens = MENU.map((entry) => {
+      const target = landing(entry, reachable)
+      const label = t(entry.labelKey)
+      return target === null ? null : { entry, target, label, score: arabicScore(label, text) }
+    })
+      .filter((row): row is NonNullable<typeof row> => row !== null)
       .filter((row) => matchesArabic(row.label, text))
       .sort((a, b) => b.score - a.score)
     for (const row of screens) {
-      rows.push({ kind: 'screen', key: `screen-${row.entry.id}`, tab: row.entry.id, label: row.label })
+      rows.push({ kind: 'screen', key: `screen-${row.entry.id}`, tab: row.target, label: row.label })
     }
     const records = readRecentRecords().filter(
       (record) => (canOpen(session, record.tab) || record.tab === 'item') && matchesArabic(record.label, text),

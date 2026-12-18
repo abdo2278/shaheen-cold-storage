@@ -7,6 +7,12 @@
  */
 export const enStock: Record<string, unknown> = {
   "items": {
+    "noMatch": {
+      "title": "No item matches that",
+      "body": "Try another word, or clear the search and the category to see the whole catalogue.",
+      "clear": "Clear search and category"
+    },
+    "lead": "The item catalogue: how many cartons of each, in which chamber, and what expires first.",
     "card": {
       "cartons": "cartons",
       "noStock": "In no chamber",
@@ -172,6 +178,12 @@ export const enStock: Record<string, unknown> = {
     }
   },
   "batches": {
+    "noMatch": {
+      "title": "No batch matches those filters",
+      "body": "Try another item or a wider expiry range, or clear the filters.",
+      "clear": "Clear filters"
+    },
+    "lead": "Every batch in the store, with its production and expiry dates and the chamber it sits in.",
     "title": "Batches",
     "pagerState": "Page {{page}} of {{pages}} · {{total}} batches",
     "sub_one": "{{count}} batch",
@@ -228,6 +240,7 @@ export const enStock: Record<string, unknown> = {
     }
   },
   "chambers": {
+    "lead": "Every chamber, its state and what is in it now. Open one to see its stock and its last movements.",
     "stats": {
       "cartons": "cartons in the chambers",
       "holding": "chambers with stock",
@@ -339,6 +352,7 @@ export const enStock: Record<string, unknown> = {
       "none": "No items in the warehouse yet. The admin adds them, then you receive them here."
     },
     "addItem": {
+      "consequence": "This adds {{cartons}} cartons to the chamber's balance and records a batch with its production and expiry dates.",
       "open": "Add item",
       "note": "The item is created and its quantity is recorded as a real inbound movement in this chamber, so no stock exists without a movement.",
       "production": "Production date",
@@ -359,6 +373,7 @@ export const enStock: Record<string, unknown> = {
     }
   },
   "viewer": {
+    "lead": "The whole store's balance in one table, by item, chamber and expiry.",
     "title": "Stock",
     "cartons": "Cartons in stock",
     "cartonsCol": "Cartons",

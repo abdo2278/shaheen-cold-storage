@@ -7,6 +7,12 @@
  */
 export const arPermits: Record<string, unknown> = {
   "permits": {
+    "noMatch": {
+      "title": "مفيش إذن بالفلتر ده",
+      "body": "غيّر الحالة أو المدى الزمني، أو امسح الفلاتر وارجع لكل الأذون.",
+      "clear": "امسح الفلاتر"
+    },
+    "lead": "أذون الصرف: اللي اتسجل، واللي مستني اعتماد، واللي اتلغى.",
     "note": {
       "label": "ملاحظة على الإذن",
       "placeholder": "اكتب ملاحظة تبقى مع الإذن",
@@ -185,7 +191,23 @@ export const arPermits: Record<string, unknown> = {
     }
   },
   "approvals": {
-    "title": "في انتظار الموافقة",
+    "lead": "كل صرف مستني قرار: افتح الكارت، شوف الصنف والعنبر والجهة، وبعدين اعتمد أو ارفض.",
+    "cartons": "كرتونة",
+    "item": "الصنف",
+    "chamber": "العنبر",
+    "destination": "الجهة",
+    "noDestination": "بدون وجهة",
+    "requester": "اللي طلبه",
+    "expiry": "الانتهاء",
+    "confirmApprove": "اعتماد الإذن؟",
+    "confirmReject": "رفض الإذن؟",
+    "confirmBody": "الإذن {{permit}} بـ{{qty}} كرتونة. راجعه قبل ما تقرر.",
+    "reasonReject": "سبب الرفض (اختياري)",
+    "reasonApprove": "ملاحظة على الاعتماد (اختياري)",
+    "reasonHint": "كلمة تكتبها لأمين المخزن",
+    "approveNow": "تأكيد الاعتماد",
+    "rejectNow": "تأكيد الرفض",
+    "title": "في انتظار الاعتماد",
     "empty": "لا شيء في الانتظار",
     "emptyHint": "كل ما يحتاج موافقتك يظهر هنا، والأقدم أولاً.",
     "loading": "جارٍ تحميل الطلبات…",

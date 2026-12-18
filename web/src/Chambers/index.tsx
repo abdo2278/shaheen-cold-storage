@@ -65,7 +65,7 @@ export function Chambers({
 
   return (
     <div className="page">
-      <PageHeader title={t('chambers.title')} sub={t('chambers.sub', { count: list.rows.length, holding })}>
+      <PageHeader title={t('chambers.title')} sub={t('chambers.lead')}>
         {canManage && (
           <Button variant="primary" type="button" onClick={list.startAdd}>
             {t('chambers.add')}
@@ -82,7 +82,17 @@ export function Chambers({
         <div className="split split-chambers">
           <section className="panel">
             <div className="panel-body">
-              <EmptyState title={t('chambers.empty.title')} body={t('chambers.empty.body')} />
+              <EmptyState
+                title={t('chambers.empty.title')}
+                body={t('chambers.empty.body')}
+                action={
+                  canManage ? (
+                    <Button variant="primary" type="button" onClick={list.startAdd}>
+                      {t('chambers.add')}
+                    </Button>
+                  ) : undefined
+                }
+              />
             </div>
           </section>
           {list.mode === 'add' && (

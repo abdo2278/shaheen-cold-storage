@@ -76,11 +76,29 @@ export function FormSection({ title, hint, children }: { title: string; hint?: s
   )
 }
 
-export function EmptyState({ title, body }: { title: string; body?: string }) {
+/**
+ * A screen with nothing on it, and the way out.
+ *
+ * Two different nothings, and the screen has to say which one it is: nothing has
+ * been recorded yet (so the fix is to add the first one), or nothing matched what
+ * was typed (so the fix is to widen the search). `action` is the button that does
+ * that, and it is the point of the block: a dead end with a shrug is the screen
+ * people leave.
+ */
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string
+  body?: string
+  action?: ReactNode
+}) {
   return (
     <div className="empty">
       <div className="empty-title">{title}</div>
       {body !== undefined && <p className="muted">{body}</p>}
+      {action !== undefined && <div className="empty-action">{action}</div>}
     </div>
   )
 }

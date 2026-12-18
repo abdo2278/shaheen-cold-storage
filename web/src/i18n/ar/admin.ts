@@ -154,6 +154,7 @@ export const arAdmin: Record<string, unknown> = {
       "openBatch": "افتح الدفعة في المخزون"
     },
     "audit": {
+      "lead": "كل عملية حصلت في النظام: مين عملها، وإمتى، وعلى أي سجل.",
       "title": "سجل التدقيق",
       "filterBy": "فلترة بتاريخ السجل",
       "from": "من",
@@ -248,10 +249,30 @@ export const arAdmin: Record<string, unknown> = {
       "wrongType": "السيرفر رفض الصيغة: لازم تكون PNG أو JPEG أو WebP.",
       "unreachable": "الطلب ما وصلش للسيرفر خالص. اتأكد من الشبكة وإن السيرفر شغال، وبعدها جرّب تاني."
     },
+    "section": {
+      "expiry": "الصلاحية والتنبيهات",
+      "expiryHint": "إمتى ينبهك النظام قبل ما المخزون يخلص.",
+      "stock": "المخزون",
+      "stockHint": "قواعد الرصيد والحركة البطيئة.",
+      "approval": "الاعتماد والحدود",
+      "approvalHint": "إيه اللي يحتاج اعتماد، وإمتى.",
+      "permits": "الأذون",
+      "permitsHint": "ترقيم الأذون والتحذيرات عليها.",
+      "session": "الدخول والجلسات",
+      "sessionHint": "إمتى تقفل الشاشة لوحدها.",
+      "files": "الملفات",
+      "filesHint": "حجم الرفع ومدة الاحتفاظ بالملفات.",
+      "backup": "النسخ الاحتياطي",
+      "backupHint": "إمتى تنبهك إن النسخة اتأخرت.",
+      "system": "النظام",
+      "systemHint": "إعدادات عامة."
+    },
+"dangerZone": "منطقة الخطر",
     "items": {
+
       "expiry__thresholds__red": {
         "label": "حد النطاق الأحمر (أيام قبل الانتهاء)",
-        "hint": ""
+        "hint": "عدد الأيام اللي بعدها الدفعة تتعلّم أحمر قبل الانتهاء."
       },
       "expiry__notifyDays": {
         "label": "التنبيه قبل الانتهاء (أيام)",
@@ -259,11 +280,11 @@ export const arAdmin: Record<string, unknown> = {
       },
       "expiry__thresholds__orange": {
         "label": "حد النطاق البرتقالي (أيام قبل الانتهاء)",
-        "hint": ""
+        "hint": "عدد الأيام اللي بعدها الدفعة تتعلّم برتقالي."
       },
       "expiry__thresholds__yellow": {
         "label": "حد النطاق الأصفر (أيام قبل الانتهاء)",
-        "hint": ""
+        "hint": "عدد الأيام اللي بعدها الدفعة تتعلّم أصفر (تحت عينك)."
       },
       "stock__slowMovingDays": {
         "label": "الراكد بعد (أيام بدون صادر)",
@@ -279,11 +300,11 @@ export const arAdmin: Record<string, unknown> = {
       },
       "approval__requireOverrideApproval": {
         "label": "أي صرف بتجاوز يحتاج اعتماد",
-        "hint": ""
+        "hint": "لما أمين المخزن يصرف فوق رصيد الدفعة، يحتاج اعتماد قبل ما يتحسب."
       },
       "approval__requireAdjustmentApproval": {
         "label": "التسويات تحتاج اعتماد",
-        "hint": ""
+        "hint": "أي تسوية على الرصيد تحتاج اعتماد المدير قبل ما تتسجل."
       },
       "approval__countVarianceTolerance": {
         "label": "فرق الجرد المسموح به (كرتونة)",
@@ -291,15 +312,15 @@ export const arAdmin: Record<string, unknown> = {
       },
       "approval__requireScanForOutflow": {
         "label": "صورة الإذن مطلوبة قبل الاعتماد",
-        "hint": ""
+        "hint": "الصرف ما يتسجلش غير بعد مسح الباركود، عشان ما يبقاش صرف بالكلام."
       },
       "approval__requireApprovalOutsideAssigned": {
         "label": "حركات خارج عنابر أمين المخزن تحتاج اعتماد",
-        "hint": ""
+        "hint": "صرف من عنبر مش مسلَّم لأمين المخزن يحتاج اعتماد."
       },
       "approval__agingHours": {
         "label": "بعد كام ساعة يظهر الطلب في قائمة التأخير",
-        "hint": ""
+        "hint": "بعد كام ساعة يعتبر الطلب متأخر ويظهر في تنبيهات المكتب."
       },
       "stock__allowNegativeOverride": {
         "label": "السماح بالرصيد السالب",
@@ -311,27 +332,27 @@ export const arAdmin: Record<string, unknown> = {
       },
       "permits__gapWarningThreshold": {
         "label": "تنبيه لو رقم الإذن أقل من أعلى رقم بكذا",
-        "hint": ""
+        "hint": "لما الأرقام تبقى متتالية، ينبهك لو فيه فجوة أكبر من كده."
       },
       "files__maxUploadMb": {
         "label": "أقصى حجم للمرفق (ميجابايت)",
-        "hint": ""
+        "hint": "أكبر حجم ملف يقبله الاستيراد أو رفع الصور."
       },
       "files__pdfRetentionMonths": {
         "label": "مدة الاحتفاظ بملفات PDF (بالشهور)",
-        "hint": ""
+        "hint": "مدة الاحتفاظ بملفات PDF المولَّدة قبل ما تتمسح."
       },
       "backup__warnAfterHours": {
         "label": "تنبيه بعد كام ساعة بدون نسخة احتياطية",
-        "hint": ""
+        "hint": "لو النسخة اتأخرت أكتر من كده، يظهر تحذير في الجرس."
       },
       "backup__failAfterHours": {
         "label": "خطأ بعد كام ساعة بدون نسخة احتياطية",
-        "hint": ""
+        "hint": "لو النسخة اتأخرت للرقم ده، النظام يعتبرها فاشلة ويقولها بوضوح."
       },
       "sync__offlineStaleHours": {
         "label": "الطلب المعلّق الأقدم من كام ساعة يُراجع يدويًا",
-        "hint": ""
+        "hint": "بعد كام ساعة من غير اتصال، يعتبر المخزون اللي على الجهاز قديم ويحذّرك."
       },
       "sync__minAppVersion": {
         "label": "أقل إصدار مسموح للتطبيق",
@@ -339,11 +360,11 @@ export const arAdmin: Record<string, unknown> = {
       },
       "ui__defaultLocale": {
         "label": "لغة الواجهة الافتراضية",
-        "hint": ""
+        "hint": "لغة الشاشة الافتراضية لأي حساب جديد."
       },
       "report__dailyHour": {
         "label": "ساعة إصدار التقرير اليومي",
-        "hint": ""
+        "hint": "الساعة اللي بيتجهز فيها تقرير اليوم تلقائياً."
       },
       "company__nameAr": {
         "label": "اسم الشركة على الورق (بالعربي)",
@@ -359,11 +380,11 @@ export const arAdmin: Record<string, unknown> = {
       },
       "company__phone": {
         "label": "التليفون",
-        "hint": ""
+        "hint": "رقم يظهر في ترويسة الأذون والتقارير المطبوعة."
       },
       "company__registerNo": {
         "label": "رقم السجل التجاري",
-        "hint": ""
+        "hint": "السجل التجاري اللي يظهر في ترويسة الأوراق المطبوعة."
       },
       "company__logoPath": {
         "label": "اللوجو",
@@ -377,6 +398,7 @@ export const arAdmin: Record<string, unknown> = {
     },
     "yes": "نعم",
     "no": "لا",
+    "lead": "إعدادات المخزن: كل رقم هنا بيغيّر سلوك النظام فعلاً. غيّر اللي محتاجه واحفظ.",
     "sub": {
       "_one": "إعداد واحد",
       "_two": "إعدادين",

@@ -7,6 +7,7 @@
  */
 export const enPeople: Record<string, unknown> = {
   "users": {
+    "lead": "Every account, its role, the chambers it holds, and its temporary password.",
     "title": "Users and permissions",
     "pagerState": "Page {{page}} of {{pages}} · {{total}} accounts",
     "sub_one": "{{count}} account",
@@ -98,6 +99,7 @@ export const enPeople: Record<string, unknown> = {
     }
   },
   "destinations": {
+    "lead": "The customers and places goods are dispatched to, so a report can say where they went.",
     "title": "Destinations",
     "sub": "{{count}} destination(s)",
     "addTitle": "Add a destination",

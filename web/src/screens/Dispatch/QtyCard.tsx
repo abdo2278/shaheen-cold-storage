@@ -84,7 +84,9 @@ export function QtyCard({ s }: { s: DispatchState }) {
         </div>
       </div>
       <p className={needsApproval ? 'qty-note qty-note-warn' : 'qty-note'}>
-        {needsApproval ? t('dispatch.approval') : t('dispatch.auto')}
+        {needsApproval
+          ? t('dispatch.approval', { qty: formatQty(entry.dispatchTotal), limit: formatQty(s.cartonThreshold) })
+          : t('dispatch.auto', { qty: formatQty(entry.dispatchTotal), limit: formatQty(s.cartonThreshold) })}
       </p>
     </div>
   )
