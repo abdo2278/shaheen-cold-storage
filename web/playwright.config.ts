@@ -10,6 +10,7 @@
  * (rewrites the screenshots and the recorded baseline). Both go through
  * web/qa/run.mjs so the same command works in PowerShell and in a POSIX shell.
  */
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
@@ -28,9 +29,13 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
-  // One worker per core the machine gives us, capped: each test is a page load
-  // and an axe pass, and more workers than cores only adds waiting.
-  workers: Number(process.env.QA_WORKERS ?? 4),
+  // One worker per core the machine gives us, capped at four: each test is a page
+  // load and an axe pass, and more workers than cores only adds waiting. On a
+  // one-core machine the old fixed four made every test slower than the ninety
+  // seconds it is allowed, so the suite failed for its own scheduling rather than
+  // for a finding (owner, 2026-12-18: a suite that fails on a small machine
+  // teaches people to ignore it). `QA_WORKERS` still overrides both.
+  workers: Number(process.env.QA_WORKERS ?? Math.max(1, Math.min(4, availableParallelism()))),
   timeout: 90_000,
   expect: { timeout: 20_000 },
   reporter: [['list']],

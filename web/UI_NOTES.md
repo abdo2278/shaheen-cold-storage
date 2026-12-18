@@ -546,3 +546,14 @@ at the top of the page is gone from the screens that had one.
 inline (the correction form has a toast), and the Reports screen's export keeps
 its own inline answer. Neither changes a record's state silently, so neither is a
 toast that a person would miss.
+
+## The visual suite sizes itself to the machine (2026-12-18)
+
+`web/playwright.config.ts` used to default to four workers. On a one-core machine
+that is four page loads and four axe passes competing for one core, and each test
+took longer than the ninety seconds it is allowed: a run of 98 combinations ended
+with 86 passed and 12 timed out, and no finding was written. The default is now
+one worker per core, capped at four, so a small machine runs the suite slowly
+instead of failing it for its own scheduling. `QA_WORKERS` still overrides both.
+Measured on the one-core box this was built on: twelve combinations of one screen
+take 19 s at the new default, against 33 s at four workers.
