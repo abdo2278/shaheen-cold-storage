@@ -19,6 +19,13 @@ export const enStock: Record<string, unknown> = {
       "qty": "Most stock",
       "name": "Name"
     },
+    "detail": {
+      "chambers": "Chambers",
+      "batches": "Batches",
+      "dispatch": "Dispatch",
+      "receive": "Receive",
+      "edit": "Edit details"
+    },
     "title": "Items",
     "sub_one": "{{count}} item",
     "sub_other": "{{count}} items",

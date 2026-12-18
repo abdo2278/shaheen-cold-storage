@@ -34,6 +34,8 @@ export function Items({
   focusItemId = null,
   onFocusConsumed,
   onOpenItem,
+  onGo,
+  onDispatchItem,
 }: {
   canManage?: boolean
   /** An item the chamber detail asked to open, by id. */
@@ -41,12 +43,17 @@ export function Items({
   onFocusConsumed?: () => void
   /** The item page, where a viewer reads one item without editing it. */
   onOpenItem?: (id: string) => void
+  /** The chambers screen, where receiving happens. */
+  onGo?: (tab: 'chambers' | 'dispatch') => void
+  /** The dispatch screen, with this item already chosen. */
+  onDispatchItem?: (itemId: string) => void
 }) {
   const { t } = useTranslation()
   const list = useItemList()
   const desk = useIsDesk()
   const stock = useItemStock()
   const [sort, setSort] = useState<ItemSort>('expiry')
+  const asideRef = useRef<HTMLElement | null>(null)
 
   /* The order the catalogue is read in. Nearest expiry first, because that is
      what a cold store acts on; the other two are for looking something up. */
@@ -86,6 +93,13 @@ export function Items({
     closeItem: detail.close,
     closeCreate: create.close,
   }
+
+  /* On a phone the room opens below the whole list, so opening one has to bring
+     it into view: otherwise the tap looks like nothing happened. */
+  useEffect(() => {
+    if (desk || detail.selected === null) return
+    asideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [desk, detail.selected])
 
   // The chamber detail hands over the item it wants opened.
   useEffect(() => {
@@ -151,6 +165,12 @@ export function Items({
                     ))}
                   </div>
                 )}
+                {/* Nothing is open: the hint to pick one sits under the wall as a
+                    single line, instead of an empty panel holding a third of the
+                    desk. */}
+                {!create.creating && detail.selected === null && (
+                  <p className="notice">{canManage ? t('items.pick') : t('items.readOnly')}</p>
+                )}
                 {list.pageCount > 1 && (
                   <Pager
                     state="items"
@@ -162,19 +182,20 @@ export function Items({
                 )}
               </section>
 
-              <aside className="panel split-aside">
-                {create.creating && <ItemCreatePanel create={create} list={list} />}
-
-                {!create.creating && detail.selected === null && (
-                  <div className="panel-body">
-                    <EmptyState title={canManage ? t('items.pick') : t('items.readOnly')} />
-                  </div>
-                )}
-
-                {!create.creating && detail.selected !== null && (
-                  <ItemDetailPanel detail={detail} list={list} canManage={canManage} />
-                )}
-              </aside>
+              {(create.creating || detail.selected !== null) && (
+                <aside className="panel split-aside" ref={asideRef}>
+                  {create.creating && <ItemCreatePanel create={create} list={list} />}
+                  {!create.creating && detail.selected !== null && (
+                    <ItemDetailPanel
+                      detail={detail}
+                      list={list}
+                      canManage={canManage}
+                      onGo={onGo}
+                      onDispatchItem={onDispatchItem}
+                    />
+                  )}
+                </aside>
+              )}
             </div>
           )}
         </div>

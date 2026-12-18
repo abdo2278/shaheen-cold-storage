@@ -120,16 +120,26 @@ export function ItemCard({
 
       <DistributionBar stock={stock} />
 
+      {/* Two labelled lines rather than a row of loose values: on a card this
+          narrow an unlabelled date beside a pill reads as decoration. */}
       <span className="item-card-foot">
-        {stock?.nearestExpiry !== null && stock?.nearestExpiry !== undefined ? (
-          <span className="item-card-expiry">
-            {band !== null && <Pill tone={bandTone(band)}>{t(`bandValue.${band}`)}</Pill>}
-            <span dir="ltr">{formatDate(stock.nearestExpiry)}</span>
-          </span>
-        ) : (
-          <span className="item-card-expiry inline-note">{t('items.card.noExpiry')}</span>
-        )}
-        <span className="item-card-shelf">{shelfLifeLabel(t, item)}</span>
+        <span className="item-card-line">
+          <span className="item-card-key">{t('items.where.nearest')}</span>
+          {stock?.nearestExpiry !== null && stock?.nearestExpiry !== undefined ? (
+            <span className="item-card-expiry">
+              <span className="item-card-value" dir="ltr">
+                {formatDate(stock.nearestExpiry)}
+              </span>
+              {band !== null && <Pill tone={bandTone(band)}>{t(`bandValue.${band}`)}</Pill>}
+            </span>
+          ) : (
+            <span className="item-card-value">{t('items.card.noExpiry')}</span>
+          )}
+        </span>
+        <span className="item-card-line">
+          <span className="item-card-key">{t('items.col.shelfLife')}</span>
+          <span className="item-card-value">{shelfLifeLabel(t, item)}</span>
+        </span>
       </span>
     </button>
   )

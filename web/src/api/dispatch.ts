@@ -141,7 +141,9 @@ function mockItemMovements(): Record<string, ItemMovementRow[]> {
     ...Array.from({ length: 32 }, (_, index) => ({
       id: `im-${index + 1}`,
       type: index % 3 === 0 ? 'inflow' : 'outflow',
-      movementDate: `2026-11-${String(index + 1).padStart(2, '0')}`,
+      // Counted back from 30 November: the day in the string used to run past
+      // the end of the month and printed 32-11.
+      movementDate: new Date(Date.UTC(2026, 10, 30) - index * 86_400_000).toISOString().slice(0, 10),
       qty: String(10 + index),
       permitNo: index % 3 === 0 ? null : String(1040 + index),
       reason: null,

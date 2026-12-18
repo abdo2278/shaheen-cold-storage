@@ -19,6 +19,13 @@ export const arStock: Record<string, unknown> = {
       "qty": "الأكثر كمية",
       "name": "الاسم"
     },
+    "detail": {
+      "chambers": "عنابر",
+      "batches": "دفعات",
+      "dispatch": "صرف من عنبر",
+      "receive": "استلام في عنبر",
+      "edit": "تعديل البيانات"
+    },
     "title": "الأصناف",
     "pagerState": "صفحة {{page}} من {{pages}} · {{total}} صنف",
     "sub_one": "صنف واحد",
