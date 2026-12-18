@@ -249,7 +249,7 @@ export const arAdmin: Record<string, unknown> = {
       "wrongType": "السيرفر رفض الصيغة: لازم تكون PNG أو JPEG أو WebP.",
       "unreachable": "الطلب ما وصلش للسيرفر خالص. اتأكد من الشبكة وإن السيرفر شغال، وبعدها جرّب تاني."
     },
-    "items": {    "section": {
+    "section": {
       "expiry": "الصلاحية والتنبيهات",
       "expiryHint": "إمتى ينبهك النظام قبل ما المخزون يخلص.",
       "stock": "المخزون",
@@ -267,7 +267,8 @@ export const arAdmin: Record<string, unknown> = {
       "system": "النظام",
       "systemHint": "إعدادات عامة."
     },
-    "dangerZone": "منطقة الخطر",
+"dangerZone": "منطقة الخطر",
+    "items": {
 
       "expiry__thresholds__red": {
         "label": "حد النطاق الأحمر (أيام قبل الانتهاء)",

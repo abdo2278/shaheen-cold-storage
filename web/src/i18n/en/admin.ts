@@ -225,7 +225,7 @@ export const enAdmin: Record<string, unknown> = {
       "wrongType": "The server refused the format: it must be PNG, JPEG or WebP.",
       "unreachable": "The request never reached the server. Check the network and that the server is running, then try again."
     },
-    "items": {    "section": {
+    "section": {
       "expiry": "Expiry and alerts",
       "expiryHint": "When the system warns you before stock goes off.",
       "stock": "Stock",
@@ -243,7 +243,8 @@ export const enAdmin: Record<string, unknown> = {
       "system": "System",
       "systemHint": "General settings."
     },
-    "dangerZone": "Danger zone",
+"dangerZone": "Danger zone",
+    "items": {
 
       "expiry__thresholds__red": {
         "label": "Red band upper bound, in days before expiry",
