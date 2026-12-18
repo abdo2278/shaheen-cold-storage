@@ -840,3 +840,26 @@ a prop that cannot exist yet.
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and the
 items screen walked at 360x740 and 1366x800 Arabic light for all three roles
 (6 tests, 0 findings).
+
+### العنابر (chambers) into a folder (2026-12-18)
+
+`web/src/Chambers.tsx` was 904 lines: the chamber list, the drill-down read, the
+panel's seven modes and every form behind them. It is `web/src/Chambers/` now,
+largest file 158 lines:
+
+- **`index.tsx`** (112) — the three hooks, the page, and which form the panel's
+  mode is showing.
+- **`useChamberList.ts`** (151) — the rows, the drill-down read (contents and the
+  last movements), the mode, and add/rename/stop.
+- **`useChamberAddItem.ts`** (130) — receiving a batch, or an admin's new item and
+  its first cartons in one go, which stays the one path that writes a real inbound
+  movement.
+- **`useChamberAdjust.ts`** (114) — the adjustment and the reversal, both with the
+  reason they require.
+- **`ChamberDetailPanel.tsx`** (158), **`AddItemForm.tsx`** (146),
+  **`ChambersListPanel.tsx`** (110), **`AdjustForms.tsx`** (110),
+  **`ChamberForms.tsx`** (99, the add, rename and stop forms), **`helpers.ts`** (33),
+  **`types.ts`** (17).
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, chambers
+walked at 360x740 and 1366x800 Arabic light for all three roles, 0 findings.
