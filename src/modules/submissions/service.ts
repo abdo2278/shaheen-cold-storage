@@ -23,6 +23,7 @@
  */
 import { queryOne, withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
+import { assertMovementDate, assertNotFarFuture, cairoDateOf } from '../../lib/dates.js'
 import { errors } from '../../lib/errors.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as movementsRepo from '../movements/repository.js'
@@ -139,6 +140,11 @@ async function writeOutflow(
 }
 
 export async function create(actor: AuthContext, input: CreateSubmissionInput): Promise<CreateSubmissionResult> {
+  // A phone whose clock is more than a day ahead would write dispatches into
+  // the future, and a phone whose clock is behind would write them into the
+  // past. Anything more than a day ahead is refused here, before a row exists.
+  assertNotFarFuture(input.recordedAtDevice)
+
   // A retry of a queued submission: answer with what is already there.
   const existing = await repo.findByClientUuid(input.clientUuid)
   if (existing !== undefined) {
@@ -162,6 +168,10 @@ export async function create(actor: AuthContext, input: CreateSubmissionInput): 
 
     const balance = await movementsRepo.lockBalance(tx, input.batchId)
     if (balance === undefined) throw errors.notFound('Batch')
+
+    // The dispatch date has to obey the same rules as any other movement: not in
+    // the future, not before the batch was produced.
+    assertMovementDate(input.movementDate, batch)
 
     const conflictBase = {
       batch: {

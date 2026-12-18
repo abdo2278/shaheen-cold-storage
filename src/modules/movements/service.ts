@@ -15,7 +15,7 @@
  */
 import { withTransaction } from '../../db/pool.js'
 import { appendAudit } from '../../plugins/audit.js'
-import { todayInCairo } from '../../lib/dates.js'
+import { assertMovementDate, todayInCairo } from '../../lib/dates.js'
 import { errors } from '../../lib/errors.js'
 import { assertReadInChamber, chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
@@ -23,22 +23,18 @@ import * as batchesRepo from '../batches/repository.js'
 import * as repo from './repository.js'
 
 /**
- * The movement date cannot be in the future (422, plan section 7.11).
+ * The movement date rules (422, plan section 7.11), in one place.
  *
- * Compared against the local day, not the UTC one: at 1am in Cairo the UTC date
- * is still yesterday, and a movement the storekeeper dated today would be
- * refused as "in the future" for three hours every night.
+ * The date is checked against the batch it belongs to, so the check has to
+ * happen after the batch has been read: the caller below locks the batch and
+ * then calls assertMovementDate() with what it found.
+ *
+ * Compared against the Cairo day, not the server's local one and not UTC's: at
+ * 1am in Cairo the UTC date is still yesterday, and a movement the storekeeper
+ * dated today would be refused as "in the future" for three hours every night.
  */
-function refuseFutureDate(movementDate: string): void {
-  const now = new Date()
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
-    now.getDate(),
-  ).padStart(2, '0')}`
-  if (movementDate > today) {
-    throw errors.validationFailed([
-      { path: 'movementDate', message: 'A movement cannot be dated in the future' },
-    ])
-  }
+function checkMovementDate(movementDate: string, batch: repo.BatchContext): void {
+  assertMovementDate(movementDate, batch)
 }
 
 type Locked = {
@@ -70,10 +66,9 @@ export type MovementInput = {
 }
 
 export async function inflow(actor: AuthContext, input: MovementInput): Promise<repo.MovementRow> {
-  refuseFutureDate(input.movementDate)
-
   const id = await withTransaction(async (tx) => {
     const { balance, batch } = await lockOrFail(tx, input.batchId)
+    checkMovementDate(input.movementDate, batch)
 
     const inserted = await repo.insertMovement(tx, {
       batchId: input.batchId,
@@ -111,7 +106,6 @@ export async function inflow(actor: AuthContext, input: MovementInput): Promise<
 }
 
 export async function outflow(actor: AuthContext, input: MovementInput): Promise<repo.MovementRow> {
-  refuseFutureDate(input.movementDate)
   if (input.permitNo === undefined) {
     throw errors.validationFailed([{ path: 'permitNo', message: 'An outflow needs a permit number' }])
   }
@@ -121,6 +115,7 @@ export async function outflow(actor: AuthContext, input: MovementInput): Promise
 
   const id = await withTransaction(async (tx) => {
     const { balance, batch } = await lockOrFail(tx, input.batchId)
+    checkMovementDate(input.movementDate, batch)
 
     // Expired at the movement date: the plan refuses it unless an admin says
     // why (409 BATCH_EXPIRED). The actor is an admin on this route, so the
@@ -199,10 +194,9 @@ export async function outflow(actor: AuthContext, input: MovementInput): Promise
 }
 
 export async function returned(actor: AuthContext, input: MovementInput): Promise<repo.MovementRow> {
-  refuseFutureDate(input.movementDate)
-
   const id = await withTransaction(async (tx) => {
     const { balance, batch } = await lockOrFail(tx, input.batchId)
+    checkMovementDate(input.movementDate, batch)
 
     const inserted = await repo.insertMovement(tx, {
       batchId: input.batchId,
@@ -243,10 +237,9 @@ export async function adjustment(
   actor: AuthContext,
   input: { batchId: string; qtyDelta: number; reason: string; movementDate: string },
 ): Promise<repo.MovementRow> {
-  refuseFutureDate(input.movementDate)
-
   const id = await withTransaction(async (tx) => {
     const { balance, batch } = await lockOrFail(tx, input.batchId)
+    checkMovementDate(input.movementDate, batch)
 
     // A settlement may take the balance below zero: it is the correction tool,
     // so it is the last place that should refuse to write what it was told.
