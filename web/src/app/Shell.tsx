@@ -22,7 +22,7 @@ import {
   Sun,
   X,
 } from 'lucide-react'
-import { fetchCountSheetPdf, isMock, type Me, type NotificationView, type SearchHit } from '../api'
+import { MOCKS_ENABLED, fetchCountSheetPdf, isMock, type Me, type NotificationView, type SearchHit } from '../api'
 import { useHistoryLayer } from '../history-guards'
 import { switchLanguage } from '../lang'
 import { CommandPalette } from '../CommandPalette'
@@ -460,7 +460,7 @@ export function Shell({
         <div className={fetching ? 'updating-bar is-on' : 'updating-bar'} aria-hidden="true" />
         <div className="statusbar-strip">
           <StatusBar online={online} queued={queued} failed={failed} onOpenOutbox={() => go('outbox')} />
-          {isMock() && <span className="demo-pill">{t('shell.demo')}</span>}
+          {MOCKS_ENABLED && isMock() && <span className="demo-pill">{t('shell.demo')}</span>}
         </div>
 
         {/* Offline, the queue is the whole story: how many dispatches are waiting

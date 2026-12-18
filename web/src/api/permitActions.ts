@@ -1,12 +1,12 @@
 /**
  * Writing a permit: its header, its lines, its submission, and undoing one.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 import { MOCK_PERMITS, MOCK_PERMIT_LINES, toPermit, toPermitDetail } from './permits'
 import type { PermitDetailBody, PermitDirection, PermitLine, PermitRecord } from './permits'
 
 export async function rejectPermit(permitId: string, reason: string) {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
     permit.status = 'rejected'
     permit.decisionReason = reason
@@ -28,7 +28,7 @@ export const createPermit = (body: {
   destinationId?: string
   receiverName?: string
 }) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const created: PermitRecord = {
       id: `pm-${Date.now()}`,
       permitNo: body.permitNo,
@@ -63,7 +63,7 @@ export const addPermitLine = (
   permitId: string,
   body: { batchId: string; qty: number; lineDate?: string; direction: PermitDirection },
 ) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
     const line: PermitLine = {
       id: `pl-${Date.now()}`,
@@ -103,7 +103,7 @@ export const addPermitLine = (
  */
 /** The note that stays with a permit. An empty text clears it. */
 export const setPermitNote = (permitId: string, note: string) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
     permit.notes = note.trim() === '' ? null : note.trim()
     return Promise.resolve({ permit })
@@ -116,7 +116,7 @@ export const setPermitNote = (permitId: string, note: string) => {
 }
 
 export const submitPermit = (permitId: string) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
     permit.status = 'pending'
     return Promise.resolve({ permit })
@@ -134,7 +134,7 @@ export const submitPermit = (permitId: string) => {
  * movement, is refused by the server with a code the screen can translate.
  */
 export const removePermitLine = (permitId: string, lineId: string) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
     const lines = (MOCK_PERMIT_LINES[permitId] ?? []).filter((row) => row.id !== lineId)
     MOCK_PERMIT_LINES[permitId] = lines
@@ -163,7 +163,7 @@ export const updatePermitHeader = (
     receiverName?: string | null
   },
 ) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
     if (body.permitNo !== undefined) permit.permitNo = body.permitNo
     if (body.permitDate !== undefined) {
@@ -187,7 +187,7 @@ export const updatePermitHeader = (
  * on a draft.
  */
 export const deletePermit = (permitId: string) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const index = MOCK_PERMITS.findIndex((row) => row.id === permitId)
     const removed = index >= 0 ? MOCK_PERMITS.splice(index, 1)[0] : undefined
     delete MOCK_PERMIT_LINES[permitId]
@@ -209,7 +209,7 @@ export const deletePermit = (permitId: string) => {
  * says how much of the permit this call actually undid.
  */
 export const reversePermit = (permitId: string, reason: string) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const permit = MOCK_PERMITS.find((row) => row.id === permitId) ?? MOCK_PERMITS[0]!
     return Promise.resolve({ permit, lines: MOCK_PERMIT_LINES[permitId] ?? [], reversalIds: [], alreadyReversed: 0 })
   }

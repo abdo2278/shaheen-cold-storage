@@ -11,6 +11,8 @@
  * logic can be tested in Node without a browser (web/src/outbox.test.ts) and the
  * browser gets an IndexedDB adapter underneath.
  */
+import { createSharedRun } from './once'
+
 export type OutboxStatus = 'queued' | 'syncing' | 'failed' | 'conflict' | 'done'
 
 export interface OutboxItem {
@@ -72,6 +74,22 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
   }
 
   /**
+   * One flush at a time, shared by every caller.
+   *
+   * The shell flushes on open, the outbox screen flushes on its button and the
+   * dispatch screen flushes on every send. Two of those at once walked the same
+   * queue twice and sent the same dispatch twice; the shared run makes the second
+   * caller wait for the first answer instead.
+   */
+  const flushShared = createSharedRun<{ sent: number; stopped: boolean }>()
+
+  async function flush(
+    send: (item: OutboxItem) => Promise<{ status: number; body: Record<string, unknown> }>,
+  ): Promise<{ sent: number; stopped: boolean }> {
+    return flushShared(() => flushRun(send))
+  }
+
+  /**
    * Send everything that is waiting, oldest first.
    *
    * A network failure stops the run: the rest would fail too. A conflict does
@@ -82,7 +100,7 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
    * and every button looked dead (owner, 2026-12-12). Each item carries its own
    * clientUuid, so sending a later one first cannot double-post anything.
    */
-  async function flush(
+  async function flushRun(
     send: (item: OutboxItem) => Promise<{ status: number; body: Record<string, unknown> }>,
   ): Promise<{ sent: number; stopped: boolean }> {
     let sent = 0
@@ -104,8 +122,10 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
         continue
       }
       if (response.status === 409) {
+        // Kept, and the run goes on: one permit number that is already used must
+        // not stop the three dispatches behind it.
         await store.put({ ...syncing, status: 'conflict', conflictDetail: response.body })
-        return { sent, stopped: true }
+        continue
       }
       if (response.status === 401) {
         // The session ended underneath him: a password reset revokes every token,
@@ -114,6 +134,14 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
         // signs in again the next flush sends it, in order, exactly once, because
         // the client uuid is still the idempotency key.
         await store.put({ ...syncing, status: 'queued', lastError: 'UNAUTHENTICATED' })
+        return { sent, stopped: true }
+      }
+      // A server that answered 5xx (or asked to slow down) did not refuse the
+      // request: it failed to handle it. Marking that as a final failure threw
+      // away a dispatch the shop had already made, so it stays queued and the run
+      // stops, because the next item would meet the same server.
+      if (response.status >= 500 || response.status === 408 || response.status === 429) {
+        await store.put({ ...syncing, status: 'queued', lastError: JSON.stringify(response.body) })
         return { sent, stopped: true }
       }
       // 4xx other than a conflict: the request itself is wrong, retrying will not

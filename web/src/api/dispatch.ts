@@ -1,7 +1,7 @@
 /**
  * One day of dispatch, and one item's own movements.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 import { MOCK_ITEMS } from './movements'
 
 export type DispatchDailyRow = {
@@ -94,7 +94,7 @@ export interface DispatchDailyRange {
  * range leaves is visible without reading the code.
  */
 export const fetchDispatchDailyRange = (from: string, to: string) => {
-  if (!isMock()) return call<DispatchDailyRange>(`/reports/dispatch-daily?from=${from}&to=${to}`)
+  if (!(MOCKS_ENABLED && isMock())) return call<DispatchDailyRange>(`/reports/dispatch-daily?from=${from}&to=${to}`)
   const dates = [...new Set(MOCK_DECEMBER_MOVEMENTS.map((movement) => movement.date))]
     .filter((date) => date >= from && date <= to)
     .sort()
@@ -102,7 +102,7 @@ export const fetchDispatchDailyRange = (from: string, to: string) => {
 }
 
 export const fetchDispatchDaily = (date: string) =>
-  isMock() ? Promise.resolve(mockSheet(date)) : call<DispatchDailyReport>(`/reports/dispatch-daily?date=${date}`)
+  MOCKS_ENABLED && isMock() ? Promise.resolve(mockSheet(date)) : call<DispatchDailyReport>(`/reports/dispatch-daily?date=${date}`)
 
 export type ItemMovementRow = {
   id: string
@@ -116,7 +116,16 @@ export type ItemMovementRow = {
   reason: string | null
 }
 
-const MOCK_ITEM_MOVEMENTS: Record<string, ItemMovementRow[]> = {
+/**
+ * The demo ledger rows, built when asked for rather than at import.
+ *
+ * A top-level array built with `.filter(...).map(...)` is a call the bundler
+ * cannot prove has no side effects, so it keeps it and the fixture it reads even
+ * in a production build. Built inside the branch that only a dev build can take,
+ * both go when the flag is folded to false.
+ */
+function mockItemMovements(): Record<string, ItemMovementRow[]> {
+  return {
   // The December rows are the same movements the daily sheet shows, so the item
   // panel and the sheet cannot disagree; the November rows are there to page
   // through, which is what the ledger's show-more is for.
@@ -138,12 +147,13 @@ const MOCK_ITEM_MOVEMENTS: Record<string, ItemMovementRow[]> = {
       reason: null,
     })),
   ].sort((a, b) => b.movementDate.localeCompare(a.movementDate)),
+  }
 }
 
 /** This item's own ledger rows, in and out, newest first. */
 export const fetchItemMovements = (itemId: string, limit = 20) =>
-  isMock()
-    ? Promise.resolve((MOCK_ITEM_MOVEMENTS[itemId] ?? []).slice(0, limit))
+  MOCKS_ENABLED && isMock()
+    ? Promise.resolve((mockItemMovements()[itemId] ?? []).slice(0, limit))
     : call<{ data?: Array<Record<string, unknown>> }>(`/movements?itemId=${itemId}&limit=${limit}`).then(
         (body) =>
           (body.data ?? []).map((row) => ({
@@ -157,7 +167,7 @@ export const fetchItemMovements = (itemId: string, limit = 20) =>
       )
 
 export const fetchItemOptions = () =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(MOCK_ITEMS)
     : call<{ data?: Array<Record<string, unknown>> }>('/items?limit=200').then((body) =>
         (body.data ?? []).map((row) => ({

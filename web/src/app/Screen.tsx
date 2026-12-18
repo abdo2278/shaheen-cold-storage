@@ -32,7 +32,20 @@ const Batches = lazy(() => import('../Batches').then((module) => ({ default: mod
 const Chambers = lazy(() => import('../Chambers').then((module) => ({ default: module.Chambers })))
 const Counts = lazy(() => import('../Counts').then((module) => ({ default: module.Counts })))
 const Destinations = lazy(() => import('../Destinations').then((module) => ({ default: module.Destinations })))
-const Gallery = lazy(() => import('../Gallery').then((module) => ({ default: module.Gallery })))
+/*
+ * The component gallery is a development screen: it exists so the library's
+ * states can be looked at and screenshotted. `import.meta.env.DEV` is replaced by
+ * `false` in a build, so the bundler drops this branch and the gallery's chunk is
+ * never written into the production download.
+ */
+function GalleryNotBuilt() {
+  const { t } = useTranslation()
+  return <ErrorState title={t('nav.forbiddenTitle')} body={t('nav.forbiddenBody')} />
+}
+
+const Gallery = import.meta.env.DEV
+  ? lazy(() => import('../Gallery').then((module) => ({ default: module.Gallery })))
+  : lazy(() => Promise.resolve({ default: GalleryNotBuilt }))
 const Import = lazy(() => import('../Import').then((module) => ({ default: module.Import })))
 const ItemDetail = lazy(() => import('../ItemDetail').then((module) => ({ default: module.ItemDetail })))
 const Items = lazy(() => import('../Items').then((module) => ({ default: module.Items })))
@@ -72,7 +85,8 @@ export interface ScreenProps {
   onBatchFocus: (focus: { itemId: string; expiryDate: string } | null) => void
   onReduce: (qty: number) => void
   onGo: (tab: Tab) => void
-  onOpenRecord: (tab: Tab, id: string) => void
+  /** False when the shell refused the move (an edited form said no). */
+  onOpenRecord: (tab: Tab, id: string) => boolean
   onCloseRecord: (tab: Tab) => void
 }
 

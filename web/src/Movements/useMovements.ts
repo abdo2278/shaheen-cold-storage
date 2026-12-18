@@ -150,13 +150,13 @@ export function useMovements({
 
   const batchById = useMemo(() => {
     const map = new Map<string, BatchView>()
-    for (const batch of batches.data ?? []) map.set(batch.batchId, batch)
+    for (const batch of batches.data?.rows ?? []) map.set(batch.batchId, batch)
     return map
   }, [batches.data])
 
   const chamberOptions: ChamberRow[] = chambers.data ?? []
   const itemOptions: ItemOption[] = items.data ?? []
-  const batchOptions = (batches.data ?? []).filter((batch) => Number(batch.availableQty) > 0)
+  const batchOptions = (batches.data?.rows ?? []).filter((batch) => Number(batch.availableQty) > 0)
 
   function reset() {
     setProblem(null)
@@ -422,6 +422,9 @@ export function useMovements({
     batches,
     batchById,
     batchOptions,
+    /** False only when the shop has outgrown the sweep; the forms then say so. */
+    batchChoicesComplete: batches.data?.complete ?? true,
+    batchChoicesTotal: batches.data?.total ?? 0,
     chamberOptions,
     itemOptions,
     items,

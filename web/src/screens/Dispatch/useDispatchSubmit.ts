@@ -6,9 +6,11 @@
  * the outcome was known, so a conflict or a refusal left him with an empty form
  * and a permit number he had to retype (owner, 2026-12-14).
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { normalizePermitNo } from '../../permit-no'
+import { createBusyGuard } from '../../once'
+import { createFormUuid } from './form-uuid'
 import { newClientUuid } from '../../outbox'
 import { refusalText } from '../shared'
 import { DESTINATION_KEY, localToday, RECEIVER_KEY, type OutboxOutcome } from './helpers'
@@ -39,6 +41,15 @@ export function useDispatchSubmit({
   const [receiver, setReceiver] = useState(() => window.localStorage.getItem(RECEIVER_KEY) ?? '')
   const [destinationId, setDestinationId] = useState(() => window.localStorage.getItem(DESTINATION_KEY) ?? '')
   const [saved, setSaved] = useState<'none' | 'queued' | 'sent' | 'failed'>('none')
+  /** The send is in flight: the button is disabled and says so. */
+  const [sending, setSending] = useState(false)
+  /* Two guards, for two different mistakes. The busy guard drops a second press
+     while the first is still waiting for the server; the uuid ref keeps one
+     client uuid for this form, so even a press that slipped past the guard
+     returns the permit already recorded instead of writing a second one (the
+     server treats the uuid as the idempotency key). */
+  const guard = useRef(createBusyGuard())
+  const formUuid = useRef(createFormUuid(newClientUuid))
   /** Why the server refused, in Arabic, when it did. */
   const [failure, setFailure] = useState('')
 
@@ -61,7 +72,11 @@ export function useDispatchSubmit({
   const canSubmit = (lines.length > 0 || (batch !== null && qty > 0)) && permit.trim().length >= 3 && !overBalance
 
   async function submit() {
-    if (!canSubmit) return
+    if (!canSubmit || guard.current.busy) return
+    await guard.current.run(send)
+  }
+
+  async function send(): Promise<void> {
     const all = [...lines]
     if (batch !== null && qty > 0) {
       all.push({ batchId: batch.batchId, chamberName: batch.chamberName, chamberNameEn: batch.chamberNameEn, qty })
@@ -82,21 +97,30 @@ export function useDispatchSubmit({
       setSaved('none')
       return
     }
-    const outcome = await onSubmit({
-      permitNo,
-      // The day the صرف was made, not the day the phone gets an answer: a
-      // dispatch queued at 11pm belongs to that day even if it syncs at 1am.
-      permitDate: localToday(),
-      // The API's own field names. The screen used to send `destination` and
-      // `receiver`, which the strict dispatch schema refuses outright, so every
-      // dispatch from the floor was refused and the form still cleared.
-      ...(name === '' ? {} : { receiverName: name }),
-      ...(destinationId === '' ? {} : { destinationId }),
-      lines: all.map((line) => ({ batchId: line.batchId, qty: line.qty })),
-      // The phone makes the id: a resend after a dropped answer returns the first
-      // permit instead of writing the same movements twice.
-      clientUuid: newClientUuid(),
-    })
+    // One uuid for this form until it lands: a second press on a slow connection
+    // used to make a second uuid, which is a second permit on the ledger.
+    const uuid = formUuid.current.get()
+    setSending(true)
+    let outcome: Awaited<ReturnType<typeof onSubmit>>
+    try {
+      outcome = await onSubmit({
+        permitNo,
+        // The day the صرف was made, not the day the phone gets an answer: a
+        // dispatch queued at 11pm belongs to that day even if it syncs at 1am.
+        permitDate: localToday(),
+        // The API's own field names. The screen used to send `destination` and
+        // `receiver`, which the strict dispatch schema refuses outright, so every
+        // dispatch from the floor was refused and the form still cleared.
+        ...(name === '' ? {} : { receiverName: name }),
+        ...(destinationId === '' ? {} : { destinationId }),
+        lines: all.map((line) => ({ batchId: line.batchId, qty: line.qty })),
+        // The phone makes the id: a resend after a dropped answer returns the first
+        // permit instead of writing the same movements twice.
+        clientUuid: uuid,
+      })
+    } finally {
+      setSending(false)
+    }
     if (outcome.status === 'conflict') {
       setSaved('none')
       return
@@ -107,6 +131,8 @@ export function useDispatchSubmit({
       setLines([])
       setQtyText('')
       setPermit('')
+      // The form is empty, so the next dispatch is a new document: a new uuid.
+      formUuid.current.reset()
     }
     if (outcome.status === 'sent') {
       setFailure('')
@@ -136,6 +162,7 @@ export function useDispatchSubmit({
     setDestinationId,
     saved,
     setSaved,
+    sending,
     failure,
     setFailure,
     canSubmit,

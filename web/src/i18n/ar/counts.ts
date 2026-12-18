@@ -53,6 +53,9 @@ export const arCounts: Record<string, unknown> = {
       "moved": "الرصيد اتحرك",
       "close": "إغلاق الجرد",
       "cancel": "إلغاء الجرد",
+      "notSaved": "الكمية لم تُحفظ: {{item}}",
+      "badQty": "الكمية غير صحيحة: {{item}}",
+      "closeStopped": "لم يُغلق الجرد: {{count}} سطر لم يُحفظ. صحّح السطور المعلَّمة ثم أعد المحاولة.",
       "closedLine": "أُغلق بواسطة {{by}} في {{at}}."
     },
     "close": {

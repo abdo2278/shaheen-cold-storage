@@ -3,10 +3,29 @@
  * classes, and the one `call()` that every module below goes through.
  */
 import i18next from 'i18next'
+import { createSharedRun } from '../once'
 
 export const API = '/api/v1'
 
-export const isMock = () => new URLSearchParams(window.location.search).has('mock')
+/**
+ * Whether this build may answer from the fixtures at all.
+ *
+ * `?mock=1` exists for the visual suite and for looking at a screen without a
+ * database. It also mounts a demo admin session and a set of invented balances,
+ * so it must not exist in a build that serves the office: `import.meta.env.DEV`
+ * is true under `vite` and false in `vite build`, and every mock branch in this
+ * folder is written `MOCKS_ENABLED && isMock()` so the bundler can drop it, and
+ * the fixtures it reads, out of the production download.
+ */
+export const MOCKS_ENABLED: boolean = typeof __SHAHEEN_DEV__ !== 'undefined' && __SHAHEEN_DEV__ === true
+
+/**
+ * `?mock=1` in a development build. A production build answers false for every
+ * address, so the demo session and the fixtures cannot be reached there even by
+ * someone who types the parameter himself.
+ */
+export const isMock = (): boolean =>
+  MOCKS_ENABLED && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('mock')
 
 export class Forbidden extends Error {}
 
@@ -118,6 +137,37 @@ export interface Me {
 
 export type Role = 'admin' | 'storekeeper' | 'viewer'
 
+/**
+ * A refresh that is running right now, and how many are inside it.
+ *
+ * The server rotates the refresh token and revokes the family of a token that is
+ * presented twice, so two refreshes in flight at once log the person out. A
+ * screen that fires six requests at the moment its access token expires used to
+ * produce six refreshes; now the first one is shared and the other five wait for
+ * it and then replay their own request.
+ */
+const sharedRefresh = createSharedRun<Me | null>()
+/**
+ * True only while the `me()` inside a refresh is asking.
+ *
+ * It is not "a refresh is running": every other request that expired at the same
+ * moment must still join the shared refresh and replay itself. It is the one call
+ * the refresh makes for itself that must not ask for a refresh, which would be a
+ * refresh waiting on its own answer.
+ */
+let insideRefreshProbe = false
+
+/**
+ * One refresh, shared by every caller that is waiting for one.
+ *
+ * A caller that arrives while a refresh is in flight gets the same promise: it
+ * does not send a second refresh, and it does not replay its request before the
+ * new token is in hand.
+ */
+export function refreshOnce(): Promise<Me | null> {
+  return sharedRefresh(() => refreshSession())
+}
+
 export async function refreshSession(): Promise<Me | null> {
   const response = await fetch(`${API}/auth/refresh`, { method: 'POST', credentials: 'include' })
   if (!response.ok) {
@@ -129,7 +179,12 @@ export async function refreshSession(): Promise<Me | null> {
   }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (typeof body.accessToken === 'string') setAccessToken(body.accessToken)
-  return me()
+  insideRefreshProbe = true
+  try {
+    return await me()
+  } finally {
+    insideRefreshProbe = false
+  }
 }
 
 /**
@@ -220,8 +275,11 @@ export async function call<T>(path: string, init: RequestInit = {}, retried = fa
   } catch (cause) {
     throw networkFailure(cause)
   }
-  if (response.status === 401 && !retried && !isMock()) {
-    const refreshed = await refreshSession().catch(() => null)
+  // One shared refresh for every request that expired at the same moment. The
+  // guard on `refreshing` is what keeps the `me()` inside the refresh from
+  // asking for a refresh of its own, which would be a refresh waiting on itself.
+  if (response.status === 401 && !retried && !isMock() && !insideRefreshProbe) {
+    const refreshed = await refreshOnce().catch(() => null)
     if (refreshed) return call<T>(path, init, true)
   }
   if (response.status === 403) {

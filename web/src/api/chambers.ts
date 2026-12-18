@@ -1,7 +1,7 @@
 /**
  * Chambers: the rooms, what each one holds, and the movements through it.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 export interface Chamber {
   id: string
@@ -10,7 +10,7 @@ export interface Chamber {
 }
 
 export const fetchChambers = () =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve([
         { id: 'w-3', code: 'CH-3', nameAr: 'عنبر 3' },
         { id: 'w-5', code: 'CH-5', nameAr: 'عنبر 5' },
@@ -178,7 +178,7 @@ const MOCK_CHAMBER_MOVEMENTS: Record<string, ChamberMovement[]> = {
 }
 
 export const fetchChamberRows = () =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(
         MOCK_CHAMBER_ROWS.map((row) => ({
           ...row,
@@ -207,17 +207,17 @@ export const fetchChamberRows = () =>
       )
 
 export const fetchChamberContents = (id: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(MOCK_CHAMBER_CONTENTS[id] ?? MOCK_CHAMBER_CONTENTS['w-9']!)
     : call<ChamberContents>(`/warehouses/${id}/contents`)
 
 export const fetchChamberMovements = (id: string, limit = 8) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(MOCK_CHAMBER_MOVEMENTS[id] ?? [])
     : call<{ data: ChamberMovement[] }>(`/warehouses/${id}/movements?limit=${limit}`).then((body) => body.data)
 
 export const createChamber = (body: { code: string; nameAr: string; nameEn?: string; sortOrder?: number }) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({ id: `w-${Date.now()}`, code: body.code, nameAr: body.nameAr, nameEn: body.nameEn ?? null, supervisorName: null, isActive: true, sortOrder: body.sortOrder ?? 0 })
     : call<ChamberRow>('/warehouses', {
         method: 'POST',
@@ -226,7 +226,7 @@ export const createChamber = (body: { code: string; nameAr: string; nameEn?: str
       })
 
 export const updateChamber = (id: string, patch: { nameAr?: string; nameEn?: string; isActive?: boolean; sortOrder?: number }) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(MOCK_CHAMBER_ROWS.find((row) => row.id === id) ?? MOCK_CHAMBER_ROWS[0]!)
     : call<ChamberRow>(`/warehouses/${id}`, {
         method: 'PATCH',

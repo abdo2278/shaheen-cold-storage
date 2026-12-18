@@ -2,7 +2,7 @@
  * The numbers: the dashboard summary, aging, expiry, reconciliation, the
  * audit trail, and the two report shapes drawn from it.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 export interface AgingBucket {
   warehouseId: string | null
@@ -45,7 +45,7 @@ export interface AuditRow {
 }
 
 export const fetchAging = (hours = 24) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve([
         {
           warehouseId: '00000000-0000-4000-8000-000000000003',
@@ -67,12 +67,12 @@ export const fetchAging = (hours = 24) =>
     : call<{ buckets: AgingBucket[] }>(`/submissions/aging?olderThanHours=${hours}`).then((body) => body.buckets)
 
 export const fetchKpis = (from: string, to: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({ from, to, turnover: 0.43, avgAgeDays: 41.2, expiredValueCartons: 0, dispatchPerDay: 3.1 } as Kpis)
     : call<Kpis>(`/dashboards/kpis?from=${from}&to=${to}`)
 
 export const fetchPermitGaps = (warehouseId: string, year: number) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({ warehouseId, year, sequenceStart: 1043, sequenceEnd: 1050, used: 6, missing: [1047, 1049] })
     : call<PermitGaps>(`/reports/permit-gaps?warehouseId=${warehouseId}&year=${year}`)
 
@@ -116,7 +116,7 @@ const MOCK_AUDIT: AuditRow[] = [
 ]
 
 export const fetchAudit = (params: { from?: string; to?: string; limit?: number; page?: number }) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const limit = params.limit ?? 50
     const rows = MOCK_AUDIT.slice(0, limit)
     return Promise.resolve({ data: rows, page: { total: MOCK_AUDIT.length } })
@@ -146,7 +146,7 @@ export interface SummaryRow {
 }
 
 export const fetchSummary = () =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve([
         // One row per batch: two EX-001 batches in one chamber, each with its own
         // production date, expiry and status, so the screen shows what differs.
@@ -246,7 +246,7 @@ export interface Reconciliation {
 }
 
 export const fetchExpiry = (asOf: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve([
         { batchId: 'b1', warehouseId: 'w1', chamberCode: 'CH-3', itemId: 'i1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-11-01', expiryDate: '2027-03-14', qty: 240, daysRemaining: 96, band: 'green' },
         { batchId: 'b2', warehouseId: 'w1', chamberCode: 'CH-5', itemId: 'i1', itemCode: 'CHK-01', itemNameAr: 'دجاج مجمد', productionDate: '2026-09-12', expiryDate: '2026-12-20', qty: 12, daysRemaining: 12, band: 'orange' },
@@ -254,7 +254,7 @@ export const fetchExpiry = (asOf: string) =>
     : call<{ data: ExpiryRow[] }>(`/reports/expiry?asOf=${asOf}`).then((body) => body.data)
 
 export const fetchReconciliation = (date: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({
         date,
         rows: [
@@ -277,7 +277,7 @@ export const fetchAuditVerify = (filters: { from?: string; to?: string } = {}) =
   // The mock log is four rows long, so the mock walk answers for four: a count
   // that disagrees with the list beside it reads as a broken chain to anyone
   // comparing the two numbers.
-  if (isMock()) return Promise.resolve({ checked: MOCK_AUDIT.length, firstBrokenId: null })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ checked: MOCK_AUDIT.length, firstBrokenId: null })
   const params = new URLSearchParams()
   if (filters.from !== undefined) params.set('from', filters.from)
   if (filters.to !== undefined) params.set('to', filters.to)
@@ -405,13 +405,13 @@ const MOCK_STOREKEEPER_REPORT: StorekeeperReport = {
 }
 
 export const fetchMovementReport = (query: { from: string; to: string; groupBy: MovementGroupBy }) => {
-  if (isMock()) return Promise.resolve({ ...MOCK_MOVEMENT_REPORT, from: query.from, to: query.to, groupBy: query.groupBy })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ ...MOCK_MOVEMENT_REPORT, from: query.from, to: query.to, groupBy: query.groupBy })
   const params = new URLSearchParams({ from: query.from, to: query.to, groupBy: query.groupBy })
   return call<MovementReport>(`/reports/movements?${params.toString()}`)
 }
 
 export const fetchStorekeeperReport = (userId: string, from: string, to: string) => {
-  if (isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ ...MOCK_STOREKEEPER_REPORT, userId, from, to })
   const params = new URLSearchParams({ from, to })
   return call<StorekeeperReport>(`/reports/storekeeper/${userId}?${params.toString()}`)
 }

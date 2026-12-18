@@ -12,7 +12,7 @@ import type { DispatchState } from './types'
 export function ActionBar({ s }: { s: DispatchState }) {
   const { t } = useTranslation()
   const { submit, onOpenOutbox } = s
-  const { saved, failure, canSubmit, submit: send } = submit
+  const { saved, failure, canSubmit, sending, submit: send } = submit
 
   return (
     <div className="actionbar">
@@ -28,13 +28,20 @@ export function ActionBar({ s }: { s: DispatchState }) {
           </button>
         </div>
       )}
+      {/* Disabled while the answer is in flight: a second press used to make a
+          second permit, because each press built its own client uuid. */}
       <button
         type="button"
         className={saved === 'sent' ? 'tap tap-primary submit-sticky is-done' : 'tap tap-primary submit-sticky'}
-        disabled={!canSubmit}
+        disabled={!canSubmit || sending}
+        aria-busy={sending}
         onClick={() => void send()}
       >
-        {saved === 'sent' ? `\u2713 ${t('dispatch.recorded')}` : t('dispatch.submit')}
+        {sending
+          ? t('dispatch.sending')
+          : saved === 'sent'
+            ? `\u2713 ${t('dispatch.recorded')}`
+            : t('dispatch.submit')}
       </button>
     </div>
   )

@@ -6,7 +6,7 @@
  * a draft sent on, a whole permit reversed. The only state kept is what is being
  * typed and which confirmation is open.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   addPermitLine,
@@ -22,6 +22,7 @@ import {
   setPermitNote,
   submitPermit,
   updatePermitHeader,
+  type BatchChoices,
   type BatchView,
   type PermitDirection,
   type PermitLine,
@@ -37,12 +38,17 @@ import { usePermitPicker } from './usePermitPicker'
 
 export interface PermitDetailOptions {
   reload: () => void
-  batches: ReturnType<typeof useQuery<BatchView[]>>
+  batches: ReturnType<typeof useQuery<BatchChoices>>
   /** A permit the search box asked to open, by id. */
   focusPermitId?: string | null
   onFocusConsumed?: () => void
-  /** The permit now on screen, so the shell can put its id in the address. */
-  onOpened?: (id: string) => void
+  /**
+   * The permit now on screen, so the shell can put its id in the address.
+   *
+   * It answers false when the shell refused the move (an edited note it was not
+   * allowed to throw away), and the panel then does not open at all.
+   */
+  onOpened?: (id: string) => boolean | void
   /** Back to the list: the record leaves the address with the screen. */
   onClosed?: () => void
   /** Opening a permit puts the create form away. */
@@ -64,6 +70,22 @@ export function usePermitDetail({
   const [openId, setOpenId] = useState<string | null>(null)
   const [detail, setDetail] = useState<{ permit: PermitRecord; lines: PermitLine[] } | null>(null)
   const [detailProblem, setDetailProblem] = useState<string | null>(null)
+  /** The document is on its way: the panel draws a skeleton, not the last permit. */
+  const [detailLoading, setDetailLoading] = useState(false)
+  /* Which open is the current one. Two presses on two permits race: the slower
+     answer used to land last and draw the permit he did not pick, with the other
+     one's id in the address (owner's bug list, 2026-12-18). */
+  const openSeq = useRef(0)
+  /* The callbacks and the open id as refs, so `open` does not change identity on
+     every render. It did, and the effect that opens the permit named in the
+     address ran again on every render, asking the server again and again: the
+     screen froze the moment a permit was picked from the list. */
+  const onOpenedRef = useRef(onOpened)
+  onOpenedRef.current = onOpened
+  const closeCreateRef = useRef(closeCreate)
+  closeCreateRef.current = closeCreate
+  const openIdRef = useRef<string | null>(null)
+  openIdRef.current = openId
 
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -106,28 +128,47 @@ export function usePermitDetail({
   )
 
   const open = useCallback(
-    async (id: string) => {
-      onOpened?.(id)
+    async (id: string): Promise<boolean> => {
+      // The address first: the shell asks about unsaved work before it moves, and
+      // a refused move must not open anything. Asking here as well would ask the
+      // same question twice.
+      const allowed = onOpenedRef.current?.(id)
+      if (allowed === false) return false
+      const mine = openSeq.current + 1
+      openSeq.current = mine
       setOpenId(id)
+      setDetail(null)
+      setDetailLoading(true)
       setDetailProblem(null)
       setProblem(null)
-      closeCreate?.()
+      closeCreateRef.current?.()
       try {
         const loaded = await fetchPermit(id)
+        // A later press has already asked for another permit: this answer is
+        // stale, and drawing it would show the wrong document under the right id.
+        if (openSeq.current !== mine) return false
         setDetail(loaded)
         setLineDirection(loaded.permit.direction ?? 'outflow')
         setItemId('')
         setBatchId('')
         setQty('')
+        return true
       } catch (failure) {
+        if (openSeq.current !== mine) return false
         setDetailProblem(errorTextFor(failure))
+        return false
+      } finally {
+        if (openSeq.current === mine) setDetailLoading(false)
       }
     },
-    [onOpened, closeCreate],
+    [],
   )
 
   /** Back to the list, with nothing of the permit left on screen. */
   function close() {
+    // Anything still on its way for the permit being closed is stale now.
+    openSeq.current += 1
+    setDetailLoading(false)
     setOpenId(null)
     setDetail(null)
     setDetailProblem(null)
@@ -140,9 +181,28 @@ export function usePermitDetail({
   // not reopen a permit he closed.
   useEffect(() => {
     if (focusPermitId === null || focusPermitId === '') return
+    // Already the document on screen: the address and the panel agree, and asking
+    // again would be a second request for the permit he is reading.
+    if (openIdRef.current === focusPermitId) return
     void open(focusPermitId)
     onFocusConsumed?.()
   }, [focusPermitId, open, onFocusConsumed])
+
+  /* The address is the truth, in both directions. When it stops naming a permit
+     (Back out of one, or the list's own entry) the panel closes with it: it used
+     to stay open beside a list that said nothing was open, and the next permit he
+     picked then looked like the one he had left. */
+  useEffect(() => {
+    if (onClosed === undefined) return
+    if (focusPermitId !== null && focusPermitId !== '') return
+    if (openId === null) return
+    openSeq.current += 1
+    setDetailLoading(false)
+    setOpenId(null)
+    setDetail(null)
+    setDetailProblem(null)
+    setProblem(null)
+  }, [focusPermitId, openId, onClosed])
 
   async function submitLine() {
     if (detail === null) return
@@ -412,7 +472,7 @@ export function usePermitDetail({
   const { stockBatches, itemChoices, itemBatches, pickedBatch, committedOnBatch, remainingOnBatch } =
     usePermitPicker({
       lines: detail?.lines,
-      batches: batches.data ?? [],
+      batches: batches.data?.rows ?? [],
       catalogue: catalogue.data ?? [],
       itemChambers: itemChambers.data ?? [],
       inbound,
@@ -437,6 +497,7 @@ export function usePermitDetail({
     openId,
     detail,
     detailProblem,
+    detailLoading,
     open,
     close,
     busy,
@@ -493,6 +554,8 @@ export function usePermitDetail({
     committedOnBatch,
     remainingOnBatch,
     stockBatches,
+    stockTotal: batches.data?.total ?? 0,
+    stockComplete: batches.data?.complete ?? true,
     unsaved,
   }
 }

@@ -36,6 +36,10 @@ export const enPermits: Record<string, unknown> = {
       "body": "Try another number."
     },
     "pick": "Pick a permit from the list to see its lines.",
+    "showingOf": "Showing {{shown}} of {{total}} batches. Narrow the search to reach the rest.",
+    "detail": {
+      "close": "Close permit"
+    },
     "col": {
       "number": "Permit no",
       "date": "Date",
@@ -183,6 +187,7 @@ export const enPermits: Record<string, unknown> = {
     "errorBody": "The request did not arrive. Check the network and try again.",
     "retry": "Try again",
     "approved": "Approved",
+    "failed": "The decision was not carried out: {{reason}}",
     "rejected": "Rejected",
     "summary": "{{count}} waiting, oldest {{hours}}h",
     "waiting": "waiting {{hours}}h",

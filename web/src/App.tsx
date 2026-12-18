@@ -24,7 +24,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { demoConflict } from './demo'
-import { isMock, logout, type Me } from './api'
+import { MOCKS_ENABLED, isMock, logout, type Me } from './api'
 import { useCompanyLogo } from './use-logo'
 import { useIsFetching, useRefetchOnFocus } from './query'
 import { useIsDesk, useOnline } from './app/useViewport'
@@ -160,7 +160,7 @@ export default function App() {
   // The component gallery is not a screen of the product: it opens only from a
   // mock session (the visual suite) with the admin capability, and no navigation
   // entry points at it.
-  if (isMock() && session.capabilities.includes('settings.read')) reachable.add('gallery')
+  if (MOCKS_ENABLED && isMock() && session.capabilities.includes('settings.read')) reachable.add('gallery')
 
   const activeTab: Tab = route.tab
   /**

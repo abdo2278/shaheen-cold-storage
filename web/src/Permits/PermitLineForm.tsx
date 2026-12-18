@@ -29,6 +29,8 @@ export function PermitLineForm({
     detail,
     inbound,
     stockBatches,
+    stockTotal,
+    stockComplete,
     itemChoices,
     itemId,
     setItemId,
@@ -53,6 +55,11 @@ export function PermitLineForm({
   return (
     <>
       <h4 className="sub-title">{t('permits.addLine')}</h4>
+      {!stockComplete && (
+        <p className="inline-note" role="status">
+          {t('permits.showingOf', { shown: stockBatches.length, total: stockTotal })}
+        </p>
+      )}
       {inbound || stockBatches.length > 0 ? (
         <>
           {/* The item first, then where it sits. */}

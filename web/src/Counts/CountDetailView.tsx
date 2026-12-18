@@ -19,7 +19,9 @@ import {
   setCountLine,
   type CountDetail,
 } from '../api'
-import { Button, DataTable, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useToast } from '../ui'
+import { Button, DataTable, ErrorState, NumberInput, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useToast } from '../ui'
+import { toLatinDigits } from '../ui/digits'
+import { parseCountValue, saveCountDrafts } from './close'
 import { errorTextFor } from '../error-messages'
 import { afterWrite } from '../query'
 import { keysFor } from '../query-keys'
@@ -80,25 +82,68 @@ export function CountDetailView({ id, canCount, onBack }: { id: string; canCount
 
   const draft = detail?.count.status === 'draft'
 
-  async function save(batchId: string, raw: string) {
-    const trimmed = raw.trim()
-    if (trimmed === '') return
-    const value = Number(trimmed)
-    if (!Number.isFinite(value) || value < 0) return
+  /**
+   * Write one line. True when the ledger took it.
+   *
+   * It used to return nothing, so the close below could not tell a line that
+   * landed from one that was refused, and the number he typed on an Arabic
+   * keyboard became NaN and vanished without a message.
+   */
+  async function save(batchId: string, raw: string): Promise<boolean> {
+    const parsed = parseCountValue(raw, toLatinDigits)
+    if (!parsed.ok) {
+      if (parsed.reason === 'empty') return true
+      const line = lines.find((candidate) => candidate.batchId === batchId)
+      setProblem(t('counts.detail.badQty', { item: line?.itemNameAr ?? '' }))
+      return false
+    }
     setBusy(true)
     setProblem(null)
     try {
-      setDetail(await setCountLine(id, batchId, value))
+      setDetail(await setCountLine(id, batchId, parsed.value))
       setDrafts((current) => {
         const next = { ...current }
         delete next[batchId]
         return next
       })
+      return true
     } catch (error) {
       setProblem(errorTextFor(error))
+      return false
     } finally {
       setBusy(false)
     }
+  }
+
+  /** The line's item, for a message that names what he typed against. */
+  const labelOf = (batchId: string): string =>
+    lines.find((candidate) => candidate.batchId === batchId)?.itemNameAr ?? batchId
+
+  /**
+   * اغلاق الجرد. Whatever is still in a box is written first, because the tap
+   * that closes the count is usually the one right after the last number, and a
+   * disabled button used to swallow it. If any line does not land, the count does
+   * not close and the lines that failed are named.
+   */
+  async function closeCount() {
+    if (busy) return
+    const result = await saveCountDrafts(drafts, labelOf, async (batchId, value) => {
+      const written = await setCountLine(id, batchId, value)
+      setDetail(written)
+      setDrafts((current) => {
+        const next = { ...current }
+        delete next[batchId]
+        return next
+      })
+    }, toLatinDigits)
+    if (result.failed.length > 0) {
+      const messages = result.failed.map((line) =>
+        t(line.reason === 'badQty' ? 'counts.detail.badQty' : 'counts.detail.notSaved', { item: line.label }),
+      )
+      setProblem([t('counts.detail.closeStopped', { count: result.failed.length }), ...messages].join(' '))
+      return
+    }
+    setConfirming(true)
   }
 
   if (sheet && detail !== null) {
@@ -247,14 +292,12 @@ export function CountDetailView({ id, canCount, onBack }: { id: string; canCount
                     return (
                       <label className="count-line-field">
                         <span className="data-card-label">{t('counts.col.countedQty')}</span>
-                        <input
+                        <NumberInput
                           className="count-input"
                           inputMode="decimal"
                           dir="ltr"
                           value={raw ?? (line.countedQty === null ? '' : String(line.countedQty))}
-                          onChange={(event) =>
-                            setDrafts((current) => ({ ...current, [line.batchId]: event.target.value }))
-                          }
+                          onChange={(value) => setDrafts((current) => ({ ...current, [line.batchId]: value }))}
                           onBlur={(event) => void save(line.batchId, event.target.value)}
                         />
                       </label>
@@ -279,18 +322,9 @@ export function CountDetailView({ id, canCount, onBack }: { id: string; canCount
             {draft && canCount && (
               <div className="panel-body row-wrap-10">
                 <Button variant="primary" type="button"
-                  disabled={summary.stale> 0}
-                  onClick={() =>
-                    void (async () => {
-                      // Whatever is still in a box is written first: the tap that
-                      // closes the count is usually the one right after the last
-                      // number, and a disabled button swallowed it.
-                      for (const [batchId, raw] of Object.entries(drafts)) {
-                        if (raw.trim() !== '') await save(batchId, raw)
-                      }
-                      setConfirming(true)
-                    })()
-                  }>
+                  disabled={summary.stale > 0 || busy}
+                  loading={busy}
+                  onClick={() => void closeCount()}>
                   {t('counts.detail.close')}
                 </Button>
                 <Button variant="danger" type="button" disabled={busy} onClick={() => setCancelling(true)}>

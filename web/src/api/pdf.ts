@@ -1,7 +1,7 @@
 /**
  * Every printout, fetched as a blob so a screen can hand it to the browser.
  */
-import { API, ApiError, Forbidden, authHeaders, isMock } from './core'
+import { MOCKS_ENABLED, API, ApiError, Forbidden, authHeaders, isMock } from './core'
 import type { MovementGroupBy } from './reports'
 
 /**
@@ -56,7 +56,7 @@ export async function downloadPermitPdf(permitId: string, lang: PrintLang = 'ar'
  * so instead of opening a blank page.
  */
 export async function fetchPermitPdf(movementId: string, lang: PrintLang = 'ar'): Promise<Blob> {
-  if (isMock()) throw new Error('PERMIT_NEEDS_SERVER')
+  if (MOCKS_ENABLED && isMock()) throw new Error('PERMIT_NEEDS_SERVER')
   const response = await fetch(`${API}/movements/${movementId}/permit.pdf${langQuery(lang)}`, {
     method: 'POST',
     credentials: 'include',
@@ -89,7 +89,7 @@ export async function fetchPermitPdf(movementId: string, lang: PrintLang = 'ar')
  * These three carry the document template instead (owner, 2026-12-14).
  */
 async function fetchReportPdf(path: string, lang: PrintLang): Promise<Blob> {
-  if (isMock()) throw new Error('REPORT_NEEDS_SERVER')
+  if (MOCKS_ENABLED && isMock()) throw new Error('REPORT_NEEDS_SERVER')
   const response = await fetch(`${API}${path}${path.includes('?') ? '&' : '?'}${lang === 'en' ? 'lang=en' : 'lang=ar'}`, {
     credentials: 'include',
     headers: authHeaders(),
@@ -196,7 +196,7 @@ export function fetchExpiryReportPdf(asOf: string, lang: PrintLang = 'ar'): Prom
  * bytes.
  */
 export async function fetchReceiptNotePdf(movementId: string, lang: PrintLang = 'ar'): Promise<Blob> {
-  if (isMock()) throw new Error('PERMIT_NEEDS_SERVER')
+  if (MOCKS_ENABLED && isMock()) throw new Error('PERMIT_NEEDS_SERVER')
   const response = await fetch(`${API}/documents/receipt-note.pdf?movementId=${encodeURIComponent(movementId)}${lang === 'en' ? '&lang=en' : ''}`, {
     credentials: 'include',
     headers: authHeaders(),

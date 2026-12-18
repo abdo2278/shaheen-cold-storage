@@ -2,7 +2,7 @@
  * Batches: what is in stock, when it expires, and the corrections made to
  * a batch after the fact.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 export interface BatchView {
   batchId: string
@@ -77,16 +77,98 @@ function toBatchView(row: Record<string, unknown>): BatchView {
   }
 }
 
-export async function fetchBatches(): Promise<BatchView[]> {
+/**
+ * Every batch a screen may offer, not the first page of them.
+ *
+ * The server pages at 30 by default and at 200 at most. This used to ask once, so
+ * a picker showed the first 30 of roughly 294 batches: an item whose batches all
+ * sat past that page simply was not in the list, and the screen looked as if the
+ * chamber did not hold it (owner's bug list, 2026-12-18). Asking for page 1 of
+ * 200 and stopping is the same bug with a bigger number, so this walks the pages
+ * until the count the server reports is in hand.
+ *
+ * `complete` is false only when a shop has grown past `maxPages` pages of stock:
+ * the screens that show a choice say "showing X of Y" when it is, rather than
+ * quietly offering a part of the list.
+ */
+export interface BatchSweep {
+  rows: BatchRecord[]
+  /** How many batches the same filters match, as the server counts them. */
+  total: number
+  complete: boolean
+}
+
+/** The server's own maximum page. */
+export const BATCH_PAGE_LIMIT = 200
+
+/** Twenty-five pages is five thousand batches; past that a screen needs a search. */
+export const BATCH_MAX_PAGES = 25
+
+export async function fetchBatchSweep(
+  filters: {
+    band?: string
+    hasStock?: boolean
+    itemId?: string
+    warehouseId?: string
+    expiryDate?: string
+  } = {},
+  options: { pageLimit?: number; maxPages?: number } = {},
+): Promise<BatchSweep> {
+  const pageLimit = options.pageLimit ?? BATCH_PAGE_LIMIT
+  const maxPages = options.maxPages ?? BATCH_MAX_PAGES
+  const rows: BatchRecord[] = []
+  let total = 0
+  for (let page = 1; page <= maxPages; page += 1) {
+    const answer = await fetchBatchPage({ ...filters, limit: pageLimit, page })
+    total = Math.max(total, answer.total)
+    rows.push(...answer.rows)
+    // A short page is the last page, whatever the count says: the rows are the
+    // truth, and a wrong count must not send this into another request.
+    if (answer.rows.length < pageLimit) return { rows, total, complete: true }
+    if (rows.length >= total) return { rows, total, complete: true }
+  }
+  return { rows, total, complete: rows.length >= total }
+}
+
+/** What a picker needs: the batches, and whether it has all of them. */
+export interface BatchChoices {
+  rows: BatchView[]
+  /** How many batches hold stock, as the server counts them. */
+  total: number
+  /** False only when the shop has outgrown the sweep; the screen then says so. */
+  complete: boolean
+}
+
+/** A batch the screen can read, from the record the page endpoint sends. */
+function toView(record: BatchRecord): BatchView {
+  return {
+    batchId: record.id,
+    itemId: record.itemId,
+    itemCode: record.itemCode,
+    itemName: record.itemNameAr,
+    itemNameEn: record.itemNameEn ?? record.itemNameAr,
+    chamberName: record.warehouseCode,
+    chamberNameEn: record.warehouseCode,
+    productionDate: record.productionDate,
+    expiryDate: record.expiryDate,
+    availableQty: record.qtyOnHand,
+    band: record.band,
+  }
+}
+
+export async function fetchBatches(): Promise<BatchChoices> {
   // ?empty=1 is the same sort of screenshot affordance as ?mock=1: the screen the
   // storekeeper sees on a day when nothing has a balance.
-  if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
-  if (isMock()) return MOCK_BATCHES
-  // Through call(): this used to fetch without the bearer token, so every
-  // request came back 401 and the permit draft's batch picker stayed empty
-  // however much stock the chambers held.
-  const body = await call<{ data?: Array<Record<string, unknown>> }>('/batches?hasStock=true')
-  return (body.data ?? []).map(toBatchView)
+  if (MOCKS_ENABLED && isMock() && new URLSearchParams(window.location.search).has('empty')) {
+    return { rows: [], total: 0, complete: true }
+  }
+  if (MOCKS_ENABLED && isMock()) return { rows: MOCK_BATCHES, total: MOCK_BATCHES.length, complete: true }
+  // Through the page endpoint and every page of it: this used to fetch without
+  // the bearer token (every request came back 401, so the permit draft's batch
+  // picker stayed empty) and then, once that was fixed, without a limit (the
+  // first 30 batches of 294, so most items were missing from the picker).
+  const sweep = await fetchBatchSweep({ hasStock: true })
+  return { rows: sweep.rows.map(toView), total: sweep.total, complete: sweep.complete }
 }
 
 /**
@@ -97,12 +179,12 @@ export async function fetchBatches(): Promise<BatchView[]> {
  * which is right for a dispatch and wrong for a receipt, so this asks for the
  * item's batches and lets the screen show المتاح as 0.
  */
-export const fetchItemBatches = (itemId: string): Promise<BatchView[]> =>
-  isMock()
-    ? Promise.resolve(MOCK_BATCHES.filter((batch) => batch.itemId === itemId))
-    : call<{ data?: Array<Record<string, unknown>> }>(`/batches?itemId=${itemId}&limit=200`).then((body) =>
-        (body.data ?? []).map(toBatchView),
-      )
+export const fetchItemBatches = async (itemId: string): Promise<BatchView[]> => {
+  if (MOCKS_ENABLED && isMock()) return MOCK_BATCHES.filter((batch) => batch.itemId === itemId)
+  // Every page: an item with more than one page of batches was offering the
+  // first 200 of them to the receipt's picker.
+  return (await fetchBatchSweep({ itemId })).rows.map(toView)
+}
 
 /**
  * The batches of one item inside one chamber, for the adjustment form the
@@ -126,7 +208,7 @@ function mockBand(expiryDate: string): BatchBand {
 }
 
 export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(
         MOCK_BATCH_RECORDS.filter(
           (record) => record.itemId === itemId && record.warehouseId === warehouseId && record.qtyOnHand > 0,
@@ -144,27 +226,7 @@ export const fetchBatchesFor = (itemId: string, warehouseId: string) =>
           band: mockBand(record.expiryDate),
         })),
       )
-    : call<{ data?: Array<Record<string, unknown>> }>(
-        `/batches?hasStock=true&itemId=${itemId}&warehouseId=${warehouseId}`,
-      ).then((body) =>
-        (body.data ?? []).map((row) => ({
-          batchId: String(row.id ?? ''),
-          itemId: String(row.itemId ?? ''),
-          itemCode: String(row.itemCode ?? ''),
-          itemName: String(row.itemNameAr ?? ''),
-          itemNameEn: String(row.itemNameEn ?? row.itemNameAr ?? ''),
-          chamberName: String(row.warehouseCode ?? ''),
-          chamberNameEn: String(row.warehouseCode ?? ''),
-          productionDate: String(row.productionDate ?? ''),
-          expiryDate: String(row.expiryDate ?? ''),
-          availableQty: Number(row.qtyOnHand ?? 0),
-          // The server ranks every batch it returns. This mapping used to build
-          // its own object and drop the rank, so the dispatch picker showed a
-          // batch with 26 days left as طازج while the batches screen showed the
-          // same batch as قريب الانتهاء.
-          band: (row.band as BatchBand | undefined) ?? 'ok',
-        })),
-      )
+    : fetchBatchSweep({ hasStock: true, itemId, warehouseId }).then((body) => body.rows.map(toView))
 
 /**
  * الدفعات: every batch with its own balance, its own dates and its own band.
@@ -256,7 +318,7 @@ export const createBatch = (body: {
   openingQty: number
   note?: string
 }) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     return Promise.resolve({ id: `bt-${Date.now()}`, warehouseId: body.warehouseId, itemId: body.itemId })
   }
   return call<Record<string, unknown>>('/batches', {
@@ -301,6 +363,7 @@ export const fetchBatchPage = (
     band?: string
     hasStock?: boolean
     itemId?: string
+    warehouseId?: string
     expiryDate?: string
     cursor?: string
     limit?: number
@@ -308,10 +371,11 @@ export const fetchBatchPage = (
     page?: number
   } = {},
 ): Promise<BatchPage> => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const rows = MOCK_BATCH_RECORDS.filter(
       (row) =>
         (filters.itemId === undefined || row.itemId === filters.itemId) &&
+        (filters.warehouseId === undefined || row.warehouseId === filters.warehouseId) &&
         (filters.expiryDate === undefined || row.expiryDate === filters.expiryDate) &&
         (filters.band === undefined || row.band === filters.band) &&
         (filters.hasStock !== true || row.qtyOnHand > 0),
@@ -325,6 +389,7 @@ export const fetchBatchPage = (
   if (filters.band !== undefined) params.set('band', filters.band)
   if (filters.hasStock === true) params.set('hasStock', 'true')
   if (filters.itemId !== undefined) params.set('itemId', filters.itemId)
+  if (filters.warehouseId !== undefined) params.set('warehouseId', filters.warehouseId)
   if (filters.expiryDate !== undefined) params.set('expiryDate', filters.expiryDate)
   if (filters.cursor !== undefined) params.set('cursor', filters.cursor)
   return call<{
@@ -339,8 +404,15 @@ export const fetchBatchPage = (
 
 /** Every batch that matches, for the screens that show a list rather than a page. */
 export const fetchBatchRecords = async (
-  filters: { band?: string; hasStock?: boolean; itemId?: string; expiryDate?: string; limit?: number } = {},
-): Promise<BatchRecord[]> => (await fetchBatchPage({ ...filters, limit: filters.limit ?? 200 })).rows
+  filters: { band?: string; hasStock?: boolean; itemId?: string; warehouseId?: string; expiryDate?: string; limit?: number } = {},
+): Promise<BatchRecord[]> => {
+  // An explicit limit is a caller that wants a page. Without one the answer has
+  // to be every batch that matches: the dispatch screen's item list was built
+  // from the first 200 batches of a shop that holds 294, so the items whose
+  // batches sat past that page were not offered at all.
+  if (filters.limit !== undefined) return (await fetchBatchPage({ ...filters, limit: filters.limit })).rows
+  return (await fetchBatchSweep(filters)).rows
+}
 
 /**
  * Correcting a batch that was received wrong: its production date, or the chamber
@@ -352,7 +424,7 @@ export const correctBatch = (
   id: string,
   input: { productionDate?: string; warehouseId?: string; reason: string },
 ): Promise<void> => {
-  if (isMock()) return Promise.resolve()
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve()
   return call<unknown>(`/batches/${id}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
@@ -387,7 +459,7 @@ export interface SlowMovingReport {
 }
 
 export const fetchSlowMoving = (asOf: string): Promise<SlowMovingReport> => {
-  if (isMock()) return Promise.resolve({ days: 60, rows: [] })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ days: 60, rows: [] })
   return call<{ days?: number; data?: Array<Record<string, unknown>> }>(
     `/reports/slow-stock?asOf=${asOf}`,
   ).then((body) => ({
@@ -419,7 +491,7 @@ export const fetchBatchMovements = (
   limit = 50,
   cursor?: string,
 ): Promise<BatchMovementPage> => {
-  if (isMock()) return Promise.resolve({ rows: MOCK_BATCH_MOVEMENTS[batchId] ?? [], nextCursor: null })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ rows: MOCK_BATCH_MOVEMENTS[batchId] ?? [], nextCursor: null })
   const params = new URLSearchParams({ limit: String(limit) })
   if (cursor !== undefined) params.set('cursor', cursor)
   return call<{ data?: Array<Record<string, unknown>>; nextCursor?: string | null }>(

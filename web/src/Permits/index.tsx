@@ -18,7 +18,8 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchBatches, fetchDestinations } from '../api'
 import { markWork } from '../idle-lock'
-import { Button, EmptyState, ErrorState, PageHeader } from '../ui'
+import { useUnsavedGuard } from '../history-guards'
+import { Button, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui'
 import { useQuery } from '../query'
 import { LOOKUP } from '../query-keys'
 import { PermitCreatePanel } from './PermitCreatePanel'
@@ -66,7 +67,7 @@ export function Permits({
      open one away: each hook needs the other's move, and one of the two is
      always defined after the other, so they meet through this holder. */
   const links = useRef<{
-    openPermit?: (id: string) => Promise<void>
+    openPermit?: (id: string) => Promise<boolean>
     closePermit?: () => void
     closeCreate?: () => void
   }>({})
@@ -96,6 +97,12 @@ export function Permits({
     markWork('permits', create.creating || permit.unsaved)
     return () => markWork('permits', false)
   }, [create.creating, permit.unsaved])
+
+  /* A note or a corrected header that has not been saved is work, and opening
+     another permit must ask before it goes. The guard belongs to the open
+     document, not to the create form: the create form's guard unregistered the
+     moment a permit was opened, which is why the question was never asked. */
+  useUnsavedGuard(permit.unsaved)
 
   return (
     <div className="page">
@@ -131,13 +138,19 @@ export function Permits({
                   <PermitCreatePanel create={create} destinations={destinations.data ?? []} />
                 )}
 
-                {!create.creating && permit.detail === null && permit.detailProblem === null && (
+                {!create.creating && permit.detailLoading && (
+                  <div className="panel-body">
+                    <Skeleton rows={4} />
+                  </div>
+                )}
+
+                {!create.creating && !permit.detailLoading && permit.detail === null && permit.detailProblem === null && (
                   <div className="panel-body">
                     <EmptyState title={t('permits.pick')} />
                   </div>
                 )}
 
-                {!create.creating && permit.detailProblem !== null && (
+                {!create.creating && !permit.detailLoading && permit.detailProblem !== null && (
                   <div className="panel-body">
                     <ErrorState
                       title={t('permits.error')}
@@ -147,7 +160,7 @@ export function Permits({
                   </div>
                 )}
 
-                {!create.creating && permit.detail !== null && (
+                {!create.creating && !permit.detailLoading && permit.detail !== null && (
                   <PermitDetailPanel
                     permit={permit}
                     canWrite={canWrite}

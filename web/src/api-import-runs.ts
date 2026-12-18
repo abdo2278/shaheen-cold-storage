@@ -9,7 +9,11 @@
  */
 const API = '/api/v1'
 
-const isMock = () => new URLSearchParams(window.location.search).has('mock')
+/**
+ * The same gate as `api/core.ts`: the fixtures answer under `vite` only, never in
+ * a build that serves the office.
+ */
+const isMock = () => import.meta.env.DEV && new URLSearchParams(window.location.search).has('mock')
 
 export interface ImportRunDetail {
   id: string
