@@ -493,7 +493,7 @@
 }
 
 .pw-rule.is-ok {
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .pw-rule.is-ok .pw-rule-mark::before {
@@ -706,7 +706,7 @@
 }
 
 .door-stat.is-alert .door-stat-value {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .chamber-wall-panel {
@@ -1241,12 +1241,12 @@
 
 .cat-mark-poultry {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .cat-mark-meat {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .cat-mark-fish {
@@ -1256,7 +1256,7 @@
 
 .cat-mark-veg {
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .item-card-qty {

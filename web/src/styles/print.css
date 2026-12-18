@@ -230,7 +230,7 @@
 }
 
 .rdoc-problem {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-weight: 600;
 }
 

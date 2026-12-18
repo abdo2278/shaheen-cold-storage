@@ -176,7 +176,7 @@
 .start-here-tick[aria-pressed='true'] {
   background: var(--ok-soft);
   border-color: var(--ok);
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .home-unsent {
@@ -250,12 +250,12 @@
 
 .attention-bad .attention-icon {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .attention-warn .attention-icon {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .attention-neutral .attention-icon {

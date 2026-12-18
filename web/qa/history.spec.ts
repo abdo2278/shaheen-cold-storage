@@ -43,9 +43,11 @@ test('a screen change is a history entry, and Back goes back to the screen befor
 
 test('opening a record puts its id in the address and Back returns to the list', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 800 })
-  await page.goto(`/${MOCK}&tab=items`)
-  // The item name is the link to the item page; the row itself opens the editor.
-  await page.locator('tbody tr .link-btn').first().click()
+  // الأصناف is a catalogue of cards since phase 3, and the card opens the item
+  // page for a role that reads rather than edits: an admin's card opens the
+  // editor instead, which is a different record and a different route.
+  await page.goto(`/${MOCK}&role=viewer&tab=items`)
+  await page.locator('.item-card').first().click()
 
   await expect.poll(async () => (await route(page)).tab).toBe('item')
   const opened = await route(page)

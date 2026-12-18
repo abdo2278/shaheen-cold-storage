@@ -59,7 +59,7 @@
 
 .btn-danger-text {
   background: none;
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .btn-danger-text:not(:disabled):hover {
@@ -226,7 +226,7 @@
 
 .form-error,
 .form-problem {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-size: var(--fs-small);
   font-weight: 600;
   display: flex;
@@ -285,7 +285,7 @@
 }
 
 .datefield-bad {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-size: var(--fs-small);
   font-weight: 600;
 }
@@ -483,20 +483,20 @@
 .pill-queued,
 .pill-warn {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");
 }
 
 .pill-off,
 .pill-bad {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
   --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v5M12 16.5v.5'/%3E%3Cpath d='M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3C/svg%3E");
 }
 
 .pill-failed {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* Neutral pill (a role, a plain fact) needs no icon. */
@@ -534,20 +534,20 @@
 
 .notice-ok {
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
   --notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
 .notice-warn {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   --notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");
 }
 
 .notice-error,
 .notice-danger {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
   --notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v5M12 16.5v.5'/%3E%3Cpath d='M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3C/svg%3E");
 }
 
@@ -790,7 +790,7 @@
 
 /* Negative stock is an event, not just a colour. */
 .qty-negative {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -809,7 +809,7 @@
 .qty-negative-flag {
   font-size: var(--fs-small);
   font-weight: 800;
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* ---------- Action bar and split layouts ---------- */
@@ -984,7 +984,7 @@ main {
 /* A line that asks for more than its batch holds: the figure is marked in the
    line itself, in the same words as the queue row's pill. */
 .qty-short {
-  color: var(--warn);
+  color: var(--warn-ink);
   font-weight: 800;
 }
 
@@ -1041,7 +1041,7 @@ main {
 }
 
 .field-required {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .card-head {
@@ -1237,7 +1237,7 @@ main {
 
 .panel-danger-title {
   margin: 0;
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .panel-danger-body {
@@ -1670,18 +1670,18 @@ main {
 
 /* A password rule that is not met yet (the met one is .is-ok, above). */
 .pw-rule.is-bad {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* The note under the logo field on الإعدادات. */
 .logo-note {
   margin-block-start: 4px;
   font-size: var(--fs-small);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .logo-note.is-ok {
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 
