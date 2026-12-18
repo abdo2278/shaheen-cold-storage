@@ -45,7 +45,10 @@ import {
   Skeleton,
   formatDate,
   useAsync,
+  NumberInput,
+  useToast,
 } from './ui'
+import { errorTextFor } from './error-messages'
 
 type Action = 'opening' | 'return' | 'adjustment' | 'reverse'
 
@@ -91,6 +94,7 @@ const TYPE_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = {
 
 export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, canCount, preset }: MovementsProps) {
   const { t } = useTranslation()
+  const { show } = useToast()
 
   const batches = useAsync(useCallback(() => fetchBatches(), []))
   const chambers = useAsync(useCallback(() => fetchChamberRows(), []))
@@ -137,7 +141,6 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   const [printProblem, setPrintProblem] = useState<string | null>(null)
   const [exportProblem, setExportProblem] = useState<string | null>(null)
   const [printing, setPrinting] = useState<string | null>(null)
-  const [done, setDone] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   // Opening balance
@@ -184,7 +187,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
 
   function reset() {
     setProblem(null)
-    setDone(null)
+
   }
 
   /**
@@ -251,13 +254,13 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
           },
         ],
       })
-      setDone(t('manual.done'))
+      show(t('manual.done'))
       setOpeningCartons('')
       setOpeningNote('')
       ledger.reload()
       batches.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -277,13 +280,13 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
         movementDate: returnDate,
         note: returnNote.trim() === '' ? undefined : returnNote.trim(),
       })
-      setDone(t('manual.done'))
+      show(t('manual.done'))
       setReturnQty('')
       setReturnNote('')
       ledger.reload()
       batches.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -303,13 +306,13 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
         reason: adjustReason.trim(),
         movementDate: adjustDate,
       })
-      setDone(t('manual.done'))
+      show(t('manual.done'))
       setAdjustDelta('')
       setAdjustReason('')
       ledger.reload()
       batches.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -328,13 +331,13 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
     setBusy(true)
     try {
       await reverseMovement(reverseTarget.id, reverseReason.trim())
-      setDone(t('manual.done'))
+      show(t('manual.done'))
       setReverseReason('')
       setReverseTarget(null)
       ledger.reload()
       batches.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -354,7 +357,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
     try {
       await downloadExport(`/exports/ledger.xlsx${suffix}`, 'ledger.xlsx')
     } catch (failure) {
-      setExportProblem(failure instanceof Error ? failure.message : String(failure))
+      setExportProblem(errorTextFor(failure))
     }
   }
 
@@ -390,7 +393,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
       }
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     }
   }
 
@@ -687,14 +690,12 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   </label>
                   <label className="field">
                     <span>{t('manual.opening.cartons')}</span>
-                    <input
-                      type="number"
+                    <NumberInput
                       inputMode="decimal"
-                      step="0.001"
                       min="0"
                       dir="ltr"
                       value={openingCartons}
-                      onChange={(event) => setOpeningCartons(event.target.value)}
+                      onChange={setOpeningCartons}
                     />
                   </label>
                 </div>
@@ -707,7 +708,6 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   <input value={openingNote} onChange={(event) => setOpeningNote(event.target.value)} />
                 </label>
                 {problem && <p className="form-error">{problem}</p>}
-                {done && <p className="inline-note">{done}</p>}
                 <div className="row-actions">
                   <Button variant="primary" type="button" disabled={busy} onClick={() => void submitOpening()}>
                     {t('manual.opening.submit')}
@@ -737,14 +737,12 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 <div className="field-row">
                   <label className="field">
                     <span>{t('manual.returnForm.qty')}</span>
-                    <input
-                      type="number"
+                    <NumberInput
                       inputMode="decimal"
-                      step="0.001"
                       min="0.001"
                       dir="ltr"
                       value={returnQty}
-                      onChange={(event) => setReturnQty(event.target.value)}
+                      onChange={setReturnQty}
                     />
                   </label>
                   <label className="field">
@@ -757,7 +755,6 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   <input value={returnNote} onChange={(event) => setReturnNote(event.target.value)} />
                 </label>
                 {problem && <p className="form-error">{problem}</p>}
-                {done && <p className="inline-note">{done}</p>}
                 <div className="row-actions">
                   <Button variant="primary" type="button" disabled={busy} onClick={() => void submitReturn()}>
                     {t('manual.returnForm.submit')}
@@ -787,13 +784,11 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 <div className="field-row">
                   <label className="field">
                     <span>{t('manual.adjustmentForm.delta')}</span>
-                    <input
-                      type="number"
+                    <NumberInput
                       inputMode="decimal"
-                      step="0.001"
                       dir="ltr"
                       value={adjustDelta}
-                      onChange={(event) => setAdjustDelta(event.target.value)}
+                      onChange={setAdjustDelta}
                     />
                   </label>
                   <label className="field">
@@ -806,7 +801,6 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   <input value={adjustReason} onChange={(event) => setAdjustReason(event.target.value)} />
                 </label>
                 {problem && <p className="form-error">{problem}</p>}
-                {done && <p className="inline-note">{done}</p>}
                 <div className="row-actions">
                   <Button variant="primary" type="button" disabled={busy} onClick={() => void submitAdjustment()}>
                     {t('manual.adjustmentForm.submit')}
@@ -847,7 +841,6 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                   </>
                 )}
                 {problem && <p className="form-error">{problem}</p>}
-                {done && <p className="inline-note">{done}</p>}
                 <div className="row-actions">
                   <Button variant="primary" type="button"
                     disabled={busy || reverseTarget === null}

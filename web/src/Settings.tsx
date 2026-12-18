@@ -31,10 +31,12 @@ import {
 import { ErrorState, ForbiddenNotice, PageHeader, Skeleton, useAsync } from './ui'
 import { ApiError } from './api'
 import { announceLogoChanged } from './use-logo'
-import { Button, DataTable } from './ui'
+import { Button, DataTable, useToast } from './ui'
+import { errorTextFor } from './error-messages'
 
 export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {}) {
   const { t } = useTranslation()
+  const { show } = useToast()
   const load = useCallback(() => fetchSettings(), [])
   const settings = useAsync(load)
   const [draft, setDraft] = useState<Record<string, string>>({})
@@ -90,7 +92,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
       } else if (error instanceof ApiError && error.code === 'VALIDATION_FAILED') {
         setLogoNote(t('settings.company.wrongType'))
       } else if (error instanceof ApiError) {
-        setLogoNote(error.message)
+        setLogoNote(errorTextFor(error))
       } else {
         setLogoNote(t('settings.company.unreachable'))
       }
@@ -154,8 +156,9 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
         saved.push(row.key)
       }
       setSavedCount(saved.length)
+      show(t('settings.savedCount', { count: saved.length }))
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : String(problem))
+      setError(errorTextFor(problem))
     } finally {
       // Whatever did save leaves the draft, so a retry sends only the rest.
       setDraft((current) => {
@@ -406,7 +409,7 @@ function ResetPanel() {
       setArmed(false)
       setPassword('')
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }

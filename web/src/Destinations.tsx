@@ -19,13 +19,15 @@ import {
   type DestinationRecord,
 } from './api'
 import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, useAsync } from './ui'
-import { Button, DataTable } from './ui'
+import { Button, DataTable, useToast } from './ui'
+import { errorTextFor } from './error-messages'
 
 /** What the row's two name fields hold while it is being edited. */
 type Draft = { nameAr: string; nameEn: string }
 
 export function Destinations() {
   const { t, i18n } = useTranslation()
+  const { show } = useToast()
   const arabic = i18n.language === 'ar'
 
   // The admin's list, retired rows included: a retired customer is exactly the
@@ -43,7 +45,6 @@ export function Destinations() {
   const draftOf = (row: { id: string; nameAr: string; nameEn: string | null }) =>
     editing !== null && editing.id === row.id ? editing.draft : null
   const [problem, setProblem] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const rows = list.data ?? []
 
@@ -56,16 +57,15 @@ export function Destinations() {
     if (nameAr === '' || adding) return
     setAdding(true)
     setProblem(null)
-    setNotice(null)
     try {
       const nameEn = newNameEn.trim()
       await createDestination(nameEn === '' ? { nameAr } : { nameAr, nameEn })
       setNewNameAr('')
       setNewNameEn('')
-      setNotice(t('destinations.added', { name: nameAr }))
+      show(t('destinations.added', { name: nameAr }))
       list.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setAdding(false)
     }
@@ -77,15 +77,14 @@ export function Destinations() {
     if (nameAr === '') return
     setBusy(id)
     setProblem(null)
-    setNotice(null)
     try {
       const nameEn = editing.draft.nameEn.trim()
       await updateDestination(id, { nameAr, nameEn: nameEn === '' ? null : nameEn })
       setEditing(null)
-      setNotice(t('destinations.saved'))
+      show(t('destinations.saved'))
       list.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(null)
     }
@@ -94,13 +93,12 @@ export function Destinations() {
   async function setActive(row: DestinationRecord, isActive: boolean) {
     setBusy(row.id)
     setProblem(null)
-    setNotice(null)
     try {
       await updateDestination(row.id, { isActive })
-      setNotice(isActive ? t('destinations.restored', { name: nameOf(row) }) : t('destinations.retired', { name: nameOf(row) }))
+      show(isActive ? t('destinations.restored', { name: nameOf(row) }) : t('destinations.retired', { name: nameOf(row) }))
       list.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(null)
     }
@@ -111,8 +109,6 @@ export function Destinations() {
   return (
     <div className="page">
       <PageHeader title={t('destinations.title')} sub={t('destinations.sub', { count: rows.length })} />
-
-      {notice !== null && <div className="notice notice-ok">{notice}</div>}
       {problem !== null && <p className="form-error">{problem}</p>}
 
       <section className="panel">

@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { searchAll, type SearchHit, type SearchResults } from './api'
 import { formatDate, formatQty } from './ui'
+import { errorTextFor } from './error-messages'
 
 const GROUPS = ['permits', 'items', 'batches'] as const
 
@@ -47,7 +48,7 @@ export function Search({ onPick }: { onPick: (hit: SearchHit) => void }) {
         .catch((failure: unknown) => {
           if (asked.current !== mine) return
           setResults(null)
-          setProblem(failure instanceof Error ? failure.message : String(failure))
+          setProblem(errorTextFor(failure))
         })
     }, 220)
     return () => clearTimeout(timer)

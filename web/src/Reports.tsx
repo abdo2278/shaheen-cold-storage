@@ -70,6 +70,7 @@ import {
   ScrollBox,
   useAsync,
 } from './ui'
+import { errorTextFor } from './error-messages'
 
 type ReportId = 'stock' | 'daily' | 'movements' | 'keeper' | 'expiry' | 'slow'
 
@@ -434,7 +435,7 @@ export function AdminReports({
       }
       return true
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
       return false
     } finally {
       setBusy(false)
@@ -472,7 +473,7 @@ export function AdminReports({
     } catch (failure) {
       // A document the server could not make is said out loud, never silently
       // replaced by the browser's own printout.
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
       return null
     }
   }
@@ -542,7 +543,7 @@ export function AdminReports({
     try {
       await downloadExport(path, fallbackName)
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     }
   }
 

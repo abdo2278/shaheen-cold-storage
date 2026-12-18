@@ -7,7 +7,7 @@
  */
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { changePassword, WeakPassword } from './api'
+import { ApiError, changePassword, WeakPassword } from './api'
 import { Sessions } from './Sessions'
 import { Button, PageHeader, PasswordField } from './ui'
 
@@ -45,7 +45,7 @@ export function AccountPassword() {
         setBroken(problem.reasons)
         setError('weak')
       } else {
-        const code = problem instanceof Error ? problem.message.toUpperCase() : ''
+        const code = problem instanceof ApiError ? problem.code : ''
         setError(code.includes('INVALID') ? 'wrongCurrent' : code.includes('TOO_MANY') ? 'tooMany' : 'network')
       }
     } finally {

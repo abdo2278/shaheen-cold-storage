@@ -76,10 +76,13 @@ import {
   hoursSince,
   roleName,
   useAsync,
+  useToast,
 } from './ui'
+import { errorTextFor } from './error-messages'
 
 export function AdminQueue() {
   const { t, i18n } = useTranslation()
+  const { show } = useToast()
   const arabic = i18n.language === 'ar'
   const load = useCallback(() => fetchQueue(), [])
   const queue = useAsync(load)
@@ -151,7 +154,7 @@ export function AdminQueue() {
       setOpenId(null)
       queue.reload()
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     } finally {
       setBusy(false)
     }
@@ -208,8 +211,14 @@ export function AdminQueue() {
       setConfirming(null)
       setOpenId(null)
       queue.reload()
+      show(
+        kind === 'approve'
+          ? t('admin.queue.approved', { count: approved.count, cartons: approved.totalQty })
+          : t('admin.queue.rejected', { count: rejected.count }),
+        { tone: failed.length > 0 ? 'bad' : 'ok' },
+      )
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
       setConfirming(null)
     } finally {
       setBusy(false)
@@ -234,7 +243,7 @@ export function AdminQueue() {
       setOpenId(null)
       queue.reload()
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     } finally {
       setBusy(false)
     }
@@ -282,7 +291,7 @@ export function AdminQueue() {
               <ul className="muted mt-8">
                 {result.failed.map((failure) => (
                   <li key={failure.id}>
-                    <strong>{failure.code}</strong> {failure.message}
+                    <strong>{failure.code}</strong> {errorTextFor(failure)}
                     {failure.available !== undefined && ` (${failure.available}/${failure.requested})`}
                   </li>
                 ))}
@@ -674,6 +683,7 @@ function auditActionLabel(t: (key: string, options?: Record<string, unknown>) =>
 
 export function AdminAudit() {
   const { t } = useTranslation()
+  const { show } = useToast()
   const today = cairoToday()
   const weekAgo = cairoDaysAgo(7)
   const [from, setFrom] = useState(weekAgo)
@@ -689,7 +699,7 @@ export function AdminAudit() {
       setChain(await fetchAuditVerify({ from, to }))
     } catch (failure) {
       setChain(null)
-      setChainProblem(failure instanceof Error ? failure.message : String(failure))
+      setChainProblem(errorTextFor(failure))
     } finally {
       setVerifying(false)
     }

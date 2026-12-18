@@ -9,6 +9,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './index'
+import { focusField } from '../validation'
 
 export function PageHeader({
   title,
@@ -98,6 +99,46 @@ export function readableError(body: string, fallback: string): string {
     return status ? `${status} · ${fallback}` : fallback
   }
   return body.length > 240 ? `${body.slice(0, 240)}…` : body
+}
+
+/** One field the form refused, named the way the field is named. */
+export interface ErrorSummaryItem {
+  /** The control's id, so the link lands on the field itself. */
+  field: string
+  label: string
+  message: string
+}
+
+/**
+ * The list of what is wrong, at the top of a long form.
+ *
+ * A form taller than the screen hides its first field's message below the fold,
+ * so the summary is what the reader sees after pressing the button: one line per
+ * field, each a link that puts the cursor in it. It is `role="alert"`, so it is
+ * read out when it appears rather than only when the reader reaches it.
+ */
+export function ErrorSummary({ title, items }: { title: string; items: ErrorSummaryItem[] }) {
+  if (items.length === 0) return null
+  return (
+    <div className="error-summary" role="alert">
+      <div className="error-title">{title}</div>
+      <ul>
+        {items.map((item) => (
+          <li key={item.field}>
+            <a
+              href={`#${item.field}`}
+              onClick={(event) => {
+                event.preventDefault()
+                focusField(item.field)
+              }}
+            >
+              {item.label}: {item.message}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 export function ErrorState({ title, body, onRetry }: { title: string; body?: string; onRetry?: () => void }) {

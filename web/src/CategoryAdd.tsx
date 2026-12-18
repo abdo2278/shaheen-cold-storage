@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createCategory } from './api'
 import { Button } from './ui'
+import { errorTextFor } from './error-messages'
 
 export function CategoryAdd({ onCreated }: { onCreated: (nameAr: string) => void | Promise<void> }) {
   const { t } = useTranslation()
@@ -24,7 +25,7 @@ export function CategoryAdd({ onCreated }: { onCreated: (nameAr: string) => void
       setName('')
       await onCreated(trimmed)
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }

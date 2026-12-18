@@ -31,11 +31,13 @@ export {
   Card,
   EmptyState,
   ErrorState,
+  ErrorSummary,
   FormSection,
   PageHeader,
   Pill,
   Tabs,
   readableError,
+  type ErrorSummaryItem,
   type TabOption,
   type Tone,
 } from './surfaces'

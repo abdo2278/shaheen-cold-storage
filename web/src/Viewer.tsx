@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { fetchKpis, fetchSummary, Forbidden, type Kpis, type SummaryRow } from './api'
 import { Fragment, useEffect, useState } from 'react'
 import { EmptyState, ErrorState, ItemCell, ScrollBox, Skeleton, cairoDaysAgo, cairoToday, formatDate, formatQty } from './ui'
+import { errorTextFor } from './error-messages'
 
 export function Viewer({ onOpenItem }: { onOpenItem?: (itemId: string) => void }) {
   const { t } = useTranslation()
@@ -34,7 +35,7 @@ export function Viewer({ onOpenItem }: { onOpenItem?: (itemId: string) => void }
           return
         }
         setSummary([])
-        setStockProblem(problem instanceof Error ? problem.message : String(problem))
+        setStockProblem(errorTextFor(problem))
       })
       .finally(() => setStockLoading(false))
     fetchKpis(monthAgo, today)

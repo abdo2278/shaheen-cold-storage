@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { Forbidden } from './api'
 import { EmptyState } from './ui/surfaces'
 import { Button } from './ui'
+import { errorTextFor } from './error-messages'
 
 /**
  * The shared components live in ./ui/ now and are re-exported here, so every
@@ -114,7 +115,7 @@ export function useAsync<T>(load: () => Promise<T>): AsyncState<T> {
       .catch((problem: unknown) => {
         if (!live) return
         if (problem instanceof Forbidden) setForbidden(true)
-        else setError(problem instanceof Error ? problem.message : String(problem))
+        else setError(errorTextFor(problem))
       })
       .finally(() => {
         if (live) setLoading(false)

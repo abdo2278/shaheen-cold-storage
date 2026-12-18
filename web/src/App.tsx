@@ -97,6 +97,7 @@ import { ConflictScreen, OutboxScreen } from './screens/Outbox'
 import { switchLanguage } from './lang'
 import { ApprovalsScreen } from './screens/Approvals'
 import { Gallery } from './Gallery'
+import { errorTextFor } from './error-messages'
 
 /**
  * Two skins of one design language, not two designs: the same layout, spacing and
@@ -474,7 +475,7 @@ export default function App() {
       }
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (failure) {
-      setSheetProblem(failure instanceof Error ? failure.message : String(failure))
+      setSheetProblem(errorTextFor(failure))
     }
   }, [])
   const moreRef = useMenuClose(moreOpen, () => setMoreOpen(false))

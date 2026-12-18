@@ -1770,6 +1770,23 @@ main {
   }
 }
 
+/* The list of what a long form refused, at its top: one link per field. */
+.error-summary {
+  border: 1px solid var(--bad);
+  border-radius: var(--radius);
+  background: var(--bad-soft);
+  padding: var(--gap-2) var(--gap-3);
+}
+
+.error-summary ul {
+  margin: var(--gap-1) 0 0;
+  padding-inline-start: var(--gap-4);
+}
+
+.error-summary a {
+  color: var(--text);
+}
+
 /* A pill that sits beside a word needs air; the pill itself has none of its own. */
 .sessions-current {
   margin-inline-start: 8px;

@@ -25,8 +25,9 @@ import {
   type ImportRunRow,
 } from './api'
 import { fetchImportRun, type ImportRunDetail } from './api-import-runs'
-import { ConfirmDialog, DataTable, EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+import { ConfirmDialog, DataTable, EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync, useToast } from './ui'
 import { Button } from './ui'
+import { errorTextFor } from './error-messages'
 
 function kilobytes(bytes: number): string {
   if (bytes <= 0) return '—'
@@ -39,7 +40,7 @@ function failureText(failure: unknown, t: (key: string, options?: Record<string,
     const known = t(`import.err.${failure.code}`, { ...failure.details, defaultValue: '' })
     return known === '' ? t('import.err.generic') : known
   }
-  return failure instanceof Error ? failure.message : String(failure)
+  return errorTextFor(failure)
 }
 
 /** The check's one-line comparison in the language on screen. */
@@ -56,6 +57,7 @@ function checkLine(
 
 export function Import({ canRun = false }: { canRun?: boolean }) {
   const { t, i18n } = useTranslation()
+  const { show } = useToast()
   // Arabic screens show the Arabic the server sent with each item, never the
   // English the same item was written as. Nothing in the import is English-only.
   const arabic = i18n.language === 'ar'
@@ -74,7 +76,6 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
   const [newKeeper, setNewKeeper] = useState<{ username: string; password: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const [runsPage, setRunsPage] = useState(1)
   const RUNS_PAGE = 30
@@ -105,7 +106,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     try {
       setRunDetail(await fetchImportRun(runId))
     } catch (failure) {
-      setRunProblem(failure instanceof Error ? failure.message : String(failure))
+      setRunProblem(errorTextFor(failure))
     } finally {
       setRunLoading(false)
     }
@@ -119,7 +120,6 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     }
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     setPreview(null)
     try {
       const result = await previewImport(file)
@@ -185,7 +185,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     setProblem(null)
     try {
       const made = await createImportChambers(preview.runId)
-      setNotice(t('import.chambers.added', { count: made.created.length }))
+      show(t('import.chambers.added', { count: made.created.length }))
       // The rows were cleaned against the old register: read the same file again.
       const file = fileInput.current?.files?.[0]
       if (file !== undefined) setPreview(await previewImport(file))
@@ -203,7 +203,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     setProblem(null)
     try {
       await commitImport(preview.token, partial, keeperMap)
-      setNotice(t('import.committed'))
+      show(t('import.committed'))
       setPreview(null)
       if (fileInput.current !== null) fileInput.current.value = ''
       setChosenFile('')
@@ -228,7 +228,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     setProblem(null)
     try {
       await undoImportRun(run.id)
-      setNotice(t('import.undone'))
+      show(t('import.undone'))
       runs.reload()
     } catch (failure) {
       setProblem(failureText(failure, t))
@@ -247,7 +247,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     setProblem(null)
     try {
       await discardImportRun(run.id)
-      setNotice(t('import.deleted'))
+      show(t('import.deleted'))
       if (openRunId === run.id) setOpenRunId(null)
       runs.reload()
     } catch (failure) {
@@ -281,8 +281,6 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
   return (
     <div className="page">
       <PageHeader title={t('import.title')} sub={t('import.sub')} />
-
-      {notice !== null && <div className="notice notice-ok">{notice}</div>}
 
       <section className="panel">
         <div className="panel-head">
@@ -790,7 +788,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                         priority: 'secondary',
                         render: (row) => (
                           <>
-                            <div>{arabic ? t(`import.issue.${row.code}`, { defaultValue: row.code }) : row.message}</div>
+                            <div>{t(`import.issue.${row.code}`, { defaultValue: row.code })}</div>
                             <div className="inline-note" dir="ltr">
                               {row.code}
                             </div>

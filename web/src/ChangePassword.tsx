@@ -5,7 +5,7 @@
  */
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { changePassword, login, me, WeakPassword, type Me } from './api'
+import { ApiError, changePassword, login, me, WeakPassword, type Me } from './api'
 import { Button, PasswordField } from './ui'
 
 const MIN_LENGTH = 10
@@ -70,7 +70,7 @@ export function ChangePassword({
         setBroken(problem.reasons)
         setError('weak')
       } else {
-        const code = problem instanceof Error ? problem.message.toUpperCase() : ''
+        const code = problem instanceof ApiError ? problem.code : ''
         setError(code.includes('INVALID') ? 'wrongCurrent' : 'network')
       }
     } finally {

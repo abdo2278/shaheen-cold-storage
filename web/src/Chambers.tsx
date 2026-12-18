@@ -31,8 +31,9 @@ import {
 } from './api'
 import { bandTone, worstBand } from './bands'
 import { CategoryAdd } from './CategoryAdd'
-import { DataTable, DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync } from './ui'
+import { DataTable, DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync, NumberInput, useToast } from './ui'
 import { Button } from './ui'
+import { errorTextFor } from './error-messages'
 
 type Row = ChamberRow & {
   totals?: { cartons: string; items: number; batches: number; bands: Record<string, string> }
@@ -79,6 +80,7 @@ export function Chambers({
   onEditItem?: (itemId: string) => void
 }) {
   const { t, i18n } = useTranslation()
+  const { show } = useToast()
   const list = useAsync(useCallback(() => fetchChamberRows() as Promise<Row[]>, []))
   const [openId, setOpenId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('detail')
@@ -148,10 +150,11 @@ export function Chambers({
     setProblem(null)
     try {
       await createChamber({ code: draftCode.trim().toUpperCase(), nameAr: draftName.trim(), sortOrder: rows.length + 1 })
+      show(t('chambers.created', { name: draftName.trim() }))
       setMode('detail')
       list.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -163,11 +166,12 @@ export function Chambers({
     setProblem(null)
     try {
       await updateChamber(open.id, { nameAr: draftName.trim() })
+      show(t('chambers.renamed'))
       setMode('detail')
       list.reload()
       detail.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -179,10 +183,11 @@ export function Chambers({
     setProblem(null)
     try {
       await updateChamber(open.id, { isActive: !open.isActive })
+      show(open.isActive ? t('chambers.stopped') : t('chambers.restored'))
       setMode('detail')
       list.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -247,7 +252,7 @@ export function Chambers({
       detail.reload()
       list.reload()
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorTextFor(error)
       setAddProblem(
         createdCode === '' ? message : t('chambers.addItem.itemOnly', { code: createdCode, error: message }),
       )
@@ -267,7 +272,7 @@ export function Chambers({
     try {
       setAdjustBatches(await fetchBatchesFor(item.itemId, open.id))
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     }
   }
 
@@ -289,7 +294,7 @@ export function Chambers({
       detail.reload()
       list.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -309,7 +314,7 @@ export function Chambers({
       detail.reload()
       list.reload()
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -604,13 +609,12 @@ export function Chambers({
                         {addExisting === '' && (
                           <label className="field">
                             <span>{t('items.shelf.months')}</span>
-                            <input
+                            <NumberInput
                               dir="ltr"
-                              type="number"
                               min={1}
                               max={60}
                               value={addMonths}
-                              onChange={(event) => setAddMonths(event.target.value)}
+                              onChange={setAddMonths}
                             />
                           </label>
                         )}
@@ -662,13 +666,11 @@ export function Chambers({
                       )}
                       <label className="field">
                         <span>{t('chambers.adjust.delta')}</span>
-                        <input
-                          type="number"
+                        <NumberInput
                           inputMode="decimal"
-                          step="0.001"
                           dir="ltr"
                           value={adjustDelta}
-                          onChange={(event) => setAdjustDelta(event.target.value)}
+                          onChange={setAdjustDelta}
                         />
                       </label>
                       <label className="field">

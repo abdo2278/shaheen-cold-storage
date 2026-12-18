@@ -18,6 +18,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useUnsavedGuard } from './history-guards'
+import { focusFirstInvalidSoon, isValid } from './validation'
+import { clearDraft, useDraft } from './use-draft'
 import {
   Forbidden,
   createUser,
@@ -38,6 +40,10 @@ import {
   CopyButton,
   DataTable,
   ErrorState,
+  ErrorSummary,
+  Field,
+  Select,
+  TextInput,
   PasswordField,
   ForbiddenNotice,
   PageHeader,
@@ -46,7 +52,9 @@ import {
   Skeleton,
   formatDateTime,
   useAsync,
+  useToast,
 } from './ui'
+import { errorTextFor } from './error-messages'
 
 type Mode = 'matrix' | 'detail' | 'create' | 'edit'
 type Row = { row: UserRow; activity: UserActivity | null }
@@ -79,6 +87,7 @@ const USERS_PAGE = 30
 
 export function Users() {
   const { t } = useTranslation()
+  const { show } = useToast()
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [role, setRole] = useState<'' | Role>('')
@@ -120,7 +129,7 @@ export function Users() {
       )
     } catch (failure) {
       if (failure instanceof Forbidden) setForbidden(true)
-      else setLoadProblem(failure instanceof Error ? failure.message : String(failure))
+      else setLoadProblem(errorTextFor(failure))
       setRows([])
       setTotal(0)
     } finally {
@@ -182,7 +191,7 @@ export function Users() {
     try {
       await work()
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     } finally {
       setBusy(false)
     }
@@ -452,9 +461,12 @@ export function Users() {
                       role: input.role,
                       warehouseIds: input.warehouseIds,
                     })
+                    show(t('users.saved', { name: input.fullName }))
                     setMode('detail')
                   } else {
+                    clearDraft('users.new')
                     const result = await createUser(input)
+                    show(t('users.created', { name: result.user.fullName }))
                     if (result.temporaryPassword) {
                       setTemporary({ username: result.user.username, password: result.temporaryPassword })
                     }
@@ -651,8 +663,31 @@ function UserForm({
   const [username, setUsername] = useState(user?.username ?? '')
   const [role, setRole] = useState<Role>(user?.role ?? 'storekeeper')
   const [warehouseIds, setWarehouseIds] = useState<string[]>(user?.warehouses.map((chamber) => chamber.id) ?? [])
+  /** The messages appear after the first attempt, not while he is still typing. */
+  const [attempted, setAttempted] = useState(false)
 
-  const valid = fullName.trim().length > 0 && (user !== null || username.trim().length >= 3)
+  /* A new account is written once and thought about for a while: the draft
+     keeps the name and the role across a refresh, and the edit form keeps none
+     (the record is the draft). */
+  useDraft(
+    user === null ? 'users.new' : '',
+    { fullName, username, role, warehouseIds },
+    (draft) => {
+      setFullName(draft.fullName)
+      setUsername(draft.username)
+      setRole(draft.role)
+      setWarehouseIds(draft.warehouseIds)
+    },
+  )
+
+  const usernameText = username.trim()
+  const errors = {
+    fullName: fullName.trim() === '' ? t('users.form.errFullName') : null,
+    username:
+      user !== null || usernameText === '' || usernameText.length >= 3 ? null : t('users.form.errUsername'),
+  }
+  const valid = isValid(errors)
+  const shown = (field: keyof typeof errors) => (attempted ? errors[field] : null)
 
   return (
     <>
@@ -661,37 +696,66 @@ function UserForm({
       </div>
       <form
         className="panel-body stack-12"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault()
-          if (!valid) return
-          onSubmit({ fullName: fullName.trim(), username: username.trim().toLowerCase(), role, warehouseIds })
+          if (!valid) {
+            setAttempted(true)
+            const form = event.currentTarget
+            focusFirstInvalidSoon(() => form)
+            return
+          }
+          onSubmit({ fullName: fullName.trim(), username: usernameText.toLowerCase(), role, warehouseIds })
         }}
       >
-        <label className="field">
-          <span>{t('users.form.fullName')}</span>
-          <input value={fullName} onChange={(event) => setFullName(event.target.value)} required />
-        </label>
-        <label className="field">
-          <span>{t('users.form.username')}</span>
-          <input
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            dir="ltr"
-            disabled={user !== null}
-            required
+        {attempted && !valid && (
+          <ErrorSummary
+            title={t('users.form.errSummary')}
+            items={[
+              ...(errors.fullName === null
+                ? []
+                : [{ field: 'user-full-name', label: t('users.form.fullName'), message: errors.fullName }]),
+              ...(errors.username === null
+                ? []
+                : [{ field: 'user-username', label: t('users.form.username'), message: errors.username }]),
+            ]}
           />
-          <span className="inline-note">{t('users.form.usernameHint')}</span>
-        </label>
-        <label className="field">
-          <span>{t('users.form.role')}</span>
-          <select value={role} onChange={(event) => setRole(event.target.value as Role)}>
-            {ROLES.map((name) => (
-              <option key={name} value={name}>
-                {t(`shell.role.${name}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        )}
+        <Field id="user-full-name" label={t('users.form.fullName')} error={shown('fullName')} required>
+          {(control) => (
+            <TextInput {...control} value={fullName} onChange={(event) => setFullName(event.target.value)} />
+          )}
+        </Field>
+        <Field
+          id="user-username"
+          label={t('users.form.username')}
+          hint={t('users.form.usernameHint')}
+          error={shown('username')}
+          required
+        >
+          {(control) => (
+            <TextInput
+              {...control}
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              dir="ltr"
+              disabled={user !== null}
+              autoCapitalize="none"
+              autoCorrect="off"
+              enterKeyHint="next"
+            />
+          )}
+        </Field>
+        <Field id="user-role" label={t('users.form.role')}>
+          {(control) => (
+            <Select
+              {...control}
+              value={role}
+              onChange={(event) => setRole(event.target.value as Role)}
+              options={ROLES.map((name) => ({ value: name, label: t(`shell.role.${name}`) }))}
+            />
+          )}
+        </Field>
 
         {role === 'storekeeper' && (
           <div className="field">
@@ -700,10 +764,7 @@ function UserForm({
               {chambers.map((chamber) => {
                 const checked = warehouseIds.includes(chamber.id)
                 return (
-                  <label
-                    key={chamber.id}
-                    className="chip chip-check"
-                  >
+                  <label key={chamber.id} className="chip chip-check">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -726,9 +787,9 @@ function UserForm({
           <Button variant="ghost" type="button" onClick={onCancel}>
             {t('common.cancel')}
           </Button>
-          <button type="submit" className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'} disabled={busy || !valid}>
+          <Button variant="primary" type="submit" loading={busy}>
             {user ? t('users.form.save') : t('users.form.create')}
-          </button>
+          </Button>
         </div>
       </form>
     </>

@@ -28,8 +28,9 @@ import {
   type CountDetail,
   type CountListRow,
 } from './api'
-import { DataTable, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useAsync } from './ui'
+import { DataTable, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useAsync, useToast } from './ui'
 import { Button } from './ui'
+import { errorTextFor } from './error-messages'
 
 const PAGE = 30
 
@@ -57,6 +58,7 @@ async function openSheetPdf(warehouseId: string): Promise<void> {
 
 export function Counts({ canCount }: { canCount: boolean }) {
   const { t } = useTranslation()
+  const { show } = useToast()
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<'' | 'draft' | 'closed'>('')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -82,7 +84,7 @@ export function Counts({ canCount }: { canCount: boolean }) {
     try {
       await work()
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     } finally {
       setBusy(false)
     }
@@ -162,6 +164,7 @@ export function Counts({ canCount }: { canCount: boolean }) {
               onClick={() =>
                 void run(async () => {
                   const created = await openStockCount(newFor, newNote)
+                  show(t('counts.opened'))
                   setNewFor('')
                   setNewNote('')
                   list.reload()
@@ -324,6 +327,7 @@ export function Counts({ canCount }: { canCount: boolean }) {
 
 function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boolean; onBack: () => void }) {
   const { t } = useTranslation()
+  const { show } = useToast()
   const [detail, setDetail] = useState<CountDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [problem, setProblem] = useState<string | null>(null)
@@ -341,7 +345,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
       setDetail(await fetchCount(id))
       setDrafts({})
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     } finally {
       setLoading(false)
     }
@@ -391,7 +395,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
         return next
       })
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     } finally {
       setBusy(false)
     }
@@ -483,7 +487,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                         setDetail(await refreshCount(id))
                         setDrafts({})
                       } catch (error) {
-                        setProblem(error instanceof Error ? error.message : String(error))
+                        setProblem(errorTextFor(error))
                       } finally {
                         setBusy(false)
                       }
@@ -636,9 +640,10 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                           setProblem(null)
                           try {
                             setDetail(await closeStockCount(id, closeNote))
+                            show(t('counts.closed'))
                             setConfirming(false)
                           } catch (error) {
-                            setProblem(error instanceof Error ? error.message : String(error))
+                            setProblem(errorTextFor(error))
                           } finally {
                             setBusy(false)
                           }
@@ -674,7 +679,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                             await cancelStockCount(id)
                             onBack()
                           } catch (error) {
-                            setProblem(error instanceof Error ? error.message : String(error))
+                            setProblem(errorTextFor(error))
                           } finally {
                             setBusy(false)
                           }

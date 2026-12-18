@@ -27,8 +27,30 @@ import {
   type ShelfLifeVersion,
 } from './api'
 import { CategoryAdd } from './CategoryAdd'
-import { DataTable, DateField, EmptyState, ErrorState, PageHeader, Pager, Pill, Qty, Skeleton, formatDate, formatQty, useAsync } from './ui'
+import {
+  DataTable,
+  DateField,
+  EmptyState,
+  ErrorState,
+  ErrorSummary,
+  Field,
+  NumberInput,
+  PageHeader,
+  Pager,
+  Pill,
+  Qty,
+  Select,
+  Skeleton,
+  TextInput,
+  formatDate,
+  formatQty,
+  useAsync,
+  useToast,
+} from './ui'
 import { Button } from './ui'
+import { errorTextFor } from './error-messages'
+import { dateIssue, focusFirstInvalidSoon } from './validation'
+import { clearDraft, useDraft } from './use-draft'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
 /** How many items one page of the list holds. */
@@ -54,6 +76,7 @@ export function Items({
   onOpenItem?: (itemId: string) => void
 }) {
   const { t } = useTranslation()
+  const { show } = useToast()
 
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -81,7 +104,6 @@ export function Items({
   useUnsavedGuard(creating || selected !== null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
   const [newCode, setNewCode] = useState('')
   const [newNameAr, setNewNameAr] = useState('')
@@ -89,6 +111,8 @@ export function Items({
   const [newCategoryId, setNewCategoryId] = useState('')
   const [newMonths, setNewMonths] = useState('12')
   const [newFrom, setNewFrom] = useState(todayIso)
+  /** The messages wait for the first attempt. */
+  const [attemptedCreate, setAttemptedCreate] = useState(false)
 
   const [nameAr, setNameAr] = useState('')
   const [nameEn, setNameEn] = useState('')
@@ -122,7 +146,7 @@ export function Items({
       setItemRows(answer.rows)
       setItemTotal(answer.total)
     } catch (failure) {
-      setListProblem(failure instanceof Error ? failure.message : String(failure))
+      setListProblem(errorTextFor(failure))
       setItemRows([])
       setItemTotal(0)
     } finally {
@@ -205,10 +229,10 @@ export function Items({
       await updateItem(selected.id, { isActive: false })
       setConfirmOff(false)
       setSelected({ ...selected, isActive: false })
-      setNotice(t('items.off.stopped'))
+      show(t('items.off.stopped'))
       void loadItems()
     } catch (error) {
-      setOffProblem(error instanceof Error ? error.message : String(error))
+      setOffProblem(errorTextFor(error))
     } finally {
       setBusy(false)
     }
@@ -221,10 +245,10 @@ export function Items({
     try {
       await updateItem(selected.id, { isActive: true })
       setSelected({ ...selected, isActive: true })
-      setNotice(t('items.off.restored'))
+      show(t('items.off.restored'))
       void loadItems()
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     } finally {
       setBusy(false)
     }
@@ -241,7 +265,6 @@ export function Items({
     setFrom(todayIso())
     setReason('')
     setProblem(null)
-    setNotice(null)
     setVersions([])
     try {
       const detail = await fetchItemDetail(item.id)
@@ -267,11 +290,90 @@ export function Items({
     }
   }, [focusItemId, openEdit, onFocusConsumed])
 
+  /**
+   * A half-typed item survives a refresh. The catalogue is filled in between
+   * other jobs, so the form is often left and come back to.
+   */
+  useDraft(
+    'items.new',
+    {
+      code: newCode,
+      nameAr: newNameAr,
+      nameEn: newNameEn,
+      categoryId: newCategoryId,
+      months: newMonths,
+      from: newFrom,
+    },
+    (draft) => {
+      setCreating(true)
+      setNewCode(draft.code)
+      setNewNameAr(draft.nameAr)
+      setNewNameEn(draft.nameEn)
+      setNewCategoryId(draft.categoryId)
+      setNewMonths(draft.months)
+      setNewFrom(draft.from)
+    },
+  )
+
+  /**
+   * The create form's own refusals, so each message sits under its field and the
+   * summary at the top links to it. They are computed on every render and only
+   * shown after the first attempt: a form that turns red while it is still being
+   * filled in is a form that argues with the person using it.
+   */
+  const createFields = [
+    {
+      field: 'item-code',
+      label: t('items.form.code'),
+      message: CODE.test(newCode.trim().toUpperCase()) ? null : t('items.badCode'),
+    },
+    {
+      field: 'item-name-ar',
+      label: t('items.form.nameAr'),
+      message: newNameAr.trim() === '' ? t('items.badName') : null,
+    },
+    {
+      field: 'item-category',
+      label: t('items.form.category'),
+      message: newCategoryId === '' ? t('items.badCategory') : null,
+    },
+    {
+      field: 'item-months',
+      label: t('items.shelf.months'),
+      message:
+        Number.isInteger(Number(newMonths)) && Number(newMonths) >= 1 && Number(newMonths) <= 60
+          ? null
+          : t('items.badMonths'),
+    },
+    {
+      field: 'item-from',
+      label: t('items.shelf.effectiveFrom'),
+      message: dateIssue(newFrom, { required: true }) === null ? null : t('items.badFrom'),
+    },
+  ]
+  const createShown = (key: 'code' | 'nameAr' | 'category' | 'months' | 'from'): string | null => {
+    if (!attemptedCreate) return null
+    const id = {
+      code: 'item-code',
+      nameAr: 'item-name-ar',
+      category: 'item-category',
+      months: 'item-months',
+      from: 'item-from',
+    }[key]
+    return createFields.find((entry) => entry.field === id)?.message ?? null
+  }
+  const createErrors =
+    attemptedCreate && createFields.some((entry) => entry.message !== null)
+      ? createFields
+          .filter((entry) => entry.message !== null)
+          .map((entry) => ({ field: entry.field, label: entry.label, message: entry.message as string }))
+      : null
+
   function startCreate() {
+    setAttemptedCreate(false)
     setSelected(null)
     setCreating(true)
     setProblem(null)
-    setNotice(null)
     setNewCode('')
     setNewNameAr('')
     setNewNameEn('')
@@ -281,24 +383,13 @@ export function Items({
   }
 
   async function submitCreate() {
+    setAttemptedCreate(true)
     const code = newCode.trim().toUpperCase()
-    if (!CODE.test(code)) {
-      setProblem(t('items.badCode'))
-      return
-    }
-    if (newNameAr.trim() === '') {
-      setProblem(t('items.badName'))
-      return
-    }
-    if (newCategoryId === '') {
-      setProblem(t('items.badCategory'))
+    if (createFields.some((entry) => entry.message !== null)) {
+      focusFirstInvalidSoon()
       return
     }
     const shelfLife = Number(newMonths)
-    if (!Number.isInteger(shelfLife) || shelfLife < 1 || shelfLife > 60) {
-      setProblem(t('items.badMonths'))
-      return
-    }
 
     setBusy(true)
     setProblem(null)
@@ -312,11 +403,12 @@ export function Items({
         effectiveFrom: newFrom,
       })
       setCreating(false)
+      clearDraft('items.new')
       void loadItems()
-      setNotice(t('items.created', { name: created.item.nameAr }))
+      show(t('items.created', { name: created.item.nameAr }))
       void openEdit(created.item)
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -338,7 +430,7 @@ export function Items({
     const monthsChanged = months.trim() !== '' && nextMonths !== selected.shelfLifeMonths
 
     if (!nameChanged && !monthsChanged && !minChanged) {
-      setNotice(t('items.nothing'))
+      show(t('items.nothing'))
       setProblem(null)
       return
     }
@@ -361,7 +453,6 @@ export function Items({
 
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       if (nameChanged || minChanged) {
         await updateItem(selected.id, {
@@ -384,9 +475,9 @@ export function Items({
       setSelected(detail.item)
       setVersions(detail.shelfLife)
       void loadItems()
-      setNotice(t('items.saved'))
+      show(t('items.saved'))
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -575,39 +666,70 @@ export function Items({
             </section>
 
             <aside className="panel split-aside">
-              {notice !== null && <div className="notice notice-ok">{notice}</div>}
 
               {creating && (
                 <div className="panel-body">
                   <h3 className="panel-title">{t('items.createTitle')}</h3>
-                  <label className="field">
-                    <span>{t('items.form.code')}</span>
-                    <input
-                      dir="ltr"
-                      value={newCode}
-                      onChange={(event) => setNewCode(event.target.value.toUpperCase())}
-                      placeholder="CHK-07"
+                  {attemptedCreate && createErrors !== null && (
+                    <ErrorSummary
+                      title={t('items.errSummary')}
+                      items={createErrors}
                     />
-                  </label>
-                  <p className="inline-note">{t('items.form.codeHelp')}</p>
-                  <label className="field">
-                    <span>{t('items.form.nameAr')}</span>
-                    <input value={newNameAr} onChange={(event) => setNewNameAr(event.target.value)} />
-                  </label>
-                  <label className="field">
-                    <span>{t('items.form.nameEn')}</span>
-                    <input dir="ltr" value={newNameEn} onChange={(event) => setNewNameEn(event.target.value)} />
-                  </label>
-                  <label className="field">
-                    <span>{t('items.form.category')}</span>
-                    <select value={newCategoryId} onChange={(event) => setNewCategoryId(event.target.value)}>
-                      {(categories.data ?? []).map((category) => (
-                        <option key={category.id} value={category.id}>
-                          {category.nameAr}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  )}
+                  <Field
+                    id="item-code"
+                    label={t('items.form.code')}
+                    hint={t('items.form.codeHelp')}
+                    error={createShown('code')}
+                    required
+                  >
+                    {(control) => (
+                      <TextInput
+                        {...control}
+                        dir="ltr"
+                        value={newCode}
+                        onChange={(event) => setNewCode(event.target.value.toUpperCase())}
+                        placeholder="CHK-07"
+                        autoCapitalize="characters"
+                        autoCorrect="off"
+                        enterKeyHint="next"
+                      />
+                    )}
+                  </Field>
+                  <Field id="item-name-ar" label={t('items.form.nameAr')} error={createShown('nameAr')} required>
+                    {(control) => (
+                      <TextInput
+                        {...control}
+                        value={newNameAr}
+                        onChange={(event) => setNewNameAr(event.target.value)}
+                        enterKeyHint="next"
+                      />
+                    )}
+                  </Field>
+                  <Field id="item-name-en" label={t('items.form.nameEn')}>
+                    {(control) => (
+                      <TextInput
+                        {...control}
+                        dir="ltr"
+                        value={newNameEn}
+                        onChange={(event) => setNewNameEn(event.target.value)}
+                        enterKeyHint="next"
+                      />
+                    )}
+                  </Field>
+                  <Field id="item-category" label={t('items.form.category')} error={createShown('category')} required>
+                    {(control) => (
+                      <Select
+                        {...control}
+                        value={newCategoryId}
+                        onChange={(event) => setNewCategoryId(event.target.value)}
+                        options={(categories.data ?? []).map((category) => ({
+                          value: category.id,
+                          label: category.nameAr,
+                        }))}
+                      />
+                    )}
+                  </Field>
                   {(categories.data ?? []).length === 0 && <p className="inline-note">{t('categoryAdd.none')}</p>}
                   <CategoryAdd
                     onCreated={async (name) => {
@@ -618,25 +740,34 @@ export function Items({
                     }}
                   />
                   <div className="field-row">
-                    <label className="field">
-                      <span>{t('items.shelf.months')}</span>
-                      <input
-                        dir="ltr"
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={newMonths}
-                        onChange={(event) => setNewMonths(event.target.value)}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>{t('items.shelf.effectiveFrom')}</span>
-                      <DateField value={newFrom} onChange={setNewFrom} />
-                    </label>
+                    <Field id="item-months" label={t('items.shelf.months')} error={createShown('months')} required>
+                      {(control) => (
+                        <NumberInput
+                          {...control}
+                          min={1}
+                          max={60}
+                          value={newMonths}
+                          onChange={setNewMonths}
+                          enterKeyHint="next"
+                        />
+                      )}
+                    </Field>
+                    <Field
+                      id="item-from"
+                      label={t('items.shelf.effectiveFrom')}
+                      error={createShown('from')}
+                      required
+                    >
+                      {(control) => (
+                        <span id={control.id}>
+                          <DateField value={newFrom} onChange={setNewFrom} />
+                        </span>
+                      )}
+                    </Field>
                   </div>
                   {problem !== null && <p className="form-error">{problem}</p>}
                   <div className="row-actions">
-                    <Button variant="primary" type="button" disabled={busy} onClick={() => void submitCreate()}>
+                    <Button variant="primary" type="button" loading={busy} onClick={() => void submitCreate()}>
                       {t('items.form.create')}
                     </Button>
                     <Button variant="ghost" type="button" onClick={() => setCreating(false)}>
@@ -687,12 +818,11 @@ export function Items({
                             catalogue that never carried a minimum. */}
                         <label className="field">
                           <span>{t('items.form.minQty')}</span>
-                          <input
+                          <NumberInput
                             dir="ltr"
-                            type="number"
                             min={0}
                             value={minQty}
-                            onChange={(event) => setMinQty(event.target.value)}
+                            onChange={setMinQty}
                           />
                         </label>
                         <p className="inline-note">{t('items.form.minQtyHint')}</p>
@@ -709,13 +839,12 @@ export function Items({
                         <div className="field-row">
                           <label className="field">
                             <span>{t('items.shelf.months')}</span>
-                            <input
+                            <NumberInput
                               dir="ltr"
-                              type="number"
                               min={1}
                               max={60}
                               value={months}
-                              onChange={(event) => setMonths(event.target.value)}
+                              onChange={setMonths}
                             />
                           </label>
                           <label className="field">

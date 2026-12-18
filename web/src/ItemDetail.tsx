@@ -16,6 +16,7 @@ import { fetchItemOverview, type ItemPageBody } from './api'
 import { rowClass, useTable } from './table-tools'
 import { DataTable, DateField, ErrorState, PageHeader, Qty, Skeleton, formatDate, formatQty } from './ui'
 import { Button } from './ui'
+import { errorTextFor } from './error-messages'
 
 const BAND_KEY: Record<string, string> = {
   expired: 'expired',
@@ -63,7 +64,7 @@ export function ItemDetail({
         setBody(answer)
         setProblem(null)
       })
-      .catch((failure: unknown) => setProblem(failure instanceof Error ? failure.message : String(failure)))
+      .catch((failure: unknown) => setProblem(errorTextFor(failure)))
       .finally(() => setLoading(false))
   }, [itemId, from, to])
 

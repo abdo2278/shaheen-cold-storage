@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { markWork } from './idle-lock'
 import { useTranslation } from 'react-i18next'
 import { useUnsavedGuard } from './history-guards'
+import { clearDraft, useDraft } from './use-draft'
 import {
   addPermitLine,
   ApiError,
@@ -44,6 +45,8 @@ import {
   DateField,
   EmptyState,
   ErrorState,
+  ErrorSummary,
+  Field,
   PageHeader,
   Pager,
   Pill,
@@ -54,7 +57,13 @@ import {
   roleName,
   ScrollBox,
   useAsync,
+  useToast,
+  NumberInput,
+  Select,
+  TextInput,
 } from './ui'
+import { errorTextFor } from './error-messages'
+import { dateIssue, focusFirstInvalidSoon, quantityIssue } from './validation'
 
 const DIRECTIONS: PermitDirection[] = ['outflow', 'inflow', 'return']
 /** The states a permit can be in, in the order the register reads them. */
@@ -103,6 +112,7 @@ export function Permits({
   onClosed?: () => void
 }) {
   const { t } = useTranslation()
+  const { show } = useToast()
 
   const [search, setSearch] = useState('')
   const [applied, setApplied] = useState('')
@@ -118,6 +128,8 @@ export function Permits({
   const [newDirection, setNewDirection] = useState<PermitDirection>('outflow')
   const [newReceiver, setNewReceiver] = useState('')
   const [newDestinationId, setNewDestinationId] = useState('')
+  /** The messages wait for the first attempt on the form. */
+  const [attemptedCreate, setAttemptedCreate] = useState(false)
 
   const [itemId, setItemId] = useState('')
   const [batchId, setBatchId] = useState('')
@@ -128,7 +140,6 @@ export function Permits({
   const [problem, setProblem] = useState<string | null>(null)
   /** The print button asks the server for the PDF, so it has a busy state of its own. */
   const [printing, setPrinting] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
   const [rejecting, setRejecting] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
@@ -142,6 +153,32 @@ export function Permits({
   const [deleting, setDeleting] = useState(false)
   const [reversing, setReversing] = useState(false)
   const [reverseReason, setReverseReason] = useState('')
+
+  /**
+   * The permit being written survives a refresh: a phone that locks in the middle
+   * of a dispatch and comes back to an empty form costs the storekeeper the whole
+   * header, and the paper it was copied from is on the desk.
+   */
+  useDraft(
+    'permits.new',
+    {
+      no: newNo,
+      date: newDate,
+      direction: newDirection,
+      receiver: newReceiver,
+      destinationId: newDestinationId,
+    },
+    (draft) => {
+      // A draft that exists is a form that was open: bring it back open, or the
+      // storekeeper sees an untouched screen and starts the header again.
+      setCreating(true)
+      setNewNo(draft.no)
+      setNewDate(draft.date)
+      setNewDirection(draft.direction)
+      setNewReceiver(draft.receiver)
+      setNewDestinationId(draft.destinationId)
+    },
+  )
 
   useEffect(() => {
     const timer = window.setTimeout(() => setApplied(search.trim()), 250)
@@ -221,7 +258,6 @@ export function Permits({
     setOpenId(id)
     setDetailProblem(null)
     setProblem(null)
-    setNotice(null)
     setCreating(false)
     try {
       const loaded = await fetchPermit(id)
@@ -231,7 +267,7 @@ export function Permits({
       setBatchId('')
       setQty('')
     } catch (failure) {
-      setDetailProblem(failure instanceof Error ? failure.message : String(failure))
+      setDetailProblem(errorTextFor(failure))
     }
     },
     [onOpened],
@@ -252,7 +288,6 @@ export function Permits({
     onClosed?.()
     setDetail(null)
     setProblem(null)
-    setNotice(null)
     setNewNo('')
     setNewDate(todayIso())
     setNewDirection('outflow')
@@ -260,9 +295,30 @@ export function Permits({
     setNewDestinationId('')
   }
 
+  /** The permit header's own refusals, one per field. */
+  const createFields = [
+    {
+      field: 'permit-no',
+      label: t('permits.col.number'),
+      message: newNo.trim() === '' ? t('permits.badNumber') : null,
+    },
+    {
+      field: 'permit-date',
+      label: t('permits.form.date'),
+      message: dateIssue(newDate, { required: true }) === null ? null : t('permits.badDate'),
+    },
+  ]
+  const createErrors =
+    attemptedCreate && createFields.some((entry) => entry.message !== null)
+      ? createFields
+          .filter((entry) => entry.message !== null)
+          .map((entry) => ({ field: entry.field, label: entry.label, message: entry.message as string }))
+      : null
+
   async function submitCreate() {
-    if (newNo.trim() === '') {
-      setProblem(t('permits.badNumber'))
+    setAttemptedCreate(true)
+    if (createFields.some((entry) => entry.message !== null)) {
+      focusFirstInvalidSoon()
       return
     }
     setBusy(true)
@@ -276,11 +332,12 @@ export function Permits({
         receiverName: newReceiver.trim() === '' ? undefined : newReceiver.trim(),
       })
       setCreating(false)
+      clearDraft('permits.new')
       list.reload()
-      setNotice(t('permits.created', { no: created.permit.permitNo }))
+      show(t('permits.created', { no: created.permit.permitNo }))
       await open(created.permit.id)
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -293,11 +350,15 @@ export function Permits({
       setProblem(t('permits.pickBatch'))
       return
     }
-    const amount = Number(qty)
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setProblem(t('permits.badQty'))
+    /* The ledger holds three decimals; a fourth is refused here rather than by
+       the server, because the message belongs beside the box. */
+    const qtyIssue = quantityIssue(qty, { required: true })
+    if (qtyIssue !== null) {
+      setProblem(qtyIssue === 'tooManyDecimals' ? t('errors.QTY_FRACTIONAL') : t('permits.badQty'))
+      focusFirstInvalidSoon()
       return
     }
+    const amount = Number(qty)
     /* No cap against the chamber's balance: a line larger than the chamber holds
        posts, and the balance goes negative and is shown as a problem (owner,
        2026-12-10: "متخليهاش تترفض اصلا ... خليها تسلب"). The remaining figure is
@@ -315,7 +376,6 @@ export function Permits({
     }
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       await addPermitLine(header.id, { batchId, qty: amount, direction: lineDirection })
       const refreshed = await fetchPermit(header.id)
@@ -323,9 +383,9 @@ export function Permits({
       setBatchId('')
       setQty('')
       list.reload()
-      setNotice(t('permits.lineAdded'))
+      show(t('permits.lineAdded'))
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -365,7 +425,6 @@ export function Permits({
     }
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       await rejectPermit(detail.permit.id, rejectReason.trim())
       const refreshed = await fetchPermit(detail.permit.id)
@@ -373,11 +432,11 @@ export function Permits({
       setRejecting(false)
       setRejectReason('')
       list.reload()
-      setNotice(t('permits.reject.done'))
+      show(t('permits.reject.done'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.locked'))
-      else setProblem(failure instanceof Error ? failure.message : String(failure))
+      else setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -387,14 +446,13 @@ export function Permits({
     if (detail === null) return
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       const saved = await setPermitNote(detail.permit.id, noteDraft)
       setDetail({ ...detail, permit: { ...detail.permit, notes: saved.permit.notes } })
       list.reload()
-      setNotice(t('permits.note.saved'))
+      show(t('permits.note.saved'))
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -407,7 +465,6 @@ export function Permits({
     setDeleting(false)
     setReversing(false)
     setProblem(null)
-    setNotice(null)
     setEditNo(detail.permit.permitNo)
     setEditDate(detail.permit.permitDate ?? todayIso())
     setEditDestinationId(detail.permit.destinationId ?? '')
@@ -426,7 +483,6 @@ export function Permits({
     }
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       const saved = await updatePermitHeader(detail.permit.id, {
         permitNo: editNo.trim(),
@@ -437,13 +493,13 @@ export function Permits({
       setDetail(saved)
       setEditing(false)
       list.reload()
-      setNotice(t('permits.edit.saved'))
+      show(t('permits.edit.saved'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'PERMIT_DUPLICATE') setProblem(t('permits.edit.duplicate'))
       else if (code === 'LINE_BEFORE_HEADER') setProblem(t('permits.edit.beforeHeader'))
       else if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.locked'))
-      else setProblem(failure instanceof Error ? failure.message : String(failure))
+      else setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -454,18 +510,17 @@ export function Permits({
     if (detail === null) return
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       const removed = await deletePermit(detail.permit.id)
       setDetail(null)
       setOpenId(null)
       setDeleting(false)
       list.reload()
-      setNotice(t('permits.remove.done', { no: removed.permitNo }))
+      show(t('permits.remove.done', { no: removed.permitNo }))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.remove.refused'))
-      else setProblem(failure instanceof Error ? failure.message : String(failure))
+      else setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -480,14 +535,13 @@ export function Permits({
     }
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       const done = await reversePermit(detail.permit.id, reverseReason.trim())
       setDetail({ permit: done.permit, lines: done.lines })
       setReversing(false)
       setReverseReason('')
       list.reload()
-      setNotice(
+      show(
         done.alreadyReversed > 0
           ? t('permits.reverse.partial', { done: done.reversalIds.length, skipped: done.alreadyReversed })
           : t('permits.reverse.done'),
@@ -496,7 +550,7 @@ export function Permits({
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'ALREADY_REVERSED') setProblem(t('permits.reverse.already'))
       else if (code === 'PERMIT_NOT_APPROVED') setProblem(t('permits.reverse.notApproved'))
-      else setProblem(failure instanceof Error ? failure.message : String(failure))
+      else setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -508,17 +562,16 @@ export function Permits({
     if (detail === null) return
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       await submitPermit(detail.permit.id)
       const refreshed = await fetchPermit(detail.permit.id)
       setDetail(refreshed)
       list.reload()
-      setNotice(t('permits.sent'))
+      show(t('permits.sent'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.nothingToSend'))
-      else setProblem(failure instanceof Error ? failure.message : String(failure))
+      else setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -530,18 +583,17 @@ export function Permits({
     if (detail === null) return
     setBusy(true)
     setProblem(null)
-    setNotice(null)
     try {
       await removePermitLine(detail.permit.id, lineId)
       const refreshed = await fetchPermit(detail.permit.id)
       setDetail(refreshed)
       list.reload()
-      setNotice(t('permits.lineRemoved'))
+      show(t('permits.lineRemoved'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'LINE_ALREADY_MOVED') setProblem(t('permits.lineMoved'))
       else if (code === 'PERMIT_NOT_DRAFT') setProblem(t('permits.locked'))
-      else setProblem(failure instanceof Error ? failure.message : String(failure))
+      else setProblem(errorTextFor(failure))
     } finally {
       setBusy(false)
     }
@@ -779,50 +831,85 @@ export function Permits({
             </section>
 
             <aside className="panel split-aside">
-              {notice !== null && <div className="notice notice-ok">{notice}</div>}
 
               {creating && (
                 <div className="panel-body">
                   <h3 className="panel-title">{t('permits.createTitle')}</h3>
-                  <label className="field">
-                    <span>{t('permits.col.number')}</span>
-                    <input dir="ltr" value={newNo} onChange={(event) => setNewNo(event.target.value)} placeholder="1043" />
-                  </label>
-                  <label className="field">
-                    <span>{t('permits.form.date')}</span>
-                    <DateField value={newDate} onChange={setNewDate} />
-                  </label>
-                  <label className="field">
-                    <span>{t('permits.col.direction')}</span>
-                    <select
-                      value={newDirection}
-                      onChange={(event) => setNewDirection(event.target.value as PermitDirection)}
-                    >
-                      {DIRECTIONS.map((value) => (
-                        <option key={value} value={value}>
-                          {t(`permits.direction.${value}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span>{t('permits.form.destination')}</span>
-                    <select value={newDestinationId} onChange={(event) => setNewDestinationId(event.target.value)}>
-                      <option value="">{t('permits.form.destinationNone')}</option>
-                      {(destinations.data ?? []).map((destination: DestinationRecord) => (
-                        <option key={destination.id} value={destination.id}>
-                          {destination.nameAr}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span>{t('permits.form.receiver')}</span>
-                    <input value={newReceiver} onChange={(event) => setNewReceiver(event.target.value)} />
-                  </label>
+                  {createErrors !== null && (
+                    <ErrorSummary title={t('permits.errSummary')} items={createErrors} />
+                  )}
+                  <Field
+                    id="permit-no"
+                    label={t('permits.col.number')}
+                    error={attemptedCreate ? (createFields[0]?.message ?? null) : null}
+                    required
+                  >
+                    {(control) => (
+                      <TextInput
+                        {...control}
+                        dir="ltr"
+                        value={newNo}
+                        onChange={(event) => setNewNo(event.target.value)}
+                        placeholder="1043"
+                        inputMode="numeric"
+                        enterKeyHint="next"
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    id="permit-date"
+                    label={t('permits.form.date')}
+                    error={attemptedCreate ? (createFields[1]?.message ?? null) : null}
+                    required
+                  >
+                    {(control) => (
+                      <span id={control.id}>
+                        <DateField value={newDate} onChange={setNewDate} />
+                      </span>
+                    )}
+                  </Field>
+                  <Field id="permit-direction" label={t('permits.col.direction')}>
+                    {(control) => (
+                      <Select
+                        {...control}
+                        value={newDirection}
+                        onChange={(event) => setNewDirection(event.target.value as PermitDirection)}
+                        options={DIRECTIONS.map((value) => ({
+                          value,
+                          label: t(`permits.direction.${value}`),
+                        }))}
+                      />
+                    )}
+                  </Field>
+                  <Field id="permit-destination" label={t('permits.form.destination')}>
+                    {(control) => (
+                      <Select
+                        {...control}
+                        value={newDestinationId}
+                        onChange={(event) => setNewDestinationId(event.target.value)}
+                        options={[
+                          { value: '', label: t('permits.form.destinationNone') },
+                          ...(destinations.data ?? []).map((destination: DestinationRecord) => ({
+                            value: destination.id,
+                            label: destination.nameAr,
+                          })),
+                        ]}
+                      />
+                    )}
+                  </Field>
+                  <Field id="permit-receiver" label={t('permits.form.receiver')}>
+                    {(control) => (
+                      <TextInput
+                        {...control}
+                        value={newReceiver}
+                        onChange={(event) => setNewReceiver(event.target.value)}
+                        enterKeyHint="done"
+                      />
+                    )}
+                  </Field>
                   {problem !== null && <p className="form-error">{problem}</p>}
                   <div className="row-actions">
-                    <Button variant="primary" type="button" disabled={busy} onClick={() => void submitCreate()}>
+                    <Button variant="primary" type="button" loading={busy} onClick={() => void submitCreate()}>
                       {t('permits.form.create')}
                     </Button>
                     <Button variant="ghost" type="button" onClick={() => setCreating(false)}>
@@ -1297,7 +1384,7 @@ export function Permits({
                         <div className="field-row">
                           <label className="field">
                             <span>{t('permits.col.qty')}</span>
-                            <input dir="ltr" type="number" min={0} step="0.001" value={qty} onChange={(event) => setQty(event.target.value)} />
+                            <NumberInput dir="ltr" min={0} value={qty} onChange={setQty} />
                           </label>
                           <div className="field">
                             <span>{t('permits.available')}</span>
@@ -1367,7 +1454,7 @@ export function Permits({
                             setProblem(null)
                             void downloadPermitPdf(detail.permit.id)
                               .catch((error: unknown) => {
-                                setProblem(error instanceof Error ? error.message : String(error))
+                                setProblem(errorTextFor(error))
                               })
                               .finally(() => setPrinting(false))
                           }}>
@@ -1382,7 +1469,7 @@ export function Permits({
                             setProblem(null)
                             void downloadPermitPdf(detail.permit.id, 'en')
                               .catch((error: unknown) => {
-                                setProblem(error instanceof Error ? error.message : String(error))
+                                setProblem(errorTextFor(error))
                               })
                               .finally(() => setPrinting(false))
                           }}>

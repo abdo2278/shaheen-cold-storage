@@ -20,8 +20,9 @@ import {
   type BackupStatus,
 } from './api'
 import { ApiError, errorText } from './api'
-import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync, useToast } from './ui'
 import { Button, DataTable } from './ui'
+import { errorTextFor } from './error-messages'
 
 /**
  * What a stored failure says on the screen.
@@ -45,6 +46,7 @@ function size(bytes: number | null): string {
 
 export function Backups() {
   const { t } = useTranslation()
+  const { show } = useToast()
   const [busy, setBusy] = useState(false)
   const [drilling, setDrilling] = useState(false)
   const [drillResult, setDrillResult] = useState<{
@@ -72,6 +74,7 @@ export function Backups() {
       await createBackup()
       await list.reload()
       await status.reload()
+      show(t('backups.taken'))
     } catch (error) {
       if (error instanceof ApiError && error.code === 'TOOL_MISSING') {
         setMissingTool({
@@ -80,7 +83,7 @@ export function Backups() {
         })
         return
       }
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     } finally {
       setBusy(false)
     }
@@ -116,7 +119,7 @@ export function Backups() {
       if (code === 'NO_BACKUP') setProblem(t('backups.drillNoCopy'))
       else if (code === 'BACKUP_RUNNING') setProblem(t('backups.drillBusy'))
       else if (code === 'TOOL_MISSING') setProblem(t('backups.drillNoTool'))
-      else setProblem(error instanceof Error ? error.message : String(error))
+      else setProblem(errorTextFor(error))
     } finally {
       setDrilling(false)
     }
@@ -127,7 +130,7 @@ export function Backups() {
     try {
       await downloadBackup(row.id, row.fileName ?? 'backup.sql.gz')
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : String(error))
+      setProblem(errorTextFor(error))
     }
   }
 

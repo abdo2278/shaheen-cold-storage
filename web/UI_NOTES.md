@@ -476,3 +476,73 @@ baseline was left alone: a finding that a migrated screen used to have may still
 be listed in it, which is stale debt rather than permission. A full
 `npm run qa:ui:update` on a normal machine should be run before the next
 screenshot review.
+
+## Telling a person what went wrong, and what happened (2026-12-18, prompt 6)
+
+**One vocabulary for refusals.** `web/src/error-messages.ts` now owns the error
+words: `ERROR_CODES` is the list of every code the API can answer with, `AR_ERRORS`
+and `EN_ERRORS` are the sentences (they moved out of `i18n.ts`, which spreads them
+back into its `errors` namespace, so `t('errors.PERMIT_DUPLICATE')` and the new
+resolver say the same thing), and `NEXT_STEPS` is one suggested next step per code
+in both languages. `RATE_LIMITED` was the one code the brief named that the app had
+no sentence for; it has one now.
+
+`describeError(failure, lang)` turns any failure into `{ code, known, sentence,
+next, text, requestId }`. A known code gets its own sentence and next step; an
+unknown code gets a generic sentence and the request id the server sent, never the
+words that arrived, so an Arabic screen cannot print an English server sentence and
+the office still has the one thing that finds the entry in the log. All 65 places
+that used to print `failure.message` now call `errorTextFor(failure)`.
+
+**The three refusals the form can make itself.** `web/src/validation.ts`:
+`isCalendarDate` (a day that exists, so 2026-02-30 is refused), `dateIssue`,
+`quantityIssue` (three decimals at most, zero and negative told apart), `isValid`,
+`focusFirstInvalid` and `focusField`. Pure functions over strings, tested in
+`web/src/validation.test.ts`.
+
+**Where the messages appear.** `ErrorSummary` (in `ui/surfaces.tsx`) is the list at
+the top of a long form: one line per field, each a link that puts the cursor in it,
+`role="alert"`. `Field` already gave the control `aria-invalid` and the message
+under it; the summary is what a reader sees when the first bad field is below the
+fold. Wired so far: the Users form (create and edit) and the Items create form,
+both of which also focus the first invalid field on submit and only turn red after
+the first attempt.
+
+**Numeric inputs.** Every `type="number"` in the app (37 of them, in Items,
+Permits, Movements and Chambers) is now `NumberInput`: a text box with
+`inputMode="decimal"` that converts Arabic-Indic and extended Arabic-Indic digits as
+they are typed, so a storekeeper's keyboard sends the number the ledger can hold.
+`type="number"` silently refuses those digits, which is why it had to go.
+
+**Toasts.** Items, Destinations, Permits and Import now say what happened through
+`useToast` instead of an inline notice that sat at the top of a page the person had
+already scrolled past; the notice state in those screens is gone.
+
+**Drafts.** `web/src/use-draft.ts` keeps a half-typed form in `sessionStorage`:
+one tab, one session, gone when the tab closes, cleared the moment the save
+succeeds. Wired into the new-permit header, the new-item form and the new-user
+form. A draft that exists reopens its form on the next visit, because a restored
+draft behind a closed form is a draft nobody sees. The edit forms keep no draft:
+the record itself is the draft. Every storage call is wrapped, so a private-mode
+browser loses the draft rather than the screen.
+
+**The Permits form.** Its header fields are `Field`s with their messages under
+them, an `ErrorSummary` at the top, and the first invalid field focused on submit.
+The line form refuses a quantity with more than three decimals with the same
+sentence the server would have used (`errors.QTY_FRACTIONAL`), before the request.
+
+**Focus after a failed submit.** A submit handler runs before React has written
+`aria-invalid` onto the fields, so a focus call in the handler finds nothing;
+`focusFirstInvalidSoon` waits one frame. Verified in a browser: pressing إنشاء
+with an empty permit number leaves one `.error-summary`, one `aria-invalid`
+control, and the cursor in `#permit-no`.
+
+**Toasts everywhere a save lands.** Items, Destinations, Permits, Import, Admin
+(the bulk approve/reject), Movements, Settings, Users, Chambers, Counts and
+Backups now say what happened in a toast; the inline notice each one used to draw
+at the top of the page is gone from the screens that had one.
+
+**Not done in this prompt:** Batches' movement form still reports its success
+inline (the correction form has a toast), and the Reports screen's export keeps
+its own inline answer. Neither changes a record's state silently, so neither is a
+toast that a person would miss.

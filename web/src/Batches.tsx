@@ -38,9 +38,11 @@ import {
   formatQty,
   roleName,
   useAsync,
+  useToast,
 } from './ui'
 import { bandTone } from './bands'
 import { Button, DataTable } from './ui'
+import { errorTextFor } from './error-messages'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 /** The list pages at 30, the same as every other list. */
@@ -65,6 +67,7 @@ export function Batches({
   canCorrect?: boolean
 } = {}) {
   const { t } = useTranslation()
+  const { show } = useToast()
   const [search, setSearch] = useState('')
   const [band, setBand] = useState('')
   const [itemId, setItemId] = useState(focus?.itemId ?? '')
@@ -114,7 +117,7 @@ export function Batches({
       setRows(answer.rows)
       setTotal(answer.total)
     } catch (failure) {
-      setProblem(failure instanceof Error ? failure.message : String(failure))
+      setProblem(errorTextFor(failure))
       setRows([])
       setTotal(0)
     } finally {
@@ -174,7 +177,7 @@ export function Batches({
       setMovements(page.rows)
       setMovementCursor(page.nextCursor)
     } catch (failure) {
-      setMovementProblem(failure instanceof Error ? failure.message : String(failure))
+      setMovementProblem(errorTextFor(failure))
     } finally {
       setMovementLoading(false)
     }
@@ -223,13 +226,14 @@ export function Batches({
       await correctBatch(open.id, input)
       setCorrecting(false)
       setCorrectNotice(t('batches.correct.saved'))
+      show(t('batches.correct.saved'))
       await loadFirst()
       if (openId !== null) await loadMovements(openId)
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'BATCH_EXISTS') setCorrectProblem(t('batches.correct.exists'))
       else if (code === 'VALIDATION_FAILED') setCorrectProblem(t('batches.correct.invalid'))
-      else setCorrectProblem(failure instanceof Error ? failure.message : String(failure))
+      else setCorrectProblem(errorTextFor(failure))
     } finally {
       setCorrectBusy(false)
     }
@@ -243,7 +247,7 @@ export function Batches({
       setMovements((current) => [...current, ...page.rows])
       setMovementCursor(page.nextCursor)
     } catch (failure) {
-      setMovementProblem(failure instanceof Error ? failure.message : String(failure))
+      setMovementProblem(errorTextFor(failure))
     } finally {
       setMovementLoading(false)
     }
