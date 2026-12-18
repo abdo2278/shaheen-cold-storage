@@ -14,7 +14,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchItemOverview, type ItemPageBody } from './api'
 import { rowClass, useTable } from './table-tools'
-import { DateField, ErrorState, PageHeader, Qty, Skeleton, formatDate, formatQty } from './ui'
+import { DataTable, DateField, ErrorState, PageHeader, Qty, Skeleton, formatDate, formatQty } from './ui'
 import { Button } from './ui'
 
 const BAND_KEY: Record<string, string> = {
@@ -129,47 +129,39 @@ export function ItemDetail({
           <p className="inline-note">{t('itemDetail.noChambers')}</p>
         ) : (
           <>
-            <div className="detail-tables">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('itemDetail.chamber')}</th>
-                    <th>{t('itemDetail.batchesCount')}</th>
-                    <th>{t('itemDetail.qty')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {body.chambers.map((row) => (
-                    <tr key={row.warehouseId}>
-                      <td>
-                        <div className="strong">{row.nameAr}</div>
-                        <div className="inline-note" dir="ltr">{row.code}</div>
-                      </td>
-                      <td>{formatQty(row.batchCount)}</td>
-                      <td><Qty value={row.qty} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className="list-plain detail-phone">
-              {body.chambers.map((row) => (
-                <li key={row.warehouseId}>
-                  <div className="dc-head">
-                    <span>{row.nameAr}</span>
-                    <span className="inline-note" dir="ltr">{row.code}</span>
-                  </div>
-                  <div className="dc-row">
-                    <span>{t('itemDetail.batchesCount')}</span>
-                    <span>{formatQty(row.batchCount)}</span>
-                  </div>
-                  <div className="dc-row">
-                    <span>{t('itemDetail.qty')}</span>
-                    <span><Qty value={row.qty} /></span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              caption={t('itemDetail.chambers')}
+              rows={body.chambers}
+              rowKey={(row) => row.warehouseId}
+              columns={[
+                {
+                  key: 'chamber',
+                  label: t('itemDetail.chamber'),
+                  priority: 'primary',
+                  render: (row) => (
+                    <>
+                      <div className="strong">{row.nameAr}</div>
+                      <div className="inline-note" dir="ltr">
+                        {row.code}
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: 'batches',
+                  label: t('itemDetail.batchesCount'),
+                  priority: 'secondary',
+                  render: (row) => formatQty(row.batchCount),
+                },
+                {
+                  key: 'qty',
+                  label: t('itemDetail.qty'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (row) => <Qty value={row.qty} />,
+                },
+              ]}
+            />
           </>
         )}
       </section>
@@ -181,52 +173,45 @@ export function ItemDetail({
         ) : (
           <>
             {batchesTable.tools}
-            <div className="detail-tables">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('itemDetail.chamber')}</th>
-                    <th>{t('itemDetail.production')}</th>
-                    <th>{t('itemDetail.expiry')}</th>
-                    <th>{t('itemDetail.state')}</th>
-                    <th>{t('itemDetail.qty')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {batchesTable.visible.map(({ row, offPage }) => (
-                    <tr key={row.batchId} className={rowClass(offPage)}>
-                      <td dir="ltr">{row.chamberCode}</td>
-                      <td><span dir="ltr">{formatDate(row.productionDate)}</span></td>
-                      <td><span dir="ltr">{formatDate(row.expiryDate)}</span></td>
-                      <td>{t(`itemDetail.band.${BAND_KEY[row.band] ?? 'fresh'}`)}</td>
-                      <td><Qty value={row.qty} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className="list-plain detail-phone">
-              {batchesTable.visible.filter((entry) => !entry.offPage).map(({ row }) => (
-                <li key={row.batchId}>
-                  <div className="dc-head">
-                    <span dir="ltr">{row.chamberCode}</span>
-                    <span>{t(`itemDetail.band.${BAND_KEY[row.band] ?? 'fresh'}`)}</span>
-                  </div>
-                  <div className="dc-row">
-                    <span>{t('itemDetail.production')}</span>
-                    <span dir="ltr">{formatDate(row.productionDate)}</span>
-                  </div>
-                  <div className="dc-row">
-                    <span>{t('itemDetail.expiry')}</span>
-                    <span dir="ltr">{formatDate(row.expiryDate)}</span>
-                  </div>
-                  <div className="dc-row">
-                    <span>{t('itemDetail.qty')}</span>
-                    <span><Qty value={row.qty} /></span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              caption={t('itemDetail.batches')}
+              rows={batchesTable.visible}
+              rowKey={(entry) => entry.row.batchId}
+              rowClassName={(entry) => rowClass(entry.offPage)}
+              columns={[
+                {
+                  key: 'chamber',
+                  label: t('itemDetail.chamber'),
+                  priority: 'primary',
+                  render: ({ row }) => <span dir="ltr">{row.chamberCode}</span>,
+                },
+                {
+                  key: 'production',
+                  label: t('itemDetail.production'),
+                  priority: 'secondary',
+                  render: ({ row }) => <span dir="ltr">{formatDate(row.productionDate)}</span>,
+                },
+                {
+                  key: 'expiry',
+                  label: t('itemDetail.expiry'),
+                  priority: 'secondary',
+                  render: ({ row }) => <span dir="ltr">{formatDate(row.expiryDate)}</span>,
+                },
+                {
+                  key: 'state',
+                  label: t('itemDetail.state'),
+                  priority: 'secondary',
+                  render: ({ row }) => t(`itemDetail.band.${BAND_KEY[row.band] ?? 'fresh'}`),
+                },
+                {
+                  key: 'qty',
+                  label: t('itemDetail.qty'),
+                  priority: 'extra',
+                  numeric: true,
+                  render: ({ row }) => <Qty value={row.qty} />,
+                },
+              ]}
+            />
           </>
         )}
       </section>
@@ -251,76 +236,58 @@ export function ItemDetail({
           <p className="inline-note">{t('itemDetail.noMovements')}</p>
         ) : (
           <>
-            <div className="detail-tables">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('itemDetail.date')}</th>
-                    <th>{t('itemDetail.type')}</th>
-                    <th>{t('itemDetail.chamber')}</th>
-                    <th>{t('itemDetail.production')}</th>
-                    <th>{t('itemDetail.qty')}</th>
-                    <th>{t('itemDetail.paper')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {movementsTable.visible.map(({ row, offPage }) => (
-                    <tr key={row.id} className={rowClass(offPage)}>
-                      <td><span dir="ltr">{formatDate(row.movementDate)}</span></td>
-                      <td>{t(`itemDetail.move.${row.type}`, { defaultValue: row.type })}</td>
-                      <td dir="ltr">{row.chamberCode}</td>
-                      <td><span dir="ltr">{formatDate(row.productionDate)}</span></td>
-                      <td><Qty value={row.qtyDelta} /></td>
-                      <td dir="ltr">
-                        {row.permitId ? (
-                          <Button variant="ghost" size="sm" type="button"
-                            onClick={() => onOpenPermit?.(row.permitId as string)}>
-                            {row.permitNo ?? t('itemDetail.paper')}
-                          </Button>
-                        ) : (
-                          row.permitNo ?? row.destinationName ?? t('batches.movNoPermit')
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className="list-plain detail-phone">
-              {movementsTable.visible.filter((entry) => !entry.offPage).map(({ row }) => (
-                <li key={row.id}>
-                  <div className="dc-head">
-                    <span>{t(`itemDetail.move.${row.type}`, { defaultValue: row.type })}</span>
-                    <span dir="ltr">{formatDate(row.movementDate)}</span>
-                  </div>
-                  <div className="dc-row">
-                    <span>{t('itemDetail.chamber')}</span>
-                    <span dir="ltr">{row.chamberCode}</span>
-                  </div>
-                  <div className="dc-row">
-                    <span>{t('itemDetail.production')}</span>
-                    <span dir="ltr">{formatDate(row.productionDate)}</span>
-                  </div>
-                  <div className="dc-row">
-                    <span>{t('itemDetail.qty')}</span>
-                    <span><Qty value={row.qtyDelta} /></span>
-                  </div>
-                  {(row.permitNo ?? row.destinationName) !== null && (
-                    <div className="dc-row">
-                      <span>{t('itemDetail.paper')}</span>
-                      {row.permitId ? (
-                        <Button variant="ghost" size="sm" type="button"
-                          onClick={() => onOpenPermit?.(row.permitId as string)}>
-                          {row.permitNo ?? t('itemDetail.paper')}
-                        </Button>
-                      ) : (
-                        <span>{row.permitNo ?? row.destinationName ?? t('batches.movNoPermit')}</span>
-                      )}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              caption={t('itemDetail.movements')}
+              rows={movementsTable.visible}
+              rowKey={(entry) => entry.row.id}
+              rowClassName={(entry) => rowClass(entry.offPage)}
+              columns={[
+                {
+                  key: 'date',
+                  label: t('itemDetail.date'),
+                  priority: 'secondary',
+                  render: ({ row }) => <span dir="ltr">{formatDate(row.movementDate)}</span>,
+                },
+                {
+                  key: 'type',
+                  label: t('itemDetail.type'),
+                  priority: 'primary',
+                  render: ({ row }) => t(`itemDetail.move.${row.type}`, { defaultValue: row.type }),
+                },
+                {
+                  key: 'chamber',
+                  label: t('itemDetail.chamber'),
+                  priority: 'secondary',
+                  render: ({ row }) => <span dir="ltr">{row.chamberCode}</span>,
+                },
+                {
+                  key: 'production',
+                  label: t('itemDetail.production'),
+                  priority: 'extra',
+                  render: ({ row }) => <span dir="ltr">{formatDate(row.productionDate)}</span>,
+                },
+                {
+                  key: 'qty',
+                  label: t('itemDetail.qty'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: ({ row }) => <Qty value={row.qtyDelta} />,
+                },
+                {
+                  key: 'paper',
+                  label: t('itemDetail.paper'),
+                  priority: 'extra',
+                  render: ({ row }) =>
+                    row.permitId ? (
+                      <Button variant="ghost" size="sm" type="button" onClick={() => onOpenPermit?.(row.permitId as string)}>
+                        {row.permitNo ?? t('itemDetail.paper')}
+                      </Button>
+                    ) : (
+                      <span dir="ltr">{row.permitNo ?? row.destinationName ?? t('batches.movNoPermit')}</span>
+                    ),
+                },
+              ]}
+            />
           </>
         )}
       </section>

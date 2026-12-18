@@ -27,7 +27,7 @@ import {
   type ShelfLifeVersion,
 } from './api'
 import { CategoryAdd } from './CategoryAdd'
-import { DateField, EmptyState, ErrorState, PageHeader, Pager, Pill, Qty, Skeleton, formatDate, formatQty, useAsync } from './ui'
+import { DataTable, DateField, EmptyState, ErrorState, PageHeader, Pager, Pill, Qty, Skeleton, formatDate, formatQty, useAsync } from './ui'
 import { Button } from './ui'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
@@ -469,104 +469,87 @@ export function Items({
                 </div>
               ) : (
               <>
-              <div className="desk-only table-scroll">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>{t('items.col.item')}</th>
-                      <th>{t('items.col.category')}</th>
-                      <th>{t('items.col.shelfLife')}</th>
-                      <th>{t('items.col.state')}</th>
-                      {canManage && <th>{t('items.col.action')}</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <tr
-                        key={row.id}
-                        aria-selected={row.id === selected?.id}
-                        onClick={canManage ? () => void openEdit(row) : undefined}
-                        style={canManage ? undefined : { cursor: 'default' }}
-                      >
-                        <td>
-                          {onOpenItem === undefined ? (
-                            <div>{row.nameAr}</div>
-                          ) : (
-                            <button
-                              type="button"
-                              className="link-btn"
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                onOpenItem(row.id)
-                              }}
-                            >
-                              {row.nameAr}
-                            </button>
-                          )}
-                          <div className="inline-note" dir="ltr">
-                            {row.code}
-                          </div>
-                        </td>
-                        <td>{row.categoryNameAr}</td>
-                        <td>{shelfLifeLabel(row)}</td>
-                        <td>
-                          {row.isActive ? (
-                            <Pill tone="ok">{t('items.state.active')}</Pill>
-                          ) : (
-                            <Pill tone="bad">{t('items.state.stopped')}</Pill>
-                          )}
-                        </td>
-                        {canManage && (
-                          <td>
-                            <Button variant="ghost" size="sm" type="button"
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                void openEdit(row)
-                              }}>
-                              {t('items.edit')}
-                            </Button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <ul className="list-plain items-phone">
-                {rows.map((row) => (
-                  <li key={row.id}>
-                    <div className="ci-main">
-                      {onOpenItem === undefined ? (
-                        <span>{row.nameAr}</span>
+              <DataTable
+                caption={t('items.title')}
+                rows={rows}
+                rowKey={(row) => row.id}
+                selectedKey={selected?.id ?? null}
+                onRowClick={canManage ? (row) => void openEdit(row) : undefined}
+                columns={[
+                  {
+                    key: 'item',
+                    label: t('items.col.item'),
+                    priority: 'primary',
+                    render: (row) =>
+                      onOpenItem === undefined ? (
+                        <div>{row.nameAr}</div>
                       ) : (
-                        <button type="button" className="link-btn" onClick={() => onOpenItem(row.id)}>
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onOpenItem(row.id)
+                          }}
+                        >
                           {row.nameAr}
                         </button>
-                      )}
+                      ),
+                    renderCard: (row) => <div>{row.nameAr}</div>,
+                  },
+                  {
+                    key: 'code',
+                    label: t('items.col.code'),
+                    priority: 'secondary',
+                    render: (row) => (
                       <span className="inline-note" dir="ltr">
                         {row.code}
                       </span>
-                    </div>
-                    <div className="ci-sub">
-                      <span>{row.categoryNameAr}</span>
-                      <span>{shelfLifeLabel(row)}</span>
-                      {row.isActive ? (
+                    ),
+                  },
+                  {
+                    key: 'category',
+                    label: t('items.col.category'),
+                    priority: 'secondary',
+                    render: (row) => row.categoryNameAr,
+                  },
+                  {
+                    key: 'shelfLife',
+                    label: t('items.col.shelfLife'),
+                    priority: 'secondary',
+                    render: (row) => shelfLifeLabel(row),
+                  },
+                  {
+                    key: 'state',
+                    label: t('items.col.state'),
+                    priority: 'extra',
+                    render: (row) =>
+                      row.isActive ? (
                         <Pill tone="ok">{t('items.state.active')}</Pill>
                       ) : (
                         <Pill tone="bad">{t('items.state.stopped')}</Pill>
-                      )}
-                    </div>
-                    {canManage && (
-                      <div className="row-actions">
-                        <Button variant="ghost" size="sm" type="button" onClick={() => void openEdit(row)}>
-                          {t('items.edit')}
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                      ),
+                  },
+                ]}
+                rowActions={
+                  canManage || onOpenItem !== undefined
+                    ? (row) => (
+                        <div className="row-actions row-actions-flush">
+                          {canManage && (
+                            <Button variant="ghost" size="sm" type="button" onClick={() => void openEdit(row)}>
+                              {t('items.edit')}
+                            </Button>
+                          )}
+                          {onOpenItem !== undefined && (
+                            <Button variant="ghost" size="sm" type="button" onClick={() => onOpenItem(row.id)}>
+                              {t('items.open')}
+                            </Button>
+                          )}
+                        </div>
+                      )
+                    : undefined
+                }
+              />
 
               {/* One page at a time, so the office can walk the catalogue
                   without the list scrolling past the screen. */}
@@ -813,64 +796,95 @@ export function Items({
                     {holdings.length === 0 ? (
                       <p className="muted">{t('items.where.empty')}</p>
                     ) : (
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            <th>{t('items.where.chamber')}</th>
-                            <th className="num">{t('items.where.qty')}</th>
-                            <th className="num">{t('items.where.batches')}</th>
-                            <th>{t('items.where.nearest')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {holdings.map((row) => (
-                            <tr key={row.warehouseId} className="row-static">
-                              <td dir="ltr" className="nowrap">
+                                            <DataTable
+                        caption={t('items.where.title')}
+                        rows={holdings}
+                        rowKey={(row) => row.warehouseId}
+                        rowClassName={() => 'row-static'}
+                        columns={[
+                          {
+                            key: 'chamber',
+                            label: t('items.where.chamber'),
+                            priority: 'primary',
+                            render: (row) => (
+                              <span className="nowrap" dir="ltr">
                                 {row.warehouseCode}
-                              </td>
-                              <td className="num" dir="ltr">
-                                <Qty value={row.qty} />
-                              </td>
-                              <td className="num">{row.batches}</td>
-                              <td dir="ltr" className="nowrap">
+                              </span>
+                            ),
+                          },
+                          {
+                            key: 'qty',
+                            label: t('items.where.qty'),
+                            priority: 'secondary',
+                            numeric: true,
+                            render: (row) => <Qty value={row.qty} />,
+                          },
+                          {
+                            key: 'batches',
+                            label: t('items.where.batches'),
+                            priority: 'secondary',
+                            numeric: true,
+                            render: (row) => row.batches,
+                          },
+                          {
+                            key: 'nearest',
+                            label: t('items.where.nearest'),
+                            priority: 'secondary',
+                            render: (row) => (
+                              <span className="nowrap" dir="ltr">
                                 {row.nearestExpiry === null ? '—' : formatDate(row.nearestExpiry)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                              </span>
+                            ),
+                          },
+                        ]}
+                      />
                     )}
 
                     <h4 className="sub-title">{t('items.ledger.title')}</h4>
                     {ledger.length === 0 ? (
                       <p className="muted">{t('items.ledger.empty')}</p>
                     ) : (
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            <th>{t('items.ledger.date')}</th>
-                            <th>{t('items.ledger.type')}</th>
-                            <th className="num">{t('items.ledger.qty')}</th>
-                            <th>{t('items.ledger.permit')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {ledger.map((row) => (
-                            <tr key={row.id} className="row-static">
-                              <td dir="ltr" className="nowrap">
+                                            <DataTable
+                        caption={t('items.ledger.title')}
+                        rows={ledger}
+                        rowKey={(row) => row.id}
+                        rowClassName={() => 'row-static'}
+                        columns={[
+                          {
+                            key: 'date',
+                            label: t('items.ledger.date'),
+                            priority: 'primary',
+                            render: (row) => (
+                              <span className="nowrap" dir="ltr">
                                 {formatDate(row.movementDate)}
-                              </td>
-                              <td>{t(`manual.type.${row.type}`, { defaultValue: row.type })}</td>
-                              <td className="num" dir="ltr">
-                                {formatQty(row.qty)}
-                              </td>
-                              <td dir="ltr" className="nowrap">
+                              </span>
+                            ),
+                          },
+                          {
+                            key: 'type',
+                            label: t('items.ledger.type'),
+                            priority: 'secondary',
+                            render: (row) => t(`manual.type.${row.type}`, { defaultValue: row.type }),
+                          },
+                          {
+                            key: 'qty',
+                            label: t('items.ledger.qty'),
+                            priority: 'secondary',
+                            numeric: true,
+                            render: (row) => <span dir="ltr">{formatQty(row.qty)}</span>,
+                          },
+                          {
+                            key: 'permit',
+                            label: t('items.ledger.permit'),
+                            priority: 'secondary',
+                            render: (row) => (
+                              <span className="nowrap" dir="ltr">
                                 {row.permitNo ?? '—'}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                              </span>
+                            ),
+                          },
+                        ]}
+                      />
                     )}
                     {ledger.length > 0 && ledger.length >= ledgerLimit && (
                       <Button variant="ghost" type="button"

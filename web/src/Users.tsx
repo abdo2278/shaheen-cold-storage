@@ -36,6 +36,7 @@ import {
 import {
   Button,
   CopyButton,
+  DataTable,
   ErrorState,
   PasswordField,
   ForbiddenNotice,
@@ -249,186 +250,114 @@ export function Users() {
             </div>
           )}
           {rows.length > 0 && (
-            <div className="desk-only table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('users.col.user')}</th>
-                  <th>{t('users.col.role')}</th>
-                  <th>{t('users.col.chambers')}</th>
-                  <th>{t('users.col.status')}</th>
-                  <th>{t('users.col.activity')}</th>
-                  <th>{t('users.col.actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ row, activity }) => (
-                  <tr
-                    key={row.id}
-                    aria-selected={row.id === selectedId}
-                    onClick={() => pick(row.id)}
-                    style={row.isActive ? undefined : { opacity: 0.62 }}
-                  >
-                    <td>
+            <DataTable
+              caption={t('users.title')}
+              rows={rows}
+              rowKey={(entry) => entry.row.id}
+              selectedKey={selectedId}
+              rowClassName={(entry) => (entry.row.isActive ? '' : 'row-inactive')}
+              onRowClick={(entry) => pick(entry.row.id)}
+              columns={[
+                {
+                  key: 'user',
+                  label: t('users.col.user'),
+                  priority: 'primary',
+                  render: ({ row }) => (
+                    <>
                       <div className="strong nowrap">{row.fullName}</div>
                       <div className="inline-note" dir="ltr">
                         {row.username}
                       </div>
-                    </td>
-                    <td>
-                      <span className={`pill-role role-${row.role}`}>{t(`shell.role.${row.role}`)}</span>
-                    </td>
-                    <td>
-                      {row.warehouses.length === 0 ? (
-                        <span className={row.role === 'storekeeper' ? 'chip chip-none' : 'chip chip-all'}>
-                          {row.role === 'storekeeper' ? t('users.noChambers') : t('users.allChambers')}
-                        </span>
-                      ) : (
-                        <span className="chips-inline">
-                          {row.warehouses.map((chamber) => (
-                            <span key={chamber.id} className="chip" dir="ltr">
-                              {chamber.code}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <Pill tone={row.isActive ? 'ok' : 'bad'}>
-                        {row.isActive ? t('users.active') : t('users.inactive')}
-                      </Pill>
+                    </>
+                  ),
+                },
+                {
+                  key: 'role',
+                  label: t('users.col.role'),
+                  priority: 'secondary',
+                  render: ({ row }) => <span className={`pill-role role-${row.role}`}>{t(`shell.role.${row.role}`)}</span>,
+                },
+                {
+                  key: 'chambers',
+                  label: t('users.col.chambers'),
+                  priority: 'secondary',
+                  render: ({ row }) =>
+                    row.warehouses.length === 0 ? (
+                      <span className={row.role === 'storekeeper' ? 'chip chip-none' : 'chip chip-all'}>
+                        {row.role === 'storekeeper' ? t('users.noChambers') : t('users.allChambers')}
+                      </span>
+                    ) : (
+                      <span className="chips-inline">
+                        {row.warehouses.map((chamber) => (
+                          <span key={chamber.id} className="chip" dir="ltr">
+                            {chamber.code}
+                          </span>
+                        ))}
+                      </span>
+                    ),
+                },
+                {
+                  key: 'status',
+                  label: t('users.col.status'),
+                  priority: 'secondary',
+                  render: ({ row }) => (
+                    <>
+                      <Pill tone={row.isActive ? 'ok' : 'bad'}>{row.isActive ? t('users.active') : t('users.inactive')}</Pill>
                       {lockedUntilLabel(row.lockedUntil) !== null && (
                         <Pill tone="bad">{t('users.lockedUntil', { time: lockedUntilLabel(row.lockedUntil) })}</Pill>
                       )}
-                    </td>
-                    <td>
-                      {seenAt(activity) ? (
-                        <span className="num setting-key" dir="ltr">
-                          {formatDateTime(seenAt(activity)!)}
-                        </span>
-                      ) : (
-                        <span className="inline-note">{t('users.never')}</span>
-                      )}
-                    </td>
-                    <td>
-                      <div className="row-actions row-actions-flush">
-                        <Button variant="ghost" size="sm" type="button"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            pick(row.id)
-                          }}>
-                          {t('users.edit')}
-                        </Button>
-                        <Button variant="ghost" size="sm" type="button"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            pick(row.id)
-                            openReset(row)
-                          }}>
-                          {t('users.reset')}
-                        </Button>
-                        {row.isActive ? (
-                          <Button variant="danger" size="sm" type="button"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              pick(row.id)
-                              setConfirmOff(true)
-                            }}>
-                            {t('users.deactivate')}
-                          </Button>
-                        ) : (
-                          <Button variant="primary" size="sm" type="button"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              pick(row.id)
-                              void run(async () => {
-                                await reactivateUser(row.id)
-                                void load()
-                              })
-                            }}>
-                            {t('users.reactivate')}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-          )}
-          {rows.length > 0 && (
-            <ul className="list-plain users-phone">
-              {rows.map(({ row, activity }) => (
-                <li key={row.id} aria-selected={row.id === selectedId}>
-                  <div className="ci-main">
-                    <span>{row.fullName}</span>
-                    <Pill tone={row.isActive ? 'ok' : 'bad'}>
-                      {row.isActive ? t('users.active') : t('users.inactive')}
-                    </Pill>
-                    {lockedUntilLabel(row.lockedUntil) !== null && (
-                      <Pill tone="bad">{t('users.lockedUntil', { time: lockedUntilLabel(row.lockedUntil) })}</Pill>
-                    )}
-                  </div>
-                  <div className="ci-sub">
-                    <span dir="ltr">{row.username}</span>
-                    <span className={`pill-role role-${row.role}`}>{t(`shell.role.${row.role}`)}</span>
-                  </div>
-                  <dl>
-                    <dt>{t('users.col.chambers')}</dt>
-                    <dd>
-                      {row.warehouses.length === 0
-                        ? row.role === 'storekeeper'
-                          ? t('users.noChambers')
-                          : t('users.allChambers')
-                        : row.warehouses.map((chamber) => chamber.code).join(' · ')}
-                    </dd>
-                    <dt>{t('users.col.activity')}</dt>
-                    <dd>
-                      {seenAt(activity) ? (
-                        <span className="num" dir="ltr">
-                          {formatDateTime(seenAt(activity)!)}
-                        </span>
-                      ) : (
-                        <span className="inline-note">{t('users.never')}</span>
-                      )}
-                    </dd>
-                  </dl>
-                  <div className="row-actions">
-                    <Button variant="ghost" size="sm" type="button" onClick={() => pick(row.id)}>
-                      {t('users.edit')}
-                    </Button>
-                    <Button variant="ghost" size="sm" type="button"
+                    </>
+                  ),
+                },
+                {
+                  key: 'activity',
+                  label: t('users.col.activity'),
+                  priority: 'extra',
+                  render: ({ activity }) =>
+                    seenAt(activity) ? (
+                      <span className="num setting-key" dir="ltr">
+                        {formatDateTime(seenAt(activity)!)}
+                      </span>
+                    ) : (
+                      <span className="inline-note">{t('users.never')}</span>
+                    ),
+                },
+              ]}
+              rowActions={({ row }) => (
+                <div className="row-actions row-actions-flush">
+                  <Button variant="ghost" size="sm" type="button" onClick={() => pick(row.id)}>
+                    {t('users.edit')}
+                  </Button>
+                  <Button variant="ghost" size="sm" type="button"
+                    onClick={() => {
+                      pick(row.id)
+                      openReset(row)
+                    }}>
+                    {t('users.reset')}
+                  </Button>
+                  {row.isActive ? (
+                    <Button variant="danger" size="sm" type="button"
                       onClick={() => {
                         pick(row.id)
-                        openReset(row)
+                        setConfirmOff(true)
                       }}>
-                      {t('users.reset')}
+                      {t('users.deactivate')}
                     </Button>
-                    {row.isActive ? (
-                      <Button variant="danger" size="sm" type="button"
-                        onClick={() => {
-                          pick(row.id)
-                          setConfirmOff(true)
-                        }}>
-                        {t('users.deactivate')}
-                      </Button>
-                    ) : (
-                      <Button variant="primary" size="sm" type="button"
-                        onClick={() => {
-                          pick(row.id)
-                          void run(async () => {
-                            await reactivateUser(row.id)
-                            void load()
-                          })
-                        }}>
-                        {t('users.reactivate')}
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  ) : (
+                    <Button variant="primary" size="sm" type="button"
+                      onClick={() => {
+                        pick(row.id)
+                        void run(async () => {
+                          await reactivateUser(row.id)
+                          void load()
+                        })
+                      }}>
+                      {t('users.reactivate')}
+                    </Button>
+                  )}
+                </div>
+              )}
+            />
           )}
 
           {loadProblem === null && total > 0 && (

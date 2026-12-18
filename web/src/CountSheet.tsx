@@ -16,7 +16,7 @@
  * sheet leaves the same office as the reports, and it should look like it.
  */
 import { useTranslation } from 'react-i18next'
-import { formatDate } from './ui'
+import { ScrollBox, formatDate } from './ui'
 import { Button } from './ui'
 
 export type SheetLine = {
@@ -83,6 +83,7 @@ export function CountSheet({ meta, lines }: { meta: SheetMeta; lines: SheetLine[
         </span>
       </div>
 
+      <ScrollBox>
       <table className="sheet-table">
         <thead>
           {/* Which sheet this page belongs to, repeated on every page: a page
@@ -136,6 +137,7 @@ export function CountSheet({ meta, lines }: { meta: SheetMeta; lines: SheetLine[
           ))}
         </tbody>
       </table>
+      </ScrollBox>
 
       {/* A phone cannot show a 210mm table honestly: the columns would be cut
           or squeezed. The same lines stack as cards with the column name beside

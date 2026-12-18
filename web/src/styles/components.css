@@ -1665,9 +1665,27 @@ main {
   border-radius: var(--radius);
   background: var(--surface);
   padding: var(--gap-2) var(--gap-3);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: var(--gap-2);
+}
+
+/* A list that can act on several rows at once gives the tick its own column,
+   beside the card rather than inside it: the card itself is a button, and a
+   button may not sit inside a button. */
+.data-card-has-pick {
+  grid-template-columns: auto 1fr;
+}
+
+.data-card-has-pick > .data-card-main,
+.data-card-has-pick > .data-card-details,
+.data-card-has-pick > .data-card-actions {
+  grid-column: 2;
+}
+
+/* A row that is not active: still readable, visibly set aside. */
+.row-inactive {
+  opacity: 0.62;
 }
 
 .data-card-current {
@@ -1685,6 +1703,18 @@ main {
   cursor: pointer;
 }
 
+.data-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-2);
+}
+
+.data-card-pick {
+  display: inline-flex;
+  align-items: start;
+  padding-block-start: var(--gap-1);
+}
+
 .data-card-title {
   font-weight: 600;
 }
@@ -1698,6 +1728,23 @@ main {
 
 .data-card-label {
   color: var(--text-2);
+}
+
+.data-card-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.data-card-block > * {
+  width: 100%;
+}
+
+/* The count line's box, on a phone: a label and a number field under it. */
+.count-line-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
 }
 
 .data-card-details summary {

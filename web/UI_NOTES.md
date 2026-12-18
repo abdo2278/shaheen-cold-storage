@@ -414,3 +414,65 @@ Still raw tables: Admin, Chambers, CountSheet, Counts, Import, ItemDetail, Items
 Movements, Permits, Reports, Settings, Users, and the print documents. ItemDetail
 has three table-and-phone-list pairs with a search highlight per row; it is the
 next one, with the screen open.
+
+## The rest of the lists, and what the DataTable had to grow (2026-12-18)
+
+Prompt 5's second half moved the remaining screens off hand-written markup. The
+list below is every screen that now draws one `DataTable`, and the phone list
+that used to sit beside each desk table is gone: one component draws the table on
+a desk and the cards on a phone, so the same rows cannot drift apart.
+
+Admin (the approvals queue and the audit log), Batches (the batch list),
+Chambers, Counts (the register and a count's lines), Import (the runs list and
+the three preview tables: rejected rows, a run's rejected rows, a run's issues),
+ItemDetail (chambers, batches, movements), Items (the catalogue and, in its
+detail panel, the item's chambers and its ledger), Movements (the ledger),
+Permits (the register), Settings, Users.
+
+Four things the component gained, each because a screen needed it:
+
+- **`selection`**: a tick column with a select-all box in the head on a desk, and
+  the same box in a column of its own on a card. The queue needs it to approve or
+  reject several rows at once.
+- **`block`**: a column that takes a whole line on a card, under the labelled
+  lines and with no label of its own. Settings' control needs the full width, and
+  so does a count line's number box.
+- **`renderCard`**: what a cell shows on a card when `render` is a link. A card
+  that opens the record is itself a button, and a button inside a button cannot
+  be pressed; Items therefore shows the item's name as plain text on a card and
+  keeps the link on the desk, with an "open item" button in the card's actions.
+- **`hideHeader`**: for a list that is not tabular data. Settings is a form, so it
+  draws no column names.
+
+Two findings from the suite are worth writing down:
+
+- **A control may not sit inside the card's button.** The first version put the
+  tick and the `Details` toggle inside the element that carries
+  `role="button"`, and axe failed every phone width with `nested-interactive`
+  (serious). The tick is now a sibling in its own grid column and the `Details`
+  toggle is a sibling below the main area, so the button holds only text.
+- **`.desk-only` and the phone-list hide rules had to go.** With one list drawing
+  both shapes, the media rule that hid a desk table under 900px would have hidden
+  the only copy of the queue and of Settings on a phone. The dead selectors for
+  the deleted phone lists went with it.
+
+**Kept as tables inside a marked horizontal scroll container**, as the brief
+allows: the permit lines grid and the batch-picker grid in Permits, the count
+sheet (`CountSheet`), and the eight print tables in Reports. Each is wrapped in
+the measured `ScrollBox`, so the scroll shadow appears only when the table is
+actually wider than its box, and `.table-scroll` was added to the print rule that
+turns overflow off on paper.
+
+**What was verified, and what was not.** `npm run typecheck:web`,
+`npm run test:web` (66 pass) and `npm run build:web` are clean. On the visual
+side the machine this was built on has one core: a screen's twelve combinations
+take 20-35 s, and the whole suite is 552 combinations, so a full `qa:ui:update`
+did not fit in one sitting. What was run: Destinations, Queue, Settings, Counts,
+Import (36 combinations) clean against the baseline; and a direct 360px check of
+every migrated screen in mock mode that measured `documentElement.scrollWidth`
+against the window (all equal, no console errors). Because a `--grep` update
+would have rewritten `baseline.json` with only the screens it walked, the
+baseline was left alone: a finding that a migrated screen used to have may still
+be listed in it, which is stale debt rather than permission. A full
+`npm run qa:ui:update` on a normal machine should be run before the next
+screenshot review.

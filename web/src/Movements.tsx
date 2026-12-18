@@ -34,6 +34,7 @@ import {
 } from './api'
 import {
   Button,
+  DataTable,
   DateField,
   EmptyState,
   ErrorState,
@@ -397,6 +398,21 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   const ledgerTotal = ledger.data?.total ?? rows.length
   const ledgerPages = Math.max(1, Math.ceil(ledgerTotal / LEDGER_PAGE))
 
+  /** How the ledger names a movement's type, and where it came from. */
+  const typeLabel = (row: MovementRow): string =>
+    row.source === 'opening_count'
+      ? t('manual.type.opening')
+      : row.type === 'adjustment'
+        ? t(row.qtyDelta < 0 ? 'manual.type.adjustmentOut' : 'manual.type.adjustmentIn')
+        : t(`manual.type.${row.type}`)
+
+  const permitLabel = (row: MovementRow): string =>
+    row.permitNo !== null
+      ? t('chambers.permit', { no: row.permitNo })
+      : row.source === 'app' || row.source === 'opening_count'
+        ? t('manual.noPermit')
+        : t('manual.permitFromFile')
+
   return (
     <div className="page">
       {/* Printed above the ledger and nowhere else: the sheet has to say which
@@ -528,138 +544,66 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
             </div>
           ) : (
             <>
-            <div className="desk-only table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('manual.col.date')}</th>
-                    <th>{t('manual.col.type')}</th>
-                    <th>{t('manual.col.item')}</th>
-                    <th className="num">{t('manual.col.cartons')}</th>
-                    <th>{t('manual.col.permit')}</th>
-                    <th>{t('manual.col.reason')}</th>
-                    {(canReverse || canPrint) && <th />}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
+            <DataTable
+              caption={t('manual.ledger')}
+              rows={rows}
+              rowKey={(row) => row.id}
+              rowClassName={() => 'row-static'}
+              columns={[
+                {
+                  key: 'item',
+                  label: t('manual.col.item'),
+                  priority: 'primary',
+                  render: (row) => {
                     const batch = batchById.get(row.batchId)
-                    const amount = row.type === 'adjustment' ? row.qtyDelta : row.qty
                     return (
-                      <tr key={row.id} className="row-static">
-                        <td dir="ltr">{formatDate(row.movementDate)}</td>
-                        <td>
-                          <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>
-                            {row.source === 'opening_count'
-                              ? t('manual.type.opening')
-                              : row.type === 'adjustment'
-                                ? t(row.qtyDelta < 0 ? 'manual.type.adjustmentOut' : 'manual.type.adjustmentIn')
-                                : t(`manual.type.${row.type}`)}
-                          </Pill>
-                        </td>
-                        <td>
-                          <div>{row.itemNameAr ?? batch?.itemName ?? '—'}</div>
-                          {row.warehouseCode !== undefined || batch?.chamberName ? (
-                            <div className="inline-note">
-                              {t('manual.chamberShort', { code: row.warehouseCode ?? batch?.chamberName ?? '' })}
-                            </div>
-                          ) : null}
-                        </td>
-                        <td className="num">{num(amount)}</td>
-                        <td className="nowrap">
-                          {row.permitNo !== null
-                            ? t('chambers.permit', { no: row.permitNo })
-                            : row.source === 'app' || row.source === 'opening_count'
-                              ? t('manual.noPermit')
-                              : t('manual.permitFromFile')}
-                        </td>
-                        <td className="muted">{row.reason ?? '—'}</td>
-                        {(canReverse || canPrint) && (
-                          <td>
-                            <div className="ledger-actions">
-                              {canPrint && row.permitNo !== null && (
-                                <Button variant="ghost" size="sm" type="button"
-                                  disabled={printing === row.id}
-                                  onClick={() => void printMovement(row, 'permit')}>
-                                  {t('manual.printPermit')}
-                                </Button>
-                              )}
-                              {canPrint && (row.type === 'inflow' || row.type === 'return') && (
-                                <Button variant="ghost" size="sm" type="button"
-                                  disabled={printing === row.id}
-                                  onClick={() => void printMovement(row, 'receipt')}>
-                                  {t('manual.printReceipt')}
-                                </Button>
-                              )}
-                              {canReverse &&
-                                (row.type === 'reversal' ? (
-                                  <span className="inline-note">{t('manual.notReversible')}</span>
-                                ) : (
-                                  <Button variant="ghost" size="sm" type="button"
-                                    onClick={() => {
-                                      setAction('reverse')
-                                      setReverseTarget(row)
-                                      setReverseReason('')
-                                      reset()
-                                    }}>
-                                    {t('manual.reverseAction')}
-                                  </Button>
-                                ))}
-                            </div>
-                          </td>
-                        )}
-                      </tr>
+                      <>
+                        <div>{row.itemNameAr ?? batch?.itemName ?? '—'}</div>
+                        {row.warehouseCode !== undefined || batch?.chamberName ? (
+                          <div className="inline-note">
+                            {t('manual.chamberShort', { code: row.warehouseCode ?? batch?.chamberName ?? '' })}
+                          </div>
+                        ) : null}
+                      </>
                     )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {/* The ledger on a phone: the same rows, stacked, so nothing sits
-                off the right edge behind a sideways scroll. */}
-            <ul className="list-plain ledger-phone">
-              {rows.map((row) => {
-                const batch = batchById.get(row.batchId)
-                const amount = row.type === 'adjustment' ? row.qtyDelta : row.qty
-                return (
-                  <li key={row.id}>
-                    <div className="ci-main">
-                      <span>{row.itemNameAr ?? batch?.itemName ?? '—'}</span>
-                      <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>
-                        {row.source === 'opening_count'
-                          ? t('manual.type.opening')
-                          : row.type === 'adjustment'
-                            ? t(row.qtyDelta < 0 ? 'manual.type.adjustmentOut' : 'manual.type.adjustmentIn')
-                            : t(`manual.type.${row.type}`)}
-                      </Pill>
-                    </div>
-                    <dl>
-                      <dt>{t('manual.col.date')}</dt>
-                      <dd dir="ltr">{formatDate(row.movementDate)}</dd>
-                      <dt>{t('manual.col.cartons')}</dt>
-                      <dd className="num">{num(amount)}</dd>
-                      {row.warehouseCode !== undefined ? (
-                        <>
-                          <dt>{t('manual.col.chamber')}</dt>
-                          <dd>{t('manual.chamberShort', { code: row.warehouseCode })}</dd>
-                        </>
-                      ) : null}
-                      <dt>{t('manual.col.permit')}</dt>
-                      <dd>
-                        {row.permitNo !== null
-                          ? t('chambers.permit', { no: row.permitNo })
-                          : row.source === 'app' || row.source === 'opening_count'
-                            ? t('manual.noPermit')
-                            : t('manual.permitFromFile')}
-                      </dd>
-                      {row.reason ? (
-                        <>
-                          <dt>{t('manual.col.reason')}</dt>
-                          <dd className="muted">{row.reason}</dd>
-                        </>
-                      ) : null}
-                    </dl>
-                    {(canReverse || canPrint) && (
-                      <div className="row-actions">
+                  },
+                },
+                {
+                  key: 'date',
+                  label: t('manual.col.date'),
+                  priority: 'secondary',
+                  render: (row) => <span dir="ltr">{formatDate(row.movementDate)}</span>,
+                },
+                {
+                  key: 'type',
+                  label: t('manual.col.type'),
+                  priority: 'secondary',
+                  render: (row) => <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>{typeLabel(row)}</Pill>,
+                },
+                {
+                  key: 'cartons',
+                  label: t('manual.col.cartons'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (row) => num(row.type === 'adjustment' ? row.qtyDelta : row.qty),
+                },
+                {
+                  key: 'permit',
+                  label: t('manual.col.permit'),
+                  priority: 'extra',
+                  render: (row) => <span className="nowrap">{permitLabel(row)}</span>,
+                },
+                {
+                  key: 'reason',
+                  label: t('manual.col.reason'),
+                  priority: 'extra',
+                  render: (row) => <span className="muted">{row.reason ?? '—'}</span>,
+                },
+              ]}
+              rowActions={
+                canReverse || canPrint
+                  ? (row) => (
+                      <div className="ledger-actions">
                         {canPrint && row.permitNo !== null && (
                           <Button variant="ghost" size="sm" type="button"
                             disabled={printing === row.id}
@@ -689,11 +633,10 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                             </Button>
                           ))}
                       </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
+                    )
+                  : undefined
+              }
+            />
             <div className="panel-body">
               <Pager
                 state={t('manual.pagerState', { page: ledgerPage, pages: ledgerPages, total: ledgerTotal })}

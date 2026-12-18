@@ -40,6 +40,7 @@ import {
 } from './api'
 import {
   Button,
+  DataTable,
   DateField,
   EmptyState,
   ErrorState,
@@ -51,6 +52,7 @@ import {
   formatDate,
   formatQty,
   roleName,
+  ScrollBox,
   useAsync,
 } from './ui'
 
@@ -160,7 +162,7 @@ export function Permits({
      page that no longer exists. */
   const [page, setPage] = useState(1)
   /** The phone pages under the list, so a new page starts at the top of it. */
-  const phoneList = useRef<HTMLUListElement | null>(null)
+  const phoneList = useRef<HTMLDivElement | null>(null)
   const firstPageRender = useRef(true)
   useEffect(() => {
     if (firstPageRender.current) {
@@ -188,6 +190,8 @@ export function Permits({
     ),
   )
   const rows = list.data?.rows ?? []
+  /** What one permit register row is, named for the table's own generic. */
+  type PermitListRow = (typeof rows)[number]
   const total = list.data?.total ?? 0
   const pageSize = list.data?.pageSize ?? 30
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
@@ -693,85 +697,75 @@ export function Permits({
                 </div>
               ) : (
               <>
-              <div className="desk-only table-scroll">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>{t('permits.col.number')}</th>
-                      <th>{t('permits.col.date')}</th>
-                      <th>{t('permits.col.direction')}</th>
-                      <th className="num">{t('permits.col.lines')}</th>
-                      <th className="num">{t('permits.col.qty')}</th>
-                      <th>{t('permits.col.status')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <tr key={row.id} aria-selected={row.id === openId} onClick={() => void open(row.id)}>
-                        <td dir="ltr" className="strong">
-                          {row.permitNo}
+              <div ref={phoneList}>
+                <DataTable<PermitListRow>
+                  caption={t('permits.title')}
+                  rows={rows}
+                  rowKey={(row) => row.id}
+                  selectedKey={openId}
+                  onRowClick={(row) => void open(row.id)}
+                  columns={[
+                    {
+                      key: 'number',
+                      label: t('permits.col.number'),
+                      priority: 'primary',
+                      render: (row) => (
+                        <>
+                          <span className="strong" dir="ltr">
+                            {row.permitNo}
+                          </span>
                           {row.matchedOn === 'pass' ? (
                             <div className="inline-note">{t('permits.matchedPass', { no: row.permitPassNo ?? '' })}</div>
                           ) : row.matchedOn === 'permit' ? (
                             <div className="inline-note">{t('permits.matchedPermit')}</div>
                           ) : null}
-                        </td>
-                        <td dir="ltr">{permitDateLabel(row)}</td>
-                        <td>{directionLabel(row)}</td>
-                        <td className="num">{row.lineCount}</td>
-                        <td className="num" dir="ltr">
-                          {formatQty(row.qtyTotal)}
-                        </td>
-                        <td>
-                          <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="desk-only">
-                <Pager
-                  state={t('permits.pager.state', { page, pages: pageCount, total })}
-                  page={page}
-                  pageCount={pageCount}
-                  onPrev={() => setPage((value) => Math.max(1, value - 1))}
-                  onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'date',
+                      label: t('permits.col.date'),
+                      priority: 'secondary',
+                      render: (row) => <span dir="ltr">{permitDateLabel(row)}</span>,
+                    },
+                    {
+                      key: 'direction',
+                      label: t('permits.col.direction'),
+                      priority: 'extra',
+                      render: (row) => directionLabel(row),
+                    },
+                    {
+                      key: 'lines',
+                      label: t('permits.col.lines'),
+                      priority: 'extra',
+                      numeric: true,
+                      render: (row) => row.lineCount,
+                    },
+                    {
+                      key: 'qty',
+                      label: t('permits.col.qty'),
+                      priority: 'secondary',
+                      numeric: true,
+                      render: (row) => <span dir="ltr">{formatQty(row.qtyTotal)}</span>,
+                    },
+                    {
+                      key: 'status',
+                      label: t('permits.col.status'),
+                      priority: 'secondary',
+                      render: (row) => (
+                        <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
+                      ),
+                    },
+                  ]}
+                  rowActions={(row) => (
+                    <Button variant="ghost" size="sm" type="button" onClick={() => void open(row.id)}>
+                      {t('permits.open')}
+                    </Button>
+                  )}
                 />
               </div>
 
-              <ul className="list-plain items-phone permits-phone" ref={phoneList}>
-                {rows.map((row) => (
-                  <li key={row.id}>
-                    <div className="ci-main">
-                      <span dir="ltr">{row.permitNo}</span>
-                      <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
-                    </div>
-                    {row.matchedOn === 'pass' ? (
-                      <span className="inline-note">{t('permits.matchedPass', { no: row.permitPassNo ?? '' })}</span>
-                    ) : null}
-                    <dl>
-                      <dt>{t('permits.col.date')}</dt>
-                      <dd dir="ltr">{permitDateLabel(row)}</dd>
-                      <dt>{t('permits.col.direction')}</dt>
-                      <dd>{directionLabel(row)}</dd>
-                      <dt>{t('permits.col.lines')}</dt>
-                      <dd className="num">{row.lineCount}</dd>
-                      <dt>{t('permits.col.qty')}</dt>
-                      <dd className="num" dir="ltr">{formatQty(row.qtyTotal)}</dd>
-                    </dl>
-                    <div className="row-actions">
-                      <Button variant="ghost" size="sm" type="button" onClick={() => void open(row.id)}>
-                        {t('permits.open')}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              {/* The phone reads the cards first and pages after them, so the
-                  control belongs under the list it pages, not above it. */}
-              <div className="pager-phone">
+              <div className="panel-body">
                 <Pager
                   state={t('permits.pager.state', { page, pages: pageCount, total })}
                   page={page}
@@ -1146,7 +1140,7 @@ export function Permits({
                     </div>
 
                     {detail.lines.length > 0 && (
-                      <div className="table-scroll">
+                      <ScrollBox>
                         <table className="data-table permits-lines table-spaced">
                           <thead>
                             <tr>
@@ -1198,7 +1192,7 @@ export function Permits({
                             ))}
                           </tbody>
                         </table>
-                      </div>
+                      </ScrollBox>
                     )}
 
                     {canWrite && detail.permit.status === 'draft' && (
@@ -1240,7 +1234,7 @@ export function Permits({
                               </p>
                             )}
                             {itemId !== '' && itemBatches.length > 0 && (
-                              <div className="table-scroll">
+                              <ScrollBox>
                                 <table className="data-table permits-lines pick-batches table-spaced">
                                   <thead>
                                     <tr>
@@ -1287,7 +1281,7 @@ export function Permits({
                                     ))}
                                   </tbody>
                                 </table>
-                              </div>
+                              </ScrollBox>
                             )}
                           </>
                         ) : (

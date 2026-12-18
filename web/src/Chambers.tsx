@@ -31,7 +31,7 @@ import {
 } from './api'
 import { bandTone, worstBand } from './bands'
 import { CategoryAdd } from './CategoryAdd'
-import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync } from './ui'
+import { DataTable, DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync } from './ui'
 import { Button } from './ui'
 
 type Row = ChamberRow & {
@@ -387,58 +387,86 @@ export function Chambers({
       {!list.loading && rows.length > 0 && (
         <div className="split split-chambers">
           <section className="panel">
-            <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('chambers.col.code')}</th>
-                  <th>{t('chambers.col.name')}</th>
-                  <th className="num">{t('chambers.col.items')}</th>
-                  <th className="num">{t('chambers.col.cartons')}</th>
-                  <th className="num">{t('chambers.col.batches')}</th>
-                  <th>{t('chambers.col.freshness')}</th>
-                  <th>{t('chambers.col.state')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const band = worstBand(row.totals?.bands)
-                  const empty = Number(row.totals?.cartons ?? 0) === 0
-                  return (
-                    <tr
-                      key={row.id}
-                      aria-selected={row.id === openId}
-                      onClick={() => setOpenId(row.id)}
-                    >
-                      <td dir="ltr" className="strong">
-                        {row.code}
-                      </td>
-                      <td>{row.nameAr}</td>
-                      <td className="num">{empty ? '—' : row.totals?.items}</td>
-                      <td className="num">{empty ? '—' : <Qty value={row.totals?.cartons ?? 0} />}</td>
-                      <td className="num">{empty ? '—' : row.totals?.batches}</td>
-                      <td>
-                        {empty ? (
-                          <span className="inline-note">{t('chambers.empty.short')}</span>
-                        ) : (
-                          <Pill tone={bandTone(band)}>
-                            {t(`bandValue.${band}`, { defaultValue: band ?? '' })}
-                          </Pill>
-                        )}
-                      </td>
-                      <td>
-                        {row.isActive ? (
-                          <Pill tone="ok">{t('chambers.state.active')}</Pill>
-                        ) : (
-                          <Pill tone="bad">{t('chambers.state.stopped')}</Pill>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-            </div>
+            <DataTable
+              caption={t('chambers.title')}
+              rows={rows}
+              rowKey={(row) => row.id}
+              selectedKey={openId}
+              onRowClick={(row) => setOpenId(row.id)}
+              columns={[
+                {
+                  key: 'code',
+                  label: t('chambers.col.code'),
+                  priority: 'primary',
+                  render: (row) => (
+                    <span className="strong" dir="ltr">
+                      {row.code}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'name',
+                  label: t('chambers.col.name'),
+                  priority: 'secondary',
+                  render: (row) => row.nameAr,
+                },
+                {
+                  key: 'items',
+                  label: t('chambers.col.items'),
+                  priority: 'extra',
+                  numeric: true,
+                  render: (row) => {
+                    const empty = Number(row.totals?.cartons ?? 0) === 0
+                    return empty ? '—' : row.totals?.items
+                  },
+                },
+                {
+                  key: 'cartons',
+                  label: t('chambers.col.cartons'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (row) => {
+                    const empty = Number(row.totals?.cartons ?? 0) === 0
+                    return empty ? '—' : <Qty value={row.totals?.cartons ?? 0} />
+                  },
+                },
+                {
+                  key: 'batches',
+                  label: t('chambers.col.batches'),
+                  priority: 'extra',
+                  numeric: true,
+                  render: (row) => {
+                    const empty = Number(row.totals?.cartons ?? 0) === 0
+                    return empty ? '—' : row.totals?.batches
+                  },
+                },
+                {
+                  key: 'freshness',
+                  label: t('chambers.col.freshness'),
+                  priority: 'secondary',
+                  render: (row) => {
+                    const band = worstBand(row.totals?.bands)
+                    const empty = Number(row.totals?.cartons ?? 0) === 0
+                    return empty ? (
+                      <span className="inline-note">{t('chambers.empty.short')}</span>
+                    ) : (
+                      <Pill tone={bandTone(band)}>{t(`bandValue.${band}`, { defaultValue: band ?? '' })}</Pill>
+                    )
+                  },
+                },
+                {
+                  key: 'state',
+                  label: t('chambers.col.state'),
+                  priority: 'extra',
+                  render: (row) =>
+                    row.isActive ? (
+                      <Pill tone="ok">{t('chambers.state.active')}</Pill>
+                    ) : (
+                      <Pill tone="bad">{t('chambers.state.stopped')}</Pill>
+                    ),
+                },
+              ]}
+            />
           </section>
 
           <aside className="panel split-aside">

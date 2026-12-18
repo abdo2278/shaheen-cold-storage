@@ -437,7 +437,8 @@
   .frame,
   .content,
   .screen,
-  .page {
+  .page,
+  .table-scroll {
     display: block !important;
     width: auto !important;
     max-width: none !important;

@@ -25,7 +25,7 @@ import {
   type ImportRunRow,
 } from './api'
 import { fetchImportRun, type ImportRunDetail } from './api-import-runs'
-import { ConfirmDialog, EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+import { ConfirmDialog, DataTable, EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync } from './ui'
 import { Button } from './ui'
 
 function kilobytes(bytes: number): string {
@@ -489,28 +489,39 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 <>
                   <h4 className="sub-title">{t('import.rejected.title', { n: rejectedRows.length })}</h4>
                   <p className="muted">{t('import.rejected.help')}</p>
-                  <div className="table-scroll">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>{t('import.detail.kind')}</th>
-                          <th>{t('import.detail.sheet')}</th>
-                          <th className="num">{t('import.detail.row')}</th>
-                          <th>{t('import.detail.reason')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rejectedRows.slice(0, 50).map((row, index) => (
-                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} className="row-static">
-                            <td>{t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind })}</td>
-                            <td>{row.sheet}</td>
-                            <td className="num" dir="ltr">{row.rowNo}</td>
-                            <td>{(arabic ? (row.reasonAr ?? row.reason) : row.reason) ?? '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                                    <DataTable
+                    caption={t('import.rejected.title', { n: rejectedRows.length })}
+                    rows={rejectedRows.slice(0, 50)}
+                    rowKey={(row, index) => `${row.sheet}-${row.rowNo}-${index}`}
+                    rowClassName={() => 'row-static'}
+                    columns={[
+                      {
+                        key: 'kind',
+                        label: t('import.detail.kind'),
+                        priority: 'primary',
+                        render: (row) => t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind }),
+                      },
+                      {
+                        key: 'sheet',
+                        label: t('import.detail.sheet'),
+                        priority: 'secondary',
+                        render: (row) => row.sheet,
+                      },
+                      {
+                        key: 'row',
+                        label: t('import.detail.row'),
+                        priority: 'secondary',
+                        numeric: true,
+                        render: (row) => row.rowNo,
+                      },
+                      {
+                        key: 'reason',
+                        label: t('import.detail.reason'),
+                        priority: 'extra',
+                        render: (row) => (arabic ? (row.reasonAr ?? row.reason) : row.reason) ?? '—',
+                      },
+                    ]}
+                  />
                   <div className="row-actions">
                     <Button variant="ghost" size="sm" type="button" onClick={downloadRejected}>
                       {t('import.rejected.download')}
@@ -565,92 +576,64 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
           </div>
         )}
         {!runs.loading && !runs.error && runRows.length > 0 && (
-          <div className="desk-only table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('import.col.file')}</th>
-                  <th>{t('import.col.when')}</th>
-                  <th>{t('import.col.size')}</th>
-                  <th>{t('import.col.status')}</th>
-                  <th>{t('import.col.action')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runRows.map((run) => (
-                  <tr key={run.id} aria-selected={run.id === openRunId} onClick={() => void openRun(run.id)}>
-                    <td>{run.fileName}</td>
-                    <td dir="ltr">{formatDateTime(run.createdAt)}</td>
-                    <td dir="ltr">{kilobytes(run.byteSize)}</td>
-                    <td>
-                      <Pill tone={run.status === 'committed' ? 'ok' : run.status === 'undone' ? 'bad' : 'neutral'}>
-                        {t(`import.status.${run.status}`, { defaultValue: run.status })}
-                      </Pill>
-                    </td>
-                    <td>
-                      <Button variant="ghost" size="sm" type="button" onClick={() => void openRun(run.id)}>
-                        {openRunId === run.id ? t('import.detail.close') : t('import.detail.open')}
-                      </Button>
-                      {run.status === 'committed' && canRun && (
-                        <Button variant="ghost" size="sm" type="button"
-                          disabled={busy}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            setPending({ kind: 'undo', run })
-                          }}>
-                          {t('import.undo')}
-                        </Button>
-                      )}
-                      {run.status !== 'committed' && run.status !== 'undone' && canRun && (
-                        <Button variant="ghost" size="sm" type="button"
-                          disabled={busy}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            setPending({ kind: 'discard', run })
-                          }}>
-                          {t('import.delete')}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {!runs.loading && !runs.error && runRows.length > 0 && (
-          <ul className="list-plain import-phone">
-            {runRows.map((run) => (
-              <li key={run.id}>
-                <div className="ci-main">
-                  <span>{run.fileName}</span>
+          <DataTable
+            caption={t('import.runs')}
+            rows={runRows}
+            rowKey={(run) => run.id}
+            selectedKey={openRunId}
+            onRowClick={(run) => void openRun(run.id)}
+            columns={[
+              {
+                key: 'file',
+                label: t('import.col.file'),
+                priority: 'primary',
+                render: (run) => run.fileName,
+              },
+              {
+                key: 'when',
+                label: t('import.col.when'),
+                priority: 'secondary',
+                render: (run) => <span dir="ltr">{formatDateTime(run.createdAt)}</span>,
+              },
+              {
+                key: 'size',
+                label: t('import.col.size'),
+                priority: 'secondary',
+                render: (run) => <span dir="ltr">{kilobytes(run.byteSize)}</span>,
+              },
+              {
+                key: 'status',
+                label: t('import.col.status'),
+                priority: 'secondary',
+                render: (run) => (
                   <Pill tone={run.status === 'committed' ? 'ok' : run.status === 'undone' ? 'bad' : 'neutral'}>
                     {t(`import.status.${run.status}`, { defaultValue: run.status })}
                   </Pill>
-                </div>
-                <div className="ci-sub">
-                  <span dir="ltr">{formatDateTime(run.createdAt)}</span>
-                  <span dir="ltr">{kilobytes(run.byteSize)}</span>
-                </div>
-                <div className="row-actions">
-                  <Button variant="ghost" size="sm" type="button" onClick={() => void openRun(run.id)}>
-                    {openRunId === run.id ? t('import.detail.close') : t('import.detail.open')}
+                ),
+              },
+            ]}
+            rowActions={(run) => (
+              <div className="row-actions row-actions-flush">
+                <Button variant="ghost" size="sm" type="button" onClick={() => void openRun(run.id)}>
+                  {openRunId === run.id ? t('import.detail.close') : t('import.detail.open')}
+                </Button>
+                {run.status === 'committed' && canRun && (
+                  <Button variant="ghost" size="sm" type="button"
+                    disabled={busy}
+                    onClick={() => setPending({ kind: 'undo', run })}>
+                    {t('import.undo')}
                   </Button>
-                  {run.status === 'committed' && canRun && (
-                    <Button variant="ghost" size="sm" type="button" disabled={busy} onClick={() => setPending({ kind: 'undo', run })}>
-                      {t('import.undo')}
-                    </Button>
-                  )}
-                  {run.status !== 'committed' && run.status !== 'undone' && canRun && (
-                    <Button variant="ghost" size="sm" type="button" disabled={busy} onClick={() => setPending({ kind: 'discard', run })}>
-                      {t('import.delete')}
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
+                )}
+                {run.status !== 'committed' && run.status !== 'undone' && canRun && (
+                  <Button variant="ghost" size="sm" type="button"
+                    disabled={busy}
+                    onClick={() => setPending({ kind: 'discard', run })}>
+                    {t('import.delete')}
+                  </Button>
+                )}
+              </div>
+            )}
+          />
         )}
 
         {!runs.loading && !runs.error && runTotal > 0 && (
@@ -743,61 +726,79 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 {runDetail.rejected.length === 0 ? (
                   <p className="muted">{t('import.detail.none')}</p>
                 ) : (
-                  <div className="table-scroll">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>{t('import.detail.kind')}</th>
-                          <th>{t('import.detail.sheet')}</th>
-                          <th className="num">{t('import.detail.row')}</th>
-                          <th>{t('import.detail.reason')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {runDetail.rejected.map((row, index) => (
-                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} className="row-static">
-                            <td>{t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind })}</td>
-                            <td>{row.sheet}</td>
-                            <td className="num" dir="ltr">{row.rowNo}</td>
-                            <td>{(arabic ? (row.reasonAr ?? row.reason) : row.reason) ?? '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                                    <DataTable
+                    caption={t('import.detail.rejected')}
+                    rows={runDetail.rejected}
+                    rowKey={(row, index) => `${row.sheet}-${row.rowNo}-${index}`}
+                    rowClassName={() => 'row-static'}
+                    columns={[
+                      {
+                        key: 'kind',
+                        label: t('import.detail.kind'),
+                        priority: 'primary',
+                        render: (row) => t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind }),
+                      },
+                      {
+                        key: 'sheet',
+                        label: t('import.detail.sheet'),
+                        priority: 'secondary',
+                        render: (row) => row.sheet,
+                      },
+                      {
+                        key: 'row',
+                        label: t('import.detail.row'),
+                        priority: 'secondary',
+                        numeric: true,
+                        render: (row) => row.rowNo,
+                      },
+                      {
+                        key: 'reason',
+                        label: t('import.detail.reason'),
+                        priority: 'extra',
+                        render: (row) => (arabic ? (row.reasonAr ?? row.reason) : row.reason) ?? '—',
+                      },
+                    ]}
+                  />
                 )}
 
                 <h4 className="sub-title">{t('import.detail.issues')}</h4>
                 {runDetail.issues.length === 0 ? (
                   <p className="muted">{t('import.detail.none')}</p>
                 ) : (
-                  <div className="table-scroll">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>{t('import.detail.sheet')}</th>
-                          <th className="num">{t('import.detail.row')}</th>
-                          <th>{t('import.detail.message')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {runDetail.issues.map((row, index) => (
-                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} className="row-static">
-                            <td>{row.sheet}</td>
-                            <td className="num" dir="ltr">{row.rowNo}</td>
-                            <td>
-                              <div>
-                                {arabic
-                                  ? t(`import.issue.${row.code}`, { defaultValue: row.code })
-                                  : row.message}
-                              </div>
-                              <div className="inline-note" dir="ltr">{row.code}</div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                                    <DataTable
+                    caption={t('import.detail.issues')}
+                    rows={runDetail.issues}
+                    rowKey={(row, index) => `${row.sheet}-${row.rowNo}-${index}`}
+                    rowClassName={() => 'row-static'}
+                    columns={[
+                      {
+                        key: 'sheet',
+                        label: t('import.detail.sheet'),
+                        priority: 'primary',
+                        render: (row) => row.sheet,
+                      },
+                      {
+                        key: 'row',
+                        label: t('import.detail.row'),
+                        priority: 'secondary',
+                        numeric: true,
+                        render: (row) => row.rowNo,
+                      },
+                      {
+                        key: 'message',
+                        label: t('import.detail.message'),
+                        priority: 'secondary',
+                        render: (row) => (
+                          <>
+                            <div>{arabic ? t(`import.issue.${row.code}`, { defaultValue: row.code }) : row.message}</div>
+                            <div className="inline-note" dir="ltr">
+                              {row.code}
+                            </div>
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
                 )}
               </>
             )}

@@ -591,16 +591,6 @@
   }
 }
 
-.desk-only {
-  display: initial;
-}
-
-@media (max-width: 899px) {
-  .desk-only {
-    display: none !important;
-  }
-}
-
 /* ---------- Boot splash ---------- */
 
 .boot {
@@ -633,32 +623,13 @@
    `*-desk` above it. Names are listed, never globbed, so the rule stays
    predictable. */
 
-@media (min-width: 900px) {
-  .overview-phone,
-  .items-phone,
-  .settings-phone,
-  .users-phone,
-  .backups-phone,
-  .detail-phone,
-  .ledger-phone,
-  .permits-phone,
-  .counts-phone,
-  .counts-lines-phone,
-  .queue-phone,
-  .import-phone,
-  .audit-phone,
-  .pager-phone {
-    display: none !important;
-  }
-}
-
+/* A print document's table is paper: on a phone the same rows are drawn as
+   cards instead (`.rdoc-stack`), and a grid that has to stay a grid keeps its
+   own scroll container. */
 @media (max-width: 899px) {
-  .queue-desk,
   .rdoc-table-desk,
-  .settings-tables,
   .backups-table,
   .backups-health,
-  .detail-tables,
   .audit-detail,
   .permits-lines {
     display: none !important;

@@ -58,6 +58,7 @@ import {
 } from './api'
 import {
   Button,
+  DataTable,
   DateField,
   EmptyState,
   ErrorState,
@@ -300,134 +301,110 @@ export function AdminQueue() {
       {rows.length > 0 && (
         <div className="split">
           <section className="panel queue-desk">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th className="col-tick">
-                    <input
-                      type="checkbox"
-                      aria-label={t('queue.selectAll')}
-                      checked={allSelected}
-                      onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.id)))}
-                    />
-                  </th>
-                  <th>{t('queue.col.permit')}</th>
-                  <th>{t('admin.queue.chamber')}</th>
-                  <th>{t('admin.queue.item')}</th>
-                  <th className="num">{t('admin.queue.asked')}</th>
-                  <th className="num">{t('admin.queue.available')}</th>
-                  <th>{t('queue.col.waiting')}</th>
-                  <th>{t('queue.col.state')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    aria-selected={row.id === openId}
-                    onClick={() => setOpenId(row.id === openId ? null : row.id)}
-                  >
-                    <td onClick={(event) => event.stopPropagation()}>
-                      <input
-                        type="checkbox"
-                        checked={selected.has(row.id)}
-                        aria-label={row.permitNo}
-                        onChange={() => toggle(row.id)}
-                      />
-                    </td>
-                    <td className="num strong" dir="ltr">
+            <DataTable
+              caption={t('queue.title')}
+              rows={rows}
+              rowKey={(row) => row.id}
+              selectedKey={openId}
+              onRowClick={(row) => setOpenId(row.id === openId ? null : row.id)}
+              selection={{
+                selected,
+                onToggle: toggle,
+                onToggleAll: () =>
+                  setSelected(allSelected ? new Set() : new Set(rows.map((row) => row.id))),
+                allSelected,
+                rowLabel: (row) => row.permitNo,
+                allLabel: t('queue.selectAll'),
+              }}
+              columns={[
+                {
+                  key: 'permit',
+                  label: t('queue.col.permit'),
+                  priority: 'primary',
+                  numeric: true,
+                  render: (row) => (
+                    <span className="strong" dir="ltr">
                       {row.permitNo}
-                    </td>
-                    <td dir="ltr">{row.warehouseCode === '' ? '—' : row.warehouseCode}</td>
-                    <td>
+                    </span>
+                  ),
+                },
+                {
+                  key: 'chamber',
+                  label: t('admin.queue.chamber'),
+                  priority: 'secondary',
+                  render: (row) => <span dir="ltr">{row.warehouseCode === '' ? '—' : row.warehouseCode}</span>,
+                },
+                {
+                  key: 'item',
+                  label: t('admin.queue.item'),
+                  priority: 'secondary',
+                  render: (row) => (
+                    <>
                       <ItemCell code={row.itemCode} name={arabic ? row.itemNameAr : null} />
                       {row.kind === 'permit' && row.lineCount > 1 && (
                         <span className="inline-note"> · {t('approvals.lines', { count: row.lineCount })}</span>
                       )}
-                    </td>
-                    <td className="num">{row.qtyRequested}</td>
-                    {/* A permit spans chambers, so one «available» figure stood
-                        for lines that had nothing to do with each other. Its
-                        lines carry their own balances in the detail panel. */}
-                    <td className="num">{row.kind === 'permit' ? '—' : row.availableQty}</td>
-                    <td>
-                      {t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) })}
-                    </td>
-                    <td>
-                      {row.conflictDetail?.code ? (
-                        <Pill tone={row.conflictDetail.code === 'INSUFFICIENT_STOCK' ? 'warn' : 'bad'}>
-                          {t(`conflict.reasons.${row.conflictDetail.code}`, {
-                            defaultValue: row.conflictDetail.code,
-                          })}
-                        </Pill>
-                      ) : shortLinesOf(row).length > 0 ? (
-                        <Pill tone="warn">
-                          {t('approvals.shortLines', { count: shortLinesOf(row).length })}
-                        </Pill>
-                      ) : row.kind === 'submission' && row.qtyRequested > row.availableQty ? (
-                        <Pill tone="warn">
-                          {t('conflict.reasons.INSUFFICIENT_STOCK', { defaultValue: 'INSUFFICIENT_STOCK' })}
-                        </Pill>
-                      ) : (
-                        <Pill tone="warn">{t('queue.state.pending')}</Pill>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          {/* On a phone the table clipped its own left columns, which put the
-              permit number and the checkbox off screen and made selection
-              impossible. The queue is cards there, and the decision sits in the
-              card it belongs to. */}
-          <section className="panel queue-phone">
-            <ul className="queue-cards">
-              {rows.map((row) => (
-                <li key={row.id} className="queue-card">
-                  <div className="row-between">
-                    <label className="queue-pick">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(row.id)}
-                        aria-label={row.permitNo}
-                        onChange={() => toggle(row.id)}
-                      />
-                      <span dir="ltr">{row.permitNo}</span>
-                    </label>
-                    <span className="value-lg">{row.qtyRequested}</span>
-                  </div>
-                  <div className="ci-sub muted">
-                    {`${row.warehouseCode} · ${arabic ? row.itemNameAr : row.itemCode}`}
-                    {row.kind === 'permit' && row.lineCount > 1
-                      ? ` · ${t('approvals.lines', { count: row.lineCount })}`
-                      : ''}
-                    {' · '}
-                    {t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) })}
-                  </div>
-                  {row.conflictDetail?.code && (
-                    <div className="notice">
-                      {t(`conflict.reasons.${row.conflictDetail.code}`, {
-                        defaultValue: row.conflictDetail.code,
-                      })}
-                    </div>
-                  )}
-                  <div className="row-actions queue-actions">
-                    <Button variant="primary" type="button"
-                      disabled={busy}
-                      onClick={() => void decideRow(row, 'approve')}>
-                      {t('queue.approve')}
-                    </Button>
-                    <Button variant="danger" type="button"
-                      disabled={busy}
-                      onClick={() => void decideRow(row, 'reject')}>
-                      {t('queue.reject')}
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                    </>
+                  ),
+                },
+                {
+                  key: 'asked',
+                  label: t('admin.queue.asked'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (row) => row.qtyRequested,
+                },
+                {
+                  // A permit spans chambers, so one «available» figure stood for
+                  // lines that had nothing to do with each other. Its lines carry
+                  // their own balances in the detail panel.
+                  key: 'available',
+                  label: t('admin.queue.available'),
+                  priority: 'extra',
+                  numeric: true,
+                  render: (row) => (row.kind === 'permit' ? '—' : row.availableQty),
+                },
+                {
+                  key: 'waiting',
+                  label: t('queue.col.waiting'),
+                  priority: 'extra',
+                  render: (row) => t('admin.approvals.waiting', { hours: hoursSince(row.receivedAt) }),
+                },
+                {
+                  key: 'state',
+                  label: t('queue.col.state'),
+                  priority: 'extra',
+                  render: (row) =>
+                    row.conflictDetail?.code ? (
+                      <Pill tone={row.conflictDetail.code === 'INSUFFICIENT_STOCK' ? 'warn' : 'bad'}>
+                        {t(`conflict.reasons.${row.conflictDetail.code}`, { defaultValue: row.conflictDetail.code })}
+                      </Pill>
+                    ) : shortLinesOf(row).length > 0 ? (
+                      <Pill tone="warn">{t('approvals.shortLines', { count: shortLinesOf(row).length })}</Pill>
+                    ) : row.kind === 'submission' && row.qtyRequested > row.availableQty ? (
+                      <Pill tone="warn">
+                        {t('conflict.reasons.INSUFFICIENT_STOCK', { defaultValue: 'INSUFFICIENT_STOCK' })}
+                      </Pill>
+                    ) : (
+                      <Pill tone="warn">{t('queue.state.pending')}</Pill>
+                    ),
+                },
+              ]}
+              rowActions={(row) => (
+                <div className="row-actions row-actions-flush">
+                  <Button variant="primary" size="sm" type="button"
+                    disabled={busy}
+                    onClick={() => void decideRow(row, 'approve')}>
+                    {t('queue.approve')}
+                  </Button>
+                  <Button variant="danger" size="sm" type="button"
+                    disabled={busy}
+                    onClick={() => void decideRow(row, 'reject')}>
+                    {t('queue.reject')}
+                  </Button>
+                </div>
+              )}
+            />
           </section>
 
           <aside className="panel">
@@ -785,52 +762,70 @@ export function AdminAudit() {
 
       {rows.length > 0 && (
         <div ref={listTop}>
-          <section className="panel desk-only">
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('admin.audit.when')}</th>
-                    <th>{t('admin.audit.who')}</th>
-                    <th>{t('admin.audit.action')}</th>
-                    <th>{t('admin.audit.entity')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.id} className="row-static">
-                      <td dir="ltr" className="nowrap">
-                        {formatDateTime(row.occurredAt)}
-                      </td>
-                      <td>
-                        {row.actorName ?? '—'} <span className="inline-note">({roleName(t, row.roleAtTime)})</span>
-                      </td>
-                      <td>
-                        {auditActionLabel(t, row.action)}
-                        {auditDetail(t, row) !== null && <div className="audit-detail">{auditDetail(t, row)}</div>}
-                      </td>
-                      <td>
-                        {t(`audit.entity.${row.entity}`, { defaultValue: row.entity })}{' '}
-                        {/* A setting's id is its catalogue key, so a raw slice read
-                            "approval" on the screen. The key's own label is what a
-                            person can use. */}
-                        {row.entity === 'setting' ? (
-                          <span className="inline-note">
-                            {t(`settings.items.${(row.entityId ?? '').replaceAll('.', '__')}.label`, {
-                              defaultValue: row.entityId ?? '',
-                            })}
-                          </span>
-                        ) : (
-                          <span className="inline-note" dir="ltr">
-                            {row.entityId?.slice(0, 8)}
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <section className="panel">
+            <DataTable
+              caption={t('admin.audit.title')}
+              rows={rows}
+              rowKey={(row) => row.id}
+              rowClassName={() => 'row-static'}
+              columns={[
+                {
+                  key: 'when',
+                  label: t('admin.audit.when'),
+                  priority: 'secondary',
+                  render: (row) => (
+                    <span className="nowrap" dir="ltr">
+                      {formatDateTime(row.occurredAt)}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'who',
+                  label: t('admin.audit.who'),
+                  priority: 'secondary',
+                  render: (row) => (
+                    <>
+                      {row.actorName ?? '—'} <span className="inline-note">({roleName(t, row.roleAtTime)})</span>
+                    </>
+                  ),
+                },
+                {
+                  key: 'action',
+                  label: t('admin.audit.action'),
+                  priority: 'primary',
+                  render: (row) => (
+                    <>
+                      {auditActionLabel(t, row.action)}
+                      {auditDetail(t, row) !== null && <div className="audit-detail">{auditDetail(t, row)}</div>}
+                    </>
+                  ),
+                },
+                {
+                  key: 'entity',
+                  label: t('admin.audit.entity'),
+                  priority: 'extra',
+                  render: (row) => (
+                    <>
+                      {t(`audit.entity.${row.entity}`, { defaultValue: row.entity })}{' '}
+                      {/* A setting's id is its catalogue key, so a raw slice read
+                          "approval" on the screen. The key's own label is what a
+                          person can use. */}
+                      {row.entity === 'setting' ? (
+                        <span className="inline-note">
+                          {t(`settings.items.${(row.entityId ?? '').replaceAll('.', '__')}.label`, {
+                            defaultValue: row.entityId ?? '',
+                          })}
+                        </span>
+                      ) : (
+                        <span className="inline-note" dir="ltr">
+                          {row.entityId?.slice(0, 8)}
+                        </span>
+                      )}
+                    </>
+                  ),
+                },
+              ]}
+            />
             <div className="panel-body">
               <Pager
                 state={t('admin.audit.pagerState', { page, pages: pageCount, total })}
@@ -841,34 +836,6 @@ export function AdminAudit() {
               />
             </div>
           </section>
-          <ul className="list-plain audit-phone">
-            {rows.map((row) => (
-              <li key={row.id}>
-                <div className="ap-when" dir="ltr">
-                  {formatDateTime(row.occurredAt)}
-                </div>
-                <div className="ap-action">{auditActionLabel(t, row.action)}</div>
-                {auditDetail(t, row) !== null && <div className="audit-detail">{auditDetail(t, row)}</div>}
-                <div className="ap-meta">
-                  <span>{row.actorName ?? '—'}</span>
-                  <span>{roleName(t, row.roleAtTime)}</span>
-                  <span>
-                    {t(`audit.entity.${row.entity}`, { defaultValue: row.entity })}{' '}
-                    <span dir="ltr">{row.entityId?.slice(0, 8)}</span>
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="pager-phone">
-            <Pager
-              state={t('admin.audit.pagerState', { page, pages: pageCount, total })}
-              page={page}
-              pageCount={pageCount}
-              onPrev={() => setPage((value) => Math.max(1, value - 1))}
-              onNext={() => setPage((value) => Math.min(pageCount, value + 1))}
-            />
-          </div>
         </div>
       )}
     </div>

@@ -23,14 +23,44 @@ export interface DataTableColumn<Row> {
   label: string
   priority: ColumnPriority
   render: (row: Row) => ReactNode
+  /**
+   * What the card shows instead of `render`, when a cell that is a link on a
+   * desk must be plain text on a card: a card that opens the record is already
+   * a button, and a button inside it cannot be pressed.
+   */
+  renderCard?: (row: Row) => ReactNode
   /** Numbers sit at the end of the line in both directions. */
   numeric?: boolean
+  /**
+   * On a card the value takes a line of its own, under the labelled lines and
+   * without a label: for a control that needs the whole width, such as a
+   * settings row's input.
+   */
+  block?: boolean
+}
+
+/**
+ * The checkbox column, for a list that acts on several rows at once.
+ *
+ * The desk table gets a leading tick column with a select-all box in its head;
+ * a card gets the same box above its title, and clicking it never opens the
+ * record. The caller owns the set, so selection survives a reload of the rows.
+ */
+export interface DataTableSelection<Row> {
+  selected: Set<string>
+  onToggle: (key: string) => void
+  onToggleAll: () => void
+  allSelected: boolean
+  /** The row box has no text of its own, so it is named for a screen reader. */
+  rowLabel: (row: Row) => string
+  allLabel: string
 }
 
 export interface DataTableProps<Row> {
   columns: Array<DataTableColumn<Row>>
   rows: Row[]
-  rowKey: (row: Row) => string
+  rowKey: (row: Row, index: number) => string
+  selection?: DataTableSelection<Row>
   /** The whole row, or the whole card, is the target that opens the record. */
   onRowClick?: (row: Row) => void
   selectedKey?: string | null
@@ -39,7 +69,9 @@ export interface DataTableProps<Row> {
   /** The row's own buttons: a column on a desk, a button row on a card. */
   rowActions?: (row: Row) => ReactNode
   /** A class for the row itself, for a row that is outside the current filter. */
-  rowClassName?: (row: Row) => string
+  rowClassName?: (row: Row) => string | undefined
+  /** A list that is not tabular data (a settings form) draws no column names. */
+  hideHeader?: boolean
 }
 
 /** True while the viewport is at least `query` wide. */
@@ -102,6 +134,8 @@ export function DataTable<Row>({
   empty,
   rowActions,
   rowClassName,
+  selection,
+  hideHeader = false,
 }: DataTableProps<Row>) {
   // The desk table starts at the same 900px the shell switches layouts at.
   const desk = useMinWidth('(min-width: 900px)')
@@ -111,19 +145,25 @@ export function DataTable<Row>({
 
   if (!desk) {
     const primary = columns.find((column) => column.priority === 'primary') ?? columns[0]
-    const secondary = columns.filter((column) => column.priority === 'secondary').slice(0, 3)
+    const cardCell = (column: DataTableColumn<Row>, row: Row) => (column.renderCard ?? column.render)(row)
+    const blocks = columns.filter((column) => column.block === true)
+    const secondary = columns
+      .filter((column) => column.priority === 'secondary' && column.block !== true)
+      .slice(0, 3)
     const extra = columns.filter(
-      (column) => column.priority === 'extra' && column !== primary && !secondary.includes(column),
+      (column) =>
+        column.priority === 'extra' && column !== primary && column.block !== true && !secondary.includes(column),
     )
     return (
       <ul className="card-list">
-        {rows.map((row) => {
-          const key = rowKey(row)
+        {rows.map((row, index) => {
+          const key = rowKey(row, index)
           return (
             <li
               key={key}
               className={[
                 'data-card',
+                selection === undefined ? '' : 'data-card-has-pick',
                 selectedKey === key ? 'data-card-current' : '',
                 rowClassName === undefined ? '' : rowClassName(row),
               ]
@@ -131,6 +171,16 @@ export function DataTable<Row>({
                 .join(' ')}
               aria-current={selectedKey === key ? 'true' : undefined}
             >
+              {selection !== undefined && (
+                <span className="data-card-pick">
+                  <input
+                    type="checkbox"
+                    checked={selection.selected.has(key)}
+                    aria-label={selection.rowLabel(row)}
+                    onChange={() => selection.onToggle(key)}
+                  />
+                </span>
+              )}
               <div
                 className="data-card-main"
                 {...(onRowClick === undefined
@@ -147,25 +197,32 @@ export function DataTable<Row>({
                       },
                     })}
               >
-                <div className="data-card-title">{primary?.render(row)}</div>
+                <div className="data-card-head">
+                  <span className="data-card-title">{primary === undefined ? null : cardCell(primary, row)}</span>
+                </div>
                 {secondary.map((column) => (
                   <div className="data-card-line" key={column.key}>
                     <span className="data-card-label">{column.label}</span>
-                    <span className={column.numeric === true ? 'num' : undefined}>{column.render(row)}</span>
+                    <span className={column.numeric === true ? 'num' : undefined}>{cardCell(column, row)}</span>
                   </div>
                 ))}
-                {extra.length > 0 && (
-                  <details className="data-card-details">
-                    <summary>{t('common.details')}</summary>
-                    {extra.map((column) => (
-                      <div className="data-card-line" key={column.key}>
-                        <span className="data-card-label">{column.label}</span>
-                        <span className={column.numeric === true ? 'num' : undefined}>{column.render(row)}</span>
-                      </div>
-                    ))}
-                  </details>
-                )}
+                {blocks.map((column) => (
+                  <div className="data-card-block" key={column.key}>
+                    {cardCell(column, row)}
+                  </div>
+                ))}
               </div>
+              {extra.length > 0 && (
+                <details className="data-card-details">
+                  <summary>{t('common.details')}</summary>
+                  {extra.map((column) => (
+                    <div className="data-card-line" key={column.key}>
+                      <span className="data-card-label">{column.label}</span>
+                      <span className={column.numeric === true ? 'num' : undefined}>{cardCell(column, row)}</span>
+                    </div>
+                  ))}
+                </details>
+              )}
               {rowActions !== undefined && (
                 <div
                   className="data-card-actions"
@@ -186,19 +243,32 @@ export function DataTable<Row>({
     <ScrollBox>
       <table className="data-table data-table-sticky">
         {caption !== undefined && <caption className="sr-only">{caption}</caption>}
-        <thead>
-          <tr>
-            {columns.map((column) => (
-              <th key={column.key} className={column.numeric === true ? 'num' : undefined}>
-                {column.label}
-              </th>
-            ))}
-            {rowActions !== undefined && <th className="cell-end" />}
-          </tr>
-        </thead>
+        {(selection !== undefined || !hideHeader) && (
+          <thead>
+            <tr>
+              {selection !== undefined && (
+                <th className="col-tick">
+                  <input
+                    type="checkbox"
+                    aria-label={selection.allLabel}
+                    checked={selection.allSelected}
+                    onChange={selection.onToggleAll}
+                  />
+                </th>
+              )}
+              {!hideHeader &&
+                columns.map((column) => (
+                  <th key={column.key} className={column.numeric === true ? 'num' : undefined}>
+                    {column.label}
+                  </th>
+                ))}
+              {!hideHeader && rowActions !== undefined && <th className="cell-end" />}
+            </tr>
+          </thead>
+        )}
         <tbody>
-          {rows.map((row) => {
-            const key = rowKey(row)
+          {rows.map((row, index) => {
+            const key = rowKey(row, index)
             return (
               <tr
                 key={key}
@@ -206,6 +276,16 @@ export function DataTable<Row>({
                 aria-selected={selectedKey === null ? undefined : selectedKey === key}
                 onClick={onRowClick === undefined ? undefined : () => onRowClick(row)}
               >
+                {selection !== undefined && (
+                  <td className="col-tick" onClick={(event) => event.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={selection.selected.has(key)}
+                      aria-label={selection.rowLabel(row)}
+                      onChange={() => selection.onToggle(key)}
+                    />
+                  </td>
+                )}
                 {columns.map((column) => (
                   <td key={column.key} className={column.numeric === true ? 'num' : undefined}>
                     {column.render(row)}

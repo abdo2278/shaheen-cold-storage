@@ -28,7 +28,7 @@ import {
   type CountDetail,
   type CountListRow,
 } from './api'
-import { ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useAsync } from './ui'
+import { DataTable, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useAsync } from './ui'
 import { Button } from './ui'
 
 const PAGE = 30
@@ -234,67 +234,70 @@ export function Counts({ canCount }: { canCount: boolean }) {
         )}
         {rows.length > 0 && (
           <>
-            <div className="table-scroll desk-only">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('counts.col.chamber')}</th>
-                    <th>{t('counts.col.opened')}</th>
-                    <th>{t('counts.col.by')}</th>
-                    <th className="num">{t('counts.col.lines')}</th>
-                    <th className="num">{t('counts.col.counted')}</th>
-                    <th className="num">{t('counts.col.differences')}</th>
-                    <th>{t('counts.col.status')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      onClick={() => setOpenId(row.id)}
-                      aria-selected={false}
-                      className="row-pointer"
-                    >
-                      <td>
-                        {row.warehouseNameAr}
-                        <span className="u-user ie-6" dir="ltr">
-                          {row.warehouseCode}
-                        </span>
-                      </td>
-                      <td>{formatDateTime(row.openedAt)}</td>
-                      <td>{row.openedBy}</td>
-                      <td className="num">{row.lines}</td>
-                      <td className="num">{row.counted}</td>
-                      <td className="num">{row.differences}</td>
-                      <td>
-                        <Pill tone={row.status === 'draft' ? 'warn' : 'ok'}>
-                          {t(`counts.status.${row.status}`)}
-                        </Pill>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className="list-plain counts-phone">
-              {rows.map((row) => (
-                <li key={row.id} onClick={() => setOpenId(row.id)}>
-                  <div className="ci-main">
-                    <span>{row.warehouseNameAr}</span>
-                    <Pill tone={row.status === 'draft' ? 'warn' : 'ok'}>
-                      {t(`counts.status.${row.status}`)}
-                    </Pill>
-                  </div>
-                  <div className="ci-sub">
-                    <span dir="ltr">{row.warehouseCode}</span>
-                    <span>{formatDateTime(row.openedAt)}</span>
-                    <span>
-                      {t('counts.col.differences')}: {row.differences}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              caption={t('counts.list')}
+              rows={rows}
+              rowKey={(row) => row.id}
+              selectedKey={openId}
+              onRowClick={(row) => setOpenId(row.id)}
+              rowClassName={() => 'row-pointer'}
+              columns={[
+                {
+                  key: 'chamber',
+                  label: t('counts.col.chamber'),
+                  priority: 'primary',
+                  render: (row) => (
+                    <>
+                      {row.warehouseNameAr}
+                      <span className="u-user ie-6" dir="ltr">
+                        {row.warehouseCode}
+                      </span>
+                    </>
+                  ),
+                },
+                {
+                  key: 'opened',
+                  label: t('counts.col.opened'),
+                  priority: 'secondary',
+                  render: (row) => <span className="nowrap">{formatDateTime(row.openedAt)}</span>,
+                },
+                {
+                  key: 'by',
+                  label: t('counts.col.by'),
+                  priority: 'extra',
+                  render: (row) => row.openedBy,
+                },
+                {
+                  key: 'lines',
+                  label: t('counts.col.lines'),
+                  priority: 'extra',
+                  numeric: true,
+                  render: (row) => row.lines,
+                },
+                {
+                  key: 'counted',
+                  label: t('counts.col.counted'),
+                  priority: 'extra',
+                  numeric: true,
+                  render: (row) => row.counted,
+                },
+                {
+                  key: 'differences',
+                  label: t('counts.col.differences'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (row) => row.differences,
+                },
+                {
+                  key: 'status',
+                  label: t('counts.col.status'),
+                  priority: 'secondary',
+                  render: (row) => (
+                    <Pill tone={row.status === 'draft' ? 'warn' : 'ok'}>{t(`counts.status.${row.status}`)}</Pill>
+                  ),
+                },
+              ]}
+            />
           </>
         )}
         {pageCount > 1 && (
@@ -491,103 +494,83 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
               )}
             </div>
 
-            <div className="table-scroll desk-only">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('counts.col.item')}</th>
-                    <th>{t('counts.col.expiry')}</th>
-                    <th className="num">{t('counts.col.book')}</th>
-                    <th className="num">{t('counts.col.countedQty')}</th>
-                    <th className="num">{t('counts.col.diff')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lines.map((line) => {
+            <DataTable
+              caption={t('counts.detail.lines')}
+              rows={lines}
+              rowKey={(line) => line.batchId}
+              rowClassName={() => 'row-static'}
+              columns={[
+                {
+                  key: 'item',
+                  label: t('counts.col.item'),
+                  priority: 'primary',
+                  render: (line) => (
+                    <>
+                      {line.itemNameAr}
+                      <span className="u-user ie-6" dir="ltr">
+                        {line.itemCode}
+                      </span>
+                    </>
+                  ),
+                },
+                {
+                  key: 'expiry',
+                  label: t('counts.col.expiry'),
+                  priority: 'secondary',
+                  render: (line) => <span dir="ltr">{line.expiryDate}</span>,
+                },
+                {
+                  key: 'book',
+                  label: t('counts.col.book'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (line) => (
+                    <>
+                      <Qty value={line.bookQty} />
+                      {line.stale && <span className="inline-note"> · {t('counts.detail.moved')}</span>}
+                    </>
+                  ),
+                },
+                {
+                  key: 'counted',
+                  label: t('counts.col.countedQty'),
+                  priority: 'secondary',
+                  numeric: true,
+                  block: true,
+                  render: (line) => {
+                    const raw = drafts[line.batchId]
+                    if (!(draft && canCount)) return line.countedQty ?? '—'
+                    return (
+                      <label className="count-line-field">
+                        <span className="data-card-label">{t('counts.col.countedQty')}</span>
+                        <input
+                          className="count-input"
+                          inputMode="decimal"
+                          dir="ltr"
+                          value={raw ?? (line.countedQty === null ? '' : String(line.countedQty))}
+                          onChange={(event) =>
+                            setDrafts((current) => ({ ...current, [line.batchId]: event.target.value }))
+                          }
+                          onBlur={(event) => void save(line.batchId, event.target.value)}
+                        />
+                      </label>
+                    )
+                  },
+                },
+                {
+                  key: 'diff',
+                  label: t('counts.col.diff'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (line) => {
                     const raw = drafts[line.batchId]
                     const shown = raw === undefined ? line.countedQty : raw === '' ? null : Number(raw)
                     const diff = shown === null ? null : Number((shown - line.bookQty).toFixed(3))
-                    return (
-                      <tr key={line.batchId} className="row-static">
-                        <td>
-                          {line.itemNameAr}
-                          <span className="u-user ie-6" dir="ltr">
-                            {line.itemCode}
-                          </span>
-                        </td>
-                        <td>{line.expiryDate}</td>
-                        <td className="num">
-                          <Qty value={line.bookQty} />
-                          {line.stale && <span className="inline-note"> · {t('counts.detail.moved')}</span>}
-                        </td>
-                        <td className="num">
-                          {draft && canCount ? (
-                            <input
-                              className="count-input"
-                              inputMode="decimal"
-                              dir="ltr"
-                              value={raw ?? (line.countedQty === null ? '' : String(line.countedQty))}
-                              onChange={(event) =>
-                                setDrafts((current) => ({ ...current, [line.batchId]: event.target.value }))
-                              }
-                              onBlur={(event) => void save(line.batchId, event.target.value)}
-                            />
-                          ) : (
-                            (line.countedQty ?? '—')
-                          )}
-                        </td>
-                        <td className="num">
-                          {diff === null || diff === 0 ? '—' : <span dir="ltr">{diff}</span>}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <ul className="list-plain counts-lines-phone">
-              {lines.map((line) => {
-                const raw = drafts[line.batchId]
-                const shown = raw === undefined ? line.countedQty : raw === '' ? null : Number(raw)
-                const diff = shown === null ? null : Number((shown - line.bookQty).toFixed(3))
-                return (
-                  <li key={line.batchId}>
-                    <div className="ci-main">
-                      <span>{line.itemNameAr}</span>
-                      <span className="num">
-                        {diff === null || diff === 0 ? '—' : <span dir="ltr">{diff}</span>}
-                      </span>
-                    </div>
-                    <div className="ci-sub">
-                      <span dir="ltr">{line.itemCode}</span>
-                      <span dir="ltr">{line.expiryDate}</span>
-                      <span>
-                        {t('counts.col.book')}: <Qty value={line.bookQty} />
-                      </span>
-                      {line.stale && <span>{t('counts.detail.moved')}</span>}
-                    </div>
-                    {draft && canCount && (
-                      <div className="count-line-input">
-                        <label>
-                          <span>{t('counts.col.countedQty')}</span>
-                          <input
-                            className="count-input"
-                            inputMode="decimal"
-                            dir="ltr"
-                            value={raw ?? (line.countedQty === null ? '' : String(line.countedQty))}
-                            onChange={(event) =>
-                              setDrafts((current) => ({ ...current, [line.batchId]: event.target.value }))
-                            }
-                            onBlur={(event) => void save(line.batchId, event.target.value)}
-                          />
-                        </label>
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
+                    return diff === null || diff === 0 ? '—' : <span dir="ltr">{diff}</span>
+                  },
+                },
+              ]}
+            />
 
             {draft && canCount && (
               <div className="panel-body row-wrap-10">

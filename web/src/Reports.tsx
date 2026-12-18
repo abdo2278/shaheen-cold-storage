@@ -67,6 +67,7 @@ import {
   cairoToday,
   formatDate,
   formatQty,
+  ScrollBox,
   useAsync,
 } from './ui'
 
@@ -80,6 +81,7 @@ function Facts({ pairs }: { pairs: Array<[string, ReactNode]> }) {
   const rows: Array<Array<[string, ReactNode]>> = []
   for (let index = 0; index < pairs.length; index += 2) rows.push(pairs.slice(index, index + 2))
   return (
+    <ScrollBox>
     <table className="rdoc-facts">
       <tbody>
         {rows.map((row) => (
@@ -100,6 +102,7 @@ function Facts({ pairs }: { pairs: Array<[string, ReactNode]> }) {
         ))}
       </tbody>
     </table>
+    </ScrollBox>
   )
 }
 
@@ -149,6 +152,7 @@ function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
   return (
     <>
       {table.tools}
+      <ScrollBox>
       <table className="rdoc-table rdoc-table-desk">
         <colgroup>
           <col className="w-26" />
@@ -212,6 +216,7 @@ function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
           </tr>
         </tfoot>
       </table>
+      </ScrollBox>
       <Stack
         lines={table.visible
           .filter((entry) => !entry.offPage)
@@ -818,6 +823,7 @@ export function AdminReports({
                 ) : sheet === null ? (
                   <Skeleton rows={3} />
                 ) : (
+                  <ScrollBox>
                   <table className="rdoc-table">
                     <colgroup>
                       <col className="w-70" />
@@ -858,6 +864,7 @@ export function AdminReports({
                       </tr>
                     </tfoot>
                   </table>
+                  </ScrollBox>
                 )}
               </Block>
               )}
@@ -870,6 +877,7 @@ export function AdminReports({
                   <p className="rdoc-empty">{t('repdoc.emptyAging')}</p>
                 ) : (
                   <>
+                    <ScrollBox>
                     <table className="rdoc-table rdoc-table-desk">
                       <thead>
                         <tr>
@@ -911,6 +919,7 @@ export function AdminReports({
                         </tr>
                       </tfoot>
                     </table>
+                    </ScrollBox>
                     <Stack
                       lines={agingRows.map((bucket) => ({
                         key: bucket.warehouseId ?? bucket.storekeeper ?? 'all',
@@ -976,6 +985,7 @@ export function AdminReports({
               ) : (
                 <>
                   {movementsTable.tools}
+                  <ScrollBox>
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
                       {/* Eight columns: the group, then six figures and the net.
@@ -1062,6 +1072,7 @@ export function AdminReports({
                       </tr>
                     </tfoot>
                   </table>
+                  </ScrollBox>
                   <Stack
                     lines={movementsTable.visible
                       .filter((entry) => !entry.offPage)
@@ -1100,6 +1111,7 @@ export function AdminReports({
                 {keeperReport.permits.length > 0 && (
                   <>
                     {keeperPermitsTable.tools}
+                    <ScrollBox>
                     <table className="rdoc-table">
                       <thead>
                         <tr>
@@ -1143,6 +1155,7 @@ export function AdminReports({
                         </tr>
                       </tfoot>
                     </table>
+                    </ScrollBox>
                   </>
                 )}
                 </>
@@ -1157,6 +1170,7 @@ export function AdminReports({
               ) : (
                 <>
                   {expiryTable.tools}
+                  <ScrollBox>
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
                       <col className="w-10" />
@@ -1228,6 +1242,7 @@ export function AdminReports({
                       </tr>
                     </tfoot>
                   </table>
+                  </ScrollBox>
                   <Stack
                     lines={expiryTable.visible
                       .filter((entry) => !entry.offPage)
@@ -1260,6 +1275,7 @@ export function AdminReports({
               ) : (
                 <>
                   {slowTable.tools}
+                  <ScrollBox>
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
                       <col className="w-10" />
@@ -1330,6 +1346,7 @@ export function AdminReports({
                       </tr>
                     </tfoot>
                   </table>
+                  </ScrollBox>
                   <Stack
                     lines={slowTable.visible
                       .filter((entry) => !entry.offPage)

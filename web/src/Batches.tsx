@@ -308,65 +308,66 @@ export function Batches({
       {!loading && problem === null && shown.length > 0 && (
         <div className="split split-items">
           <section className="panel">
-            <div className="desk-only table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('batches.col.item')}</th>
-                    <th>{t('batches.col.chamber')}</th>
-                    <th>{t('batches.col.produced')}</th>
-                    <th>{t('batches.col.expires')}</th>
-                    <th>{t('batches.col.band')}</th>
-                    <th className="num">{t('batches.col.qty')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((row) => (
-                    <tr key={row.id} aria-selected={row.id === openId} onClick={() => setOpenId(row.id)}>
-                      <td>
-                        <div>{row.itemNameAr}</div>
-                        <div className="inline-note" dir="ltr">
-                          {row.itemCode}
-                        </div>
-                      </td>
-                      <td dir="ltr">{row.warehouseCode}</td>
-                      <td dir="ltr">{formatDate(row.productionDate)}</td>
-                      <td dir="ltr">{formatDate(row.expiryDate)}</td>
-                      <td>
-                        <Pill tone={bandTone(row.band)}>{t(`bandValue.${row.band}`, { defaultValue: row.band })}</Pill>
-                      </td>
-                      <td className="num" dir="ltr">
-                        <Qty value={row.qtyOnHand} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <ul className="list-plain items-phone">
-              {shown.map((row) => (
-                <li key={row.id}>
-                  <div className="ci-main">
-                    <span>{row.itemNameAr}</span>
-                    <span className="num" dir="ltr">
-                      <Qty value={row.qtyOnHand} />
-                    </span>
-                  </div>
-                  <div className="ci-sub">
-                    <span dir="ltr">{row.itemCode}</span>
-                    <span dir="ltr">{row.warehouseCode}</span>
-                    <span dir="ltr">{formatDate(row.expiryDate)}</span>
+            <DataTable
+              caption={t('batches.title')}
+              rows={shown}
+              rowKey={(row) => row.id}
+              selectedKey={openId}
+              onRowClick={(row) => setOpenId(row.id)}
+              columns={[
+                {
+                  key: 'item',
+                  label: t('batches.col.item'),
+                  priority: 'primary',
+                  render: (row) => (
+                    <>
+                      <div>{row.itemNameAr}</div>
+                      <div className="inline-note" dir="ltr">
+                        {row.itemCode}
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: 'chamber',
+                  label: t('batches.col.chamber'),
+                  priority: 'secondary',
+                  render: (row) => <span dir="ltr">{row.warehouseCode}</span>,
+                },
+                {
+                  key: 'produced',
+                  label: t('batches.col.produced'),
+                  priority: 'extra',
+                  render: (row) => <span dir="ltr">{formatDate(row.productionDate)}</span>,
+                },
+                {
+                  key: 'expires',
+                  label: t('batches.col.expires'),
+                  priority: 'secondary',
+                  render: (row) => <span dir="ltr">{formatDate(row.expiryDate)}</span>,
+                },
+                {
+                  key: 'band',
+                  label: t('batches.col.band'),
+                  priority: 'extra',
+                  render: (row) => (
                     <Pill tone={bandTone(row.band)}>{t(`bandValue.${row.band}`, { defaultValue: row.band })}</Pill>
-                  </div>
-                  <div className="row-actions">
-                    <Button variant="ghost" size="sm" type="button" onClick={() => setOpenId(row.id)}>
-                      {t('batches.open')}
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  ),
+                },
+                {
+                  key: 'qty',
+                  label: t('batches.col.qty'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (row) => <Qty value={row.qtyOnHand} />,
+                },
+              ]}
+              rowActions={(row) => (
+                <Button variant="ghost" size="sm" type="button" onClick={() => setOpenId(row.id)}>
+                  {t('batches.open')}
+                </Button>
+              )}
+            />
 
             <div className="panel-body">
               <Pager

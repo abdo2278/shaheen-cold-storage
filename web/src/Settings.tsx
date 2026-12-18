@@ -31,7 +31,7 @@ import {
 import { ErrorState, ForbiddenNotice, PageHeader, Skeleton, useAsync } from './ui'
 import { ApiError } from './api'
 import { announceLogoChanged } from './use-logo'
-import { Button } from './ui'
+import { Button, DataTable } from './ui'
 
 export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {}) {
   const { t } = useTranslation()
@@ -295,66 +295,51 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
 
       {!settings.loading && rows.length > 0 && (
         <section className="panel settings-tables">
-          <table className="data-table">
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.key} className="row-static">
-                  <td className="setting-label-col">
+          <DataTable
+            caption={t('settings.title')}
+            rows={rows}
+            rowKey={(row) => row.key}
+            rowClassName={() => 'row-static'}
+            hideHeader
+            columns={[
+              {
+                key: 'label',
+                label: t('settings.title'),
+                priority: 'primary',
+                render: (row) => (
+                  <>
                     <div className="strong">{labelOf(row)}</div>
                     {hintOf(row) !== '' && <div className="inline-note">{hintOf(row)}</div>}
-                    <div
-                      className="inline-note setting-key"
-                      dir="ltr"
-                    >
+                    <div className="inline-note setting-key" dir="ltr">
                       {row.key}
                     </div>
                     {row.updatedByName && (
-                      <div className="inline-note">
-                        {t('settings.updatedBy', { name: row.updatedByName })}
-                      </div>
+                      <div className="inline-note">{t('settings.updatedBy', { name: row.updatedByName })}</div>
                     )}
-                  </td>
-                  <td>{controlOf(row)}</td>
-                  <td className="setting-state-col">
-                    {!row.locked && isDirty(row) && (
-                      <span className={isInvalid(row) ? 'pill pill-off' : 'pill pill-queued'}>
-                        {isInvalid(row) ? t('settings.badNumber') : t('settings.unsavedMark')}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </>
+                ),
+              },
+              {
+                key: 'control',
+                label: t('settings.title'),
+                priority: 'primary',
+                block: true,
+                render: (row) => controlOf(row),
+              },
+              {
+                key: 'state',
+                label: t('settings.colState'),
+                priority: 'secondary',
+                render: (row) =>
+                  !row.locked && isDirty(row) ? (
+                    <span className={isInvalid(row) ? 'pill pill-off' : 'pill pill-queued'}>
+                      {isInvalid(row) ? t('settings.badNumber') : t('settings.unsavedMark')}
+                    </span>
+                  ) : null,
+              },
+            ]}
+          />
         </section>
-      )}
-
-      {/* The same rows as cards, for a phone: the desk table has a 340px label
-          column and a control beside it, which on 390 either shrinks to nothing
-          or pushes the page sideways. */}
-      {!settings.loading && rows.length > 0 && (
-        <ul className="list-plain settings-phone">
-          {rows.map((row) => (
-            <li key={row.key}>
-              <div className="sp-head">
-                <span>{labelOf(row)}</span>
-                {!row.locked && isDirty(row) && (
-                  <span className={isInvalid(row) ? 'pill pill-off' : 'pill pill-queued'}>
-                    {isInvalid(row) ? t('settings.badNumber') : t('settings.unsavedMark')}
-                  </span>
-                )}
-              </div>
-              {hintOf(row) !== '' && <div className="inline-note">{hintOf(row)}</div>}
-              <div className="sp-control">{controlOf(row)}</div>
-              <div className="sp-key" dir="ltr">
-                {row.key}
-              </div>
-              {row.updatedByName && (
-                <div className="inline-note">{t('settings.updatedBy', { name: row.updatedByName })}</div>
-              )}
-            </li>
-          ))}
-        </ul>
       )}
 
       {rows.length > 0 && (

@@ -814,6 +814,7 @@ const arPhase5 = {
     updatedBy: 'آخر تغيير: {{name}}',
     empty: 'لا إعدادات',
     error: 'تعذر تحميل الإعدادات',
+    colState: 'الحالة',
   },
   queue: {
     /* The tab is labelled قائمة الموافقات, so the page says the same. */
@@ -1125,6 +1126,7 @@ const enPhase5 = {
     updatedBy: 'Last changed by {{name}}',
     empty: 'No settings',
     error: 'Could not load the settings',
+    colState: 'State',
   },
   queue: {
     title: 'Approval queue',
@@ -1557,7 +1559,8 @@ const arItems = {
     searchPlaceholder: 'الاسم أو الكود',
     category: 'التصنيف',
     allCategories: 'كل التصنيفات',
-    col: { item: 'الصنف', category: 'التصنيف', shelfLife: 'الصلاحية', state: 'الحالة', action: 'إجراء' },
+    col: { item: 'الصنف', code: 'الكود', category: 'التصنيف', shelfLife: 'الصلاحية', state: 'الحالة', action: 'إجراء' },
+    open: 'فتح الصنف',
     months_one: 'شهر واحد',
     months_two: 'شهران',
     months_few: '{{count}} شهور',
@@ -1616,7 +1619,8 @@ const enItems = {
     searchPlaceholder: 'Name or code',
     category: 'Category',
     allCategories: 'All categories',
-    col: { item: 'Item', category: 'Category', shelfLife: 'Shelf life', state: 'State', action: 'Action' },
+    col: { item: 'Item', code: 'Code', category: 'Category', shelfLife: 'Shelf life', state: 'State', action: 'Action' },
+    open: 'Open item',
     months_one: '{{count}} month',
     months_other: '{{count}} months',
     monthsNone: 'No shelf life',
