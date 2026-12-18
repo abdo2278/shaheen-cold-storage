@@ -2,6 +2,7 @@
  * Request shapes for items and shelf life (plan section 7.6, table 39).
  */
 import { z } from 'zod'
+import { isoDateSchema } from '../../lib/dates.js'
 
 const itemCodeSchema = z
   .string()
@@ -10,14 +11,6 @@ const itemCodeSchema = z
   .min(1, 'code is required')
   .max(40, 'code must be at most 40 characters')
   .regex(/^[A-Z0-9][A-Z0-9-]*$/, 'use uppercase letters, digits or a dash')
-
-const isoDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD')
-  .refine((value) => {
-    const parsed = new Date(`${value}T00:00:00Z`)
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
-  }, 'that is not a real date')
 
 export const createItemBodySchema = z
   .object({
@@ -67,7 +60,7 @@ export const listItemsQuerySchema = z
 /** The production-date range on the item page: both ends optional. */
 export const detailRangeSchema = z
   .object({
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    from: isoDateSchema.optional(),
+    to: isoDateSchema.optional(),
   })
   .strict()

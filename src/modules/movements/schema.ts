@@ -1,8 +1,9 @@
 /** Request shapes for the ledger (plan section 7.11). */
 import { z } from 'zod'
+import { isoDateSchema } from '../../lib/dates.js'
 import { quantitySchema } from '../../lib/quantities.js'
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
+const isoDate = isoDateSchema
 
 export const inflowBodySchema = z
   .object({

@@ -7,6 +7,7 @@
  */
 import { query } from '../../db/pool.js'
 import type { Role } from '../../lib/capabilities.js'
+import { isIsoDate } from '../../lib/dates.js'
 
 export type AuditListRow = {
   id: string
@@ -48,8 +49,6 @@ export type AuditFilters = {
   to?: string
 }
 
-/** A bare `YYYY-MM-DD`, with no time of day on it. */
-const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
 function buildWhere(filters: AuditFilters): { where: string; params: unknown[] } {
   const conditions: string[] = []
@@ -82,7 +81,7 @@ function buildWhere(filters: AuditFilters): { where: string; params: unknown[] }
     // everything that happened today from the log he was looking at.
     params.push(filters.to)
     conditions.push(
-      DAY_ONLY.test(filters.to)
+      isIsoDate(filters.to)
         ? `a.occurred_at < ($${params.length}::date + 1)`
         : `a.occurred_at <= $${params.length}`,
     )
@@ -147,7 +146,7 @@ export async function rowsForVerify(filters: { from?: string; to?: string }): Pr
   if (filters.to !== undefined) {
     params.push(filters.to)
     conditions.push(
-      DAY_ONLY.test(filters.to) ? `occurred_at < ($${params.length}::date + 1)` : `occurred_at <= $${params.length}`,
+      isIsoDate(filters.to) ? `occurred_at < ($${params.length}::date + 1)` : `occurred_at <= $${params.length}`,
     )
   }
 

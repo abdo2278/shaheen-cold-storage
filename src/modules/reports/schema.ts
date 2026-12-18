@@ -1,7 +1,8 @@
 /** Report query schemas (plan section 7.17, table 50). */
 import { z } from 'zod'
+import { isoDateSchema } from '../../lib/dates.js'
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+const isoDate = isoDateSchema
 
 /**
  * A period is two dates in the order a person reads them, and no longer than a

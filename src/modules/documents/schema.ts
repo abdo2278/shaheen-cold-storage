@@ -1,7 +1,8 @@
 /** Document query schemas (plan section 4.11, Phase 5). */
 import { z } from 'zod'
+import { isoDateSchema } from '../../lib/dates.js'
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+const isoDate = isoDateSchema
 
 /** Arabic unless asked for English: the same page, the direction turned. */
 const printLanguage = z.enum(['ar', 'en']).optional()

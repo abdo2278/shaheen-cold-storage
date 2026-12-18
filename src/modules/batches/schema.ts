@@ -1,8 +1,9 @@
 /** Request shapes for batches (plan section 7.9). */
 import { z } from 'zod'
+import { isoDateSchema } from '../../lib/dates.js'
 import { quantitySchema } from '../../lib/quantities.js'
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
+const isoDate = isoDateSchema
 
 export const createBatchBodySchema = z
   .object({

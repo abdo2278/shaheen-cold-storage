@@ -1,8 +1,9 @@
 /** Request shapes for dispatch submissions (plan section 7.12). */
 import { z } from 'zod'
+import { isoDateSchema } from '../../lib/dates.js'
 import { quantitySchema } from '../../lib/quantities.js'
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date as YYYY-MM-DD')
+const isoDate = isoDateSchema
 
 export const createSubmissionBodySchema = z
   .object({
@@ -59,8 +60,8 @@ export const pendingQuerySchema = z
   .object({
     warehouseId: z.string().uuid().optional(),
     storekeeperId: z.string().uuid().optional(),
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    from: isoDateSchema.optional(),
+    to: isoDateSchema.optional(),
     sort: z.enum(['recordedAt']).default('recordedAt'),
     limit: z.coerce.number().int().min(1).max(200).default(100),
   })

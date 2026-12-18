@@ -1,8 +1,9 @@
 /** Import schemas (plan section 7.20). */
 import { z } from 'zod'
+import { isoDateSchema } from '../../lib/dates.js'
 import { quantitySchema } from '../../lib/quantities.js'
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD')
+const isoDate = isoDateSchema
 
 export const commitSchema = z.object({
   token: z.string().uuid(),

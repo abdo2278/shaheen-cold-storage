@@ -1,7 +1,8 @@
 /** Query schemas for the report exports. The same limits the reports use. */
 import { z } from 'zod'
+import { isoDateSchema } from '../../lib/dates.js'
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+const isoDate = isoDateSchema
 
 export const movementExportQuerySchema = z
   .object({
