@@ -1,36 +1,95 @@
 /**
- * The table every list already draws by hand, in one place.
+ * The table every list draws, in the shape the width allows.
  *
- * This is a thin wrapper on purpose: it renders the same `table-scroll` /
- * `data-table` markup the screens render today, so a list can be moved onto it
- * without a pixel moving. The column-priority card layout for phones arrives
- * with the responsive pass, which replaces the body of this component rather
- * than the lists that use it.
+ * On a desk (900px and wider) it is a real table: a sticky header, a sticky
+ * first column, and the row's actions in the last column. On a phone the same
+ * rows are cards: the primary column is the card's title, up to three secondary
+ * values follow as labelled lines, everything marked `extra` sits behind a
+ * Details toggle, and the row's actions are a button row at the end of the card.
+ * The whole card is the tap target where the table row was.
+ *
+ * A column declares what it is worth, not where it goes:
+ *   primary   - the name of the thing, one per table (the card's title)
+ *   secondary - the two or three facts a person scans for
+ *   extra     - the rest, on the desk always and on a phone on request
  */
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+export type ColumnPriority = 'primary' | 'secondary' | 'extra'
 
 export interface DataTableColumn<Row> {
   key: string
-  label: ReactNode
+  label: string
+  priority: ColumnPriority
   render: (row: Row) => ReactNode
   /** Numbers sit at the end of the line in both directions. */
   numeric?: boolean
-  /** A cell that is a control, not a value: never truncated. */
-  actions?: boolean
 }
 
 export interface DataTableProps<Row> {
   columns: Array<DataTableColumn<Row>>
   rows: Row[]
   rowKey: (row: Row) => string
-  /** The whole row is a target, as it is on the screens that open a record. */
+  /** The whole row, or the whole card, is the target that opens the record. */
   onRowClick?: (row: Row) => void
-  /** The row that is open, marked for a reader as well as for the eye. */
   selectedKey?: string | null
-  /** A caption for a reader; the screens show their own title above the table. */
   caption?: string
-  /** Shown instead of the body when there is nothing to draw. */
   empty?: ReactNode
+  /** The row's own buttons: a column on a desk, a button row on a card. */
+  rowActions?: (row: Row) => ReactNode
+  /** A class for the row itself, for a row that is outside the current filter. */
+  rowClassName?: (row: Row) => string
+}
+
+/** True while the viewport is at least `query` wide. */
+function useMinWidth(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const list = window.matchMedia(query)
+    const update = () => setMatches(list.matches)
+    update()
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [query])
+  return matches
+}
+
+/**
+ * A wide table says it can be scrolled only when it can: the shadow is added
+ * when scrollWidth is larger than clientWidth, and removed when it is not. A
+ * shadow on a table that already fits would be a false affordance.
+ */
+export function ScrollBox({
+  children,
+  className,
+  hidden,
+}: {
+  children: ReactNode
+  className?: string
+  hidden?: boolean
+}) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [overflowing, setOverflowing] = useState(false)
+  useEffect(() => {
+    const element = ref.current
+    if (element === null) return
+    const measure = () => setOverflowing(element.scrollWidth > element.clientWidth + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    for (const child of Array.from(element.children)) observer.observe(child)
+    return () => observer.disconnect()
+  }, [children])
+  return (
+    <div
+      ref={ref}
+      hidden={hidden}
+      className={['table-scroll', overflowing ? 'is-scrollable' : '', className ?? ''].filter((value) => value !== '').join(' ')}
+    >
+      {children}
+    </div>
+  )
 }
 
 export function DataTable<Row>({
@@ -41,11 +100,91 @@ export function DataTable<Row>({
   selectedKey = null,
   caption,
   empty,
+  rowActions,
+  rowClassName,
 }: DataTableProps<Row>) {
+  // The desk table starts at the same 900px the shell switches layouts at.
+  const desk = useMinWidth('(min-width: 900px)')
+  const { t } = useTranslation()
+
   if (rows.length === 0 && empty !== undefined) return <>{empty}</>
+
+  if (!desk) {
+    const primary = columns.find((column) => column.priority === 'primary') ?? columns[0]
+    const secondary = columns.filter((column) => column.priority === 'secondary').slice(0, 3)
+    const extra = columns.filter(
+      (column) => column.priority === 'extra' && column !== primary && !secondary.includes(column),
+    )
+    return (
+      <ul className="card-list">
+        {rows.map((row) => {
+          const key = rowKey(row)
+          return (
+            <li
+              key={key}
+              className={[
+                'data-card',
+                selectedKey === key ? 'data-card-current' : '',
+                rowClassName === undefined ? '' : rowClassName(row),
+              ]
+                .filter((value) => value !== '')
+                .join(' ')}
+              aria-current={selectedKey === key ? 'true' : undefined}
+            >
+              <div
+                className="data-card-main"
+                {...(onRowClick === undefined
+                  ? {}
+                  : {
+                      role: 'button',
+                      tabIndex: 0,
+                      onClick: () => onRowClick(row),
+                      onKeyDown: (event: React.KeyboardEvent) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          onRowClick(row)
+                        }
+                      },
+                    })}
+              >
+                <div className="data-card-title">{primary?.render(row)}</div>
+                {secondary.map((column) => (
+                  <div className="data-card-line" key={column.key}>
+                    <span className="data-card-label">{column.label}</span>
+                    <span className={column.numeric === true ? 'num' : undefined}>{column.render(row)}</span>
+                  </div>
+                ))}
+                {extra.length > 0 && (
+                  <details className="data-card-details">
+                    <summary>{t('common.details')}</summary>
+                    {extra.map((column) => (
+                      <div className="data-card-line" key={column.key}>
+                        <span className="data-card-label">{column.label}</span>
+                        <span className={column.numeric === true ? 'num' : undefined}>{column.render(row)}</span>
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </div>
+              {rowActions !== undefined && (
+                <div
+                  className="data-card-actions"
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => event.stopPropagation()}
+                >
+                  {rowActions(row)}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    )
+  }
+
   return (
-    <div className="table-scroll">
-      <table className="data-table">
+    <ScrollBox>
+      <table className="data-table data-table-sticky">
         {caption !== undefined && <caption className="sr-only">{caption}</caption>}
         <thead>
           <tr>
@@ -54,6 +193,7 @@ export function DataTable<Row>({
                 {column.label}
               </th>
             ))}
+            {rowActions !== undefined && <th className="cell-end" />}
           </tr>
         </thead>
         <tbody>
@@ -62,6 +202,7 @@ export function DataTable<Row>({
             return (
               <tr
                 key={key}
+                className={rowClassName === undefined ? undefined : rowClassName(row)}
                 aria-selected={selectedKey === null ? undefined : selectedKey === key}
                 onClick={onRowClick === undefined ? undefined : () => onRowClick(row)}
               >
@@ -70,11 +211,16 @@ export function DataTable<Row>({
                     {column.render(row)}
                   </td>
                 ))}
+                {rowActions !== undefined && (
+                  <td className="cell-end" onClick={(event) => event.stopPropagation()}>
+                    {rowActions(row)}
+                  </td>
+                )}
               </tr>
             )
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   )
 }

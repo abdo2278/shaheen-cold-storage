@@ -25,7 +25,7 @@ export {
 } from './field'
 export { ConfirmDialog, Dialog, type ConfirmDialogProps, type DialogProps } from './dialog'
 export { TOAST_MS, ToastProvider, addToast, expireToasts, removeToast, useToast, type ToastAction, type ToastItem, type ToastTone } from './toast'
-export { DataTable, type DataTableColumn, type DataTableProps } from './data-table'
+export { DataTable, ScrollBox, type ColumnPriority, type DataTableColumn, type DataTableProps } from './data-table'
 export {
   Badge,
   Card,

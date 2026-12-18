@@ -6,7 +6,7 @@
 import { useTranslation } from 'react-i18next'
 import { fetchKpis, fetchSummary, Forbidden, type Kpis, type SummaryRow } from './api'
 import { Fragment, useEffect, useState } from 'react'
-import { EmptyState, ErrorState, ItemCell, Skeleton, cairoDaysAgo, cairoToday, formatDate, formatQty } from './ui'
+import { EmptyState, ErrorState, ItemCell, ScrollBox, Skeleton, cairoDaysAgo, cairoToday, formatDate, formatQty } from './ui'
 
 export function Viewer({ onOpenItem }: { onOpenItem?: (itemId: string) => void }) {
   const { t } = useTranslation()
@@ -115,7 +115,7 @@ export function Viewer({ onOpenItem }: { onOpenItem?: (itemId: string) => void }
       {/* Five columns do not fit a 360-wide phone. The table keeps its natural
           width and scrolls sideways inside its own box instead of running off
           the edge of the screen. */}
-      <div className="table-scroll" hidden={summary.length === 0}>
+      <ScrollBox hidden={summary.length === 0}>
         <table className="table stock-table">
         <thead>
           <tr>
@@ -174,7 +174,7 @@ export function Viewer({ onOpenItem }: { onOpenItem?: (itemId: string) => void }
           ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </section>
   )
 }

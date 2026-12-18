@@ -40,7 +40,7 @@ import {
   useAsync,
 } from './ui'
 import { bandTone } from './bands'
-import { Button } from './ui'
+import { Button, DataTable } from './ui'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 /** The list pages at 30, the same as every other list. */
@@ -494,44 +494,56 @@ export function Batches({
                     <p className="muted">{t('batches.movementsEmpty')}</p>
                   )}
                   {movements.length > 0 && (
-                    <div className="table-scroll">
-                      <table className="data-table table-tight">
-                        <thead>
-                          <tr>
-                            <th>{t('batches.movType')}</th>
-                            <th className="num">{t('batches.col.qty')}</th>
-                            <th>{t('batches.movDate')}</th>
-                            <th>{t('batches.movPermit')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {movements.map((movement) => (
-                            <tr key={movement.id} className="row-static">
-                              <td>
-                                <div>{t(`permits.direction.${movement.type}`, { defaultValue: movement.type })}</div>
-                                {movement.storekeeperName !== null && (
-                                  <div className="inline-note">{roleName(t, movement.storekeeperName)}</div>
-                                )}
-                              </td>
-                              <td className="num" dir="ltr">
-                                {formatQty(movement.qty)}
-                              </td>
-                              <td dir="ltr">{formatDate(movement.movementDate)}</td>
-                              <td dir="ltr">
-                                {movement.permitId ? (
-                                  <Button variant="ghost" size="sm" type="button"
-                                    onClick={() => onOpenPermit?.(movement.permitId as string)}>
-                                    {movement.permitNo ?? t('batches.movPermit')}
-                                  </Button>
-                                ) : (
-                                  <span className="inline-note">{t('batches.movNoPermit')}</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <DataTable
+                      caption={t('batches.movements')}
+                      rows={movements}
+                      rowKey={(movement: BatchMovement) => movement.id}
+                      columns={[
+                        {
+                          key: 'type',
+                          label: t('batches.movType'),
+                          priority: 'primary',
+                          render: (movement: BatchMovement) => (
+                            <>
+                              <div>{t(`permits.direction.${movement.type}`, { defaultValue: movement.type })}</div>
+                              {movement.storekeeperName !== null && (
+                                <div className="inline-note">{roleName(t, movement.storekeeperName)}</div>
+                              )}
+                            </>
+                          ),
+                        },
+                        {
+                          key: 'qty',
+                          label: t('batches.col.qty'),
+                          priority: 'secondary',
+                          numeric: true,
+                          render: (movement: BatchMovement) => <span dir="ltr">{formatQty(movement.qty)}</span>,
+                        },
+                        {
+                          key: 'date',
+                          label: t('batches.movDate'),
+                          priority: 'secondary',
+                          render: (movement: BatchMovement) => <span dir="ltr">{formatDate(movement.movementDate)}</span>,
+                        },
+                        {
+                          key: 'permit',
+                          label: t('batches.movPermit'),
+                          priority: 'secondary',
+                          render: (movement: BatchMovement) =>
+                            movement.permitId ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => onOpenPermit?.(movement.permitId as string)}
+                              >
+                                {movement.permitNo ?? t('batches.movPermit')}
+                              </Button>
+                            ) : (
+                              <span className="inline-note">{t('batches.movNoPermit')}</span>
+                            ),
+                        },
+                      ]}
+                    />
                   )}
                   {movementCursor !== null && (
                     <Button variant="ghost" size="sm" type="button"

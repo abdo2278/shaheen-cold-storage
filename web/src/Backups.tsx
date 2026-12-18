@@ -21,7 +21,7 @@ import {
 } from './api'
 import { ApiError, errorText } from './api'
 import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
-import { Button } from './ui'
+import { Button, DataTable } from './ui'
 
 /**
  * What a stored failure says on the screen.
@@ -223,64 +223,58 @@ export function Backups() {
           )}
           {rows.length > 0 && (
             <>
-              <table className="data-table backups-table">
-                <thead>
-                  <tr>
-                    <th>{t('backups.when')}</th>
-                    <th>{t('backups.kind')}</th>
-                    <th>{t('backups.size')}</th>
-                    <th>{t('backups.state')}</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.id}>
-                      <td dir="ltr">{formatDateTime(row.startedAt)}</td>
-                      <td>{t(`backups.kindOf.${row.kind}`)}</td>
-                      <td dir="ltr">{size(row.byteSize)}</td>
-                      <td>
-                        <Pill tone={row.status === 'done' ? 'ok' : row.status === 'failed' ? 'bad' : 'warn'}>
-                          {t(`backups.statusOf.${row.status}`)}
-                        </Pill>
-                      </td>
-                      <td>
-                        {row.status === 'done' ? (
-                          <Button variant="ghost" size="sm" type="button" onClick={() => void download(row)}>
-                            {t('backups.download')}
-                          </Button>
-                        ) : (
-                          <span className="hint">{row.error ? storedFailure(row.errorCode, t) : ''}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {/* The phone gets cards: a copy is a thing you check and fetch, and
-                  a five-column table is not readable at 360. */}
-              <ul className="list-plain backups-phone">
-                {rows.map((row) => (
-                  <li key={row.id}>
-                    <div className="ci-main">
-                      <span dir="ltr">{formatDateTime(row.startedAt)}</span>
+              <DataTable
+                caption={t('backups.list')}
+                rows={rows}
+                rowKey={(row) => row.id}
+                columns={[
+                  {
+                    key: 'when',
+                    label: t('backups.when'),
+                    priority: 'primary',
+                    render: (row) => <span dir="ltr">{formatDateTime(row.startedAt)}</span>,
+                  },
+                  {
+                    key: 'kind',
+                    label: t('backups.kind'),
+                    priority: 'secondary',
+                    render: (row) => t(`backups.kindOf.${row.kind}`),
+                  },
+                  {
+                    key: 'size',
+                    label: t('backups.size'),
+                    priority: 'secondary',
+                    numeric: true,
+                    render: (row) => <span dir="ltr">{size(row.byteSize)}</span>,
+                  },
+                  {
+                    key: 'state',
+                    label: t('backups.state'),
+                    priority: 'secondary',
+                    render: (row) => (
                       <Pill tone={row.status === 'done' ? 'ok' : row.status === 'failed' ? 'bad' : 'warn'}>
                         {t(`backups.statusOf.${row.status}`)}
                       </Pill>
-                    </div>
-                    <div className="ci-sub">
-                      <span>{t(`backups.kindOf.${row.kind}`)}</span>
-                      <span dir="ltr">{size(row.byteSize)}</span>
-                    </div>
-                    {row.status === 'done' && (
-                      <Button variant="ghost" size="sm" type="button" onClick={() => void download(row)}>
-                        {t('backups.download')}
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                    ),
+                  },
+                  {
+                    key: 'why',
+                    label: t('backups.state'),
+                    priority: 'extra',
+                    render: (row) =>
+                      row.status === 'done' ? null : (
+                        <span className="hint">{row.error ? storedFailure(row.errorCode, t) : ''}</span>
+                      ),
+                  },
+                ]}
+                rowActions={(row) =>
+                  row.status === 'done' ? (
+                    <Button variant="ghost" size="sm" onClick={() => void download(row)}>
+                      {t('backups.download')}
+                    </Button>
+                  ) : null
+                }
+              />
             </>
           )}
         </div>

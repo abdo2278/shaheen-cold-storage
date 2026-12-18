@@ -86,3 +86,22 @@
     --fs-head: 1.6rem;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Breakpoints, as constants (2026-12-18).
+ *
+ * A media query cannot read a custom property, so these are the numbers the
+ * stylesheets use, written down once here and used as literals in the queries
+ * with this block as their source of truth:
+ *
+ *   phone      below 600px   one column, bottom navigation, cards instead of tables
+ *   tablet     600-899px     two columns where it helps, still the bottom navigation
+ *   desk       900-1199px    side navigation, real tables
+ *   wide       1200px and up readable max width, a detail panel beside a list
+ * ------------------------------------------------------------------------ */
+:root {
+  --bp-phone: 600px;
+  --bp-desk: 900px;
+  --bp-wide: 1200px;
+  --content-max: 1240px;
+}

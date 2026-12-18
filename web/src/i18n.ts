@@ -4551,3 +4551,7 @@ const enGallery = {
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arGallery)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enGallery)
+
+/* The card list on a phone: what the Details toggle says. */
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, { common: { details: 'التفاصيل' } })
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, { common: { details: 'Details' } })

@@ -19,7 +19,7 @@ import {
   type DestinationRecord,
 } from './api'
 import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, useAsync } from './ui'
-import { Button } from './ui'
+import { Button, DataTable } from './ui'
 
 /** What the row's two name fields hold while it is being edited. */
 type Draft = { nameAr: string; nameEn: string }
@@ -38,6 +38,10 @@ export function Destinations() {
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<{ id: string; draft: Draft } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+
+  /** The row being renamed, and what has been typed into it. */
+  const draftOf = (row: { id: string; nameAr: string; nameEn: string | null }) =>
+    editing !== null && editing.id === row.id ? editing.draft : null
   const [problem, setProblem] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -165,100 +169,113 @@ export function Destinations() {
           {/* The table is wider than a phone. It scrolls inside the panel rather
               than stretching the page, which used to push the whole screen to
               523px on a 360px phone. */}
-          <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{t('destinations.nameAr')}</th>
-                <th>{t('destinations.nameEn')}</th>
-                <th className="num">{t('destinations.used')}</th>
-                <th>{t('destinations.state')}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const draft = editing !== null && editing.id === row.id ? editing.draft : null
+          <DataTable
+            caption={t('destinations.title')}
+            rows={rows}
+            rowKey={(row) => row.id}
+            columns={[
+              {
+                key: 'nameAr',
+                label: t('destinations.nameAr'),
+                priority: 'primary',
+                render: (row) => {
+                  const draft = draftOf(row)
+                  return draft === null ? (
+                    row.nameAr
+                  ) : (
+                    <input
+                      value={draft.nameAr}
+                      aria-label={t('destinations.nameAr')}
+                      onChange={(event) =>
+                        setEditing({ id: row.id, draft: { ...draft, nameAr: event.target.value } })
+                      }
+                    />
+                  )
+                },
+              },
+              {
+                key: 'nameEn',
+                label: t('destinations.nameEn'),
+                priority: 'secondary',
+                render: (row) => {
+                  const draft = draftOf(row)
+                  return draft === null ? (
+                    <span dir="ltr">{row.nameEn ?? '—'}</span>
+                  ) : (
+                    <input
+                      dir="ltr"
+                      aria-label={t('destinations.nameEn')}
+                      value={draft.nameEn}
+                      onChange={(event) =>
+                        setEditing({ id: row.id, draft: { ...draft, nameEn: event.target.value } })
+                      }
+                    />
+                  )
+                },
+              },
+              {
+                key: 'used',
+                label: t('destinations.used'),
+                priority: 'secondary',
+                numeric: true,
+                render: (row) => <span dir="ltr">{row.movementCount}</span>,
+              },
+              {
+                key: 'state',
+                label: t('destinations.state'),
+                priority: 'secondary',
+                render: (row) =>
+                  row.isActive ? (
+                    <Pill tone="ok">{t('destinations.active')}</Pill>
+                  ) : (
+                    <Pill>{t('destinations.inactive')}</Pill>
+                  ),
+              },
+            ]}
+            rowActions={(row) => {
+              const draft = draftOf(row)
+              if (draft !== null) {
                 return (
-                  <tr key={row.id} className="row-static">
-                    <td>
-                      {draft === null ? (
-                        row.nameAr
-                      ) : (
-                        <input
-                          value={draft.nameAr}
-                          onChange={(event) =>
-                            setEditing({ id: row.id, draft: { ...draft, nameAr: event.target.value } })
-                          }
-                        />
-                      )}
-                    </td>
-                    <td dir="ltr">
-                      {draft === null ? (
-                        (row.nameEn ?? '—')
-                      ) : (
-                        <input
-                          dir="ltr"
-                          value={draft.nameEn}
-                          onChange={(event) =>
-                            setEditing({ id: row.id, draft: { ...draft, nameEn: event.target.value } })
-                          }
-                        />
-                      )}
-                    </td>
-                    <td className="num" dir="ltr">
-                      {row.movementCount}
-                    </td>
-                    <td>
-                      {row.isActive ? (
-                        <Pill tone="ok">{t('destinations.active')}</Pill>
-                      ) : (
-                        <Pill>{t('destinations.inactive')}</Pill>
-                      )}
-                    </td>
-                    <td className="cell-end">
-                      {draft === null ? (
-                        <>
-                          <Button variant="ghost" size="sm" type="button"
-                            onClick={() => setEditing({ id: row.id, draft: { nameAr: row.nameAr, nameEn: row.nameEn ?? '' } })}>
-                            {t('destinations.rename')}
-                          </Button>{' '}
-                          {row.isActive ? (
-                            <Button variant="ghost" size="sm" type="button"
-                              disabled={busy === row.id}
-                              onClick={() => void setActive(row, false)}>
-                              {t('destinations.retire')}
-                            </Button>
-                          ) : (
-                            <Button variant="ghost" size="sm" type="button"
-                              disabled={busy === row.id}
-                              onClick={() => void setActive(row, true)}>
-                              {t('destinations.restore')}
-                            </Button>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className={busy === row.id ? 'btn btn-primary btn-sm is-busy' : 'btn btn-primary btn-sm'}
-                            disabled={busy === row.id || draft.nameAr.trim() === ''}
-                            onClick={() => void save(row.id)}
-                          >
-                            {t('destinations.save')}
-                          </button>{' '}
-                          <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(null)}>
-                            {t('common.cancel')}
-                          </Button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
+                  <>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={busy === row.id}
+                      disabled={draft.nameAr.trim() === ''}
+                      onClick={() => void save(row.id)}
+                    >
+                      {t('destinations.save')}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>
+                      {t('common.cancel')}
+                    </Button>
+                  </>
                 )
-              })}
-            </tbody>
-          </table>
-          </div>
+              }
+              return (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setEditing({ id: row.id, draft: { nameAr: row.nameAr, nameEn: row.nameEn ?? '' } })
+                    }
+                  >
+                    {t('destinations.rename')}
+                  </Button>
+                  {row.isActive ? (
+                    <Button variant="ghost" size="sm" disabled={busy === row.id} onClick={() => void setActive(row, false)}>
+                      {t('destinations.retire')}
+                    </Button>
+                  ) : (
+                    <Button variant="ghost" size="sm" disabled={busy === row.id} onClick={() => void setActive(row, true)}>
+                      {t('destinations.restore')}
+                    </Button>
+                  )}
+                </>
+              )
+            }}
+          />
         </section>
       )}
 

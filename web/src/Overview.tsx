@@ -6,7 +6,7 @@
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchAging, fetchKpis, fetchNotifications, fetchQueue, type AgingBucket } from './api'
-import { EmptyState, ErrorState, ForbiddenNotice, PageHeader, Skeleton, cairoDaysAgo, cairoToday, useAsync } from './ui'
+import { DataTable, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Skeleton, cairoDaysAgo, cairoToday, useAsync } from './ui'
 
 /**
  * One row per chamber, so the backlog reads as chambers: the Arabic name the
@@ -132,47 +132,40 @@ export function Overview({ canApprove }: { canApprove: boolean }) {
         )}
         {aging.data && aging.data.length > 0 && (
           <>
-            <div className="table-scroll desk-only">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('overview.chamber')}</th>
-                    <th className="num">{t('overview.count')}</th>
-                    <th className="num">{t('overview.oldest')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {aging.data.map((bucket) => (
-                    <tr key={bucketKey(bucket)} className="row-static">
-                      <td>
-                        {bucketName(bucket)}
-                        {bucket.warehouseCode && (
-                          <span className="u-user" dir="ltr"> {bucket.warehouseCode}</span>
-                        )}
-                      </td>
-                      <td className="num">{bucket.count}</td>
-                      <td className="num">{bucket.oldestHours}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className="list-plain overview-phone">
-              {aging.data.map((bucket) => (
-                <li key={bucketKey(bucket)}>
-                  <div className="ci-main">
-                    <span>{bucketName(bucket)}</span>
-                    <span className="num">{bucket.count}</span>
-                  </div>
-                  <div className="ci-sub">
-                    {bucket.warehouseCode && <span dir="ltr">{bucket.warehouseCode}</span>}
-                    <span>
-                      {t('overview.oldest')}: {bucket.oldestHours}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <DataTable
+              caption={t('overview.aging')}
+              rows={aging.data}
+              rowKey={(bucket: AgingBucket) => bucketKey(bucket)}
+              columns={[
+                {
+                  key: 'chamber',
+                  label: t('overview.chamber'),
+                  priority: 'primary',
+                  render: (bucket: AgingBucket) => (
+                    <>
+                      {bucketName(bucket)}
+                      {bucket.warehouseCode && (
+                        <span className="u-user" dir="ltr"> {bucket.warehouseCode}</span>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  key: 'count',
+                  label: t('overview.count'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (bucket: AgingBucket) => bucket.count,
+                },
+                {
+                  key: 'oldest',
+                  label: t('overview.oldest'),
+                  priority: 'secondary',
+                  numeric: true,
+                  render: (bucket: AgingBucket) => bucket.oldestHours,
+                },
+              ]}
+            />
           </>
         )}
       </section>

@@ -1608,6 +1608,121 @@ main {
   color: var(--ok);
 }
 
+
+/* ---------- DataTable: the desk table and the phone card (2026-12-18) ---------- */
+
+/* A wide table scrolls inside its panel. The shadow that says there is more of
+ * it is added by measurement (ScrollBox), never on a table that already fits:
+ * background-attachment: local keeps the shadow at the content edge. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll.is-scrollable {
+  background:
+    linear-gradient(to left, var(--surface) 30%, transparent) right center,
+    linear-gradient(to right, var(--surface) 30%, transparent) left center,
+    radial-gradient(farthest-side at 0 50%, var(--shadow), transparent) left center,
+    radial-gradient(farthest-side at 100% 50%, var(--shadow), transparent) right center;
+  background-repeat: no-repeat;
+  background-size: 40px 100%, 40px 100%, 16px 100%, 16px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
+
+@media (min-width: 900px) {
+  .data-table-sticky thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: var(--surface);
+  }
+
+  .data-table-sticky th:first-child,
+  .data-table-sticky td:first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  .data-table-sticky thead th:first-child {
+    z-index: 3;
+  }
+}
+
+/* Below the desk width the same rows are cards. */
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.data-card {
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--gap-2) var(--gap-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.data-card-current {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.data-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.data-card-main[role='button'] {
+  cursor: pointer;
+}
+
+.data-card-title {
+  font-weight: 600;
+}
+
+.data-card-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  font-size: var(--fs-small);
+}
+
+.data-card-label {
+  color: var(--text-2);
+}
+
+.data-card-details summary {
+  cursor: pointer;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  padding-block: var(--gap-1);
+}
+
+.data-card-actions {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  border-block-start: 1px solid var(--divider);
+  padding-block-start: var(--gap-2);
+}
+
+/* The wide layout keeps the content readable instead of stretching it. */
+@media (min-width: 1200px) {
+  .content {
+    max-width: var(--content-max);
+    margin-inline: auto;
+  }
+}
+
 /* A pill that sits beside a word needs air; the pill itself has none of its own. */
 .sessions-current {
   margin-inline-start: 8px;

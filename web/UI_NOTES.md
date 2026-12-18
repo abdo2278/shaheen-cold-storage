@@ -347,3 +347,70 @@ They render the same markup `Field` does, but converting one means deciding whic
 `<span>` is the label and which is the hint, and `Field` then adds
 `aria-describedby` and `aria-invalid` — a change worth making one screen at a
 time with the screen open, not by script.
+
+## The DataTable and the widths (in progress, 2026-12-18)
+
+The component is built and in use; the other lists are not moved onto it yet.
+
+- `web/src/ui/data-table.tsx` is the new DataTable. A column declares a
+  `priority` (`primary`, `secondary`, `extra`), a `label`, an optional `numeric`
+  and a `render`.
+  - At 900px and wider it draws a real table with a sticky header and a sticky
+    first column, and the row's `rowActions` in a last column.
+  - Below 900px the same rows are cards: the primary column is the card's title,
+    up to three secondary values follow as labelled lines, the `extra` columns sit
+    behind a `Details` toggle, and `rowActions` is a button row at the end of the
+    card. Where the table row was clickable the whole card is the target, with a
+    button role and Enter/Space, so the keyboard still opens the record.
+  - One mode is rendered at a time (a `matchMedia` hook), not both with one
+    hidden: duplicated rows are duplicated to a screen reader.
+- Breakpoints are written down once in tokens.css as `--bp-phone` (600px),
+  `--bp-desk` (900px), `--bp-wide` (1200px) and `--content-max`, with the rule
+  for each. A media query cannot read a custom property, so the queries use the
+  literals and the token block is the source of truth.
+- `.table-scroll` now carries a scroll shadow (background-attachment: local, so
+  the shadow is at the content edge, not the box edge), so a wide table that has
+  to stay a table says there is more of it. `print.css` is untouched.
+- At 1200px and wider the content is capped at `--content-max` and centred
+  instead of stretching.
+- Used so far: the gallery (a table with all three priorities and a row action)
+  and **Destinations**, which is the first real list on it — at 360 the three
+  destinations are cards with the Arabic name as the title, English name,
+  movements and state as labelled lines, and Rename/Retire as a button row.
+
+Not done yet: the other 24 tables (Admin, Backups, Batches, Chambers,
+CountSheet, Counts, Import, ItemDetail, Items, Movements, Overview, Permits,
+Reports, Settings, Users, Viewer). Each needs its columns given a priority, and
+several have inline editing or nested tables that have to keep working in a card,
+so they are a screen at a time rather than a sweep. The permit lines grid and the
+print documents stay tables inside a marked scroll container, as the brief allows.
+
+Known limitation of the evidence: the gallery page's full-page screenshots come
+out narrower than the viewport (206px at a 360 phone), because that page's
+container does not stretch. The card list was checked by eye at 360 from that
+screenshot, but the picture is a crop rather than the whole width.
+
+### The scroll shadow is measured, not assumed
+
+A shadow on a table that already fits is a false affordance: it says "there is
+more of this" when there is not. `ScrollBox` (in `ui/data-table.tsx`) measures
+`scrollWidth > clientWidth` with a `ResizeObserver` and adds `.is-scrollable`
+only then, and the shadow lives on that class. `DataTable` draws its desk table
+through it, and the lists that have to stay tables (the stock list on the stock
+screen) use it directly. No scroll-driven animation, no guessing.
+
+### Migrated so far (5 of the 25 tables)
+
+- Destinations (card list at 360 verified by eye: three cards, labels and values,
+  Rename/Retire at the foot of each card).
+- Overview: the desk table and the separate phone list it kept beside it are now
+  one DataTable, so the two copies of the same rows are gone.
+- Backups: the same, including the download button as a row action.
+- Batches: the nested movements table under a batch.
+- Viewer's stock list stays a table (its rows are grouped: an item line and its
+  batches underneath, which a flat card cannot express), now inside ScrollBox.
+
+Still raw tables: Admin, Chambers, CountSheet, Counts, Import, ItemDetail, Items,
+Movements, Permits, Reports, Settings, Users, and the print documents. ItemDetail
+has three table-and-phone-list pairs with a search highlight per row; it is the
+next one, with the screen open.

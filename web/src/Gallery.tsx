@@ -153,10 +153,12 @@ export function Gallery() {
           caption={t('gallery.table')}
           rows={rows}
           rowKey={(row) => row.id}
+          rowActions={() => <Button variant="ghost" size="sm">{t('gallery.ghost')}</Button>}
           columns={[
-            { key: 'code', label: t('gallery.code'), render: (row) => <span dir="ltr">{row.code}</span> },
-            { key: 'name', label: t('gallery.nameCol'), render: (row) => row.name },
-            { key: 'qty', label: t('gallery.qtyCol'), numeric: true, render: (row) => row.qty },
+            { key: 'code', label: t('gallery.code'), priority: 'secondary', render: (row) => <span dir="ltr">{row.code}</span> },
+            { key: 'name', label: t('gallery.nameCol'), priority: 'primary', render: (row) => row.name },
+            { key: 'qty', label: t('gallery.qtyCol'), priority: 'secondary', numeric: true, render: (row) => row.qty },
+            { key: 'state', label: t('gallery.badges'), priority: 'extra', render: (row) => <Pill tone={row.qty < 0 ? 'bad' : 'ok'}>{row.qty < 0 ? t('gallery.bad') : t('gallery.ok')}</Pill> },
           ]}
         />
       </Card>
