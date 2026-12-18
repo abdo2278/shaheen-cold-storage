@@ -1,7 +1,10 @@
 node_modules/
 dist/
 logs/
-.env
+# Every environment file holds a real password or signing key on the machine that
+# runs the app, so all of them are ignored and only the example is kept.
+.env*
+!.env.example
 *.log
 coverage/
 dist-web/
