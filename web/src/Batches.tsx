@@ -40,6 +40,7 @@ import {
   useAsync,
 } from './ui'
 import { bandTone } from './bands'
+import { Button } from './ui'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 /** The list pages at 30, the same as every other list. */
@@ -286,18 +287,15 @@ export function Batches({
           </select>
         </label>
         {filtered && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
+          <Button variant="ghost" size="sm" type="button"
             onClick={() => {
               setSearch('')
               setBand('')
               setItemId('')
               setExpiryDate('')
-            }}
-          >
+            }}>
             {t('batches.clear')}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -362,9 +360,9 @@ export function Batches({
                     <Pill tone={bandTone(row.band)}>{t(`bandValue.${row.band}`, { defaultValue: row.band })}</Pill>
                   </div>
                   <div className="row-actions">
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpenId(row.id)}>
+                    <Button variant="ghost" size="sm" type="button" onClick={() => setOpenId(row.id)}>
                       {t('batches.open')}
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -432,9 +430,9 @@ export function Batches({
 
                   {canCorrect && !correcting && (
                     <div className="row-actions">
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={startCorrect}>
+                      <Button variant="ghost" size="sm" type="button" onClick={startCorrect}>
                         {t('batches.correct.open')}
-                      </button>
+                      </Button>
                     </div>
                   )}
 
@@ -471,25 +469,19 @@ export function Batches({
                       <span className="inline-note">{t('batches.correct.expiryNote')}</span>
                       {correctProblem !== null && <p className="form-error">{correctProblem}</p>}
                       <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-primary"
+                        <Button variant="primary" type="button"
                           disabled={correctBusy}
-                          onClick={() => void saveCorrect()}
-                        >
+                          onClick={() => void saveCorrect()}>
                           {t('batches.correct.save')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
+                        </Button>
+                        <Button variant="ghost" type="button"
                           disabled={correctBusy}
                           onClick={() => {
                             setCorrecting(false)
                             setCorrectProblem(null)
-                          }}
-                        >
+                          }}>
                           {t('common.cancel')}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -503,7 +495,7 @@ export function Batches({
                   )}
                   {movements.length > 0 && (
                     <div className="table-scroll">
-                      <table className="data-table" style={{ marginBlockStart: 8 }}>
+                      <table className="data-table table-tight">
                         <thead>
                           <tr>
                             <th>{t('batches.movType')}</th>
@@ -514,7 +506,7 @@ export function Batches({
                         </thead>
                         <tbody>
                           {movements.map((movement) => (
-                            <tr key={movement.id} style={{ cursor: 'default' }}>
+                            <tr key={movement.id} className="row-static">
                               <td>
                                 <div>{t(`permits.direction.${movement.type}`, { defaultValue: movement.type })}</div>
                                 {movement.storekeeperName !== null && (
@@ -527,13 +519,10 @@ export function Batches({
                               <td dir="ltr">{formatDate(movement.movementDate)}</td>
                               <td dir="ltr">
                                 {movement.permitId ? (
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost btn-sm"
-                                    onClick={() => onOpenPermit?.(movement.permitId as string)}
-                                  >
+                                  <Button variant="ghost" size="sm" type="button"
+                                    onClick={() => onOpenPermit?.(movement.permitId as string)}>
                                     {movement.permitNo ?? t('batches.movPermit')}
-                                  </button>
+                                  </Button>
                                 ) : (
                                   <span className="inline-note">{t('batches.movNoPermit')}</span>
                                 )}
@@ -545,14 +534,11 @@ export function Batches({
                     </div>
                   )}
                   {movementCursor !== null && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
+                    <Button variant="ghost" size="sm" type="button"
                       onClick={() => void moreMovements()}
-                      disabled={movementLoading}
-                    >
+                      disabled={movementLoading}>
                       {movementLoading ? t('batches.loadingMore') : t('batches.movementsMore')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </>

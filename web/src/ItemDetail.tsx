@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { fetchItemOverview, type ItemPageBody } from './api'
 import { rowClass, useTable } from './table-tools'
 import { DateField, ErrorState, PageHeader, Qty, Skeleton, formatDate, formatQty } from './ui'
+import { Button } from './ui'
 
 const BAND_KEY: Record<string, string> = {
   expired: 'expired',
@@ -80,7 +81,7 @@ export function ItemDetail({
 
   return (
     <div className="page">
-      <button type="button" className="btn btn-ghost" onClick={onBack} style={{ marginBottom: 8 }}>
+      <button type="button" className="btn btn-ghost item-back" onClick={onBack}>
         {t('itemDetail.back')}
       </button>
 
@@ -90,7 +91,7 @@ export function ItemDetail({
       />
 
       <section className="panel">
-        <div className="panel-body" style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div className="panel-body filters-row">
           {/* The heading names the control, so من and إلى can stay two words. */}
           <div className="date-filter">
             <span className="date-filter-title">{t('itemDetail.filterBy')}</span>
@@ -106,13 +107,13 @@ export function ItemDetail({
             </div>
           </div>
           {filtered && (
-            <button type="button" className="btn" onClick={() => { setFrom(''); setTo('') }}>
+            <Button type="button" onClick={() => { setFrom(''); setTo('') }}>
               {t('itemDetail.clear')}
-            </button>
+            </Button>
           )}
-          <div style={{ marginInlineStart: 'auto', textAlign: 'end' }}>
+          <div className="totals-end">
             <div className="inline-note">{t('itemDetail.total')}</div>
-            <div style={{ fontSize: 22, fontWeight: 700 }}>
+            <div className="total-value">
               <Qty value={body.totals.qty} /> <span className="inline-note">{t('itemDetail.cartons')}</span>
             </div>
             <div className="inline-note">
@@ -123,7 +124,7 @@ export function ItemDetail({
       </section>
 
       <section className="panel">
-        <h3 style={{ margin: '0 0 8px' }}>{t('itemDetail.chambers')}</h3>
+        <h3 className="section-title">{t('itemDetail.chambers')}</h3>
         {body.chambers.length === 0 ? (
           <p className="inline-note">{t('itemDetail.noChambers')}</p>
         ) : (
@@ -141,7 +142,7 @@ export function ItemDetail({
                   {body.chambers.map((row) => (
                     <tr key={row.warehouseId}>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{row.nameAr}</div>
+                        <div className="strong">{row.nameAr}</div>
                         <div className="inline-note" dir="ltr">{row.code}</div>
                       </td>
                       <td>{formatQty(row.batchCount)}</td>
@@ -174,7 +175,7 @@ export function ItemDetail({
       </section>
 
       <section className="panel">
-        <h3 style={{ margin: '0 0 8px' }}>{t('itemDetail.batches')}</h3>
+        <h3 className="section-title">{t('itemDetail.batches')}</h3>
         {body.batches.length === 0 ? (
           <p className="inline-note">{t('itemDetail.noBatches')}</p>
         ) : (
@@ -231,7 +232,7 @@ export function ItemDetail({
       </section>
 
       <section className="panel">
-        <h3 style={{ margin: '0 0 8px' }}>{t('itemDetail.movements')}</h3>
+        <h3 className="section-title">{t('itemDetail.movements')}</h3>
         <div className="move-filter">
           <label className="field">
             <span>{t('itemDetail.moveType')}</span>
@@ -272,13 +273,10 @@ export function ItemDetail({
                       <td><Qty value={row.qtyDelta} /></td>
                       <td dir="ltr">
                         {row.permitId ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => onOpenPermit?.(row.permitId as string)}
-                          >
+                          <Button variant="ghost" size="sm" type="button"
+                            onClick={() => onOpenPermit?.(row.permitId as string)}>
                             {row.permitNo ?? t('itemDetail.paper')}
-                          </button>
+                          </Button>
                         ) : (
                           row.permitNo ?? row.destinationName ?? t('batches.movNoPermit')
                         )}
@@ -311,13 +309,10 @@ export function ItemDetail({
                     <div className="dc-row">
                       <span>{t('itemDetail.paper')}</span>
                       {row.permitId ? (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => onOpenPermit?.(row.permitId as string)}
-                        >
+                        <Button variant="ghost" size="sm" type="button"
+                          onClick={() => onOpenPermit?.(row.permitId as string)}>
                           {row.permitNo ?? t('itemDetail.paper')}
-                        </button>
+                        </Button>
                       ) : (
                         <span>{row.permitNo ?? row.destinationName ?? t('batches.movNoPermit')}</span>
                       )}

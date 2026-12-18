@@ -56,6 +56,7 @@ import {
 import { rowClass, sumOf, useTable } from './table-tools'
 import { useCompanyLogo } from './use-logo'
 import {
+  Button,
   DateField,
   EmptyState,
   ErrorState,
@@ -150,12 +151,12 @@ function DayTable({ sheet }: { sheet: DispatchDailyReport }) {
       {table.tools}
       <table className="rdoc-table rdoc-table-desk">
         <colgroup>
-          <col style={{ width: '26%' }} />
-          <col style={{ width: '18%' }} />
-          <col style={{ width: '14%' }} />
-          <col style={{ width: '14%' }} />
-          <col style={{ width: '14%' }} />
-          <col style={{ width: '14%' }} />
+          <col className="w-26" />
+          <col className="w-18" />
+          <col className="w-14" />
+          <col className="w-14" />
+          <col className="w-14" />
+          <col className="w-14" />
         </colgroup>
         <thead>
           <tr>
@@ -748,47 +749,41 @@ export function AdminReports({
               </div>
               <div className="rdoc-actions">
                 {needsReading && (
-                  <button type="button" className="btn btn-primary" onClick={() => void read()} disabled={busy}>
+                  <Button variant="primary" type="button" onClick={() => void read()} disabled={busy}>
                     {busy ? t('repdoc.reading') : t('repdoc.read')}
-                  </button>
+                  </Button>
                 )}
-                <button type="button" className="btn btn-ghost" onClick={() => void printSheet()}>
+                <Button variant="ghost" type="button" onClick={() => void printSheet()}>
                   {t('repdoc.print')}
-                </button>
+                </Button>
                 {excel !== null && (
-                  <button type="button" className="btn btn-ghost" onClick={excel.run}>
+                  <Button variant="ghost" type="button" onClick={excel.run}>
                     {excel.label}
-                  </button>
+                  </Button>
                 )}
                 {report === 'daily' && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
+                  <Button variant="ghost" type="button"
                     onClick={() => {
                       if (rangeProblem()) return
                       void exportWorkbook(
                         `/exports/daily-management.xlsx?date=${mode === 'day' ? day : from}`,
                         `daily-management-${mode === 'day' ? day : from}.xlsx`,
                       )
-                    }}
-                  >
+                    }}>
                     {t('repdoc.excelDailyManagement')}
-                  </button>
+                  </Button>
                 )}
                 {report === 'movements' && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
+                  <Button variant="ghost" type="button"
                     onClick={() => {
                       if (rangeProblem()) return
                       void exportWorkbook(
                         `/exports/ledger.xlsx?from=${period.from}&to=${period.to}`,
                         `ledger-${period.from}-${period.to}.xlsx`,
                       )
-                    }}
-                  >
+                    }}>
                     {t('repdoc.excelLedger')}
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -825,8 +820,8 @@ export function AdminReports({
                 ) : (
                   <table className="rdoc-table">
                     <colgroup>
-                      <col style={{ width: '70%' }} />
-                      <col style={{ width: '30%' }} />
+                      <col className="w-70" />
+                      <col className="w-30" />
                     </colgroup>
                     <thead>
                       <tr>
@@ -987,14 +982,14 @@ export function AdminReports({
                           The widths add to 100 so the last column keeps its room
                           and a total like 6128.001 does not stack one digit per
                           line (seen at 1200px, 2026-12-12). */}
-                      <col style={{ width: '20%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '14%' }} />
+                      <col className="w-20" />
+                      <col className="w-11" />
+                      <col className="w-11" />
+                      <col className="w-11" />
+                      <col className="w-11" />
+                      <col className="w-11" />
+                      <col className="w-11" />
+                      <col className="w-14" />
                     </colgroup>
                     <thead>
                       <tr>
@@ -1164,13 +1159,13 @@ export function AdminReports({
                   {expiryTable.tools}
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
-                      <col style={{ width: '10%' }} />
-                      <col style={{ width: '27%' }} />
-                      <col style={{ width: '14%' }} />
-                      <col style={{ width: '14%' }} />
-                      <col style={{ width: '11%' }} />
-                      <col style={{ width: '12%' }} />
-                      <col style={{ width: '12%' }} />
+                      <col className="w-10" />
+                      <col className="w-27" />
+                      <col className="w-14" />
+                      <col className="w-14" />
+                      <col className="w-11" />
+                      <col className="w-12" />
+                      <col className="w-12" />
                     </colgroup>
                     <thead>
                       <tr>
@@ -1267,13 +1262,13 @@ export function AdminReports({
                   {slowTable.tools}
                   <table className="rdoc-table rdoc-table-desk">
                     <colgroup>
-                      <col style={{ width: '10%' }} />
-                      <col style={{ width: '25%' }} />
-                      <col style={{ width: '12%' }} />
-                      <col style={{ width: '15%' }} />
-                      <col style={{ width: '12%' }} />
-                      <col style={{ width: '14%' }} />
-                      <col style={{ width: '12%' }} />
+                      <col className="w-10" />
+                      <col className="w-25" />
+                      <col className="w-12" />
+                      <col className="w-15" />
+                      <col className="w-12" />
+                      <col className="w-14" />
+                      <col className="w-12" />
                     </colgroup>
                     <thead>
                       <tr>

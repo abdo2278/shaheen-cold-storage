@@ -17,6 +17,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { formatDate } from './ui'
+import { Button } from './ui'
 
 export type SheetLine = {
   batchId: string
@@ -38,11 +39,11 @@ export type SheetMeta = {
 function BrandMark() {
   return (
     <svg className="print-mark" viewBox="0 0 512 512" aria-hidden="true" focusable="false">
-      <rect x="4" y="4" width="504" height="504" rx="96" fill="#0a2233" stroke="#ffd23f" strokeWidth="26" />
-      <rect x="132" y="248" width="56" height="136" fill="#ffd23f" />
-      <rect x="228" y="248" width="56" height="136" fill="#ffd23f" />
-      <rect x="324" y="248" width="56" height="136" fill="#ffd23f" />
-      <rect x="132" y="168" width="248" height="40" fill="#ffd23f" />
+      <rect className="print-mark-base" x="4" y="4" width="504" height="504" rx="96" strokeWidth="26" />
+      <rect className="print-mark-accent" x="132" y="248" width="56" height="136" />
+      <rect className="print-mark-accent" x="228" y="248" width="56" height="136" />
+      <rect className="print-mark-accent" x="324" y="248" width="56" height="136" />
+      <rect className="print-mark-accent" x="132" y="168" width="248" height="40" />
     </svg>
   )
 }
@@ -201,12 +202,12 @@ export function SheetPreview({
   return (
     <div className="page page-sheet">
       <div className="sheet-bar no-print">
-        <button type="button" className="btn btn-ghost" onClick={onBack}>
+        <Button variant="ghost" type="button" onClick={onBack}>
           {t('counts.sheet.back')}
-        </button>
-        <button type="button" className="btn btn-primary" onClick={() => (onPrint === undefined ? window.print() : onPrint())}>
+        </Button>
+        <Button variant="primary" type="button" onClick={() => (onPrint === undefined ? window.print() : onPrint())}>
           {t('counts.sheet.print')}
-        </button>
+        </Button>
       </div>
       <CountSheet meta={meta} lines={lines} />
     </div>

@@ -28,3 +28,4 @@ deploy_key*
 web/qa/screenshots/
 web/qa/.artifacts/
 !web/qa/run.mjs
+!web/scripts/check-ui-rules.mjs

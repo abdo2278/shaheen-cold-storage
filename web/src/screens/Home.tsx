@@ -26,7 +26,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { fetchAging, fetchKpis, fetchNotifications, fetchQueue, type AgingBucket, type Me } from '../api'
-import { formatQty, cairoDaysAgo, cairoToday, useAsync } from '../ui'
+import { Button, formatQty, cairoDaysAgo, cairoToday, useAsync } from '../ui'
 import type { Tab } from '../nav'
 
 function Greeting({ role, name }: { role: string; name: string }) {
@@ -172,9 +172,9 @@ export function Home({
           ) : notifications.error !== null || queue.error !== null ? (
             <div className="notice notice-warn">
               {t('home.attentionError')}
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { void notifications.reload(); void queue.reload() }}>
+              <Button variant="ghost" size="sm" type="button" onClick={() => { void notifications.reload(); void queue.reload() }}>
                 {t('common.retry')}
-              </button>
+              </Button>
             </div>
           ) : waitingCount === 0 && negative.length === 0 && expiring.length === 0 ? (
             <p className="home-quiet">
@@ -250,9 +250,9 @@ export function Home({
           {kpis.error !== null ? (
             <div className="notice notice-warn">
               {t('home.numbersError')}
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => kpis.reload()}>
+              <Button variant="ghost" size="sm" type="button" onClick={() => kpis.reload()}>
                 {t('common.retry')}
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="stats">

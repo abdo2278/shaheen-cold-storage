@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createCategory } from './api'
+import { Button } from './ui'
 
 export function CategoryAdd({ onCreated }: { onCreated: (nameAr: string) => void | Promise<void> }) {
   const { t } = useTranslation()
@@ -45,9 +46,9 @@ export function CategoryAdd({ onCreated }: { onCreated: (nameAr: string) => void
             }}
             placeholder={t('categoryAdd.placeholder')}
           />
-          <button type="button" className="btn btn-ghost" disabled={busy || name.trim() === ''} onClick={() => void add()}>
+          <Button variant="ghost" type="button" disabled={busy || name.trim() === ''} onClick={() => void add()}>
             {t('categoryAdd.action')}
-          </button>
+          </Button>
         </div>
       </label>
       {problem !== null && <p className="form-error">{problem}</p>}

@@ -568,3 +568,27 @@
     display: none !important;
   }
 }
+
+
+/* The count sheet's mark. print.css is the one place a literal colour belongs:
+ * a printed sheet is not a skin, and the paper has to keep the company's navy
+ * and gold whatever the screen is set to. */
+.print-mark-base {
+  fill: #0a2233;
+  stroke: #ffd23f;
+}
+
+.print-mark-accent {
+  fill: #ffd23f;
+}
+
+/* One report section at a time, the rest of the sheet stepping aside. */
+@media print {
+  .rdoc.print-one .rdoc-block {
+    display: none !important;
+  }
+
+  .rdoc.print-one .rdoc-block.is-target {
+    display: block !important;
+  }
+}

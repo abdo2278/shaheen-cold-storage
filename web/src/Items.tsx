@@ -28,6 +28,7 @@ import {
 } from './api'
 import { CategoryAdd } from './CategoryAdd'
 import { DateField, EmptyState, ErrorState, PageHeader, Pager, Pill, Qty, Skeleton, formatDate, formatQty, useAsync } from './ui'
+import { Button } from './ui'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
 /** How many items one page of the list holds. */
@@ -403,9 +404,9 @@ export function Items({
         sub={rows.length === 0 ? t('items.subEmpty') : t('items.sub', { count: rows.length })}
       >
         {canManage && (
-          <button type="button" className="btn btn-primary" onClick={startCreate}>
+          <Button variant="primary" type="button" onClick={startCreate}>
             {t('items.add')}
-          </button>
+          </Button>
         )}
       </PageHeader>
 
@@ -435,7 +436,7 @@ export function Items({
                     ))}
                   </select>
                 </label>
-                <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <label className="field field-inline">
                   <input
                     type="checkbox"
                     checked={showInactive}
@@ -517,16 +518,13 @@ export function Items({
                         </td>
                         {canManage && (
                           <td>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
+                            <Button variant="ghost" size="sm" type="button"
                               onClick={(event) => {
                                 event.stopPropagation()
                                 void openEdit(row)
-                              }}
-                            >
+                              }}>
                               {t('items.edit')}
-                            </button>
+                            </Button>
                           </td>
                         )}
                       </tr>
@@ -561,9 +559,9 @@ export function Items({
                     </div>
                     {canManage && (
                       <div className="row-actions">
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openEdit(row)}>
+                        <Button variant="ghost" size="sm" type="button" onClick={() => void openEdit(row)}>
                           {t('items.edit')}
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </li>
@@ -655,12 +653,12 @@ export function Items({
                   </div>
                   {problem !== null && <p className="form-error">{problem}</p>}
                   <div className="row-actions">
-                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitCreate()}>
+                    <Button variant="primary" type="button" disabled={busy} onClick={() => void submitCreate()}>
                       {t('items.form.create')}
-                    </button>
-                    <button type="button" className="btn btn-ghost" onClick={() => setCreating(false)}>
+                    </Button>
+                    <Button variant="ghost" type="button" onClick={() => setCreating(false)}>
                       {t('common.cancel')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -771,28 +769,25 @@ export function Items({
 
                         {problem !== null && <p className="form-error">{problem}</p>}
                         <div className="row-actions">
-                          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitEdit()}>
+                          <Button variant="primary" type="button" disabled={busy} onClick={() => void submitEdit()}>
                             {t('items.form.save')}
-                          </button>
-                          <button type="button" className="btn btn-ghost" onClick={() => setSelected(null)}>
+                          </Button>
+                          <Button variant="ghost" type="button" onClick={() => setSelected(null)}>
                             {t('common.cancel')}
-                          </button>
+                          </Button>
                           {canManage && selected.isActive && (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-danger-text"
+                            <Button variant="ghost" type="button"
                               onClick={() => {
                                 setOffProblem(null)
                                 setConfirmOff(true)
-                              }}
-                            >
+                              }}>
                               {t('items.off.action')}
-                            </button>
+                            </Button>
                           )}
                           {canManage && !selected.isActive && (
-                            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void restoreItem()}>
+                            <Button variant="ghost" type="button" disabled={busy} onClick={() => void restoreItem()}>
                               {t('items.off.restore')}
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </>
@@ -813,7 +808,7 @@ export function Items({
                     )}
                   </div>
 
-                  <div className="panel-body" style={{ paddingBlockStart: 0 }}>
+                  <div className="panel-body panel-body-flush">
                     <h4 className="sub-title">{t('items.where.title')}</h4>
                     {holdings.length === 0 ? (
                       <p className="muted">{t('items.where.empty')}</p>
@@ -829,15 +824,15 @@ export function Items({
                         </thead>
                         <tbody>
                           {holdings.map((row) => (
-                            <tr key={row.warehouseId} style={{ cursor: 'default' }}>
-                              <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                            <tr key={row.warehouseId} className="row-static">
+                              <td dir="ltr" className="nowrap">
                                 {row.warehouseCode}
                               </td>
                               <td className="num" dir="ltr">
                                 <Qty value={row.qty} />
                               </td>
                               <td className="num">{row.batches}</td>
-                              <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                              <td dir="ltr" className="nowrap">
                                 {row.nearestExpiry === null ? '—' : formatDate(row.nearestExpiry)}
                               </td>
                             </tr>
@@ -861,15 +856,15 @@ export function Items({
                         </thead>
                         <tbody>
                           {ledger.map((row) => (
-                            <tr key={row.id} style={{ cursor: 'default' }}>
-                              <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                            <tr key={row.id} className="row-static">
+                              <td dir="ltr" className="nowrap">
                                 {formatDate(row.movementDate)}
                               </td>
                               <td>{t(`manual.type.${row.type}`, { defaultValue: row.type })}</td>
                               <td className="num" dir="ltr">
                                 {formatQty(row.qty)}
                               </td>
-                              <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                              <td dir="ltr" className="nowrap">
                                 {row.permitNo ?? '—'}
                               </td>
                             </tr>
@@ -878,13 +873,10 @@ export function Items({
                       </table>
                     )}
                     {ledger.length > 0 && ledger.length >= ledgerLimit && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        onClick={() => setLedgerLimit((current) => current + 50)}
-                      >
+                      <Button variant="ghost" type="button"
+                        onClick={() => setLedgerLimit((current) => current + 50)}>
                         {t('items.ledger.more')}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </>
@@ -897,22 +889,22 @@ export function Items({
 
       {confirmOff && selected && (
         <div className="dialog" role="dialog" aria-modal="true">
-          <div className="panel" style={{ maxWidth: 420, margin: '0 auto', width: '100%' }}>
+          <div className="panel panel-narrow">
             <div className="panel-head">
               <span className="panel-title">{t('items.off.title')}</span>
             </div>
-            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <p className="muted" style={{ margin: 0 }}>
+            <div className="panel-body stack-12">
+              <p className="muted flush">
                 {t('items.off.body')}
               </p>
               {offProblem !== null && <p className="form-error">{offProblem}</p>}
               <div className="row-actions">
-                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void stopItem()}>
+                <Button variant="danger" type="button" disabled={busy} onClick={() => void stopItem()}>
                   {t('items.off.confirm')}
-                </button>
-                <button type="button" className="btn btn-ghost" onClick={() => setConfirmOff(false)}>
+                </Button>
+                <Button variant="ghost" type="button" onClick={() => setConfirmOff(false)}>
                   {t('common.cancel')}
-                </button>
+                </Button>
               </div>
             </div>
           </div>

@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { changePassword, login, me, WeakPassword, type Me } from './api'
-import { PasswordField } from './ui'
+import { Button, PasswordField } from './ui'
 
 const MIN_LENGTH = 10
 
@@ -145,12 +145,12 @@ export function ChangePassword({
           </div>
         )}
 
-        <button type="submit" className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'} disabled={busy}>
+        <Button type="submit" variant="primary" loading={busy}>
           {busy ? t('forcePw.busy') : t('forcePw.submit')}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => onBack(false)} disabled={busy}>
+        </Button>
+        <Button variant="ghost" onClick={() => onBack(false)} disabled={busy}>
           {t('forcePw.cancel')}
-        </button>
+        </Button>
       </form>
     </div>
   )

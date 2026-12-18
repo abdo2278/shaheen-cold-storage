@@ -39,6 +39,7 @@ import {
   type PermitRecord,
 } from './api'
 import {
+  Button,
   DateField,
   EmptyState,
   ErrorState,
@@ -605,9 +606,9 @@ export function Permits({
     <div className="page">
       <PageHeader title={t('permits.title')} sub={t('permits.sub', { count: total })}>
         {canWrite && (
-          <button type="button" className="btn btn-primary" onClick={startCreate}>
+          <Button variant="primary" type="button" onClick={startCreate}>
             {t('permits.add')}
-          </button>
+          </Button>
         )}
       </PageHeader>
 
@@ -659,9 +660,7 @@ export function Permits({
                   <DateField value={dateTo} onChange={setDateTo} />
                 </label>
                 {filtersActive && (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
+                  <Button variant="ghost" size="sm" type="button"
                     onClick={() => {
                       setSearch('')
                       setApplied('')
@@ -669,10 +668,9 @@ export function Permits({
                       setDirectionFilter('')
                       setDateFrom('')
                       setDateTo('')
-                    }}
-                  >
+                    }}>
                     {t('permits.filter.clear')}
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -710,7 +708,7 @@ export function Permits({
                   <tbody>
                     {rows.map((row) => (
                       <tr key={row.id} aria-selected={row.id === openId} onClick={() => void open(row.id)}>
-                        <td dir="ltr" style={{ fontWeight: 600 }}>
+                        <td dir="ltr" className="strong">
                           {row.permitNo}
                           {row.matchedOn === 'pass' ? (
                             <div className="inline-note">{t('permits.matchedPass', { no: row.permitPassNo ?? '' })}</div>
@@ -764,9 +762,9 @@ export function Permits({
                       <dd className="num" dir="ltr">{formatQty(row.qtyTotal)}</dd>
                     </dl>
                     <div className="row-actions">
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void open(row.id)}>
+                      <Button variant="ghost" size="sm" type="button" onClick={() => void open(row.id)}>
                         {t('permits.open')}
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 ))}
@@ -830,12 +828,12 @@ export function Permits({
                   </label>
                   {problem !== null && <p className="form-error">{problem}</p>}
                   <div className="row-actions">
-                    <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitCreate()}>
+                    <Button variant="primary" type="button" disabled={busy} onClick={() => void submitCreate()}>
                       {t('permits.form.create')}
-                    </button>
-                    <button type="button" className="btn btn-ghost" onClick={() => setCreating(false)}>
+                    </Button>
+                    <Button variant="ghost" type="button" onClick={() => setCreating(false)}>
                       {t('common.cancel')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -894,12 +892,12 @@ export function Permits({
                         <span className="inline-note">{t('permits.edit.hint')}</span>
                         {problem !== null && <p className="form-error">{problem}</p>}
                         <div className="row-actions">
-                          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void saveEdit()}>
+                          <Button variant="primary" type="button" disabled={busy} onClick={() => void saveEdit()}>
                             {t('permits.edit.save')}
-                          </button>
-                          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setEditing(false)}>
+                          </Button>
+                          <Button variant="ghost" type="button" disabled={busy} onClick={() => setEditing(false)}>
                             {t('common.cancel')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
@@ -965,14 +963,11 @@ export function Permits({
                     {canDecide && (detail.permit.status === 'pending' || detail.permit.status === 'conflict') && (
                       <div className="permit-reject">
                         {!rejecting ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
+                          <Button variant="ghost" size="sm" type="button"
                             disabled={busy}
-                            onClick={() => setRejecting(true)}
-                          >
+                            onClick={() => setRejecting(true)}>
                             {t('permits.reject.button')}
-                          </button>
+                          </Button>
                         ) : (
                           <>
                             <label className="field">
@@ -987,25 +982,19 @@ export function Permits({
                               <span className="inline-note">{t('permits.reject.hint')}</span>
                             </label>
                             <div className="row">
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
+                              <Button variant="primary" size="sm" type="button"
                                 disabled={busy || rejectReason.trim().length < 3}
-                                onClick={() => void confirmReject()}
-                              >
+                                onClick={() => void confirmReject()}>
                                 {t('permits.reject.confirm')}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
+                              </Button>
+                              <Button variant="ghost" size="sm" type="button"
                                 disabled={busy}
                                 onClick={() => {
                                   setRejecting(false)
                                   setRejectReason('')
-                                }}
-                              >
+                                }}>
                                 {t('permits.reject.cancel')}
-                              </button>
+                              </Button>
                             </div>
                           </>
                         )}
@@ -1044,22 +1033,19 @@ export function Permits({
                     {!editing && canWrite && (detail.permit.status === 'draft' || detail.permit.status === 'pending') && (
                       <div className="permit-correct">
                         <div className="row-actions">
-                          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={startEdit}>
+                          <Button variant="ghost" size="sm" type="button" disabled={busy} onClick={startEdit}>
                             {t('permits.edit.open')}
-                          </button>
+                          </Button>
                           {!deleting &&
                             (detail.permit.status === 'draft' || detail.permit.lineCount === 0) && (
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
+                              <Button variant="ghost" size="sm" type="button"
                                 disabled={busy}
                                 onClick={() => {
                                   setDeleting(true)
                                   setProblem(null)
-                                }}
-                              >
+                                }}>
                                 {t('permits.remove.open')}
-                              </button>
+                              </Button>
                             )}
                         </div>
                         {deleting && (
@@ -1067,22 +1053,16 @@ export function Permits({
                             <strong>{t('permits.remove.title')}</strong>
                             <p className="inline-note">{t('permits.remove.body')}</p>
                             <div className="row">
-                              <button
-                                type="button"
-                                className="btn btn-danger btn-sm"
+                              <Button variant="danger" size="sm" type="button"
                                 disabled={busy}
-                                onClick={() => void confirmDelete()}
-                              >
+                                onClick={() => void confirmDelete()}>
                                 {t('permits.remove.confirm')}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
+                              </Button>
+                              <Button variant="ghost" size="sm" type="button"
                                 disabled={busy}
-                                onClick={() => setDeleting(false)}
-                              >
+                                onClick={() => setDeleting(false)}>
                                 {t('permits.remove.cancel')}
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         )}
@@ -1095,17 +1075,14 @@ export function Permits({
                     {canReverse && detail.permit.status === 'approved' && !isReversed(detail.permit) && (
                       <div className="permit-reject">
                         {!reversing ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
+                          <Button variant="ghost" size="sm" type="button"
                             disabled={busy}
                             onClick={() => {
                               setReversing(true)
                               setProblem(null)
-                            }}
-                          >
+                            }}>
                             {t('permits.reverse.open')}
-                          </button>
+                          </Button>
                         ) : (
                           <>
                             <label className="field">
@@ -1120,25 +1097,19 @@ export function Permits({
                               <span className="inline-note">{t('permits.reverse.hint')}</span>
                             </label>
                             <div className="row">
-                              <button
-                                type="button"
-                                className="btn btn-danger btn-sm"
+                              <Button variant="danger" size="sm" type="button"
                                 disabled={busy || reverseReason.trim().length < 3}
-                                onClick={() => void confirmReverse()}
-                              >
+                                onClick={() => void confirmReverse()}>
                                 {t('permits.reverse.confirm')}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-sm"
+                              </Button>
+                              <Button variant="ghost" size="sm" type="button"
                                 disabled={busy}
                                 onClick={() => {
                                   setReversing(false)
                                   setReverseReason('')
-                                }}
-                              >
+                                }}>
                                 {t('permits.reverse.cancel')}
-                              </button>
+                              </Button>
                             </div>
                           </>
                         )}
@@ -1166,20 +1137,17 @@ export function Permits({
                         </>
                       )}
                       {canWrite && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
+                        <Button variant="ghost" size="sm" type="button"
                           disabled={busy || noteDraft.trim() === (detail.permit.notes ?? '')}
-                          onClick={() => void saveNote()}
-                        >
+                          onClick={() => void saveNote()}>
                           {t('permits.note.save')}
-                        </button>
+                        </Button>
                       )}
                     </div>
 
                     {detail.lines.length > 0 && (
                       <div className="table-scroll">
-                        <table className="data-table permits-lines" style={{ marginBlock: 12 }}>
+                        <table className="data-table permits-lines table-spaced">
                           <thead>
                             <tr>
                               <th>{t('permits.col.chamber')}</th>
@@ -1190,7 +1158,7 @@ export function Permits({
                           </thead>
                           <tbody>
                             {detail.lines.map((line) => (
-                              <tr key={line.id} style={{ cursor: 'default' }}>
+                              <tr key={line.id} className="row-static">
                                 <td dir="ltr">{line.chamberCode}</td>
                                 <td>
                                   <div>{line.itemNameAr}</div>
@@ -1273,7 +1241,7 @@ export function Permits({
                             )}
                             {itemId !== '' && itemBatches.length > 0 && (
                               <div className="table-scroll">
-                                <table className="data-table permits-lines pick-batches" style={{ marginBlock: 12 }}>
+                                <table className="data-table permits-lines pick-batches table-spaced">
                                   <thead>
                                     <tr>
                                       <th>{t('permits.col.chamber')}</th>
@@ -1286,8 +1254,7 @@ export function Permits({
                                     {itemBatches.map((batch) => (
                                       <tr
                                         key={batch.batchId}
-                                        className={batch.batchId === batchId ? 'is-picked' : undefined}
-                                        style={{ cursor: 'pointer' }}
+                                        className={batch.batchId === batchId ? 'is-picked row-pointer' : 'row-pointer'}
                                         onClick={() => {
                                           setBatchId(batch.batchId)
                                           setQty('')
@@ -1373,9 +1340,9 @@ export function Permits({
                         )}
                         {problem !== null && <p className="form-error">{problem}</p>}
                         <div className="row-actions">
-                          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitLine()}>
+                          <Button variant="primary" type="button" disabled={busy} onClick={() => void submitLine()}>
                             {t('permits.form.addLine')}
-                          </button>
+                          </Button>
                         </div>
                       </>
                     )}
@@ -1399,9 +1366,7 @@ export function Permits({
                         </span>
                       </div>
                       <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
+                        <Button variant="ghost" type="button"
                           disabled={printing}
                           onClick={() => {
                             setPrinting(true)
@@ -1411,15 +1376,12 @@ export function Permits({
                                 setProblem(error instanceof Error ? error.message : String(error))
                               })
                               .finally(() => setPrinting(false))
-                          }}
-                        >
+                          }}>
                           {t('permits.print')}
-                        </button>
+                        </Button>
                         {/* The same permit for an inspector or a client who does
                             not read Arabic: one more click, not another screen. */}
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
+                        <Button variant="ghost" type="button"
                           disabled={printing}
                           onClick={() => {
                             setPrinting(true)
@@ -1429,19 +1391,15 @@ export function Permits({
                                 setProblem(error instanceof Error ? error.message : String(error))
                               })
                               .finally(() => setPrinting(false))
-                          }}
-                        >
+                          }}>
                           {t('permits.printEn')}
-                        </button>
+                        </Button>
                         {canWrite && detail.permit.status === 'draft' && (
-                          <button
-                            type="button"
-                            className="btn btn-primary"
+                          <Button variant="primary" type="button"
                             disabled={busy || detail.lines.length === 0}
-                            onClick={() => void sendPermit()}
-                          >
+                            onClick={() => void sendPermit()}>
                             {t('permits.send')}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>

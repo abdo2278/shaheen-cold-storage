@@ -27,7 +27,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   { variant = 'secondary', size = 'md', loading = false, leadingIcon, className, children, disabled, type = 'button', ...rest },
   ref,
 ) {
-  const classes = ['btn', VARIANT_CLASS[variant], size === 'sm' ? 'btn-sm' : '', loading ? 'btn-loading' : '', className ?? '']
+  const classes = [
+    'btn',
+    VARIANT_CLASS[variant],
+    size === 'sm' ? 'btn-sm' : '',
+    // The app already had a busy look: the label steps aside for a progress fill.
+    loading ? 'is-busy btn-loading' : '',
+    className ?? '',
+  ]
     .filter((value) => value !== '')
     .join(' ')
   return (

@@ -34,6 +34,7 @@ import {
   type UserRow,
 } from './api'
 import {
+  Button,
   CopyButton,
   ErrorState,
   PasswordField,
@@ -195,16 +196,14 @@ export function Users() {
         sub={rows.length === 0 ? t('users.subZero') : t('users.sub', { count: rows.length })}
       >
         <input
-          className="tap-input"
-          style={{ fontSize: 14, width: 220, minHeight: 34 }}
+          className="tap-input users-search"
           placeholder={t('users.search')}
           aria-label={t('users.search')}
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
         />
         <select
-          className="tap-input"
-          style={{ fontSize: 14, minHeight: 34, width: 'auto' }}
+          className="tap-input users-role-filter"
           value={role}
           onChange={(event) => setRole(event.target.value as '' | Role)}
           aria-label={t('users.col.role')}
@@ -216,18 +215,15 @@ export function Users() {
             </option>
           ))}
         </select>
-        <button
-          type="button"
-          className="btn btn-primary"
+        <Button variant="primary" type="button"
           onClick={() => {
             setMode('create')
             setSelectedId(null)
             setTemporary(null)
             setProblem(null)
-          }}
-        >
+          }}>
           {t('users.add')}
-        </button>
+        </Button>
       </PageHeader>
 
       {problem && <ErrorState title={t('users.error')} body={problem} />}
@@ -274,7 +270,7 @@ export function Users() {
                     style={row.isActive ? undefined : { opacity: 0.62 }}
                   >
                     <td>
-                      <div style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{row.fullName}</div>
+                      <div className="strong nowrap">{row.fullName}</div>
                       <div className="inline-note" dir="ltr">
                         {row.username}
                       </div>
@@ -307,7 +303,7 @@ export function Users() {
                     </td>
                     <td>
                       {seenAt(activity) ? (
-                        <span className="num" dir="ltr" style={{ display: 'inline-block', fontSize: 12 }}>
+                        <span className="num setting-key" dir="ltr">
                           {formatDateTime(seenAt(activity)!)}
                         </span>
                       ) : (
@@ -315,44 +311,33 @@ export function Users() {
                       )}
                     </td>
                     <td>
-                      <div className="row-actions" style={{ marginTop: 0 }}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
+                      <div className="row-actions row-actions-flush">
+                        <Button variant="ghost" size="sm" type="button"
                           onClick={(event) => {
                             event.stopPropagation()
                             pick(row.id)
-                          }}
-                        >
+                          }}>
                           {t('users.edit')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
+                        </Button>
+                        <Button variant="ghost" size="sm" type="button"
                           onClick={(event) => {
                             event.stopPropagation()
                             pick(row.id)
                             openReset(row)
-                          }}
-                        >
+                          }}>
                           {t('users.reset')}
-                        </button>
+                        </Button>
                         {row.isActive ? (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
+                          <Button variant="danger" size="sm" type="button"
                             onClick={(event) => {
                               event.stopPropagation()
                               pick(row.id)
                               setConfirmOff(true)
-                            }}
-                          >
+                            }}>
                             {t('users.deactivate')}
-                          </button>
+                          </Button>
                         ) : (
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
+                          <Button variant="primary" size="sm" type="button"
                             onClick={(event) => {
                               event.stopPropagation()
                               pick(row.id)
@@ -360,10 +345,9 @@ export function Users() {
                                 await reactivateUser(row.id)
                                 void load()
                               })
-                            }}
-                          >
+                            }}>
                             {t('users.reactivate')}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -411,44 +395,35 @@ export function Users() {
                     </dd>
                   </dl>
                   <div className="row-actions">
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => pick(row.id)}>
+                    <Button variant="ghost" size="sm" type="button" onClick={() => pick(row.id)}>
                       {t('users.edit')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
+                    </Button>
+                    <Button variant="ghost" size="sm" type="button"
                       onClick={() => {
                         pick(row.id)
                         openReset(row)
-                      }}
-                    >
+                      }}>
                       {t('users.reset')}
-                    </button>
+                    </Button>
                     {row.isActive ? (
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
+                      <Button variant="danger" size="sm" type="button"
                         onClick={() => {
                           pick(row.id)
                           setConfirmOff(true)
-                        }}
-                      >
+                        }}>
                         {t('users.deactivate')}
-                      </button>
+                      </Button>
                     ) : (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
+                      <Button variant="primary" size="sm" type="button"
                         onClick={() => {
                           pick(row.id)
                           void run(async () => {
                             await reactivateUser(row.id)
                             void load()
                           })
-                        }}
-                      >
+                        }}>
                         {t('users.reactivate')}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </li>
@@ -482,8 +457,7 @@ export function Users() {
                 <span className="panel-title">{selected.row.fullName}</span>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-sm"
-                  style={{ marginInlineStart: 'auto' }}
+                  className="btn btn-ghost btn-sm push-end"
                   onClick={() => setMode('edit')}
                 >
                   {t('users.edit')}
@@ -510,30 +484,24 @@ export function Users() {
                 </dl>
                 <p className="inline-note">{t('users.matrix.note')}</p>
                 <div className="row-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => openReset(selected.row)}
-                  >
+                  <Button variant="ghost" size="sm" type="button"
+                    onClick={() => openReset(selected.row)}>
                     {t('users.reset')}
-                  </button>
+                  </Button>
                   {selected.row.isActive ? (
-                    <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmOff(true)}>
+                    <Button variant="danger" size="sm" type="button" onClick={() => setConfirmOff(true)}>
                       {t('users.deactivate')}
-                    </button>
+                    </Button>
                   ) : (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
+                    <Button variant="primary" size="sm" type="button"
                       onClick={() =>
                         void run(async () => {
                           await reactivateUser(selected.row.id)
                           void load()
                         })
-                      }
-                    >
+                      }>
                       {t('users.reactivate')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -571,28 +539,18 @@ export function Users() {
           )}
 
           {temporary && (
-            <div className="panel-body" style={{ borderBlockStart: '1px solid var(--line)' }}>
-              <div className="notice" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+            <div className="panel-body panel-body-divided">
+              <div className="notice notice-stack">
                 <strong>{t('users.temp.title')}</strong>
                 <span>{t('users.temp.body')}</span>
-                <code
-                  dir="ltr"
-                  style={{
-                    fontSize: 16,
-                    fontFamily: 'ui-monospace, monospace',
-                    background: 'var(--surface)',
-                    padding: '6px 10px',
-                    borderRadius: 6,
-                    border: '1px solid var(--line)',
-                  }}
-                >
+                <code className="temp-password" dir="ltr">
                   {temporary.password}
                 </code>
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div className="row">
                   <CopyButton value={temporary.password} />
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTemporary(null)}>
+                  <Button variant="ghost" size="sm" type="button" onClick={() => setTemporary(null)}>
                     {t('users.temp.dismiss')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -602,12 +560,12 @@ export function Users() {
 
       {resetFor && (
         <div className="dialog" role="dialog" aria-modal="true">
-          <div className="panel" style={{ maxWidth: 460, margin: '0 auto', width: '100%' }}>
+          <div className="panel panel-confirm">
             <div className="panel-head">
               <span className="panel-title">{t('users.resetDialog.title', { username: resetFor.username })}</span>
             </div>
-            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <p className="muted" style={{ margin: 0 }}>
+            <div className="panel-body stack-12">
+              <p className="muted flush">
                 {t('users.resetDialog.body')}
               </p>
               <div className="field">
@@ -642,19 +600,14 @@ export function Users() {
                 />
               )}
               <div className="dialog-actions">
-                <button
-                  type="button"
-                  className="btn btn-ghost"
+                <Button variant="ghost" type="button"
                   onClick={() => {
                     setResetFor(null)
                     setResetTyped('')
-                  }}
-                >
+                  }}>
                   {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
+                </Button>
+                <Button variant="primary" type="button"
                   disabled={busy || (resetMode === 'typed' && resetTyped.trim().length === 0)}
                   onClick={() =>
                     void run(async () => {
@@ -665,10 +618,9 @@ export function Users() {
                       setResetFor(null)
                       setResetTyped('')
                     })
-                  }
-                >
+                  }>
                   {t('users.resetDialog.confirm')}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -677,12 +629,12 @@ export function Users() {
 
       {confirmOff && selected && (
         <div className="dialog" role="dialog" aria-modal="true">
-          <div className="panel" style={{ maxWidth: 420, margin: '0 auto', width: '100%' }}>
+          <div className="panel panel-narrow">
             <div className="panel-head">
               <span className="panel-title">{t('users.off.title')}</span>
             </div>
-            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <p className="muted" style={{ margin: 0 }}>
+            <div className="panel-body stack-12">
+              <p className="muted flush">
                 {t('users.off.body')}
               </p>
               <label className="field">
@@ -690,19 +642,14 @@ export function Users() {
                 <input value={reason} onChange={(event) => setReason(event.target.value)} />
               </label>
               <div className="dialog-actions">
-                <button
-                  type="button"
-                  className="btn btn-ghost"
+                <Button variant="ghost" type="button"
                   onClick={() => {
                     setConfirmOff(false)
                     setReason('')
-                  }}
-                >
+                  }}>
                   {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger"
+                </Button>
+                <Button variant="danger" type="button"
                   disabled={busy || reason.trim().length < 3}
                   onClick={() =>
                     void run(async () => {
@@ -711,10 +658,9 @@ export function Users() {
                       setReason('')
                       void load()
                     })
-                  }
-                >
+                  }>
                   {t('users.off.confirm')}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -732,7 +678,7 @@ function RoleMatrix() {
         <span className="panel-title">{t('users.matrix.title')}</span>
       </div>
       <div className="panel-body">
-        <p className="inline-note" style={{ marginBlockEnd: 12 }}>
+        <p className="inline-note mb-12">
           {t('users.matrix.intro')}
         </p>
         <div className="matrix">
@@ -750,7 +696,7 @@ function RoleMatrix() {
             </div>
           ))}
         </div>
-        <div className="notice" style={{ marginBlockStart: 12 }}>
+        <div className="notice mt-12">
           {t('users.matrix.note')}
         </div>
       </div>
@@ -785,8 +731,7 @@ function UserForm({
         <span className="panel-title">{user ? t('users.form.editTitle') : t('users.form.addTitle')}</span>
       </div>
       <form
-        className="panel-body"
-        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        className="panel-body stack-12"
         onSubmit={(event) => {
           event.preventDefault()
           if (!valid) return
@@ -822,14 +767,13 @@ function UserForm({
         {role === 'storekeeper' && (
           <div className="field">
             <span>{t('users.form.chambers')}</span>
-            <div className="chips-inline" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <div className="chips-inline chips-wrap">
               {chambers.map((chamber) => {
                 const checked = warehouseIds.includes(chamber.id)
                 return (
                   <label
                     key={chamber.id}
-                    className="chip"
-                    style={{ display: 'inline-flex', gap: 6, alignItems: 'center', cursor: 'pointer', padding: '4px 8px' }}
+                    className="chip chip-check"
                   >
                     <input
                       type="checkbox"
@@ -850,9 +794,9 @@ function UserForm({
         )}
 
         <div className="dialog-actions">
-          <button type="button" className="btn btn-ghost" onClick={onCancel}>
+          <Button variant="ghost" type="button" onClick={onCancel}>
             {t('common.cancel')}
-          </button>
+          </Button>
           <button type="submit" className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'} disabled={busy || !valid}>
             {user ? t('users.form.save') : t('users.form.create')}
           </button>

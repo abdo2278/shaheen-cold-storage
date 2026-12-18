@@ -19,6 +19,7 @@ import {
   type DestinationRecord,
 } from './api'
 import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, useAsync } from './ui'
+import { Button } from './ui'
 
 /** What the row's two name fields hold while it is being edited. */
 type Draft = { nameAr: string; nameEn: string }
@@ -179,7 +180,7 @@ export function Destinations() {
               {rows.map((row) => {
                 const draft = editing !== null && editing.id === row.id ? editing.draft : null
                 return (
-                  <tr key={row.id} style={{ cursor: 'default' }}>
+                  <tr key={row.id} className="row-static">
                     <td>
                       {draft === null ? (
                         row.nameAr
@@ -215,34 +216,25 @@ export function Destinations() {
                         <Pill>{t('destinations.inactive')}</Pill>
                       )}
                     </td>
-                    <td style={{ textAlign: 'end', whiteSpace: 'nowrap' }}>
+                    <td className="cell-end">
                       {draft === null ? (
                         <>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => setEditing({ id: row.id, draft: { nameAr: row.nameAr, nameEn: row.nameEn ?? '' } })}
-                          >
+                          <Button variant="ghost" size="sm" type="button"
+                            onClick={() => setEditing({ id: row.id, draft: { nameAr: row.nameAr, nameEn: row.nameEn ?? '' } })}>
                             {t('destinations.rename')}
-                          </button>{' '}
+                          </Button>{' '}
                           {row.isActive ? (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
+                            <Button variant="ghost" size="sm" type="button"
                               disabled={busy === row.id}
-                              onClick={() => void setActive(row, false)}
-                            >
+                              onClick={() => void setActive(row, false)}>
                               {t('destinations.retire')}
-                            </button>
+                            </Button>
                           ) : (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
+                            <Button variant="ghost" size="sm" type="button"
                               disabled={busy === row.id}
-                              onClick={() => void setActive(row, true)}
-                            >
+                              onClick={() => void setActive(row, true)}>
                               {t('destinations.restore')}
-                            </button>
+                            </Button>
                           )}
                         </>
                       ) : (
@@ -255,9 +247,9 @@ export function Destinations() {
                           >
                             {t('destinations.save')}
                           </button>{' '}
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(null)}>
+                          <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(null)}>
                             {t('common.cancel')}
-                          </button>
+                          </Button>
                         </>
                       )}
                     </td>

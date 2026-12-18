@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchItemPage, type ItemRecord } from './api'
 import { isSupplierBarcode, normaliseCode, pickByCode } from './scan-code'
+import { Button } from './ui'
 
 type Detected = { rawValue: string }
 type Detector = { detect: (source: CanvasImageSource) => Promise<Detected[]> }
@@ -155,9 +156,9 @@ export function Scan({
       >
         <header className="scan-head">
           <h2>{t('scan.title')}</h2>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          <Button variant="ghost" size="sm" type="button" onClick={onClose}>
             {t('scan.close')}
-          </button>
+          </Button>
         </header>
 
         {found === null ? (
@@ -194,9 +195,9 @@ export function Scan({
                   placeholder={t('scan.manualHint')}
                 />
               </label>
-              <button type="submit" className="btn btn-primary" disabled={busy || typed.trim() === ''}>
+              <Button variant="primary" type="submit" disabled={busy || typed.trim() === ''}>
                 {busy ? t('scan.looking') : t('scan.look')}
-              </button>
+              </Button>
             </form>
             {problem === 'noDetector' || problem === 'noCamera' ? (
               <p className="scan-note">{t('scan.cameraNote')}</p>
@@ -210,12 +211,12 @@ export function Scan({
             </p>
             <p className="scan-found-name">{found.nameAr}</p>
             <div className="scan-actions">
-              <button type="button" className="btn btn-primary" onClick={() => onDispatch(found)}>
+              <Button variant="primary" type="button" onClick={() => onDispatch(found)}>
                 {t('scan.dispatch')}
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={() => onOpenItem(found)}>
+              </Button>
+              <Button variant="ghost" type="button" onClick={() => onOpenItem(found)}>
                 {t('scan.open')}
-              </button>
+              </Button>
             </div>
             <button type="button" className="btn btn-ghost btn-sm scan-again" onClick={retry}>
               {t('scan.again')}

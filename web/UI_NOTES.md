@@ -229,3 +229,121 @@ open is refused rather than drawn.
   (the gallery opens, a dialog traps the focus, closes on Esc and gives the focus
   back, a toast is announced and leaves after five seconds, undo runs). Both unit
   files are in `npm run test:web`.
+
+## Migrating the screens to the library (in progress, 2026-12-18)
+
+The migration runs screen by screen in the owner's order. This is where it has
+got to, and what the machine says is left.
+
+**Done**
+
+- Login, Change password, Account password: the fields are `Field` + `TextInput`,
+  the submit buttons are `Button` with its loading state, and the cancel button
+  is `Button variant="ghost"`. `Button`'s loading state renders the app's old
+  busy look (`.is-busy`: the label steps aside for a progress fill), and that
+  rule moved from legacy.css into components.css so it survives the deletion.
+- No literal colour is left in a `.tsx`: the count sheet's mark keeps the printed
+  navy and gold through two classes in print.css (a printed sheet is not a skin,
+  so print.css is where a literal colour belongs), and the Settings logo box is
+  `--surface-2` with `--divider` and `--text-2`, the reset panel is
+  `--bad`.
+- 50 of the 164 inline `style={{ … }}` are gone, replaced by named classes in
+  components.css: `row-static`, `row-pointer`, `nowrap`, `flush`, `strong`,
+  `section-title`, `cell-end`, `stack-12`, `field-inline`, `panel-body-flush`,
+  `panel-narrow`, `filters-row`, `totals-end`, `total-value`, `item-back`,
+  `table-spaced`, `table-tight`, `row-actions-spaced`, `notice-spaced`, `prose`,
+  `prose-list`, `note-tight`, `code-block`, and the Settings logo block. A
+  literal 12px is written `calc(var(--gap-2) + var(--gap-1))` and a literal 10px
+  `calc(var(--gap-2) + var(--gap-1) / 2)`, so nothing drifts from the 8px scale.
+  The two exceptions where a token would have moved a pixel are written as
+  `1.375rem` (the 22px item total), with a comment saying why.
+- `web/scripts/check-ui-rules.mjs` exists and runs: `node web/scripts/check-ui-rules.mjs`
+  prints every violation, `--list` prints them without failing. It is **not yet
+  wired into `npm run typecheck:web`**, because it would fail the build today;
+  it is wired in when the last violation is gone.
+
+**Left**
+
+- 114 inline `style={{ … }}` across Reports (30), Counts (23), Users (21),
+  Settings (17), Admin (16), Import (7) and a few single ones.
+- One hex colour, in legacy.css, which is deleted at the end of the migration.
+- The rest of the raw `<button>` elements in those screens.
+- legacy.css is still imported: it still carries rules the un-migrated screens
+  use. Nothing has been deleted from it yet except the busy-button rule.
+
+**How it was checked**
+
+`npm run typecheck:web` and `npm run test:web` after each screen. For the visual
+side, the 1366x800 English light screenshots of the touched screens were
+regenerated and compared pixel by pixel with the ones the suite took before the
+change: items, item detail, permits, chambers, batches, backups and overview came
+out identical, and destinations and movements were the two that did not, which
+is how the `cell-end` specificity bug was found (the table sets `text-align:
+start` on every cell, so the class has to name the cell to win the way the inline
+rule did). Destinations is identical now; movements still differs by 22 pixels in
+the top bar, which is the clock in the status strip, not the table.
+
+## Migrating the screens to the library (finished, 2026-12-18)
+
+The owner's order: Login, Change password, Account password, Items, Item detail,
+Permits, Movements, Reports, Users, Settings, Counts, Count sheet, Chambers,
+Batches, Destinations, Backups, Import, Admin.
+
+- The three password screens are on the library components: `Field` + `TextInput`
+  for the fields, `Button` for submit and cancel, with the loading state that
+  renders the app's old busy look (`.is-busy`, moved out of legacy.css into
+  components.css so it survives the deletion).
+- **No inline `style={{ … }}` is left in any `.tsx`**: 164 of them became named
+  classes in components.css. The names say what they are for (`row-static`,
+  `panel-body-divided`, `setting-label-col`, `temp-password`, `chip-check`,
+  `w-26` for a report column's share) and every value is a token or a sum of
+  tokens: a literal 12px is `calc(var(--gap-2) + var(--gap-1))`, a literal 10px
+  `calc(var(--gap-2) + var(--gap-1) / 2)`. The two places where a token would
+  have moved a pixel keep a rem value with a comment (the 22px item total).
+- **No literal colour is left outside tokens.css and print.css.** The count
+  sheet's mark keeps the printed navy and gold through two classes in print.css
+  (a printed sheet is not a skin); the Settings logo box is `--surface-2` with
+  `--divider`/`--text-2`; the reset panel is `--bad`; the finished dispatch's
+  white became `--primary-text`.
+- **legacy.css is deleted.** Its ten rules were still used by the screens the
+  redesign had not styled; they moved into components.css unchanged except for
+  that one colour, and its print rule moved into print.css where print rules
+  live. `index.css` no longer imports it.
+- **The checker is wired in.** `npm run typecheck:web` now runs
+  `node web/scripts/check-ui-rules.mjs` first, so the build fails on a hex colour
+  outside the two token files, on an inline `style={{` without a
+  `// ui-allow-inline` comment, and on a raw `window.confirm`/`alert`/`prompt`.
+  It reports "ui rules: no violations" today.
+
+Not done in this pass, and honestly so: the raw `<button>` elements in the older
+screens still spell their own `className="btn …"` rather than going through the
+shared `Button`, and their `<label className="field">` blocks are still hand
+written rather than `Field`. Both render the same classes, so nothing looks
+different; the swap is mechanical and is the next pass.
+
+### The button swap (2026-12-18)
+
+Every plain `<button className="btn …">` in the screens is now the shared
+`Button`: 155 of them, in Counts, Destinations, Import, Item detail, Items,
+Movements, Permits, Reports, Scan, Settings, Users, Home, the shell's own
+surfaces, the toast and the idle lock. `web/scripts/convert-buttons.py` did the
+mechanical part: it reads each tag, keeps every other attribute verbatim
+(onClick, disabled, type="submit", aria-*), maps the classes to
+`variant`/`size`/`loading`, and leaves anything it does not fully understand
+untouched. The classes `Button` renders are the same ones the tags spelled by
+hand, which is why the screenshots do not move.
+
+What the converter deliberately left alone:
+
+- the two buttons inside `ui/button.tsx` itself, which are the component;
+- icon-only buttons (`className="iconbtn"`), which are `IconButton` and need
+  their `aria-label` turned into a required `label`, a judgement per button
+  rather than a swap;
+- buttons whose class list is computed (`className={cond ? … : …}`), because the
+  variant is not known until run time.
+
+Still hand written: the `<label className="field">` blocks in the older screens.
+They render the same markup `Field` does, but converting one means deciding which
+`<span>` is the label and which is the hint, and `Field` then adds
+`aria-describedby` and `aria-invalid` — a change worth making one screen at a
+time with the screen open, not by script.

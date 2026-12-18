@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Forbidden } from './api'
 import { EmptyState } from './ui/surfaces'
+import { Button } from './ui'
 
 /**
  * The shared components live in ./ui/ now and are re-exported here, so every
@@ -145,13 +146,13 @@ export function Pager({
   const { t } = useTranslation()
   return (
     <div className="pager" role="navigation" aria-label={t('pager.label')}>
-      <button type="button" className="btn btn-ghost" disabled={page <= 1} onClick={onPrev}>
+      <Button variant="ghost" type="button" disabled={page <= 1} onClick={onPrev}>
         {t('pager.prev')}
-      </button>
+      </Button>
       <span className="pager-state">{state}</span>
-      <button type="button" className="btn btn-ghost" disabled={page >= pageCount} onClick={onNext}>
+      <Button variant="ghost" type="button" disabled={page>= pageCount} onClick={onNext}>
         {t('pager.next')}
-      </button>
+      </Button>
     </div>
   )
 }
@@ -160,18 +161,15 @@ export function CopyButton({ value }: { value: string }) {
   const { t } = useTranslation()
   const [done, setDone] = useState(false)
   return (
-    <button
-      type="button"
-      className="btn btn-ghost btn-sm"
+    <Button variant="ghost" size="sm" type="button"
       onClick={() => {
         void navigator.clipboard?.writeText(value).then(() => {
           setDone(true)
           window.setTimeout(() => setDone(false), 1400)
         })
-      }}
-    >
+      }}>
       {done ? `\u2713 ${t('common.copied')}` : t('common.copy')}
-    </button>
+    </Button>
   )
 }
 

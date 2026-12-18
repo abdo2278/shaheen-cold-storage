@@ -143,7 +143,7 @@ export function Overview({ canApprove }: { canApprove: boolean }) {
                 </thead>
                 <tbody>
                   {aging.data.map((bucket) => (
-                    <tr key={bucketKey(bucket)} style={{ cursor: 'default' }}>
+                    <tr key={bucketKey(bucket)} className="row-static">
                       <td>
                         {bucketName(bucket)}
                         {bucket.warehouseCode && (

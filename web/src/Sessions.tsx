@@ -99,9 +99,7 @@ export function Sessions() {
               <div className="ci-main">
                 <span>{deviceLabel(session.userAgent) ?? t('sessions.unknownDevice')}</span>
                 {session.current && (
-                  <span className="pill-role role-admin" style={{ marginInlineStart: 8 }}>
-                    {t('sessions.current')}
-                  </span>
+                  <span className="pill-role role-admin sessions-current">{t('sessions.current')}</span>
                 )}
               </div>
               <dl>

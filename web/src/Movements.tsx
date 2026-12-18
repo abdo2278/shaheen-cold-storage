@@ -33,6 +33,7 @@ import {
   downloadExport,
 } from './api'
 import {
+  Button,
   DateField,
   EmptyState,
   ErrorState,
@@ -545,7 +546,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                     const batch = batchById.get(row.batchId)
                     const amount = row.type === 'adjustment' ? row.qtyDelta : row.qty
                     return (
-                      <tr key={row.id} style={{ cursor: 'default' }}>
+                      <tr key={row.id} className="row-static">
                         <td dir="ltr">{formatDate(row.movementDate)}</td>
                         <td>
                           <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>
@@ -565,7 +566,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                           ) : null}
                         </td>
                         <td className="num">{num(amount)}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
+                        <td className="nowrap">
                           {row.permitNo !== null
                             ? t('chambers.permit', { no: row.permitNo })
                             : row.source === 'app' || row.source === 'opening_count'
@@ -577,41 +578,32 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                           <td>
                             <div className="ledger-actions">
                               {canPrint && row.permitNo !== null && (
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-sm"
+                                <Button variant="ghost" size="sm" type="button"
                                   disabled={printing === row.id}
-                                  onClick={() => void printMovement(row, 'permit')}
-                                >
+                                  onClick={() => void printMovement(row, 'permit')}>
                                   {t('manual.printPermit')}
-                                </button>
+                                </Button>
                               )}
                               {canPrint && (row.type === 'inflow' || row.type === 'return') && (
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost btn-sm"
+                                <Button variant="ghost" size="sm" type="button"
                                   disabled={printing === row.id}
-                                  onClick={() => void printMovement(row, 'receipt')}
-                                >
+                                  onClick={() => void printMovement(row, 'receipt')}>
                                   {t('manual.printReceipt')}
-                                </button>
+                                </Button>
                               )}
                               {canReverse &&
                                 (row.type === 'reversal' ? (
                                   <span className="inline-note">{t('manual.notReversible')}</span>
                                 ) : (
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost btn-sm"
+                                  <Button variant="ghost" size="sm" type="button"
                                     onClick={() => {
                                       setAction('reverse')
                                       setReverseTarget(row)
                                       setReverseReason('')
                                       reset()
-                                    }}
-                                  >
+                                    }}>
                                     {t('manual.reverseAction')}
-                                  </button>
+                                  </Button>
                                 ))}
                             </div>
                           </td>
@@ -669,41 +661,32 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                     {(canReverse || canPrint) && (
                       <div className="row-actions">
                         {canPrint && row.permitNo !== null && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
+                          <Button variant="ghost" size="sm" type="button"
                             disabled={printing === row.id}
-                            onClick={() => void printMovement(row, 'permit')}
-                          >
+                            onClick={() => void printMovement(row, 'permit')}>
                             {t('manual.printPermit')}
-                          </button>
+                          </Button>
                         )}
                         {canPrint && (row.type === 'inflow' || row.type === 'return') && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
+                          <Button variant="ghost" size="sm" type="button"
                             disabled={printing === row.id}
-                            onClick={() => void printMovement(row, 'receipt')}
-                          >
+                            onClick={() => void printMovement(row, 'receipt')}>
                             {t('manual.printReceipt')}
-                          </button>
+                          </Button>
                         )}
                         {canReverse &&
                           (row.type === 'reversal' ? (
                             <span className="inline-note">{t('manual.notReversible')}</span>
                           ) : (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
+                            <Button variant="ghost" size="sm" type="button"
                               onClick={() => {
                                 setAction('reverse')
                                 setReverseTarget(row)
                                 setReverseReason('')
                                 reset()
-                              }}
-                            >
+                              }}>
                               {t('manual.reverseAction')}
-                            </button>
+                            </Button>
                           ))}
                       </div>
                     )}
@@ -783,9 +766,9 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 {problem && <p className="form-error">{problem}</p>}
                 {done && <p className="inline-note">{done}</p>}
                 <div className="row-actions">
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitOpening()}>
+                  <Button variant="primary" type="button" disabled={busy} onClick={() => void submitOpening()}>
                     {t('manual.opening.submit')}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -833,9 +816,9 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 {problem && <p className="form-error">{problem}</p>}
                 {done && <p className="inline-note">{done}</p>}
                 <div className="row-actions">
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitReturn()}>
+                  <Button variant="primary" type="button" disabled={busy} onClick={() => void submitReturn()}>
                     {t('manual.returnForm.submit')}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -882,9 +865,9 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 {problem && <p className="form-error">{problem}</p>}
                 {done && <p className="inline-note">{done}</p>}
                 <div className="row-actions">
-                  <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitAdjustment()}>
+                  <Button variant="primary" type="button" disabled={busy} onClick={() => void submitAdjustment()}>
                     {t('manual.adjustmentForm.submit')}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -923,14 +906,11 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
                 {problem && <p className="form-error">{problem}</p>}
                 {done && <p className="inline-note">{done}</p>}
                 <div className="row-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
+                  <Button variant="primary" type="button"
                     disabled={busy || reverseTarget === null}
-                    onClick={() => void submitReverse()}
-                  >
+                    onClick={() => void submitReverse()}>
                     {t('manual.reverseForm.submit')}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}

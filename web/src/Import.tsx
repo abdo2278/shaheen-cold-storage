@@ -26,6 +26,7 @@ import {
 } from './api'
 import { fetchImportRun, type ImportRunDetail } from './api-import-runs'
 import { ConfirmDialog, EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+import { Button } from './ui'
 
 function kilobytes(bytes: number): string {
   if (bytes <= 0) return '—'
@@ -300,29 +301,26 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 onChange={(event) => setChosenFile(event.target.files?.[0]?.name ?? '')}
               />
               <div className="file-pick">
-                <button
-                  type="button"
-                  className="btn btn-ghost"
+                <Button variant="ghost" type="button"
                   disabled={busy || !canRun}
-                  onClick={() => fileInput.current?.click()}
-                >
+                  onClick={() => fileInput.current?.click()}>
                   {t('import.chooseFile')}
-                </button>
+                </Button>
                 <span className="file-pick-name" dir="auto">
                   {chosenFile === '' ? t('import.noFile') : chosenFile}
                 </span>
               </div>
             </label>
-            <button type="button" className="btn btn-primary" disabled={busy || !canRun} onClick={() => void readFile()}>
+            <Button variant="primary" type="button" disabled={busy || !canRun} onClick={() => void readFile()}>
               {busy ? t('import.reading') : t('import.read')}
-            </button>
+            </Button>
           </div>
           {problem !== null && <p className="form-error">{problem}</p>}
 
           {preview !== null && (
             <>
               <h4 className="sub-title">{t('import.summary')}</h4>
-              <div className="stats" style={{ marginBlockEnd: 12 }}>
+              <div className="stats stats-spaced">
                 <div className="stat">
                   <span className="stat-label">{t('import.count.movements')}</span>
                   <span className="stat-value">{preview.counts.validMovements}</span>
@@ -357,9 +355,9 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                           </li>
                         ))}
                       </ul>
-                      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void addChambers()}>
+                      <Button variant="primary" type="button" disabled={busy} onClick={() => void addChambers()}>
                         {t('import.chambers.addAll', { count: preview.chambers.missing.length })}
-                      </button>
+                      </Button>
                     </>
                   )}
                   {preview.chambers.nearMisses.length > 0 && (
@@ -466,14 +464,11 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                             ))}
                           </select>
                           {keeperMap[keeper.name] === undefined && (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
+                            <Button variant="ghost" size="sm" type="button"
                               disabled={busy}
-                              onClick={() => void createKeeper(keeper.name)}
-                            >
+                              onClick={() => void createKeeper(keeper.name)}>
                               {t('import.keeper.create')}
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </li>
@@ -506,7 +501,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                       </thead>
                       <tbody>
                         {rejectedRows.slice(0, 50).map((row, index) => (
-                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} style={{ cursor: 'default' }}>
+                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} className="row-static">
                             <td>{t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind })}</td>
                             <td>{row.sheet}</td>
                             <td className="num" dir="ltr">{row.rowNo}</td>
@@ -517,9 +512,9 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                     </table>
                   </div>
                   <div className="row-actions">
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={downloadRejected}>
+                    <Button variant="ghost" size="sm" type="button" onClick={downloadRejected}>
                       {t('import.rejected.download')}
-                    </button>
+                    </Button>
                   </div>
                 </>
               )}
@@ -528,39 +523,33 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 {preview.counts.rejectedMovements + preview.counts.rejectedBatches > 0 ? (
                   <>
                     <p className="muted">{t('import.partial.note', { n: preview.counts.rejectedMovements + preview.counts.rejectedBatches })}</p>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
+                    <Button variant="primary" type="button"
                       disabled={busy || preview.storekeepers.some((keeper) => keeperMap[keeper.name] === undefined)}
-                      onClick={() => void commit(true)}
-                    >
+                      onClick={() => void commit(true)}>
                       {t('import.partial.commit', {
                         vm: preview.counts.validMovements,
                         vb: preview.counts.validBatches,
                         rejected: preview.counts.rejectedMovements + preview.counts.rejectedBatches,
                       })}
-                    </button>
+                    </Button>
                   </>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
+                  <Button variant="primary" type="button"
                     disabled={busy || preview.storekeepers.some((keeper) => keeperMap[keeper.name] === undefined)}
-                    onClick={() => void commit(false)}
-                  >
+                    onClick={() => void commit(false)}>
                     {t('import.commit')}
-                  </button>
+                  </Button>
                 )}
-                <button type="button" className="btn btn-ghost" onClick={() => setPreview(null)}>
+                <Button variant="ghost" type="button" onClick={() => setPreview(null)}>
                   {t('common.cancel')}
-                </button>
+                </Button>
               </div>
             </>
           )}
         </div>
       </section>
 
-      <section className="panel" style={{ marginBlockStart: 16 }}>
+      <section className="panel panel-spaced">
         <div className="panel-head">
           <span className="panel-title">{t('import.runs')}</span>
         </div>
@@ -599,34 +588,28 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                       </Pill>
                     </td>
                     <td>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openRun(run.id)}>
+                      <Button variant="ghost" size="sm" type="button" onClick={() => void openRun(run.id)}>
                         {openRunId === run.id ? t('import.detail.close') : t('import.detail.open')}
-                      </button>
+                      </Button>
                       {run.status === 'committed' && canRun && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
+                        <Button variant="ghost" size="sm" type="button"
                           disabled={busy}
                           onClick={(event) => {
                             event.stopPropagation()
                             setPending({ kind: 'undo', run })
-                          }}
-                        >
+                          }}>
                           {t('import.undo')}
-                        </button>
+                        </Button>
                       )}
                       {run.status !== 'committed' && run.status !== 'undone' && canRun && (
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
+                        <Button variant="ghost" size="sm" type="button"
                           disabled={busy}
                           onClick={(event) => {
                             event.stopPropagation()
                             setPending({ kind: 'discard', run })
-                          }}
-                        >
+                          }}>
                           {t('import.delete')}
-                        </button>
+                        </Button>
                       )}
                     </td>
                   </tr>
@@ -651,18 +634,18 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                   <span dir="ltr">{kilobytes(run.byteSize)}</span>
                 </div>
                 <div className="row-actions">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openRun(run.id)}>
+                  <Button variant="ghost" size="sm" type="button" onClick={() => void openRun(run.id)}>
                     {openRunId === run.id ? t('import.detail.close') : t('import.detail.open')}
-                  </button>
+                  </Button>
                   {run.status === 'committed' && canRun && (
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setPending({ kind: 'undo', run })}>
+                    <Button variant="ghost" size="sm" type="button" disabled={busy} onClick={() => setPending({ kind: 'undo', run })}>
                       {t('import.undo')}
-                    </button>
+                    </Button>
                   )}
                   {run.status !== 'committed' && run.status !== 'undone' && canRun && (
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setPending({ kind: 'discard', run })}>
+                    <Button variant="ghost" size="sm" type="button" disabled={busy} onClick={() => setPending({ kind: 'discard', run })}>
                       {t('import.delete')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </li>
@@ -687,7 +670,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
         )}
 
         {openRunId !== null && (
-          <div className="panel-body" style={{ borderBlockStart: '1px solid var(--line)' }}>
+          <div className="panel-body panel-body-divided">
             {runLoading && <Skeleton rows={3} />}
             {!runLoading && runProblem !== null && <p className="form-error">{runProblem}</p>}
             {!runLoading && runProblem === null && runDetail !== null && (
@@ -715,7 +698,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                 {runDetail.counts !== null && (
                   <>
                     <h4 className="sub-title">{t('import.detail.counts')}</h4>
-                    <div className="stats" style={{ marginBlockEnd: 12 }}>
+                    <div className="stats stats-spaced">
                       {[
                         ['import.count.movements', runDetail.counts.validMovements],
                         ['import.detail.rejectedMovements', runDetail.counts.rejectedMovements],
@@ -772,7 +755,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                       </thead>
                       <tbody>
                         {runDetail.rejected.map((row, index) => (
-                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} style={{ cursor: 'default' }}>
+                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} className="row-static">
                             <td>{t(`import.detail.kindValue.${row.kind}`, { defaultValue: row.kind })}</td>
                             <td>{row.sheet}</td>
                             <td className="num" dir="ltr">{row.rowNo}</td>
@@ -799,7 +782,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                       </thead>
                       <tbody>
                         {runDetail.issues.map((row, index) => (
-                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} style={{ cursor: 'default' }}>
+                          <tr key={`${row.sheet}-${row.rowNo}-${index}`} className="row-static">
                             <td>{row.sheet}</td>
                             <td className="num" dir="ltr">{row.rowNo}</td>
                             <td>

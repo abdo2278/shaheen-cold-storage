@@ -9,7 +9,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { changePassword, WeakPassword } from './api'
 import { Sessions } from './Sessions'
-import { PageHeader, PasswordField } from './ui'
+import { Button, PageHeader, PasswordField } from './ui'
 
 const MIN_LENGTH = 10
 
@@ -112,9 +112,9 @@ export function AccountPassword() {
             {t('account.done')}
           </p>
         )}
-        <button type="submit" className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'} disabled={busy}>
+        <Button type="submit" variant="primary" loading={busy}>
           {busy ? t('account.busy') : t('account.submit')}
-        </button>
+        </Button>
       </form>
       <Sessions />
     </div>

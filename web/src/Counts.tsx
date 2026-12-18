@@ -29,6 +29,7 @@ import {
   type CountListRow,
 } from './api'
 import { ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useAsync } from './ui'
+import { Button } from './ui'
 
 const PAGE = 30
 
@@ -119,8 +120,7 @@ export function Counts({ canCount }: { canCount: boolean }) {
     <div className="page">
       <PageHeader title={t('counts.title')} sub={t('counts.sub')}>
         <select
-          className="tap-input"
-          style={{ fontSize: 14, minHeight: 34 }}
+          className="tap-input counts-filter"
           aria-label={t('counts.filter')}
           value={status}
           onChange={(event) => {
@@ -141,8 +141,8 @@ export function Counts({ canCount }: { canCount: boolean }) {
           <div className="panel-head">
             <span className="panel-title">{t('counts.new.title')}</span>
           </div>
-          <div className="panel-body" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
-            <label className="field" style={{ minWidth: 200 }}>
+          <div className="panel-body filters-row-10">
+            <label className="field field-200">
               <span>{t('counts.new.chamber')}</span>
               <select value={newFor} onChange={(event) => setNewFor(event.target.value)}>
                 <option value="">{t('counts.new.pick')}</option>
@@ -153,13 +153,11 @@ export function Counts({ canCount }: { canCount: boolean }) {
                 ))}
               </select>
             </label>
-            <label className="field" style={{ minWidth: 220 }}>
+            <label className="field field-220">
               <span>{t('counts.new.note')}</span>
               <input value={newNote} onChange={(event) => setNewNote(event.target.value)} />
             </label>
-            <button
-              type="button"
-              className="btn btn-primary"
+            <Button variant="primary" type="button"
               disabled={busy || newFor === ''}
               onClick={() =>
                 void run(async () => {
@@ -169,13 +167,12 @@ export function Counts({ canCount }: { canCount: boolean }) {
                   list.reload()
                   setOpenId(created.count.id)
                 })
-              }
-            >
+              }>
               {t('counts.new.open')}
-            </button>
+            </Button>
           </div>
-          <div className="panel-body" style={{ paddingTop: 0 }}>
-            <p className="inline-note" style={{ margin: 0 }}>{t('counts.new.hint')}</p>
+          <div className="panel-body panel-body-flush">
+            <p className="inline-note flush">{t('counts.new.hint')}</p>
           </div>
         </section>
       )}
@@ -184,8 +181,8 @@ export function Counts({ canCount }: { canCount: boolean }) {
         <div className="panel-head">
           <span className="panel-title">{t('counts.sheet.blankTitle')}</span>
         </div>
-        <div className="panel-body" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
-          <label className="field" style={{ minWidth: 200 }}>
+        <div className="panel-body filters-row-10">
+          <label className="field field-200">
             <span>{t('counts.sheet.chamber')}</span>
             <select value={sheetFor} onChange={(event) => setSheetFor(event.target.value)}>
               <option value="">{t('counts.new.pick')}</option>
@@ -196,9 +193,7 @@ export function Counts({ canCount }: { canCount: boolean }) {
               ))}
             </select>
           </label>
-          <button
-            type="button"
-            className="btn btn-ghost"
+          <Button variant="ghost" type="button"
             disabled={busy || sheetFor === ''}
             onClick={() =>
               void run(async () => {
@@ -213,13 +208,12 @@ export function Counts({ canCount }: { canCount: boolean }) {
                   lines: sheet.lines,
                 })
               })
-            }
-          >
+            }>
             {t('counts.sheet.openBlank')}
-          </button>
+          </Button>
         </div>
-        <div className="panel-body" style={{ paddingTop: 0 }}>
-          <p className="inline-note" style={{ margin: 0 }}>{t('counts.sheet.blankHint')}</p>
+        <div className="panel-body panel-body-flush">
+          <p className="inline-note flush">{t('counts.sheet.blankHint')}</p>
         </div>
       </section>
 
@@ -235,7 +229,7 @@ export function Counts({ canCount }: { canCount: boolean }) {
         )}
         {!list.loading && !list.error && rows.length === 0 && (
           <div className="panel-body">
-            <p className="muted" style={{ margin: 0 }}>{t('counts.empty')}</p>
+            <p className="muted flush">{t('counts.empty')}</p>
           </div>
         )}
         {rows.length > 0 && (
@@ -259,11 +253,11 @@ export function Counts({ canCount }: { canCount: boolean }) {
                       key={row.id}
                       onClick={() => setOpenId(row.id)}
                       aria-selected={false}
-                      style={{ cursor: 'pointer' }}
+                      className="row-pointer"
                     >
                       <td>
                         {row.warehouseNameAr}
-                        <span className="u-user" dir="ltr" style={{ marginInlineEnd: 6 }}>
+                        <span className="u-user ie-6" dir="ltr">
                           {row.warehouseCode}
                         </span>
                       </td>
@@ -305,25 +299,19 @@ export function Counts({ canCount }: { canCount: boolean }) {
         )}
         {pageCount > 1 && (
           <div className="pager">
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
+            <Button variant="ghost" size="sm" type="button"
               disabled={page === 1}
-              onClick={() => setPage((value) => Math.max(1, value - 1))}
-            >
+              onClick={() => setPage((value) => Math.max(1, value - 1))}>
               {t('common.previous')}
-            </button>
+            </Button>
             <span className="pager-state">
               {t('counts.pagerState', { page, pages: pageCount, total })}
             </span>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              disabled={page >= pageCount}
-              onClick={() => setPage((value) => Math.min(pageCount, value + 1))}
-            >
+            <Button variant="ghost" size="sm" type="button"
+              disabled={page>= pageCount}
+              onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>
               {t('common.next')}
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -442,13 +430,13 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
               })
         }
       >
-        <button type="button" className="btn btn-ghost" onClick={onBack}>
+        <Button variant="ghost" type="button" onClick={onBack}>
           {t('counts.detail.back')}
-        </button>
+        </Button>
         {detail !== null && (
-          <button type="button" className="btn btn-ghost" onClick={() => setSheet(true)}>
+          <Button variant="ghost" type="button" onClick={() => setSheet(true)}>
             {t('counts.sheet.printSheet')}
-          </button>
+          </Button>
         )}
       </PageHeader>
 
@@ -482,9 +470,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
             <div className="panel-head">
               <span className="panel-title">{t('counts.detail.lines')}</span>
               {draft && canCount && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
+                <Button variant="ghost" size="sm" type="button"
                   disabled={busy}
                   onClick={() =>
                     void (async () => {
@@ -499,10 +485,9 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                         setBusy(false)
                       }
                     })()
-                  }
-                >
+                  }>
                   {t('counts.detail.refresh')}
-                </button>
+                </Button>
               )}
             </div>
 
@@ -523,10 +508,10 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                     const shown = raw === undefined ? line.countedQty : raw === '' ? null : Number(raw)
                     const diff = shown === null ? null : Number((shown - line.bookQty).toFixed(3))
                     return (
-                      <tr key={line.batchId} style={{ cursor: 'default' }}>
+                      <tr key={line.batchId} className="row-static">
                         <td>
                           {line.itemNameAr}
-                          <span className="u-user" dir="ltr" style={{ marginInlineEnd: 6 }}>
+                          <span className="u-user ie-6" dir="ltr">
                             {line.itemCode}
                           </span>
                         </td>
@@ -605,11 +590,9 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
             </ul>
 
             {draft && canCount && (
-              <div className="panel-body" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={summary.stale > 0}
+              <div className="panel-body row-wrap-10">
+                <Button variant="primary" type="button"
+                  disabled={summary.stale> 0}
                   onClick={() =>
                     void (async () => {
                       // Whatever is still in a box is written first: the tap that
@@ -620,19 +603,18 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                       }
                       setConfirming(true)
                     })()
-                  }
-                >
+                  }>
                   {t('counts.detail.close')}
-                </button>
-                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => setCancelling(true)}>
+                </Button>
+                <Button variant="danger" type="button" disabled={busy} onClick={() => setCancelling(true)}>
                   {t('counts.detail.cancel')}
-                </button>
+                </Button>
               </div>
             )}
 
             {detail.count.status === 'closed' && (
               <div className="panel-body">
-                <p className="inline-note" style={{ margin: 0 }}>
+                <p className="inline-note flush">
                   {t('counts.detail.closedLine', {
                     by: detail.count.closedBy ?? '',
                     at: detail.count.closedAt === null ? '' : formatDateTime(detail.count.closedAt),
@@ -644,12 +626,12 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
 
           {confirming && (
             <div className="dialog" role="dialog" aria-modal="true">
-              <div className="panel" style={{ maxWidth: 460, margin: '0 auto', width: '100%' }}>
+              <div className="panel panel-confirm">
                 <div className="panel-head">
                   <span className="panel-title">{t('counts.close.title')}</span>
                 </div>
-                <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <p className="muted" style={{ margin: 0 }}>
+                <div className="panel-body stack-12">
+                  <p className="muted flush">
                     {t('counts.close.body', {
                       differences: summary.differences,
                       net: summary.net,
@@ -660,12 +642,10 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                     <input value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
                   </label>
                   <div className="dialog-actions">
-                    <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)}>
+                    <Button variant="ghost" type="button" onClick={() => setConfirming(false)}>
                       {t('common.cancel')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
+                    </Button>
+                    <Button variant="primary" type="button"
                       disabled={busy}
                       onClick={() =>
                         void (async () => {
@@ -680,10 +660,9 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                             setBusy(false)
                           }
                         })()
-                      }
-                    >
+                      }>
                       {t('counts.close.confirm')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -692,19 +671,17 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
 
           {cancelling && (
             <div className="dialog" role="dialog" aria-modal="true">
-              <div className="panel" style={{ maxWidth: 420, margin: '0 auto', width: '100%' }}>
+              <div className="panel panel-narrow">
                 <div className="panel-head">
                   <span className="panel-title">{t('counts.cancel.title')}</span>
                 </div>
-                <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <p className="muted" style={{ margin: 0 }}>{t('counts.cancel.body')}</p>
+                <div className="panel-body stack-12">
+                  <p className="muted flush">{t('counts.cancel.body')}</p>
                   <div className="dialog-actions">
-                    <button type="button" className="btn btn-ghost" onClick={() => setCancelling(false)}>
+                    <Button variant="ghost" type="button" onClick={() => setCancelling(false)}>
                       {t('common.cancel')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
+                    </Button>
+                    <Button variant="danger" type="button"
                       disabled={busy}
                       onClick={() =>
                         void (async () => {
@@ -719,10 +696,9 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                             setBusy(false)
                           }
                         })()
-                      }
-                    >
+                      }>
                       {t('counts.cancel.confirm')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>

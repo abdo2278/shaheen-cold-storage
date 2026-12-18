@@ -6,7 +6,7 @@ import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LangToggle } from './LangToggle'
 import { ApiError, login, PasswordChangeRequired, type Me } from './api'
-import { PasswordField, formatDateTime } from './ui'
+import { Button, Field, PasswordField, TextInput, formatDateTime } from './ui'
 
 /**
  * What the server said about a lockout: until when, and after how many failures.
@@ -86,17 +86,18 @@ export function Login({
           </div>
         </div>
 
-        <label className="field">
-          <span>{t('login.username')}</span>
-          <input
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            autoComplete="username"
-            autoCapitalize="none"
-            dir="ltr"
-            required
-          />
-        </label>
+        <Field id="login-username" label={t('login.username')} required>
+          {(control) => (
+            <TextInput
+              {...control}
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              dir="ltr"
+            />
+          )}
+        </Field>
 
         <PasswordField
           id="login-password"
@@ -141,9 +142,9 @@ export function Login({
           </div>
         )}
 
-        <button type="submit" className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'} disabled={busy}>
+        <Button type="submit" variant="primary" loading={busy}>
           {busy ? t('login.busy') : t('login.submit')}
-        </button>
+        </Button>
         <div className="login-lang">
           <LangToggle />
         </div>

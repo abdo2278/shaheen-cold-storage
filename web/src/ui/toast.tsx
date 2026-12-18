@@ -10,6 +10,7 @@
  * the provider only owns the timers.
  */
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Button } from './index'
 
 export type ToastTone = 'ok' | 'bad' | 'neutral'
 
@@ -98,16 +99,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div key={toast.id} className={`toast toast-${toast.tone}`}>
             <span className="toast-text">{toast.message}</span>
             {toast.action !== undefined && (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
+              <Button variant="ghost" size="sm" type="button"
                 onClick={() => {
                   toast.action?.onAction()
                   dismiss(toast.id)
-                }}
-              >
+                }}>
                 {toast.action.label}
-              </button>
+              </Button>
             )}
             <button type="button" className="iconbtn toast-close" aria-label="×" onClick={() => dismiss(toast.id)}>
               ×

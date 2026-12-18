@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { confirmPassword } from './api'
 import { hasWork, LOCK_FLAG, shouldLock } from './idle-lock'
 import { PasswordField } from './ui'
+import { Button } from './ui'
 
 const CHECK_EVERY_MS = 5_000
 
@@ -112,16 +113,13 @@ export function IdleLock({ minutes, onSignOut }: { minutes: number; onSignOut: (
         <button type="submit" className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'} disabled={busy}>
           {busy ? t('idleLock.busy') : t('idleLock.unlock')}
         </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
+        <Button variant="ghost" type="button"
           onClick={() => {
             window.sessionStorage.removeItem(LOCK_FLAG)
             onSignOut()
-          }}
-        >
+          }}>
           {t('idleLock.logout')}
-        </button>
+        </Button>
       </form>
     </div>,
     document.body,

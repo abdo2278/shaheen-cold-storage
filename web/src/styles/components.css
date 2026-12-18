@@ -931,7 +931,7 @@ main {
 /* A line that asks for more than its batch holds: the figure is marked in the
    line itself, in the same words as the queue row's pill. */
 .qty-short {
-  color: var(--warn, #c98a12);
+  color: var(--warn);
   font-weight: 700;
 }
 
@@ -1099,4 +1099,516 @@ main {
 
 .toast-close {
   flex: none;
+}
+
+/* A button at work: the label steps aside for the progress fill. Moved here from
+ * legacy.css, unchanged: the shared Button renders it for its loading state. */
+.btn.is-busy {
+  position: relative;
+  overflow: hidden;
+  color: transparent;
+}
+
+.btn.is-busy::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--fill, 40%);
+  background: color-mix(in srgb, var(--primary-text) 22%, transparent);
+}
+
+/* ---------- The logo block in Settings (2026-12-18) ---------- */
+
+.logo-row {
+  display: flex;
+  gap: var(--gap-3);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* The box the logo sits in: --surface-2, so it is a quiet surface in both skins
+ * instead of the old fixed navy. */
+.logo-preview {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.logo-preview-none {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  padding: var(--gap-2);
+  text-align: center;
+}
+
+.logo-preview-img {
+  max-width: 82%;
+  max-height: 82%;
+  background: var(--surface);
+  border-radius: 6px;
+}
+
+.logo-copy {
+  min-width: 220px;
+  flex: 1;
+}
+
+.logo-title {
+  font-weight: 600;
+}
+
+/* A panel that warns before it does something irreversible. */
+.panel-danger {
+  border-color: var(--bad);
+}
+
+.panel-danger-title {
+  margin: 0;
+  color: var(--bad);
+}
+
+.panel-danger-body {
+  margin-block-start: var(--gap-2);
+}
+
+/* ---------- Layout helpers the screens share (2026-12-18) ----------
+ * Each of these was a rule written inline, now in the token scale. A literal
+ * 12px is `--gap-2 + --gap-1` and a literal 10px is `--gap-2 + --gap-1 / 2`, so
+ * nothing drifts from the 8px scale.
+ */
+
+.row-static {
+  cursor: default;
+}
+
+.row-pointer {
+  cursor: pointer;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.flush {
+  margin: 0;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.section-title {
+  margin: 0 0 var(--gap-2);
+}
+
+/* The table sets `text-align: start` on every cell, so this has to name the
+ * cell to win the way the inline rule it replaced did. */
+.data-table td.cell-end {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.stack-12 {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap-2) + var(--gap-1));
+}
+
+.field-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--gap-2);
+}
+
+.panel-body-flush {
+  padding-block-start: 0;
+}
+
+.panel-narrow {
+  max-width: 420px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.filters-row {
+  display: flex;
+  gap: var(--gap-3);
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.totals-end {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.total-value {
+  /* 22px, the size this line has always been; the token scale has no 22. */
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.item-back {
+  margin-block-end: var(--gap-2);
+}
+
+.table-spaced {
+  margin-block: calc(var(--gap-2) + var(--gap-1));
+}
+
+.table-tight {
+  margin-block-start: var(--gap-2);
+}
+
+.row-actions-spaced {
+  margin-block-start: calc(var(--gap-2) + var(--gap-1));
+}
+
+.notice-spaced {
+  margin-block: calc(var(--gap-2) + var(--gap-1));
+}
+
+.prose {
+  margin-block: 0 calc(var(--gap-2) + var(--gap-1) / 2);
+}
+
+.prose-list {
+  margin-block: 0 calc(var(--gap-2) + var(--gap-1) / 2);
+  padding-inline-start: var(--gap-4);
+  line-height: 1.7;
+}
+
+.note-tight {
+  margin-block-start: calc(var(--gap-1) + var(--gap-1) / 2);
+}
+
+.code-block {
+  padding: var(--gap-2) calc(var(--gap-2) + var(--gap-1) / 2);
+  background: var(--surface-2);
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  font-family: ui-monospace, monospace;
+  font-size: var(--fs-small);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+/* ---------- The settings table and the import panels (2026-12-18) ---------- */
+
+.stats-spaced {
+  margin-block-end: calc(var(--gap-2) + var(--gap-1));
+}
+
+.panel-spaced {
+  margin-block-start: var(--gap-3);
+}
+
+.panel-body-divided {
+  border-block-start: 1px solid var(--divider);
+}
+
+.setting-select {
+  font-size: var(--fs-small);
+  min-width: 120px;
+  max-width: 200px;
+}
+
+.setting-input {
+  font-size: var(--fs-small);
+  max-width: 200px;
+}
+
+.setting-label-col {
+  width: 340px;
+}
+
+.setting-state-col {
+  width: 130px;
+  text-align: end;
+}
+
+.setting-key {
+  display: inline-block;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+}
+
+.row-wrap {
+  display: flex;
+  gap: calc(var(--gap-2) + var(--gap-1));
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.note-flex {
+  flex: 1 1 240px;
+}
+
+.pointer {
+  cursor: pointer;
+}
+
+.hidden-input {
+  display: none;
+}
+
+.mt-12 {
+  margin-block-start: calc(var(--gap-2) + var(--gap-1));
+}
+
+.mono-sm {
+  font-family: ui-monospace, monospace;
+  font-size: var(--fs-small);
+}
+
+.reset-row {
+  margin-block-start: calc(var(--gap-2) + var(--gap-1));
+  display: flex;
+  gap: var(--gap-2);
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.field-narrow {
+  max-width: 260px;
+}
+
+/* The approval buttons in a phone row share the width. */
+.queue-actions .btn {
+  flex: 1;
+}
+
+.col-tick {
+  width: 34px;
+}
+
+.mt-4 {
+  margin-block-start: var(--gap-1);
+}
+
+.mt-8 {
+  margin-block-start: var(--gap-2);
+}
+
+/* The approval confirm panel is a little wider than the item form. */
+.panel-confirm {
+  max-width: 440px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+/* ---------- The users screen (2026-12-18) ---------- */
+
+.users-search {
+  font-size: var(--fs-small);
+  width: 220px;
+  min-height: 34px;
+}
+
+.users-role-filter {
+  font-size: var(--fs-small);
+  min-height: 34px;
+  width: auto;
+}
+
+.row-actions-flush {
+  margin-block-start: 0;
+}
+
+.push-end {
+  margin-inline-start: auto;
+}
+
+.notice-stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.temp-password {
+  font-size: var(--fs-body);
+  font-family: ui-monospace, monospace;
+  background: var(--surface);
+  padding: calc(var(--gap-1) + var(--gap-1) / 2) calc(var(--gap-2) + var(--gap-1) / 2);
+  border-radius: 6px;
+  border: 1px solid var(--divider);
+}
+
+.mb-12 {
+  margin-block-end: calc(var(--gap-2) + var(--gap-1));
+}
+
+.chips-wrap {
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+}
+
+.chip-check {
+  display: inline-flex;
+  gap: calc(var(--gap-1) + var(--gap-1) / 2);
+  align-items: center;
+  cursor: pointer;
+  padding: var(--gap-1) var(--gap-2);
+}
+
+/* ---------- The counts screen (2026-12-18) ---------- */
+
+.counts-filter {
+  font-size: var(--fs-small);
+  min-height: 34px;
+}
+
+.filters-row-10 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--gap-2) + var(--gap-1) / 2);
+  align-items: flex-end;
+}
+
+.row-wrap-10 {
+  display: flex;
+  gap: calc(var(--gap-2) + var(--gap-1) / 2);
+  flex-wrap: wrap;
+}
+
+.field-200 {
+  min-width: 200px;
+}
+
+.field-220 {
+  min-width: 220px;
+}
+
+.ie-6 {
+  margin-inline-end: calc(var(--gap-1) + var(--gap-1) / 2);
+}
+
+/* Column widths for the printed report tables: each `<col>` names its share. */
+.w-10 {
+  width: 10%;
+}
+
+.w-11 {
+  width: 11%;
+}
+
+.w-12 {
+  width: 12%;
+}
+
+.w-14 {
+  width: 14%;
+}
+
+.w-15 {
+  width: 15%;
+}
+
+.w-18 {
+  width: 18%;
+}
+
+.w-20 {
+  width: 20%;
+}
+
+.w-25 {
+  width: 25%;
+}
+
+.w-26 {
+  width: 26%;
+}
+
+.w-27 {
+  width: 27%;
+}
+
+.w-30 {
+  width: 30%;
+}
+
+.w-70 {
+  width: 70%;
+}
+
+
+/* ---------- Rules that used to live in legacy.css (2026-12-18) ----------
+ * The screens that were not part of the redesign still name these classes. The
+ * rules are unchanged; they were restated in tokens, and the one literal colour
+ * on a finished dispatch became --primary-text. legacy.css is gone.
+ */
+
+/* The dispatch button once the server took the dispatch. */
+.submit-sticky {
+  width: 100%;
+  max-width: 448px;
+}
+
+.submit-sticky.is-done {
+  background: var(--ok);
+  color: var(--primary-text);
+}
+
+/* The autocomplete list under the item field: a bordered box that scrolls, and
+   the row the keyboard is on. */
+.dispatch-matches {
+  margin-block-start: 6px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  padding: 4px;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.dispatch-match.is-current {
+  border-inline-start: 3px solid var(--primary);
+}
+
+/* Users: the role chip, quiet for the narrower role. */
+.chip-none {
+  background: var(--surface-2);
+  color: var(--text-2);
+  border-style: dashed;
+}
+
+.chip-all {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* الحركات: the chosen segment. The new sheet styles [aria-selected] instead,
+   and this screen marks its choice with a class. */
+.seg-btn-active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* A password rule that is not met yet (the met one is .is-ok, above). */
+.pw-rule.is-bad {
+  color: var(--bad);
+}
+
+/* The note under the logo field on الإعدادات. */
+.logo-note {
+  margin-block-start: 4px;
+  font-size: var(--fs-small);
+  color: var(--warn);
+}
+
+.logo-note.is-ok {
+  color: var(--ok);
+}
+
+/* A pill that sits beside a word needs air; the pill itself has none of its own. */
+.sessions-current {
+  margin-inline-start: 8px;
 }

@@ -31,6 +31,7 @@ import {
 import { ErrorState, ForbiddenNotice, PageHeader, Skeleton, useAsync } from './ui'
 import { ApiError } from './api'
 import { announceLogoChanged } from './use-logo'
+import { Button } from './ui'
 
 export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {}) {
   const { t } = useTranslation()
@@ -186,10 +187,9 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     if (row.type === 'boolean') {
       return (
         <select
-          className="tap-input"
+          className="tap-input setting-select"
           value={valueOf(row)}
           onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
-          style={{ fontSize: 14, minWidth: 120, maxWidth: 200 }}
         >
           <option value="true">{t('settings.yes')}</option>
           <option value="false">{t('settings.no')}</option>
@@ -199,10 +199,9 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     if (row.type === 'enum' && row.values) {
       return (
         <select
-          className="tap-input"
+          className="tap-input setting-select"
           value={valueOf(row)}
           onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
-          style={{ fontSize: 14, minWidth: 120, maxWidth: 200 }}
         >
           {row.values.map((choice) => (
             <option key={choice} value={choice}>
@@ -214,14 +213,13 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     }
     return (
       <input
-        className="tap-input"
+        className="tap-input setting-input"
         type={isNumeric(row) ? 'number' : 'text'}
         min={row.min ?? undefined}
         max={row.max ?? undefined}
         value={valueOf(row)}
         onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
         dir={isNumeric(row) ? 'ltr' : undefined}
-        style={{ fontSize: 14, maxWidth: 200 }}
       />
     )
   }
@@ -248,16 +246,13 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
           <div className="panel-head">
             <span className="panel-title">{t('settings.account.title')}</span>
           </div>
-          <div
-            className="panel-body"
-            style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}
-          >
-            <p className="inline-note" style={{ margin: 0, flex: '1 1 240px' }}>
+          <div className="panel-body row-wrap">
+            <p className="inline-note flush note-flex">
               {t('settings.account.note')}
             </p>
-            <button type="button" className="btn btn-ghost" onClick={onOpenAccount}>
+            <Button variant="ghost" type="button" onClick={onOpenAccount}>
               {t('account.link')}
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -267,41 +262,27 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
       {error && <ErrorState title={t('settings.error')} body={error} />}
 
       <section className="panel">
-        <div className="panel-body" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div
-            style={{
-              width: 96,
-              height: 96,
-              flex: 'none',
-              borderRadius: 12,
-              background: '#0a2233',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              overflow: 'hidden',
-            }}
-          >
+        <div className="panel-body logo-row">
+          <div className="logo-preview">
             {logoUrl === null ? (
-              <span style={{ color: '#a9bccd', fontSize: 11, padding: 8, textAlign: 'center' }}>
-                {t('settings.company.none')}
-              </span>
+              <span className="logo-preview-none">{t('settings.company.none')}</span>
             ) : (
-              <img src={logoUrl} alt="" style={{ maxWidth: '82%', maxHeight: '82%', background: '#fff', borderRadius: 6 }} />
+              <img className="logo-preview-img" src={logoUrl} alt="" />
             )}
           </div>
-          <div style={{ minWidth: 220, flex: 1 }}>
-            <div style={{ fontWeight: 600 }}>{t('settings.company.title')}</div>
+          <div className="logo-copy">
+            <div className="logo-title">{t('settings.company.title')}</div>
             <div className="inline-note">{t('settings.company.hint')}</div>
             {logoNote !== null && (
               <div className={logoOk ? 'logo-note is-ok' : 'logo-note'}>{logoNote}</div>
             )}
           </div>
-          <label className={logoBusy ? 'btn btn-primary is-busy' : 'btn btn-ghost'} style={{ cursor: 'pointer' }}>
+          <label className={logoBusy ? 'btn btn-primary is-busy pointer' : 'btn btn-ghost pointer'}>
             {t('settings.company.upload')}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              style={{ display: 'none' }}
+              className="hidden-input"
               onChange={(event) => {
                 const file = event.target.files?.[0]
                 if (file !== undefined) void upload(file)
@@ -317,14 +298,13 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
           <table className="data-table">
             <tbody>
               {rows.map((row) => (
-                <tr key={row.key} style={{ cursor: 'default' }}>
-                  <td style={{ width: 340 }}>
-                    <div style={{ fontWeight: 600 }}>{labelOf(row)}</div>
+                <tr key={row.key} className="row-static">
+                  <td className="setting-label-col">
+                    <div className="strong">{labelOf(row)}</div>
                     {hintOf(row) !== '' && <div className="inline-note">{hintOf(row)}</div>}
                     <div
-                      className="inline-note"
+                      className="inline-note setting-key"
                       dir="ltr"
-                      style={{ display: 'inline-block', fontFamily: 'ui-monospace, monospace', fontSize: 11 }}
                     >
                       {row.key}
                     </div>
@@ -335,7 +315,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
                     )}
                   </td>
                   <td>{controlOf(row)}</td>
-                  <td style={{ width: 130, textAlign: 'end' }}>
+                  <td className="setting-state-col">
                     {!row.locked && isDirty(row) && (
                       <span className={isInvalid(row) ? 'pill pill-off' : 'pill pill-queued'}>
                         {isInvalid(row) ? t('settings.badNumber') : t('settings.unsavedMark')}
@@ -448,10 +428,10 @@ function ResetPanel() {
   }
 
   return (
-    <section className="panel" style={{ borderColor: '#b42318' }}>
+    <section className="panel panel-danger">
       <div className="panel-body">
-        <h3 style={{ margin: 0, color: '#b42318' }}>{t('settings.reset.title')}</h3>
-        <p className="inline-note" style={{ marginTop: 8 }}>{t('settings.reset.body')}</p>
+        <h3 className="panel-danger-title">{t('settings.reset.title')}</h3>
+        <p className="inline-note panel-danger-body">{t('settings.reset.body')}</p>
         <p className="inline-note">{t('settings.reset.keeps')}</p>
         {scope !== null && (
           <p className="inline-note" dir="auto">
@@ -460,17 +440,17 @@ function ResetPanel() {
         )}
 
         {done !== null ? (
-          <p style={{ marginTop: 12 }}>
+          <p className="mt-12">
             {t('settings.reset.done')}{' '}
-            <span dir="ltr" style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12 }}>{done}</span>
+            <span dir="ltr" className="mono-sm">{done}</span>
           </p>
         ) : !armed ? (
-          <button type="button" className="btn btn-danger" style={{ marginTop: 12 }} onClick={() => setArmed(true)}>
+          <button type="button" className="btn btn-danger mt-12" onClick={() => setArmed(true)}>
             {t('settings.reset.press')}
           </button>
         ) : (
-          <div style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <label className="field" style={{ maxWidth: 260 }}>
+          <div className="reset-row">
+            <label className="field field-narrow">
               <span>{t('settings.reset.password')}</span>
               <input
                 className="tap-input"
@@ -480,20 +460,17 @@ function ResetPanel() {
                 onChange={(event) => setPassword(event.target.value)}
               />
             </label>
-            <button
-              type="button"
-              className="btn btn-danger"
+            <Button variant="danger" type="button"
               disabled={busy || password === ''}
-              onClick={() => void send()}
-            >
+              onClick={() => void send()}>
               {busy ? t('settings.reset.working') : t('settings.reset.confirm')}
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => { setArmed(false); setPassword('') }}>
+            </Button>
+            <Button type="button" disabled={busy} onClick={() => { setArmed(false); setPassword('') }}>
               {t('settings.reset.cancel')}
-            </button>
+            </Button>
           </div>
         )}
-        {problem !== null && <p style={{ color: '#b42318', marginTop: 8 }}>{problem}</p>}
+        {problem !== null && <p className="form-problem">{problem}</p>}
       </div>
     </section>
   )

@@ -8,6 +8,7 @@
  */
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from './index'
 
 export function PageHeader({
   title,
@@ -106,9 +107,9 @@ export function ErrorState({ title, body, onRetry }: { title: string; body?: str
       <div className="error-title">{title}</div>
       {body !== undefined && <p className="muted">{readableError(body, t('common.errorServer'))}</p>}
       {onRetry && (
-        <button type="button" className="btn btn-ghost" onClick={onRetry}>
+        <Button variant="ghost" type="button" onClick={onRetry}>
           {t('common.retry')}
-        </button>
+        </Button>
       )}
     </div>
   )

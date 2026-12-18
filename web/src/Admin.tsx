@@ -57,6 +57,7 @@ import {
   type SettingRow,
 } from './api'
 import {
+  Button,
   DateField,
   EmptyState,
   ErrorState,
@@ -251,9 +252,9 @@ export function AdminQueue() {
             <span className="inline-note">
               {t('admin.queue.selected', { count: chosen.length, cartons })}
             </span>
-            <button type="button" className="btn btn-ghost" onClick={() => setConfirming('reject')}>
+            <Button variant="ghost" type="button" onClick={() => setConfirming('reject')}>
               {t('queue.reject')}
-            </button>
+            </Button>
             <button
               type="button"
               className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'}
@@ -271,13 +272,13 @@ export function AdminQueue() {
         <div className="panel">
           <div className="panel-body">
             <strong>{t('admin.queue.result')}</strong>
-            <p className="muted" style={{ margin: '4px 0 0' }}>
+            <p className="muted mt-4">
               {'approved' in result
                 ? t('admin.queue.approved', { count: result.approved, cartons: result.totalQty })
                 : t('admin.queue.rejected', { count: result.rejected })}
             </p>
             {result.failed.length > 0 && (
-              <ul className="muted" style={{ margin: '8px 0 0' }}>
+              <ul className="muted mt-8">
                 {result.failed.map((failure) => (
                   <li key={failure.id}>
                     <strong>{failure.code}</strong> {failure.message}
@@ -302,7 +303,7 @@ export function AdminQueue() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th style={{ width: 34 }}>
+                  <th className="col-tick">
                     <input
                       type="checkbox"
                       aria-label={t('queue.selectAll')}
@@ -334,7 +335,7 @@ export function AdminQueue() {
                         onChange={() => toggle(row.id)}
                       />
                     </td>
-                    <td className="num" dir="ltr" style={{ fontWeight: 600 }}>
+                    <td className="num strong" dir="ltr">
                       {row.permitNo}
                     </td>
                     <td dir="ltr">{row.warehouseCode === '' ? '—' : row.warehouseCode}</td>
@@ -412,25 +413,17 @@ export function AdminQueue() {
                       })}
                     </div>
                   )}
-                  <div className="row-actions">
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      style={{ flex: 1 }}
+                  <div className="row-actions queue-actions">
+                    <Button variant="primary" type="button"
                       disabled={busy}
-                      onClick={() => void decideRow(row, 'approve')}
-                    >
+                      onClick={() => void decideRow(row, 'approve')}>
                       {t('queue.approve')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      style={{ flex: 1 }}
+                    </Button>
+                    <Button variant="danger" type="button"
                       disabled={busy}
-                      onClick={() => void decideRow(row, 'reject')}
-                    >
+                      onClick={() => void decideRow(row, 'reject')}>
                       {t('queue.reject')}
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -440,9 +433,7 @@ export function AdminQueue() {
           <aside className="panel">
             {!open && (
               <div className="panel-body">
-                <p className="muted" style={{ margin: 0 }}>
-                  {t('queue.selectHint')}
-                </p>
+                <p className="muted flush">{t('queue.selectHint')}</p>
               </div>
             )}
             {open && (
@@ -513,25 +504,20 @@ export function AdminQueue() {
                         <span>{t('admin.queue.permitReason')}</span>
                         <input value={reason} onChange={(event) => setReason(event.target.value)} />
                       </label>
-                      <div className="row-actions">
+                      <div className="row-actions queue-actions">
                         <button
                           type="button"
                           className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'}
-                          style={{ flex: 1 }}
                           disabled={busy}
                           onClick={() => void decidePermit('approve')}
                         >
                           {t('queue.approve')}
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn-danger"
-                          style={{ flex: 1 }}
+                        <Button variant="danger" type="button"
                           disabled={busy || reason.trim().length < 3}
-                          onClick={() => void decidePermit('reject')}
-                        >
+                          onClick={() => void decidePermit('reject')}>
                           {t('queue.reject')}
-                        </button>
+                        </Button>
                       </div>
                     </>
                   ) : (
@@ -563,25 +549,20 @@ export function AdminQueue() {
                       {t(`conflict.reasons.${open.conflictDetail.code}`, { defaultValue: open.conflictDetail.code })}
                     </div>
                   )}
-                  <div className="row-actions">
+                  <div className="row-actions queue-actions">
                     <button
                       type="button"
                       className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'}
-                      style={{ flex: 1 }}
                       disabled={busy}
                       onClick={() => void decideRow(open, 'approve')}
                     >
                       {t('queue.approve')}
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      style={{ flex: 1 }}
+                    <Button variant="danger" type="button"
                       disabled={busy}
-                      onClick={() => setConfirming('reject')}
-                    >
+                      onClick={() => setConfirming('reject')}>
                       {t('queue.reject')}
-                    </button>
+                    </Button>
                   </div>
                     </>
                   )}
@@ -594,14 +575,14 @@ export function AdminQueue() {
 
       {confirming && (
         <div className="dialog" role="dialog" aria-modal="true">
-          <div className="panel" style={{ maxWidth: 440, margin: '0 auto', width: '100%' }}>
+          <div className="panel panel-confirm">
             <div className="panel-head">
               <span className="panel-title">
                 {confirming === 'approve' ? t('admin.queue.confirmApprove') : t('admin.queue.confirmReject')}
               </span>
             </div>
-            <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <p className="muted" style={{ margin: 0 }}>
+            <div className="panel-body stack-12">
+              <p className="muted flush">
                 {t('admin.queue.selected', { count: chosen.length, cartons })}
               </p>
               {confirming === 'approve' ? (
@@ -616,9 +597,9 @@ export function AdminQueue() {
                 </label>
               )}
               <div className="dialog-actions">
-                <button type="button" className="btn btn-ghost" onClick={() => setConfirming(null)} disabled={busy}>
+                <Button variant="ghost" type="button" onClick={() => setConfirming(null)} disabled={busy}>
                   {t('admin.cancel')}
-                </button>
+                </Button>
                 <button
                   type="button"
                   className={busy ? 'btn btn-primary is-busy' : 'btn btn-primary'}
@@ -779,12 +760,12 @@ export function AdminAudit() {
             </label>
           </div>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={audit.reload}>
+        <Button variant="ghost" type="button" onClick={audit.reload}>
           {t('admin.audit.refresh')}
-        </button>
-        <button type="button" className="btn btn-ghost" disabled={verifying} onClick={() => void checkChain()}>
+        </Button>
+        <Button variant="ghost" type="button" disabled={verifying} onClick={() => void checkChain()}>
           {verifying ? t('admin.audit.verifying') : t('admin.audit.verify')}
-        </button>
+        </Button>
       </PageHeader>
 
       {chain !== null && chain.firstBrokenId === null && (
@@ -817,8 +798,8 @@ export function AdminAudit() {
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={row.id} style={{ cursor: 'default' }}>
-                      <td dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                    <tr key={row.id} className="row-static">
+                      <td dir="ltr" className="nowrap">
                         {formatDateTime(row.occurredAt)}
                       </td>
                       <td>

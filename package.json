@@ -18,7 +18,7 @@
     "test": "node --import tsx --test --test-concurrency=1 \"src/test/**/*.test.ts\"",
     "build:web": "vite build --config web/vite.config.ts",
     "dev:web": "vite --config web/vite.config.ts",
-    "typecheck:web": "tsc -p web/tsconfig.json",
+    "typecheck:web": "node web/scripts/check-ui-rules.mjs && tsc -p web/tsconfig.json",
     "test:web": "tsx --test web/src/outbox.test.ts web/src/scan-code.test.ts web/src/permit-keys.test.ts web/src/idle-lock.test.ts web/src/bands.test.ts web/src/route.test.ts web/src/ui/digits.test.ts web/src/ui/toast.test.ts",
     "qa:ui": "node web/qa/run.mjs",
     "qa:ui:update": "node web/qa/run.mjs --update",

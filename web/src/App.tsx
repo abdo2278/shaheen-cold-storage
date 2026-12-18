@@ -626,7 +626,7 @@ export default function App() {
           <span className="boot-mark" aria-hidden="true">
             <SnowflakeMark />
           </span>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="muted flush">
             {t('common.loading')}
           </p>
         </div>

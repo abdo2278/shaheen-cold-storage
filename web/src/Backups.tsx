@@ -21,6 +21,7 @@ import {
 } from './api'
 import { ApiError, errorText } from './api'
 import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+import { Button } from './ui'
 
 /**
  * What a stored failure says on the screen.
@@ -135,12 +136,12 @@ export function Backups() {
   return (
     <div className="page">
       <PageHeader title={t('backups.title')} sub={t('backups.sub')}>
-        <button type="button" className="btn btn-primary" onClick={() => void take()} disabled={busy || drilling}>
+        <Button variant="primary" type="button" onClick={() => void take()} disabled={busy || drilling}>
           {busy ? t('backups.taking') : t('backups.take')}
-        </button>
-        <button type="button" className="btn" onClick={() => void drillNow()} disabled={busy || drilling}>
+        </Button>
+        <Button type="button" onClick={() => void drillNow()} disabled={busy || drilling}>
           {drilling ? t('backups.drilling') : t('backups.drill')}
-        </button>
+        </Button>
       </PageHeader>
 
       {problem !== null && <p className="form-problem">{problem}</p>}
@@ -151,33 +152,18 @@ export function Backups() {
             <span className="panel-title">{t('backups.toolMissing.title')}</span>
           </div>
           <div className="panel-body">
-            <p style={{ margin: '0 0 10px' }}>{t('backups.toolMissing.body', { tool: missingTool.tool })}</p>
-            <ol style={{ margin: '0 0 10px', paddingInlineStart: 20, lineHeight: 1.7 }}>
+            <p className="prose">{t('backups.toolMissing.body', { tool: missingTool.tool })}</p>
+            <ol className="prose-list">
               <li>{t('backups.toolMissing.stepOpen')}</li>
               <li>{t('backups.toolMissing.stepAdd')}</li>
               <li>{t('backups.toolMissing.stepRestart')}</li>
             </ol>
-            <p
-              dir="ltr"
-              style={{
-                margin: '0 0 10px',
-                padding: '8px 10px',
-                background: 'var(--surface-2)',
-                border: '1px solid var(--line)',
-                borderRadius: 6,
-                fontFamily: 'ui-monospace, monospace',
-                fontSize: 12,
-                overflowX: 'auto',
-                whiteSpace: 'nowrap',
-              }}
-            >
+            <p className="prose code-block" dir="ltr">
               PG_DUMP_PATH=C:\Program Files\PostgreSQL\17\bin\pg_dump.exe
             </p>
-            <p className="inline-note" style={{ margin: 0 }}>
-              {t('backups.toolMissing.example')}
-            </p>
+            <p className="inline-note flush">{t('backups.toolMissing.example')}</p>
             {missingTool.tried !== '' && (
-              <p className="inline-note" style={{ margin: '6px 0 0' }}>
+              <p className="inline-note note-tight">
                 {t('backups.toolMissing.tried')}: <span dir="ltr">{missingTool.tried}</span>
               </p>
             )}
@@ -260,9 +246,9 @@ export function Backups() {
                       </td>
                       <td>
                         {row.status === 'done' ? (
-                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download(row)}>
+                          <Button variant="ghost" size="sm" type="button" onClick={() => void download(row)}>
                             {t('backups.download')}
-                          </button>
+                          </Button>
                         ) : (
                           <span className="hint">{row.error ? storedFailure(row.errorCode, t) : ''}</span>
                         )}
@@ -288,9 +274,9 @@ export function Backups() {
                       <span dir="ltr">{size(row.byteSize)}</span>
                     </div>
                     {row.status === 'done' && (
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download(row)}>
+                      <Button variant="ghost" size="sm" type="button" onClick={() => void download(row)}>
                         {t('backups.download')}
-                      </button>
+                      </Button>
                     )}
                   </li>
                 ))}

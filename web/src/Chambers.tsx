@@ -32,6 +32,7 @@ import {
 import { bandTone, worstBand } from './bands'
 import { CategoryAdd } from './CategoryAdd'
 import { DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync } from './ui'
+import { Button } from './ui'
 
 type Row = ChamberRow & {
   totals?: { cartons: string; items: number; batches: number; bands: Record<string, string> }
@@ -334,17 +335,14 @@ export function Chambers({
                 </label>
                 {problem && <p className="form-error">{problem}</p>}
                 <div className="row-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
+                  <Button variant="primary" type="button"
                     disabled={busy || draftCode.trim().length < 2 || draftName.trim().length === 0}
-                    onClick={() => void submitAdd()}
-                  >
+                    onClick={() => void submitAdd()}>
                     {t('chambers.form.save')}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                  </Button>
+                  <Button variant="ghost" type="button" onClick={() => setMode('detail')}>
                     {t('common.cancel')}
-                  </button>
+                  </Button>
                 </div>
               </div>
   )
@@ -358,9 +356,9 @@ export function Chambers({
         sub={t('chambers.sub', { count: rows.length, holding })}
       >
         {canManage && (
-          <button type="button" className="btn btn-primary" onClick={startAdd}>
+          <Button variant="primary" type="button" onClick={startAdd}>
             {t('chambers.add')}
-          </button>
+          </Button>
         )}
       </PageHeader>
 
@@ -412,7 +410,7 @@ export function Chambers({
                       aria-selected={row.id === openId}
                       onClick={() => setOpenId(row.id)}
                     >
-                      <td dir="ltr" style={{ fontWeight: 600 }}>
+                      <td dir="ltr" className="strong">
                         {row.code}
                       </td>
                       <td>{row.nameAr}</td>
@@ -469,12 +467,12 @@ export function Chambers({
                       </label>
                       {problem && <p className="form-error">{problem}</p>}
                       <div className="row-actions">
-                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitRename()}>
+                        <Button variant="primary" type="button" disabled={busy} onClick={() => void submitRename()}>
                           {t('chambers.form.save')}
-                        </button>
-                        <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                        </Button>
+                        <Button variant="ghost" type="button" onClick={() => setMode('detail')}>
                           {t('common.cancel')}
-                        </button>
+                        </Button>
                       </div>
                     </>
                   )}
@@ -494,9 +492,9 @@ export function Chambers({
                         >
                           {open.isActive ? t('chambers.stop.action') : t('chambers.start.action')}
                         </button>
-                        <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                        <Button variant="ghost" type="button" onClick={() => setMode('detail')}>
                           {t('common.cancel')}
-                        </button>
+                        </Button>
                       </div>
                     </>
                   )}
@@ -600,19 +598,16 @@ export function Chambers({
                       </label>
                       {addProblem !== null && <p className="form-error">{addProblem}</p>}
                       <div className="row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-primary"
+                        <Button variant="primary" type="button"
                           disabled={busy || (!canManage && addExisting === '')}
-                          onClick={() => void submitAddItem()}
-                        >
+                          onClick={() => void submitAddItem()}>
                           {addExisting === ''
                             ? t('chambers.addItem.submit')
                             : t('chambers.addItem.submitBatch')}
-                        </button>
-                        <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                        </Button>
+                        <Button variant="ghost" type="button" onClick={() => setMode('detail')}>
                           {t('common.cancel')}
-                        </button>
+                        </Button>
                       </div>
                     </>
                   )}
@@ -654,12 +649,12 @@ export function Chambers({
                       </label>
                       {problem && <p className="form-error">{problem}</p>}
                       <div className="row-actions">
-                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitAdjust()}>
+                        <Button variant="primary" type="button" disabled={busy} onClick={() => void submitAdjust()}>
                           {t('chambers.adjust.submit')}
-                        </button>
-                        <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                        </Button>
+                        <Button variant="ghost" type="button" onClick={() => setMode('detail')}>
                           {t('common.cancel')}
-                        </button>
+                        </Button>
                       </div>
                     </>
                   )}
@@ -689,12 +684,12 @@ export function Chambers({
                       </label>
                       {problem && <p className="form-error">{problem}</p>}
                       <div className="row-actions">
-                        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitReverse()}>
+                        <Button variant="primary" type="button" disabled={busy} onClick={() => void submitReverse()}>
                           {t('chambers.reverseSubmit')}
-                        </button>
-                        <button type="button" className="btn btn-ghost" onClick={() => setMode('detail')}>
+                        </Button>
+                        <Button variant="ghost" type="button" onClick={() => setMode('detail')}>
                           {t('common.cancel')}
-                        </button>
+                        </Button>
                       </div>
                     </>
                   )}
@@ -726,15 +721,15 @@ export function Chambers({
                           </dl>
 
                           {(canManage || canReceive) && (
-                            <div className="row-actions" style={{ marginBlockStart: 12 }}>
-                              <button type="button" className="btn btn-primary" onClick={openAddItem}>
+                            <div className="row-actions row-actions-spaced">
+                              <Button variant="primary" type="button" onClick={openAddItem}>
                                 {canManage ? t('chambers.addItem.open') : t('chambers.receive.open')}
-                              </button>
+                              </Button>
                               {canManage && (
                               <>
-                              <button type="button" className="btn btn-ghost" onClick={() => startRename(open)}>
+                              <Button variant="ghost" type="button" onClick={() => startRename(open)}>
                                 {t('chambers.rename')}
-                              </button>
+                              </Button>
                               <button
                                 type="button"
                                 className={`btn ${open.isActive ? 'btn-ghost btn-danger-text' : 'btn-ghost'}`}
@@ -748,7 +743,7 @@ export function Chambers({
                           )}
 
                           {(detail.data[0]?.items.length ?? 0) === 0 ? (
-                            <div className="notice" style={{ marginBlock: 12 }}>
+                            <div className="notice notice-spaced">
                               {t('chambers.empty.body')}
                             </div>
                           ) : (
@@ -800,21 +795,15 @@ export function Chambers({
                                     </dl>
                                     {canManage && (
                                       <div className="row-actions no-print">
-                                        <button
-                                          type="button"
-                                          className="btn btn-ghost btn-sm"
-                                          onClick={() => void startAdjust(item)}
-                                        >
+                                        <Button variant="ghost" size="sm" type="button"
+                                          onClick={() => void startAdjust(item)}>
                                           {t('chambers.adjust.action')}
-                                        </button>
+                                        </Button>
                                         {onEditItem !== undefined && (
-                                          <button
-                                            type="button"
-                                            className="btn btn-ghost btn-sm"
-                                            onClick={() => onEditItem(item.itemId)}
-                                          >
+                                          <Button variant="ghost" size="sm" type="button"
+                                            onClick={() => onEditItem(item.itemId)}>
                                             {t('chambers.itemEdit.action')}
-                                          </button>
+                                          </Button>
                                         )}
                                       </div>
                                     )}
@@ -850,18 +839,15 @@ export function Chambers({
                                         `${movementTypeLabel(t, i18n, movement.type)} · ${t('chambers.noPermit')}`}
                                   </span>
                                   {canReverse && (
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost btn-sm"
+                                    <Button variant="ghost" size="sm" type="button"
                                       onClick={() => {
                                         setReverseTarget(movement)
                                         setReverseReason('')
                                         setProblem(null)
                                         setMode('reverse')
-                                      }}
-                                    >
+                                      }}>
                                       {t('chambers.reverseAction')}
-                                    </button>
+                                    </Button>
                                   )}
                                 </li>
                               ))}
