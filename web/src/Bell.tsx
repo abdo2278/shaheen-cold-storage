@@ -111,7 +111,13 @@ export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
       <button
         type="button"
         className="btn btn-ghost btn-sm bell-btn"
-        aria-label={t('bell.title')}
+        /* The badge is the button's visible text, so the count has to be part of
+           the name: an aria-label that only said "الإشعارات" left the number
+           outside it, which axe reports as a label that does not contain what is
+           on screen (2026-12-18). */
+        aria-label={
+          items.length > 0 ? `${t('bell.title')} · ${t('bell.total', { count: items.length })}` : t('bell.title')
+        }
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >

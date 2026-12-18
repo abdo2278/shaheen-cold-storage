@@ -103,9 +103,19 @@ export function screensFor(role: Role): ScreenSpec[] {
 export const REPORT_SECTIONS = ['stock', 'daily', 'movements', 'keeper', 'expiry', 'slow'] as const
 export type ReportSection = (typeof REPORT_SECTIONS)[number]
 
-/** Which section of a screen a walk opens, for the screens that have several. */
-export function variantsFor(tab: string): Array<ReportSection | null> {
-  return tab === 'reports' ? [...REPORT_SECTIONS] : [null]
+/**
+ * Which part of a screen a walk opens, for the screens that have more than one.
+ *
+ * - reports: one walk per report, because the picker hides five of the six.
+ * - dispatch: the item step, and the form step behind `?batch=1`, because the
+ *   batch, quantity, lines and header cards only exist once a batch is chosen.
+ */
+export function variantsFor(tab: string): Array<string | null> {
+  if (tab === 'reports') return [...REPORT_SECTIONS]
+  // The first walk keeps the plain screen label, so a finding recorded against
+  // `dispatch` stays the same finding and does not look new under a new name.
+  if (tab === 'dispatch') return [null, 'batch']
+  return [null]
 }
 
 /**

@@ -768,3 +768,49 @@ every report section is walked in every combination. That adds 180 combinations
 (552 → 732); `baseline.json` and `BASELINE.md` keep their recorded numbers until
 the next full `qa:ui:update`, which is deliberate: an update run on a subset
 rewrites the baseline with only the screens it walked.
+
+### الصرف (dispatch) into a folder, and two findings the walk found (2026-12-18)
+
+`screens/Dispatch.tsx` was 1,279 lines: the pure helpers, the stock reads, the
+three-step entry, the draft lines, the header, the keyboard model and the send,
+then every screen of the flow in one return. It is `screens/Dispatch/` now, and
+the largest file is 264 lines:
+
+- **`index.tsx`** (72) — the four hooks, and which of the four steps is showing.
+- **`useDispatchStock.ts`** (264) — the reads (batches with stock, destinations,
+  the chamber's batches), the two auto-advances with their once-per-arrival guard,
+  and the item/chamber/batch the flow is standing on.
+- **`useDispatchEntry.ts`** (214) — the line being written: quantity, draft lines,
+  the cursors, the entry row's focus rules, and every number the form shows
+  (room on the batch, over the chamber, the totals, whether a line can be added).
+- **`useDispatchSubmit.ts`** (146) — the header fields and the send, including the
+  rule that nothing is cleared until the answer is in.
+- **`useDispatchKeys.ts`** (127) — the keyboard model, moved whole: the entry row,
+  the step lists, F2/Delete/Ctrl+Enter/Ctrl+H/Esc.
+- **`helpers.ts`** (151) — dates, quantity parsing, the band pill, the three types.
+- **`Steps.tsx`** (134), **`ItemField.tsx`** (96), **`QtyCard.tsx`** (91),
+  **`LoadingScreen.tsx`** (79), **`LinesCard.tsx`** (76), **`FormScreen.tsx`** (59),
+  **`BatchCard.tsx`** (59), **`HeaderFields.tsx`** (58), **`ActionBar.tsx`** (41),
+  **`types.ts`** (36) — the screens and cards, each taking one `DispatchState`
+  bundle so a panel cannot drift from the hooks behind it.
+
+Two accessibility findings came out of walking the form step, both older than this
+change and both recorded in the baseline under the screen's old name, so they had
+never been looked at:
+
+- the item field carried `aria-expanded`/`aria-controls` on a plain text input;
+  it is a `role="combobox"` with `aria-autocomplete="list"` now, which is what it
+  actually is.
+- the bell button's visible badge number was outside its `aria-label`; the label
+  now carries the count, using the `bell.total` string that already existed.
+
+Both are fixed rather than recorded. The two baseline entries for `dispatch` are
+now stale; a full `qa:ui:update` will drop them.
+
+The QA walk also opens the dispatch screen twice now: the item step, and the form
+step behind the screen's own `?batch=1` affordance, so the batch, quantity, lines
+and header cards are screenshotted and measured instead of only existing.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and the
+dispatch screen green at 360x740, 768x1024 and 1366x800, Arabic light and English
+dark, for the admin and the storekeeper, on both steps, with 0 findings.

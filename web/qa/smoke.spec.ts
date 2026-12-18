@@ -186,15 +186,19 @@ for (const role of ROLES) {
           test(`${label} · ${viewport.id} · ${lang} · ${skin}`, async ({ pool }) => {
             const page = await pool.pageFor(lang, skin)
             await page.setViewportSize({ width: viewport.width, height: viewport.height })
-            await page.goto(`/?mock=1&role=${role}&tab=${screen.tab}&lang=${lang}`, {
+            // ?batch=1 is the dispatch screen's own screenshot affordance: it
+            // chooses the first batch that holds stock, so the form step (batch,
+            // quantity, lines, header) is on screen without a click.
+            const extra = variant === 'batch' ? '&batch=1' : ''
+            await page.goto(`/?mock=1&role=${role}&tab=${screen.tab}&lang=${lang}${extra}`, {
               waitUntil: 'load',
             })
             await settle(page)
             // The screen's own sections: open the one this test is about, so each
             // of them is drawn, screenshotted, axe-checked and measured for a
             // sideways scroll, not only whichever one the screen opens on.
-            if (variant !== null) {
-              const pick = page.locator('.rdoc-pick').nth(REPORT_SECTIONS.indexOf(variant))
+            if (variant !== null && screen.tab === 'reports') {
+              const pick = page.locator('.rdoc-pick').nth(REPORT_SECTIONS.indexOf(variant as (typeof REPORT_SECTIONS)[number]))
               await pick.click()
               await settle(page)
             }
