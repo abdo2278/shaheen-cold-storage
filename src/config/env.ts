@@ -32,6 +32,13 @@ const envSchema = z.object({
   // HS256 needs a 32-byte key (plan section 4.7).
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
 
+  // The key the printed pages' QR codes are signed with (src/lib/print-token.ts).
+  // A second key on purpose: a code that leaves the building should not be signed
+  // with the key that keeps people signed in. Unset means JWT_SECRET, which is
+  // what an installation made before this variable existed does, so an upgrade
+  // changes nothing until the value is filled in.
+  PRINT_TOKEN_SECRET: z.string().min(32, 'PRINT_TOKEN_SECRET must be at least 32 characters').optional(),
+
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 
@@ -95,7 +102,103 @@ const envSchema = z.object({
   RESTORE_ADMIN_URL: z.string().min(1).optional(),
 })
 
-const parsed = envSchema.safeParse(process.env)
+/**
+ * The values `.env.example` ships.
+ *
+ * That file is in a public repository, so these are not secrets: every
+ * installation that starts on them shares one session key, one QR signing key
+ * and one database password. A laptop may use them. The workshop machine may
+ * not, and the guard below is what says so instead of letting it happen quietly.
+ * The test in src/test/unit/env.test.ts fails if the file and these values drift
+ * apart, so the guard cannot stop guarding what the file actually ships.
+ */
+export const EXAMPLE_JWT_SECRET = 'change-me-this-is-only-a-development-secret-value'
+export const EXAMPLE_PRINT_TOKEN_SECRET = 'change-me-too-this-is-only-a-development-print-key'
+export const EXAMPLE_DB_PASSWORDS = ['app_dev_pw', 'owner_dev_pw'] as const
+
+/**
+ * The schema, plus the rule that production may not run on published values.
+ *
+ * Development and test are untouched: the local install the README describes
+ * still starts by copying the example and changing nothing.
+ */
+const guarded = envSchema.superRefine((value, ctx) => {
+  if (value.NODE_ENV !== 'production') return
+
+  if (value.JWT_SECRET === EXAMPLE_JWT_SECRET) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['JWT_SECRET'],
+      message:
+        'this is the example secret from .env.example, which is published with the repository; generate this installation its own (README, "Give the installation its own secrets")',
+    })
+  }
+
+  if (value.PRINT_TOKEN_SECRET === EXAMPLE_PRINT_TOKEN_SECRET) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['PRINT_TOKEN_SECRET'],
+      message:
+        'this is the example print key from .env.example, which is published with the repository; generate this installation its own (README, "Give the installation its own secrets")',
+    })
+  }
+
+  const urls: Array<[string, string | undefined]> = [
+    ['DATABASE_URL', value.DATABASE_URL],
+    ['DATABASE_OWNER_URL', value.DATABASE_OWNER_URL],
+  ]
+  for (const [name, url] of urls) {
+    if (url === undefined) continue
+    const example = EXAMPLE_DB_PASSWORDS.find((password) => url.includes(`:${password}@`))
+    if (example === undefined) continue
+    ctx.addIssue({
+      code: 'custom',
+      path: [name],
+      message: `this connection string uses the example password ${example} from .env.example, which is published with the repository; give the role its own password (README, "Give the installation its own secrets")`,
+    })
+  }
+})
+
+export type Env = z.infer<typeof envSchema> & {
+  isProduction: boolean
+  isTest: boolean
+  /** Secure only when the connection is HTTPS (or COOKIE_SECURE says so). */
+  cookieSecure: boolean
+  /** The QR signing key: PRINT_TOKEN_SECRET when set, JWT_SECRET when not. */
+  printTokenSecret: string
+}
+
+/**
+ * The one warning a production start gets when the QR signing key is still the
+ * session key.
+ *
+ * PRINT_TOKEN_SECRET is optional so an installation made before it existed keeps
+ * working after an upgrade: refusing to start without it would brick a working
+ * workshop until somebody edited the service environment. The cost of leaving it
+ * empty is real but quiet, though: one key then signs the sessions and the paper
+ * that leaves the building, so it is said out loud once, at startup, naming the
+ * variable and where the README says how to generate one.
+ */
+export function printKeyWarning(source: NodeJS.ProcessEnv): string | null {
+  if (source.NODE_ENV !== 'production') return null
+  const own = source.PRINT_TOKEN_SECRET
+  if (own !== undefined && own !== '') return null
+  return (
+    'PRINT_TOKEN_SECRET is not set, so the QR codes on printed pages are signed with JWT_SECRET: ' +
+    'one key signs sessions and the paper that leaves the building. Generate a second key ' +
+    '(README, "Give the installation its own secrets") and set PRINT_TOKEN_SECRET to it.'
+  )
+}
+
+/**
+ * Reads and checks one environment.
+ *
+ * Exported so a test can parse a hypothetical one (a production environment
+ * built out of the example file, for instance) without touching process.env or
+ * starting a second process.
+ */
+export function parseEnv(source: NodeJS.ProcessEnv): Env {
+  const parsed = guarded.safeParse(source)
 
 if (!parsed.success) {
   const problems = parsed.error.issues
@@ -106,11 +209,13 @@ if (!parsed.success) {
 
 const raw = parsed.data
 
-export const env = {
+return {
   ...raw,
   isProduction: raw.NODE_ENV === 'production',
   isTest: raw.NODE_ENV === 'test',
   cookieSecure: raw.COOKIE_SECURE ? raw.COOKIE_SECURE === 'true' : raw.NODE_ENV === 'production',
+  printTokenSecret: raw.PRINT_TOKEN_SECRET ?? raw.JWT_SECRET,
+}
 }
 
-export type Env = typeof env
+export const env: Env = parseEnv(process.env)

@@ -44,6 +44,32 @@ be edited to start. If you change a password, change it in both places.
 `src/config/env.ts` refuses to start on a missing or too-short value and names
 it.
 
+### Give the installation its own secrets
+
+Everything above is for a laptop. The workshop machine is different: `.env.example`
+is a file in a public repository, so its database passwords and its signing key
+are public too, and a process that starts with `NODE_ENV=production` refuses to
+run on them.
+
+Generate this machine's own three values in PowerShell:
+
+```powershell
+node -e "const c=require('node:crypto');const k=()=>c.randomBytes(48).toString('base64url');console.log('JWT_SECRET='+k());console.log('PRINT_TOKEN_SECRET='+k());console.log('DB_PASSWORD='+c.randomBytes(24).toString('base64url'))"
+```
+
+Put the two keys in `.env` as they are printed. The third value is the password
+of both database roles, so it goes in two more places: `ALTER ROLE shaheen_app
+PASSWORD '...'` and `ALTER ROLE shaheen_owner PASSWORD '...'` in psql, and the
+two connection strings in `.env`. Then set `NODE_ENV=production` in the service
+environment, and the app starts.
+
+`JWT_SECRET` signs the sessions. `PRINT_TOKEN_SECRET` signs the QR codes on the
+printed pages, and it is a second key on purpose: a code that leaves the
+building should not be signed with the key that keeps people signed in. Leaving
+it empty keeps the old behaviour (the codes are signed with `JWT_SECRET`), which
+is what an installation made before this key existed does, so upgrading changes
+nothing until the value is filled in.
+
 ## Run it on Windows, from nothing
 
 Every command below is run from the project folder, `C:\shaheen`, in PowerShell.
