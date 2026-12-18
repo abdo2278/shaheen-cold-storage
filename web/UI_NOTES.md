@@ -886,3 +886,22 @@ is now its own file. Nothing over 500 lines.
 
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, queue and
 audit walked at 360x740 and 1366x800 Arabic light, 0 findings.
+
+### الحركات اليدوية (movements) into a folder (2026-12-18)
+
+`web/src/Movements.tsx` was 869 lines: four forms' state, four submits, the ledger
+with its three filters and its paging, and the two papers that hang off a row. It
+is `web/src/Movements/` now:
+
+- **`useMovements.ts`** (450) — the whole state: the ledger query and its filters,
+  the four forms, the four submits, the print and the workbook, and the two readers
+  that name a movement's type and its paper.
+- **`LedgerPanel.tsx`** (225) — the ledger, its filters, the row actions and the
+  pager.
+- **`ActionForms.tsx`** (255) — the four forms, moved verbatim.
+- **`index.tsx`** (99) — the page, the action tabs and the two notices.
+- **`helpers.ts`** (45) — the action union, the page size, the type tokens and
+  tones, today and the carton formatter.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, the
+movements screen walked at 360x740 and 1366x800 Arabic light, 0 findings.
