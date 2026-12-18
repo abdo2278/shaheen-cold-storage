@@ -13,14 +13,17 @@
  * The screen is the rail, the list, the create form and the item panel; this file
  * holds the three hooks that own the state and the seam between them.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchItemDetail, type ItemRecord } from '../api'
 import { Button, EmptyState, PageHeader } from '../ui'
 import { ItemCreatePanel } from './ItemCreatePanel'
 import { ItemDetailPanel } from './ItemDetailPanel'
 import { ItemsFilters } from './ItemsFilters'
-import { ItemsListPanel } from './ItemsListPanel'
+import { ItemCard, ItemTools, type ItemSort } from './ItemCards'
+import { useItemStock } from './useItemStock'
+import { useIsDesk } from '../app/useViewport'
+import { Pager, Skeleton } from '../ui'
 import { StopDialog } from './StopDialog'
 import { useItemCreate } from './useItemCreate'
 import { useItemDetail } from './useItemDetail'
@@ -31,6 +34,8 @@ export function Items({
   focusItemId = null,
   onFocusConsumed,
   onOpenItem,
+  onGo,
+  onDispatchItem,
 }: {
   canManage?: boolean
   /** An item the chamber detail asked to open, by id. */
@@ -38,9 +43,31 @@ export function Items({
   onFocusConsumed?: () => void
   /** The item page, where a viewer reads one item without editing it. */
   onOpenItem?: (id: string) => void
+  /** The chambers screen, where receiving happens. */
+  onGo?: (tab: 'chambers' | 'dispatch') => void
+  /** The dispatch screen, with this item already chosen. */
+  onDispatchItem?: (itemId: string) => void
 }) {
   const { t } = useTranslation()
   const list = useItemList()
+  const desk = useIsDesk()
+  const stock = useItemStock()
+  const [sort, setSort] = useState<ItemSort>('expiry')
+  const asideRef = useRef<HTMLElement | null>(null)
+
+  /* The order the catalogue is read in. Nearest expiry first, because that is
+     what a cold store acts on; the other two are for looking something up. */
+  const rows = useMemo(() => {
+    const copy = [...list.rows]
+    const of = (row: (typeof copy)[number]) => stock.byItem.get(row.id)
+    if (sort === 'name') return copy.sort((left, right) => left.nameAr.localeCompare(right.nameAr, 'ar'))
+    if (sort === 'qty') return copy.sort((left, right) => (of(right)?.cartons ?? 0) - (of(left)?.cartons ?? 0))
+    return copy.sort((left, right) => {
+      const a = of(left)?.nearestExpiry ?? '9999-12-31'
+      const b = of(right)?.nearestExpiry ?? '9999-12-31'
+      return a.localeCompare(b)
+    })
+  }, [list.rows, sort, stock.byItem])
 
   /* Opening an item puts the create form away, and starting an item puts the open
      one away: each hook needs the other's move, and one of the two is always
@@ -66,6 +93,13 @@ export function Items({
     closeItem: detail.close,
     closeCreate: create.close,
   }
+
+  /* On a phone the room opens below the whole list, so opening one has to bring
+     it into view: otherwise the tap looks like nothing happened. */
+  useEffect(() => {
+    if (desk || detail.selected === null) return
+    asideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [desk, detail.selected])
 
   // The chamber detail hands over the item it wants opened.
   useEffect(() => {
@@ -107,28 +141,61 @@ export function Items({
           )}
 
           {!list.loading && list.problem === null && (list.rows.length > 0 || create.creating) && (
-            <div className="split split-items">
-              <ItemsListPanel
-                list={list}
-                canManage={canManage}
-                selectedId={detail.selected?.id ?? null}
-                onEdit={(row) => void detail.openEdit(row)}
-                onOpenItem={onOpenItem}
-              />
-
-              <aside className="panel split-aside">
-                {create.creating && <ItemCreatePanel create={create} list={list} />}
-
-                {!create.creating && detail.selected === null && (
-                  <div className="panel-body">
-                    <EmptyState title={canManage ? t('items.pick') : t('items.readOnly')} />
+            <div className={desk && detail.selected !== null ? 'split split-items' : 'split split-items is-single'}>
+              <section className="items-catalogue">
+                <ItemTools
+                  categories={list.categories.data ?? []}
+                  category={list.categoryFilter}
+                  onCategory={list.setCategoryFilter}
+                  sort={sort}
+                  onSort={setSort}
+                  desk={desk}
+                />
+                {list.loading ? (
+                  <Skeleton rows={5} />
+                ) : (
+                  <div className="item-grid">
+                    {rows.map((row) => (
+                      <ItemCard
+                        key={row.id}
+                        item={row}
+                        stock={stock.byItem.get(row.id)}
+                        onOpen={() => (canManage ? void detail.openEdit(row) : onOpenItem?.(row.id))}
+                      />
+                    ))}
                   </div>
                 )}
-
-                {!create.creating && detail.selected !== null && (
-                  <ItemDetailPanel detail={detail} list={list} canManage={canManage} />
+                {/* Nothing is open: the hint to pick one sits under the wall as a
+                    single line, instead of an empty panel holding a third of the
+                    desk. */}
+                {!create.creating && detail.selected === null && (
+                  <p className="notice">{canManage ? t('items.pick') : t('items.readOnly')}</p>
                 )}
-              </aside>
+                {list.pageCount > 1 && (
+                  <Pager
+                    state="items"
+                    page={list.page}
+                    pageCount={list.pageCount}
+                    onPrev={() => list.setPage(Math.max(1, list.page - 1))}
+                    onNext={() => list.setPage(Math.min(list.pageCount, list.page + 1))}
+                  />
+                )}
+              </section>
+
+              {(create.creating || detail.selected !== null) && (
+                <aside className="panel split-aside" ref={asideRef}>
+                  {create.creating && <ItemCreatePanel create={create} list={list} />}
+                  {!create.creating && detail.selected !== null && (
+                    <ItemDetailPanel
+                      detail={detail}
+                      list={list}
+                      canManage={canManage}
+                      onGo={onGo}
+                      onDispatchItem={onDispatchItem}
+                    />
+                  )}
+                </aside>
+              )}
             </div>
           )}
         </div>

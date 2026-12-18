@@ -667,3 +667,829 @@
 .role-viewer {
   border-color: var(--divider);
 }
+
+
+/* ---------------------------------------------------------------------------
+ * العنابر as a wall of doors (2026-12-18, phase 3).
+ *
+ * A chamber is a room with a number on the door: the number is the largest thing
+ * on the card, the figure is next, and the bar says what state the stock is in
+ * without a legend. Two columns on a phone, four on a desk.
+ * ------------------------------------------------------------------------ */
+
+.door-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--gap-3);
+}
+
+.door-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.door-stat-value {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.door-stat-label {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.door-stat.is-alert .door-stat-value {
+  color: var(--bad);
+}
+
+.chamber-wall-panel {
+  min-width: 0;
+}
+
+.chamber-wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-3);
+}
+
+@media (min-width: 900px) {
+  .chamber-wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.door {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  text-align: start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--gap-3);
+  color: var(--text);
+  min-height: 168px;
+}
+
+.door:hover {
+  border-color: var(--primary);
+}
+
+.door-top {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.door-no {
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--primary);
+}
+
+.door-code {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.door-cartons {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+  font-size: var(--fs-head);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.door-cartons-unit {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.door-items {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.band-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-block: var(--gap-1);
+}
+
+.band-seg {
+  flex: 1;
+  border-radius: 2px;
+}
+
+.band-seg-fresh {
+  background: var(--ok);
+}
+
+.band-seg-close {
+  background: var(--warn);
+}
+
+.band-seg-expired {
+  background: var(--bad);
+}
+
+.door-note {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.door-band-word:empty {
+  display: none;
+}
+
+.door-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block-start: var(--gap-1);
+  padding-block-start: var(--gap-1);
+  border-block-start: 1px solid var(--divider);
+}
+
+.door-preview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+}
+
+.door-preview-facts {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+}
+
+.door-preview-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.door-preview-qty {
+  font-weight: 800;
+}
+
+.door-preview-date {
+  color: var(--text-2);
+}
+
+.door.is-mine {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.door.is-empty {
+  border-style: dashed;
+  opacity: 0.72;
+  box-shadow: none;
+}
+
+.door.is-stopped {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.door-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block: auto;
+}
+
+.door-empty-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.door-empty-sub {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.chamber-aside {
+  min-width: 0;
+}
+
+.split-chambers.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------------------------------------------------------------------------
+ * One chamber, open (phase 3): the room's figures, its three actions, and what
+ * is inside it as rows that open into their batches.
+ * ------------------------------------------------------------------------ */
+
+.chamber-hero-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap-2);
+  padding-block-end: var(--gap-2);
+}
+
+.chamber-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.chamber-figure-value {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.chamber-figure-label {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.chamber-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--gap-2);
+  margin-block: var(--gap-2);
+}
+
+.inside-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.inside-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.inside-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--gap-2) var(--gap-3) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+
+.inside-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.inside-name {
+  font-weight: 600;
+}
+
+.inside-code {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.inside-figures {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-2);
+}
+
+.inside-qty {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.inside-qty-unit {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+  margin-inline-start: var(--gap-1);
+}
+
+.inside-batches {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.inside-expiry {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+}
+
+.inside-date {
+  color: var(--text-2);
+}
+
+.inside-days {
+  color: var(--text-2);
+}
+
+.inside-bar {
+  display: block;
+  height: 4px;
+  margin-block-start: var(--gap-1);
+  border-radius: 2px 2px 0 0;
+}
+
+.inside-bar-ok {
+  background: var(--ok);
+}
+
+.inside-bar-warn {
+  background: var(--warn);
+}
+
+.inside-bar-bad {
+  background: var(--bad);
+}
+
+.inside-bar-neutral {
+  background: var(--divider);
+}
+
+.inside-batches-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  padding: var(--gap-2) var(--gap-3) var(--gap-3);
+  background: var(--surface-2);
+}
+
+.inside-batch {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  font-size: var(--fs-small);
+  flex-wrap: wrap;
+}
+
+.inside-batch-dates {
+  display: flex;
+  gap: var(--gap-2);
+  color: var(--text-2);
+}
+
+.inside-batch-qty {
+  font-weight: 800;
+}
+
+/* آخر حركات: one movement per row, each fact its own element, so the line reads
+   as a movement rather than as a hyphenated code. */
+.move-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.move-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--gap-2);
+  padding: var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.move-when {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.move-what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.move-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-kind {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.move-qty {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.move-permit {
+  grid-column: 1 / 3;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+/* The action keeps its own column on the permit's line: a button inside the
+   sentence is a button nobody trusts. */
+.move-row .btn {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* ---------------------------------------------------------------------------
+ * الأصناف as a catalogue (phase 3): a card per item, chips over the grid, and a
+ * bar that says where the stock sits.
+ * ------------------------------------------------------------------------ */
+
+.item-tools {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  margin-block-end: var(--gap-2);
+}
+
+.item-chips {
+  display: flex;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.chip {
+  min-height: 44px;
+  padding: var(--gap-1) var(--gap-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.chip.is-on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.item-sort {
+  min-width: 160px;
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--gap-2);
+}
+
+.item-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  text-align: start;
+  padding: var(--gap-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  min-height: 148px;
+}
+
+.item-card:hover {
+  border-color: var(--primary);
+}
+
+.item-card.is-stopped {
+  opacity: 0.62;
+}
+
+.item-card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+
+.item-card-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.item-card-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-card-code {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.cat-mark {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.cat-mark-poultry {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.cat-mark-meat {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.cat-mark-fish {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.cat-mark-veg {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.item-card-qty {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+  font-size: var(--fs-head);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-card-unit {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.dist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dist-empty {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.dist-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.dist-block {
+  flex: 1;
+  border-radius: 2px;
+}
+
+.dist-tone-0 {
+  background: var(--primary);
+}
+
+.dist-tone-1 {
+  background: var(--ok);
+}
+
+.dist-tone-2 {
+  background: var(--warn);
+}
+
+.dist-tone-3 {
+  background: var(--text-2);
+}
+
+.dist-labels {
+  display: flex;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.dist-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dist-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dist-label-qty {
+  font-weight: 800;
+}
+
+.item-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block-start: auto;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.item-card-line {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.item-card-key {
+  color: var(--text-2);
+}
+
+.item-card-value {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.item-card-expiry {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+}
+
+.split-items.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* One item open: its own head with a close control, four figures, the chambers
+   it sits in as rows, and its ledger under them. */
+
+.item-detail-head {
+  align-items: flex-start;
+  gap: var(--gap-2);
+}
+
+.item-detail-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.item-detail-name {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.item-detail-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.item-detail-dot {
+  color: var(--text-2);
+}
+
+.item-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-2);
+  margin-block-end: var(--gap-2);
+}
+
+/* Two by two, in the panel's own 400 rather than the viewport's 1366, so the
+   date keeps one line. */
+.item-figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.item-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.item-figure-value {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* The date is longer than a figure: body size keeps it on one line in a panel
+   that is 340 wide. */
+.item-figure-date {
+  font-size: var(--fs-body);
+}
+
+.item-figure-label {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.place-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.place-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--gap-1) var(--gap-2);
+  padding: var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.place-name {
+  font-weight: 700;
+}
+
+.place-figures {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+  justify-self: end;
+}
+
+.place-qty {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.place-unit {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.place-batches {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.place-expiry {
+  grid-column: 1 / -1;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}

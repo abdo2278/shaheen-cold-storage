@@ -7,6 +7,25 @@
  */
 export const arStock: Record<string, unknown> = {
   "items": {
+    "card": {
+      "cartons": "كرتونة",
+      "noStock": "لا يوجد في أي عنبر",
+      "noExpiry": "لا دفعات",
+      "stopped": "موقوف"
+    },
+    "sort": {
+      "label": "الترتيب",
+      "expiry": "أقرب انتهاء",
+      "qty": "الأكثر كمية",
+      "name": "الاسم"
+    },
+    "detail": {
+      "chambers": "عنابر",
+      "batches": "دفعات",
+      "dispatch": "صرف من عنبر",
+      "receive": "استلام في عنبر",
+      "edit": "تعديل البيانات"
+    },
     "title": "الأصناف",
     "pagerState": "صفحة {{page}} من {{pages}} · {{total}} صنف",
     "sub_one": "صنف واحد",
@@ -230,6 +249,46 @@ export const arStock: Record<string, unknown> = {
     }
   },
   "chambers": {
+    "stats": {
+      "cartons": "كرتونة في العنابر",
+      "holding": "عنبر فيه مخزون",
+      "alerts": "عنابر تحتاج نظرة"
+    },
+    "door": {
+      "cartons": "كرتونة",
+      "items_one": "صنف واحد",
+      "items_two": "صنفان",
+      "items_few": "{{count}} أصناف",
+      "items_many": "{{count}} صنفاً",
+      "items_other": "{{count}} صنف",
+      "noStock": "لا يوجد مخزون",
+      "allFresh": "كله طازج",
+      "someClose": "بعضه قريب من الانتهاء",
+      "someExpired": "فيه كميات منتهية أو قاربت",
+      "empty": "فارغ",
+      "ready": "جاهز للاستلام",
+      "yours": "عنبرك"
+    },
+    "actions": {
+      "dispatch": "صرف من العنبر",
+      "count": "جرد العنبر"
+    },
+    "inside": {
+      "title": "اللي جوه العنبر",
+      "batches_one": "دفعة واحدة",
+      "batches_two": "دفعتان",
+      "batches_few": "{{count}} دفعات",
+      "batches_many": "{{count}} دفعة",
+      "batches_other": "{{count}} دفعة",
+      "daysLeft": "باقي {{days}} يوم",
+      "expiredDays": "منتهي من {{days}} يوم",
+      "produced": "إنتاج",
+      "expires": "انتهاء",
+      "noBatches": "لا دفعات لهذا الصنف في هذا العنبر."
+    },
+    "detail": {
+      "close": "رجوع للعنابر"
+    },
     "created": "تم إضافة العنبر {{name}}",
     "renamed": "تم تغيير اسم العنبر",
     "stopped": "تم إيقاف العنبر",

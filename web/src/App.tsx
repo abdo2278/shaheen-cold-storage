@@ -236,6 +236,10 @@ export default function App() {
           queued={queued}
           scannedItemId={scannedItemId}
           onScannedConsumed={() => setScannedItemId(null)}
+          onDispatchItem={(itemId) => {
+            setScannedItemId(itemId)
+            go('dispatch')
+          }}
           editItemId={editItemId}
           onEditItemConsumed={() => setEditItemId(null)}
           batchFocus={batchFocus}

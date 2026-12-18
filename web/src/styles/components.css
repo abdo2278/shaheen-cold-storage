@@ -844,7 +844,7 @@
   }
 
   .split-items {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
   }
 
   /* Nothing is open: the list takes the width, and the hint to pick a permit

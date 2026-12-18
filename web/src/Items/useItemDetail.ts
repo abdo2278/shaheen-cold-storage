@@ -45,7 +45,8 @@ export function useItemDetail({ reload, closeCreate }: ItemDetailOptions) {
   const [versions, setVersions] = useState<ShelfLifeVersion[]>([])
   const [holdings, setHoldings] = useState<Holding[]>([])
   const [ledger, setLedger] = useState<ItemMovementRow[]>([])
-  const [ledgerLimit, setLedgerLimit] = useState(20)
+  // The room shows the last few movements; the item page has the whole ledger.
+  const [ledgerLimit, setLedgerLimit] = useState(8)
   const [confirmOff, setConfirmOff] = useState(false)
   const [offProblem, setOffProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

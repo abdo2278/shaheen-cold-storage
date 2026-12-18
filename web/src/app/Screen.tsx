@@ -79,6 +79,8 @@ export interface ScreenProps {
   queued: number
   scannedItemId: string | null
   onScannedConsumed: () => void
+  /** Hand an item to the dispatch screen, already chosen. */
+  onDispatchItem: (itemId: string) => void
   editItemId: string | null
   onEditItemConsumed: () => void
   batchFocus: { itemId: string; expiryDate: string } | null
@@ -103,6 +105,7 @@ export function Screen({
   queued,
   scannedItemId,
   onScannedConsumed,
+  onDispatchItem,
   editItemId,
   onEditItemConsumed,
   batchFocus,
@@ -180,6 +183,7 @@ export function Screen({
           <AdminAudit />
         ) : activeTab === 'chambers' ? (
           <Chambers
+            session={session}
             canManage={session.capabilities.includes('masterdata.manage')}
             canReceive={session.capabilities.includes('batch.create')}
             canAdjust={session.capabilities.includes('adjustment.post')}
@@ -188,6 +192,7 @@ export function Screen({
               onEditItemConsumed()
               onGo('items')
             }}
+            onGo={onGo}
           />
         ) : activeTab === 'items' ? (
           <Items
@@ -195,6 +200,8 @@ export function Screen({
             focusItemId={editItemId}
             onFocusConsumed={onEditItemConsumed}
             onOpenItem={(itemId) => onOpenRecord('item', itemId)}
+            onGo={onGo}
+            onDispatchItem={onDispatchItem}
           />
         ) : activeTab === 'item' ? (
           <ItemDetail
@@ -243,9 +250,7 @@ export function Screen({
         ) : activeTab === 'account' ? (
           <AccountPassword />
         ) : (
-          <Viewer
-            onOpenItem={(itemId) => onOpenRecord('item', itemId)}
-          />
+          <Viewer onOpenItem={(itemId) => onOpenRecord('item', itemId)} />
         )}
       </>
     </Suspense>

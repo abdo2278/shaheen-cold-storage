@@ -7,6 +7,25 @@
  */
 export const enStock: Record<string, unknown> = {
   "items": {
+    "card": {
+      "cartons": "cartons",
+      "noStock": "In no chamber",
+      "noExpiry": "No batches",
+      "stopped": "Stopped"
+    },
+    "sort": {
+      "label": "Sort",
+      "expiry": "Nearest expiry",
+      "qty": "Most stock",
+      "name": "Name"
+    },
+    "detail": {
+      "chambers": "Chambers",
+      "batches": "Batches",
+      "dispatch": "Dispatch",
+      "receive": "Receive",
+      "edit": "Edit details"
+    },
     "title": "Items",
     "sub_one": "{{count}} item",
     "sub_other": "{{count}} items",
@@ -209,6 +228,40 @@ export const enStock: Record<string, unknown> = {
     }
   },
   "chambers": {
+    "stats": {
+      "cartons": "cartons in the chambers",
+      "holding": "chambers with stock",
+      "alerts": "chambers to look at"
+    },
+    "door": {
+      "cartons": "cartons",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "noStock": "Nothing in it",
+      "allFresh": "All of it is fresh",
+      "someClose": "Some of it is close to expiry",
+      "someExpired": "Some of it has expired or nearly has",
+      "empty": "Empty",
+      "ready": "Ready to receive",
+      "yours": "Yours"
+    },
+    "actions": {
+      "dispatch": "Dispatch from here",
+      "count": "Count this chamber"
+    },
+    "inside": {
+      "title": "What is in it",
+      "batches_one": "{{count}} batch",
+      "batches_other": "{{count}} batches",
+      "daysLeft": "{{days}} days left",
+      "expiredDays": "expired {{days}} days ago",
+      "produced": "Produced",
+      "expires": "Expires",
+      "noBatches": "This item has no batches in this chamber."
+    },
+    "detail": {
+      "close": "Back to the chambers"
+    },
     "created": "Added the chamber {{name}}",
     "renamed": "Renamed the chamber",
     "stopped": "The chamber is stopped",
