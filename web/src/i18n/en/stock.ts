@@ -352,6 +352,7 @@ export const enStock: Record<string, unknown> = {
       "none": "No items in the warehouse yet. The admin adds them, then you receive them here."
     },
     "addItem": {
+      "consequence": "This adds {{cartons}} cartons to the chamber's balance and records a batch with its production and expiry dates.",
       "open": "Add item",
       "note": "The item is created and its quantity is recorded as a real inbound movement in this chamber, so no stock exists without a movement.",
       "production": "Production date",
