@@ -106,7 +106,7 @@ export function Permits({
 
   return (
     <div className="page">
-      <PageHeader title={t('permits.title')} sub={t('permits.sub', { count: list.total })}>
+      <PageHeader title={t('permits.title')} sub={t('permits.lead')}>
         {canWrite && (
           <Button variant="primary" type="button" onClick={create.startCreate}>
             {t('permits.add')}
@@ -122,7 +122,21 @@ export function Permits({
 
         <div className="work-main">
           {!list.list.loading && !list.list.error && list.rows.length === 0 && !create.creating && (
-            <EmptyState title={t('permits.empty.title')} body={t('permits.empty.body')} />
+            <EmptyState
+              title={list.filtersActive ? t('permits.noMatch.title') : t('permits.empty.title')}
+              body={list.filtersActive ? t('permits.noMatch.body') : t('permits.empty.body')}
+              action={
+                list.filtersActive ? (
+                  <Button type="button" onClick={list.clearFilters}>
+                    {t('permits.noMatch.clear')}
+                  </Button>
+                ) : canWrite ? (
+                  <Button variant="primary" type="button" onClick={create.startCreate}>
+                    {t('permits.add')}
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
 
           {!list.list.loading && !list.list.error && (list.rows.length > 0 || create.creating) && (

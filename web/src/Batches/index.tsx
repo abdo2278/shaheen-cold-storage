@@ -277,7 +277,7 @@ export function Batches({
 
   return (
     <div className="page">
-      <PageHeader title={t('batches.title')} sub={t('batches.sub', { count: total })} />
+      <PageHeader title={t('batches.title')} sub={t('batches.lead')} />
 
       <div className="items-toolbar">
         <label className="field items-search">
@@ -326,7 +326,25 @@ export function Batches({
       {loading && <Skeleton rows={5} />}
       {!loading && problem !== null && <ErrorState title={t('batches.error')} body={problem} onRetry={() => void loadFirst()} />}
       {!loading && problem === null && shown.length === 0 && (
-        <EmptyState title={t('batches.empty.title')} body={t('batches.empty.body')} />
+        <EmptyState
+          title={filtered ? t('batches.noMatch.title') : t('batches.empty.title')}
+          body={filtered ? t('batches.noMatch.body') : t('batches.empty.body')}
+          action={
+            filtered ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  setSearch('')
+                  setBand('')
+                  setItemId('')
+                  setExpiryDate('')
+                }}
+              >
+                {t('batches.noMatch.clear')}
+              </Button>
+            ) : undefined
+          }
+        />
       )}
 
       {!loading && problem === null && shown.length > 0 && (

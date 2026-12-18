@@ -7,6 +7,12 @@
  */
 export const arStock: Record<string, unknown> = {
   "items": {
+    "noMatch": {
+      "title": "مفيش صنف بالاسم أو التصنيف ده",
+      "body": "جرّب كلمة تانية، أو امسح البحث والتصنيف وارجع للدليل كله.",
+      "clear": "امسح البحث والتصنيف"
+    },
+    "lead": "دليل الأصناف: كام كرتونة من كل صنف، وفي أي عنبر، وأقرب انتهاء.",
     "card": {
       "cartons": "كرتونة",
       "noStock": "لا يوجد في أي عنبر",
@@ -185,6 +191,12 @@ export const arStock: Record<string, unknown> = {
     }
   },
   "batches": {
+    "noMatch": {
+      "title": "مفيش دفعة بالفلتر ده",
+      "body": "جرّب صنف تاني أو مدى صلاحية أوسع، أو امسح الفلاتر.",
+      "clear": "امسح الفلاتر"
+    },
+    "lead": "كل دفعة داخلة المخزن بتاريخ إنتاجها وانتهائها، والعنبر اللي فيها.",
     "title": "الدفعات",
     "pagerState": "صفحة {{page}} من {{pages}} · {{total}} دفعة",
     "sub_zero": "لا دفعات بعد",
@@ -249,6 +261,7 @@ export const arStock: Record<string, unknown> = {
     }
   },
   "chambers": {
+    "lead": "كل عنبر وحالته، وكم فيه دلوقتي. افتح عنبر تشوف اللي جواه وآخر حركاته.",
     "stats": {
       "cartons": "كرتونة في العنابر",
       "holding": "عنبر فيه مخزون",
@@ -393,6 +406,7 @@ export const arStock: Record<string, unknown> = {
     }
   },
   "viewer": {
+    "lead": "رصيد المخزن كله في جدول واحد، بالأصناف والعنابر والصلاحية.",
     "title": "المخزون",
     "cartons": "كراتين في المخزن",
     "cartonsCol": "كراتين",

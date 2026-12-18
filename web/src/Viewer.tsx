@@ -86,6 +86,7 @@ export function Viewer({ onOpenItem }: { onOpenItem?: (itemId: string) => void }
   return (
     <section className="admin">
       <h1>{t('viewer.title')}</h1>
+      <p className="page-sub">{t('viewer.lead')}</p>
       <div className="cards">
         <div className="card">
           <div className="label">{t('viewer.cartons')}</div>

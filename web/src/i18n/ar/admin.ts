@@ -154,6 +154,7 @@ export const arAdmin: Record<string, unknown> = {
       "openBatch": "افتح الدفعة في المخزون"
     },
     "audit": {
+      "lead": "كل عملية حصلت في النظام: مين عملها، وإمتى، وعلى أي سجل.",
       "title": "سجل التدقيق",
       "filterBy": "فلترة بتاريخ السجل",
       "from": "من",

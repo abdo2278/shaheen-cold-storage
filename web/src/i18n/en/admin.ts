@@ -154,6 +154,7 @@ export const enAdmin: Record<string, unknown> = {
       "slowIdle": "Days without outflow"
     },
     "audit": {
+      "lead": "Everything that happened in the system: who did it, when, and to which record.",
       "title": "Audit log",
       "filterBy": "Filter by date",
       "from": "From",

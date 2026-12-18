@@ -7,6 +7,12 @@
  */
 export const enPermits: Record<string, unknown> = {
   "permits": {
+    "noMatch": {
+      "title": "No permit matches those filters",
+      "body": "Change the status or the dates, or clear the filters to see every permit.",
+      "clear": "Clear filters"
+    },
+    "lead": "Dispatch permits: what was recorded, what is waiting for a decision, and what was cancelled.",
     "note": {
       "label": "Permit note",
       "placeholder": "Write a note that stays with the permit",

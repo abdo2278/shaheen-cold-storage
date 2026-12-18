@@ -7,6 +7,7 @@
  */
 export const arPeople: Record<string, unknown> = {
   "users": {
+    "lead": "كل حساب ودوره، والعنابر المسلَّمة له، وكلمة مروره المؤقتة.",
     "title": "المستخدمون والصلاحيات",
     "pagerState": "صفحة {{page}} من {{pages}} · {{total}} حساب",
     "sub_one": "حساب واحد",
@@ -105,6 +106,7 @@ export const arPeople: Record<string, unknown> = {
     }
   },
   "destinations": {
+    "lead": "العملاء والجهات اللي بتتصرف لها البضاعة، عشان التقرير يقول راحت فين.",
     "title": "الوجهات",
     "sub": "{{count}} وجهة",
     "addTitle": "إضافة وجهة",

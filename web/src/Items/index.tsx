@@ -121,7 +121,7 @@ export function Items({
     <div className="page">
       <PageHeader
         title={t('items.title')}
-        sub={list.rows.length === 0 ? t('items.subEmpty') : t('items.sub', { count: list.rows.length })}
+        sub={t('items.lead')}
       >
         {canManage && (
           <Button variant="primary" type="button" onClick={create.startCreate}>
@@ -136,8 +136,30 @@ export function Items({
         <ItemsFilters list={list} />
 
         <div className="work-main">
+          {/* Two nothings: a catalogue that is empty wants the first item, a
+              search that found nothing wants the search widened. */}
           {!list.loading && list.problem === null && list.rows.length === 0 && !create.creating && (
-            <EmptyState title={t('items.empty.title')} body={t('items.empty.body')} />
+            <EmptyState
+              title={list.search.trim() !== '' || list.categoryFilter !== '' ? t('items.noMatch.title') : t('items.empty.title')}
+              body={list.search.trim() !== '' || list.categoryFilter !== '' ? t('items.noMatch.body') : t('items.empty.body')}
+              action={
+                list.search.trim() !== '' || list.categoryFilter !== '' ? (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      list.setSearch('')
+                      list.setCategoryFilter('')
+                    }}
+                  >
+                    {t('items.noMatch.clear')}
+                  </Button>
+                ) : canManage ? (
+                  <Button variant="primary" type="button" onClick={create.startCreate}>
+                    {t('items.add')}
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
 
           {!list.loading && list.problem === null && (list.rows.length > 0 || create.creating) && (

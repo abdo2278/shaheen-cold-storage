@@ -171,7 +171,7 @@ export function Users() {
     <div className="page">
       <PageHeader
         title={t('users.title')}
-        sub={rows.length === 0 ? t('users.subZero') : t('users.sub', { count: rows.length })}
+        sub={t('users.lead')}
       >
         <input
           className="tap-input users-search"

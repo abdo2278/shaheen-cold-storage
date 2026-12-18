@@ -113,7 +113,7 @@ export function Destinations() {
 
   return (
     <div className="page">
-      <PageHeader title={t('destinations.title')} sub={t('destinations.sub', { count: rows.length })} />
+      <PageHeader title={t('destinations.title')} sub={t('destinations.lead')} />
       {problem !== null && <p className="form-error">{problem}</p>}
 
       <section className="panel">
