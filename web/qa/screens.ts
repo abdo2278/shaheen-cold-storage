@@ -95,6 +95,20 @@ export function screensFor(role: Role): ScreenSpec[] {
 }
 
 /**
+ * The reports screen draws one report at a time, behind a picker. A walk that
+ * only opened the default one verified a sixth of the screen, so the suite opens
+ * each section in turn: these ids are the six in `web/src/Reports/types.ts`, in
+ * the order the picker offers them.
+ */
+export const REPORT_SECTIONS = ['stock', 'daily', 'movements', 'keeper', 'expiry', 'slow'] as const
+export type ReportSection = (typeof REPORT_SECTIONS)[number]
+
+/** Which section of a screen a walk opens, for the screens that have several. */
+export function variantsFor(tab: string): Array<ReportSection | null> {
+  return tab === 'reports' ? [...REPORT_SECTIONS] : [null]
+}
+
+/**
  * `web/qa/screenshots/<screen>-<viewport>-<lang>-<skin>.png`, with the role in
  * front for the two roles that are not the admin: a storekeeper's Home and an
  * admin's Home are different screens and must not overwrite each other.

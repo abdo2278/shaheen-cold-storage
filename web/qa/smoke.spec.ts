@@ -15,11 +15,13 @@ import { test as base, expect, type BrowserContext, type Page } from '@playwrigh
 import AxeBuilder from '@axe-core/playwright'
 import {
   LANGS,
+  REPORT_SECTIONS,
   ROLES,
   SKINS,
   VIEWPORTS,
   screensFor,
   screenshotName,
+  variantsFor,
   type Lang,
   type Skin,
 } from './screens'
@@ -179,7 +181,8 @@ for (const role of ROLES) {
     for (const viewport of VIEWPORTS) {
       for (const lang of LANGS) {
         for (const skin of SKINS) {
-          const label = screenLabel(role, screen.tab)
+          for (const variant of variantsFor(screen.tab)) {
+          const label = variant === null ? screenLabel(role, screen.tab) : `${screenLabel(role, screen.tab)} › ${variant}`
           test(`${label} · ${viewport.id} · ${lang} · ${skin}`, async ({ pool }) => {
             const page = await pool.pageFor(lang, skin)
             await page.setViewportSize({ width: viewport.width, height: viewport.height })
@@ -187,13 +190,24 @@ for (const role of ROLES) {
               waitUntil: 'load',
             })
             await settle(page)
+            // The screen's own sections: open the one this test is about, so each
+            // of them is drawn, screenshotted, axe-checked and measured for a
+            // sideways scroll, not only whichever one the screen opens on.
+            if (variant !== null) {
+              const pick = page.locator('.rdoc-pick').nth(REPORT_SECTIONS.indexOf(variant))
+              await pick.click()
+              await settle(page)
+            }
 
             // `qa:ui:update` refreshes the pictures; a plain check only writes
             // the one that belongs to a failure, so the run stays fast and the
             // committed evidence does not churn on every check.
             const file = path.join(
               screenshotDir(),
-              screenshotName(role, screen.tab, viewport.id, lang, skin),
+              screenshotName(role, screen.tab, viewport.id, lang, skin).replace(
+                /\.png$/,
+                variant === null ? '.png' : `-${variant}.png`,
+              ),
             )
             const shot = async () => {
               await page.screenshot({ path: file, fullPage: true, animations: 'disabled', caret: 'hide' })
@@ -232,6 +246,7 @@ for (const role of ROLES) {
                 .join('\n')}`,
             ).toEqual([])
           })
+          }
         }
       }
     }

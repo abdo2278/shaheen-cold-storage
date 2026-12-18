@@ -15,10 +15,16 @@ import {
   type BaselineEntry,
   type Finding,
 } from './baseline'
-import { LANGS, ROLES, SKINS, VIEWPORTS, screensFor } from './screens'
+import { LANGS, ROLES, SKINS, VIEWPORTS, screensFor, variantsFor } from './screens'
 
 function combinations(): number {
-  const screens = ROLES.reduce((total, role) => total + screensFor(role).length, 0)
+  // A screen that draws several sections behind a picker (the reports page) is
+  // walked once per section, so it counts once per section here too.
+  const screens = ROLES.reduce(
+    (total, role) =>
+      total + screensFor(role).reduce((count, screen) => count + variantsFor(screen.tab).length, 0),
+    0,
+  )
   return screens * VIEWPORTS.length * LANGS.length * SKINS.length
 }
 

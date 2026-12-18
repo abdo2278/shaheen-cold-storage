@@ -758,7 +758,13 @@ drift from what a section reads.
 
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and the
 reports screen walked at 360x740 and 1366x800 Arabic light for all three roles
-(6 tests, 0 findings). The walk opens the page on its default report (stock), so
-the other five sections are covered by the type check and by the JSX being moved
-verbatim, not by a screenshot this time; that is worth a click-through when the
-QA suite gains per-section coverage.
+(6 tests, 0 findings).
+
+The walk used to open the page on its default report and leave the other five
+sections unvisited, which is a sixth of the screen verified. `qa/screens.ts` now
+carries `REPORT_SECTIONS` and `variantsFor(tab)`, and the smoke suite opens each
+section through the picker before it screenshots, axe-checks and measures it, so
+every report section is walked in every combination. That adds 180 combinations
+(552 → 732); `baseline.json` and `BASELINE.md` keep their recorded numbers until
+the next full `qa:ui:update`, which is deliberate: an update run on a subset
+rewrites the baseline with only the screens it walked.
