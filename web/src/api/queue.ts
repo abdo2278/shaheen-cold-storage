@@ -2,7 +2,7 @@
  * The approval queue: what is waiting, how long it has waited, and the bulk
  * decisions taken on it.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 /**
  * Phase 4: the admin's queue, the reports and the audit list (plan sections
@@ -69,7 +69,7 @@ export interface BulkApproveResult {
   auditEntries: number
 }
 
-export const fetchQueue = () => (isMock() ? Promise.resolve(mockQueue()) : loadQueue())
+export const fetchQueue = () => (MOCKS_ENABLED && isMock() ? Promise.resolve(mockQueue()) : loadQueue())
 
 /**
  * The queue reads permits first: a dispatch that needed approval is one permit
@@ -126,7 +126,7 @@ export interface PermitQueueRow {
 }
 
 export const bulkApprove = (ids: string[], note?: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({
         bulkActionId: 'mock-bulk',
         approved: ids.length,
@@ -141,7 +141,7 @@ export const bulkApprove = (ids: string[], note?: string) =>
   })
 
 export const bulkReject = (ids: string[], reason: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({ rejected: ids.length, failed: [] as BulkFailure[] })
     : call<{ rejected: number; failed: BulkFailure[] }>('/submissions/bulk-reject', {
     method: 'POST',
@@ -151,7 +151,7 @@ export const bulkReject = (ids: string[], reason: string) =>
 
 /** Several permits approved at once; each one is decided as a whole document. */
 export const bulkApprovePermits = (ids: string[], note?: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({
         bulkActionId: 'mock-bulk-permits',
         approved: ids.length,
@@ -172,7 +172,7 @@ export const bulkApprovePermits = (ids: string[], note?: string) =>
       }))
 
 export const bulkRejectPermits = (ids: string[], reason: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({ rejected: ids.length, failed: [] as BulkFailure[] })
     : call<{ decided: number; failed: BulkFailure[] }>('/permits/bulk-reject', {
         method: 'POST',

@@ -17,6 +17,8 @@ export function ActionForms({ s }: { s: MovementsState }) {
     busy,
     batchById,
     batchOptions,
+    batchChoicesComplete,
+    batchChoicesTotal,
     chamberOptions,
     itemOptions,
     openingChamber,
@@ -119,6 +121,11 @@ export function ActionForms({ s }: { s: MovementsState }) {
             {action === 'return' && (
               <>
                 <p className="muted">{t('manual.returnForm.help')}</p>
+                {!batchChoicesComplete && (
+                  <p className="inline-note" role="status">
+                    {t('manual.showingOf', { shown: batchOptions.length, total: batchChoicesTotal })}
+                  </p>
+                )}
                 {batchOptions.length === 0 ? (
                   <div className="notice">{t('manual.needBatch')}</div>
                 ) : (

@@ -17,7 +17,11 @@ import type { Tab } from '../nav'
 export interface Navigation {
   route: Route
   go: (tab: Tab) => void
-  openRecord: (tab: Tab, id: string) => void
+  /**
+   * Open one record. False when the move was refused, which is what an edited
+   * form does: the screen that asked must then leave its own panel alone.
+   */
+  openRecord: (tab: Tab, id: string) => boolean
   closeRecord: (tab: Tab) => void
 }
 
@@ -113,14 +117,17 @@ export function useNavigation(desk: boolean, hasSession: () => boolean): Navigat
   }
 
   /** Open one record: its id goes into the address as well as the screen. */
-  function openRecord(tab: Tab, id: string): void {
+  function openRecord(tab: Tab, id: string): boolean {
     const next: Route = { tab, id }
-    if (sameRoute(routeRef.current, next)) return
-    if (hasUnsavedChanges() && !confirmLeave(t('nav.unsaved'))) return
+    if (sameRoute(routeRef.current, next)) return true
+    // The question belongs here, with the move, and its answer belongs to the
+    // caller: a refused move used to leave the screen opening the record anyway.
+    if (hasUnsavedChanges() && !confirmLeave(t('nav.unsaved'))) return false
     keepScroll()
     const search = withRoute(window.location.search, next)
     window.history.pushState({ app: true, scroll: { y: 0, main: 0 } }, '', `?${search}`)
     setRoute(next)
+    return true
   }
 
   /** Close a record back to its list, which is an entry of its own. */

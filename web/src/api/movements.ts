@@ -2,7 +2,7 @@
  * The ledger: its rows, its filters, and the four ways a row is posted.
  */
 import { MOCK_BATCHES } from './batches'
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 /**
  * الحركات اليدوية: the ledger, and the four entries an admin makes by hand.
@@ -180,7 +180,7 @@ export const fetchMovementPage = (
   filters: MovementFilters = {},
 ): Promise<{ rows: MovementRow[]; total: number }> => {
   const limit = filters.limit ?? 30
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     return fetchMovements({ ...filters, limit, page: filters.page }).then((rows) => ({
       rows,
       total: rows.length,
@@ -199,7 +199,7 @@ export const fetchMovementPage = (
 export const fetchMovements = (filters: number | MovementFilters = 50) => {
   const asked: MovementFilters = typeof filters === 'number' ? { limit: filters } : filters
   const limit = asked.limit ?? 50
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const types = asked.types ?? []
     const matchesType = (row: MovementRow): boolean =>
       types.length === 0 ||
@@ -227,7 +227,7 @@ export const fetchMovements = (filters: number | MovementFilters = 50) => {
 }
 
 export const postReturn = (body: { batchId: string; qty: number; movementDate: string; note?: string }) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({})
     : call<unknown>('/movements/return', {
         method: 'POST',
@@ -236,7 +236,7 @@ export const postReturn = (body: { batchId: string; qty: number; movementDate: s
       })
 
 export const postAdjustment = (body: { batchId: string; qtyDelta: number; reason: string; movementDate: string }) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({})
     : call<unknown>('/movements/adjustment', {
         method: 'POST',
@@ -245,7 +245,7 @@ export const postAdjustment = (body: { batchId: string; qtyDelta: number; reason
       })
 
 export const reverseMovement = (id: string, reason: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({})
     : call<unknown>(`/movements/${id}/reverse`, {
         method: 'POST',
@@ -260,7 +260,7 @@ export const postOpeningInventory = (body: {
   note?: string
   lines: Array<{ itemId: string; productionDate: string; countedCartons: number }>
 }) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({})
     : call<unknown>('/opening-inventory', {
         method: 'POST',

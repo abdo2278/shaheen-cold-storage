@@ -1,7 +1,7 @@
 /**
  * Items and their shelf life: the list, one item's page, and the writes.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 /**
  * الأصناف: the list an admin curates, and the one place a shelf life changes.
@@ -96,7 +96,7 @@ function toVersion(row: Record<string, unknown>): ShelfLifeVersion {
 }
 
 export const fetchCategories = () =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(MOCK_CATEGORIES)
     : call<{ data?: Array<Record<string, unknown>> }>('/categories').then((body) =>
         (body.data ?? []).map((row) => ({
@@ -110,7 +110,7 @@ export const fetchCategories = () =>
 export const fetchItems = (
   query: { search?: string; categoryId?: string; active?: boolean; limit?: number } = {},
 ) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const needle = (query.search ?? '').trim().toLowerCase()
     return Promise.resolve(
       MOCK_ITEM_ROWS.filter(
@@ -154,7 +154,7 @@ export const fetchItemPage = (
     page?: number
   } = {},
 ): Promise<ItemPage> => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const needle = (query.search ?? '').trim().toLowerCase()
     const matching = MOCK_ITEM_ROWS.filter(
       (row) =>
@@ -189,7 +189,7 @@ export const fetchItemPage = (
 }
 
 export const fetchItemDetail = (id: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({
         item: MOCK_ITEM_ROWS.find((row) => row.id === id) ?? MOCK_ITEM_ROWS[0]!,
         shelfLife: MOCK_SHELF_LIFE[id] ?? [],
@@ -209,7 +209,7 @@ export const createItem = (body: {
   shelfLifeMonths: number
   effectiveFrom?: string
 }) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const category = MOCK_CATEGORIES.find((row) => row.id === body.categoryId) ?? MOCK_CATEGORIES[0]!
     const created: ItemRecord = {
       id: `it-${Date.now()}`,
@@ -253,7 +253,7 @@ export const updateItem = (
     minQty?: number | null
   },
 ) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const row = MOCK_ITEM_ROWS.find((entry) => entry.id === id)
     if (row !== undefined) {
       if (patch.nameAr !== undefined) row.nameAr = patch.nameAr
@@ -275,7 +275,7 @@ export const updateItem = (
 }
 
 export const addShelfLife = (id: string, body: { months: number; effectiveFrom: string; reason: string }) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const row = MOCK_ITEM_ROWS.find((entry) => entry.id === id)
     if (row !== undefined) {
       row.shelfLifeMonths = body.months
@@ -368,7 +368,7 @@ const MOCK_ITEM_PAGE: ItemPageBody = {
 }
 
 export async function fetchItemOverview(id: string, from?: string, to?: string): Promise<ItemPageBody> {
-  if (isMock()) return MOCK_ITEM_PAGE
+  if (MOCKS_ENABLED && isMock()) return MOCK_ITEM_PAGE
   const query = new URLSearchParams()
   if (from !== undefined) query.set('from', from)
   if (to !== undefined) query.set('to', to)

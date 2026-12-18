@@ -70,22 +70,22 @@ test('a network failure keeps the item queued and stops the run', async () => {
   assert.match(String(pending[0].lastError), /offline/)
 })
 
-test('a conflict is kept, with its detail, and stops the run', async () => {
+test('a conflict is kept, with its detail, and the run goes on', async () => {
   const outbox = createOutbox(memoryStore(), clock())
   await outbox.enqueue(body('P-1'))
   await outbox.enqueue(body('P-2'))
-  const result = await outbox.flush(async () => ({
-    status: 409,
-    body: { reason: 'BATCH_CHANGED', requestedQty: 10, currentQty: 4 },
-  }))
-  assert.deepEqual(result, { sent: 0, stopped: true })
+  const result = await outbox.flush(async (item) =>
+    item.payload.permitNo === 'P-1'
+      ? { status: 409, body: { reason: 'BATCH_CHANGED', requestedQty: 10, currentQty: 4 } }
+      : { status: 201, body: { ok: true } },
+  )
+  // One refused document does not stop the dispatch behind it: the conflict is
+  // kept for the storekeeper and the run carries on.
+  assert.deepEqual(result, { sent: 1, stopped: false })
   const pending = await outbox.pending()
-  assert.equal(pending.length, 2)
-  assert.equal(pending[0].status, 'conflict')
-  assert.equal(pending[0].conflictDetail?.currentQty, 4)
-  // The second item was never attempted.
-  assert.equal(pending[1].status, 'queued')
-  assert.equal(pending[1].attempts, 0)
+  assert.equal(pending.length, 1)
+  assert.equal(pending[0]!.status, 'conflict')
+  assert.equal(pending[0]!.conflictDetail?.currentQty, 4)
 })
 
 test('a conflict is left for the storekeeper and does not block the items behind it', async () => {
@@ -107,8 +107,10 @@ test('a conflict is left for the storekeeper and does not block the items behind
 test('a conflict at the head of the queue does not hold up a dispatch behind it', async () => {
   const outbox = createOutbox(memoryStore(), clock())
   await outbox.enqueue(body('P-1'))
-  await outbox.enqueue(body('P-2'))
+  // P-1 is refused and stays in the queue as a conflict.
   await outbox.flush(async () => ({ status: 409, body: { reason: 'BATCH_CHANGED' } }))
+  // The next dispatch is recorded behind it and must go out.
+  await outbox.enqueue(body('P-2'))
   const sentUuids: string[] = []
   const result = await outbox.flush(async (item) => {
     sentUuids.push(item.clientUuid)
@@ -119,6 +121,35 @@ test('a conflict at the head of the queue does not hold up a dispatch behind it'
   const pending = await outbox.pending()
   assert.equal(pending.length, 1)
   assert.equal(pending[0]!.status, 'conflict')
+})
+
+test('a 500 keeps the dispatch in the queue instead of throwing it away', async () => {
+  const outbox = createOutbox(memoryStore(), clock())
+  await outbox.enqueue(body('P-1'))
+  const result = await outbox.flush(async () => ({ status: 503, body: { error: { code: 'UNAVAILABLE' } } }))
+  assert.deepEqual(result, { sent: 0, stopped: true })
+  const pending = await outbox.pending()
+  // Still his to send: a server that could not answer did not refuse it.
+  assert.equal(pending[0]!.status, 'queued')
+  assert.equal(pending[0]!.attempts, 1)
+})
+
+test('two flushes at once send each dispatch once', async () => {
+  const store = memoryStore()
+  const outbox = createOutbox(store, clock())
+  await outbox.enqueue(body('P-1'))
+  await outbox.enqueue(body('P-2'))
+  const sent: string[] = []
+  const send = async (item: OutboxItem) => {
+    sent.push(String(item.payload.permitNo))
+    // A slow answer, so the second flush starts while the first is still going.
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    return { status: 201, body: {} }
+  }
+  const [first, second] = await Promise.all([outbox.flush(send), outbox.flush(send)])
+  assert.deepEqual(sent.sort(), ['P-1', 'P-2'])
+  assert.deepEqual(first, second, 'the second caller gets the first answer')
+  assert.equal(await outbox.count(), 0)
 })
 
 test('a refusal that names a code keeps the code, so the screen can say why', async () => {

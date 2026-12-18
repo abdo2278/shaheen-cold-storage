@@ -53,6 +53,9 @@ export const enCounts: Record<string, unknown> = {
       "moved": "book moved",
       "close": "Close the count",
       "cancel": "Cancel the count",
+      "notSaved": "The quantity was not saved: {{item}}",
+      "badQty": "That is not a quantity: {{item}}",
+      "closeStopped": "The count was not closed: {{count}} lines did not save. Fix the lines marked and try again.",
       "closedLine": "Closed by {{by}} on {{at}}."
     },
     "close": {

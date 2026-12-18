@@ -14,7 +14,7 @@
  * surface screens import from, and it re-exports every name they already use,
  * so no screen changed when the file was split.
  */
-export { isMock, Forbidden, errorText, ApiError, PasswordChangeRequired, WeakPassword, setAccessToken, getAccessToken, refreshSession, me, downloadExport } from './core'
+export { MOCKS_ENABLED, isMock, Forbidden, errorText, ApiError, PasswordChangeRequired, WeakPassword, setAccessToken, getAccessToken, refreshSession, me, downloadExport } from './core'
 export type { Me, Role } from './core'
 export { login, changePassword, confirmPassword, logout, fetchSessions, revokeSession, fetchResetScope, resetEverything } from './auth'
 export type { SessionRow, ResetScope } from './auth'
@@ -31,6 +31,7 @@ export { fetchMovementPage, fetchMovements, postReturn, postAdjustment, reverseM
 export type { MovementType, MovementRow, ItemOption, MovementFilters } from './movements'
 export { fetchDispatchDailyRange, fetchDispatchDaily, fetchItemMovements, fetchItemOptions } from './dispatch'
 export type { DispatchDailyRow, DispatchDailyReport, DispatchDailyRange, ItemMovementRow } from './dispatch'
+export type { BatchChoices, BatchSweep } from './batches'
 export { fetchBatches, fetchItemBatches, fetchBatchesFor, createBatch, fetchBatchPage, fetchBatchRecords, correctBatch, fetchSlowMoving, fetchBatchMovements } from './batches'
 export type { BatchView, BatchBand, BatchRecord, BatchMovement, BatchPage, SlowMovingRow, SlowMovingReport, BatchMovementPage } from './batches'
 export { fetchCounts, fetchCount, fetchCountSheet, openStockCount, setCountLine, refreshCount, closeStockCount, cancelStockCount } from './counts'

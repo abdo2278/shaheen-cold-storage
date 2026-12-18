@@ -4,15 +4,18 @@
  */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { decide, fetchPendingApprovals, isMock, type PendingApproval } from '../api'
+import { MOCKS_ENABLED, decide, fetchPendingApprovals, isMock, type PendingApproval } from '../api'
 import { asShot } from './shared'
 import { hoursSince } from '../ui'
+import { errorTextFor } from '../error-messages'
 
 export function ApprovalsScreen() {
   const { t } = useTranslation()
   const [rows, setRows] = useState<PendingApproval[]>([])
   const [load, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
+  /** Why the last decision did not land, in the screen's own words. */
+  const [failure, setFailure] = useState<string | null>(null)
   // ?done=approve / ?done=reject hold the confirmation for a screenshot.
   const [done, setDone] = useState<string | null>(() => {
     const asked = new URLSearchParams(window.location.search).get('done')
@@ -40,8 +43,19 @@ export function ApprovalsScreen() {
     const timer = window.setTimeout(() => setDone(null), 2800)
     return () => window.clearTimeout(timer)
   }, [done])
+  /**
+   * A decision that the server refuses used to reject into nothing: the row
+   * stayed and no word was said, so the person pressed again and again. It now
+   * says why, in the same slot the confirmation uses, and leaves the row alone.
+   */
   async function act(kind: 'permit' | 'submission', id: string, action: 'approve' | 'reject') {
-    await decide(kind, id, action)
+    setFailure(null)
+    try {
+      await decide(kind, id, action)
+    } catch (error) {
+      setFailure(t('approvals.failed', { reason: errorTextFor(error) }))
+      return
+    }
     setRows((current) => current.filter((row) => row.id !== id))
     setDone(action === 'approve' ? 'approvals.approved' : 'approvals.rejected')
   }
@@ -72,6 +86,11 @@ export function ApprovalsScreen() {
       {/* One line, in the same slot the summary uses, so the confirmation never
           covers a card and nothing on the screen jumps when it appears. */}
       {load === 'ready' && done && <p className="done-line">{`\u2713 ${t(done)}`}</p>}
+      {failure !== null && (
+        <p className="form-error" role="alert">
+          {failure}
+        </p>
+      )}
       {load === 'ready' && !done && rows.length > 0 && (
         <p className="muted">
           {t('approvals.summary', {

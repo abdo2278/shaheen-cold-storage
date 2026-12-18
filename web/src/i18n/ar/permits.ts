@@ -36,6 +36,10 @@ export const arPermits: Record<string, unknown> = {
       "body": "أنشئ أول إذن بالزر «إذن جديد»، أو جرّب رقماً آخر."
     },
     "pick": "اختر إذناً من القائمة لعرض سطوره.",
+    "showingOf": "عرض {{shown}} من {{total}} دفعة. ضيّق البحث للوصول إلى الباقي.",
+    "detail": {
+      "close": "إغلاق الإذن"
+    },
     "col": {
       "number": "رقم الإذن",
       "date": "التاريخ",
@@ -189,6 +193,7 @@ export const arPermits: Record<string, unknown> = {
     "errorBody": "لم تصل الطلبات. تحقق من الشبكة ثم أعد المحاولة.",
     "retry": "إعادة المحاولة",
     "approved": "تمت الموافقة",
+    "failed": "لم يُنفَّذ القرار: {{reason}}",
     "rejected": "تم الرفض",
     "summary": "{{count}} في الانتظار، أقدمها {{hours}} ساعة",
     "waiting": "منتظر {{hours}} ساعة",

@@ -32,6 +32,7 @@ export function PermitDetailPanel({
   const { t } = useTranslation()
   const {
     detail,
+    close,
     busy,
     problem,
     printing,
@@ -76,6 +77,11 @@ export function PermitDetailPanel({
         </span>
         <Pill tone={statusTone(detail.permit.status)}>{t(`permits.status.${detail.permit.status}`)}</Pill>
         {isReversed(detail.permit) && <Pill tone="bad">{t('permits.reversed.pill')}</Pill>}
+        {/* The drawer had no way out of its own: Back returned the address to the
+            list and left the document open beside it (owner's bug list, 2026-12-18). */}
+        <Button variant="ghost" size="sm" type="button" onClick={close}>
+          {t('permits.detail.close')}
+        </Button>
       </div>
       <div className="panel-body">
         {editing && (

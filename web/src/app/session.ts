@@ -13,7 +13,7 @@
  * sends the person back to sign in once the password is changed.
  */
 import { useEffect, useState } from 'react'
-import { PasswordChangeRequired, getAccessToken, isMock, me, refreshSession, type Me } from '../api'
+import { MOCKS_ENABLED, PasswordChangeRequired, getAccessToken, isMock, me, refreshSession, type Me } from '../api'
 
 export type Skin = 'light' | 'dark'
 
@@ -61,7 +61,7 @@ export function useSession(): SessionState {
     let live = true
     async function restore() {
       try {
-        if (isMock()) {
+        if (MOCKS_ENABLED && isMock()) {
           const demo = await me()
           if (live && !new URLSearchParams(window.location.search).has('forced')) setSession(demo)
           return

@@ -119,7 +119,14 @@ export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
           items.length > 0 ? `${t('bell.title')} · ${t('bell.total', { count: items.length })}` : t('bell.title')
         }
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          // Opening the bell is the moment he asks what is waiting, so it reads
+          // the server then rather than showing whatever the last poll found: a
+          // permit that arrived a second ago used to be missing for up to 45
+          // seconds, which reads as "nothing came in".
+          if (!open) notifications.reload()
+          setOpen((current) => !current)
+        }}
       >
         <span aria-hidden="true">{'\u{1F514}'}</span>
         {items.length > 0 && <span className="bell-count">{items.length}</span>}

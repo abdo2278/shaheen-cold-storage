@@ -2,7 +2,7 @@
  * Stock counts: the list, one count, and the sheet a storekeeper counts
  * against.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 export interface CountHeader {
   id: string
@@ -42,14 +42,29 @@ export interface CountListRow extends CountHeader {
 export type CountDetail = { count: CountHeader; lines: CountLine[] }
 
 export const fetchCounts = (page: number, status?: 'draft' | 'closed') =>
-  isMock()
-    ? Promise.resolve({ data: [] as CountListRow[], page: { page: 1, limit: 30, total: 0, hasMore: false } })
+  MOCKS_ENABLED && isMock()
+    ? // One open draft, so the count sheet behind the register can be opened and
+      // looked at without a database: the screen whose numbers a storekeeper
+      // types is the one a screenshot has to be able to reach.
+      Promise.resolve({
+        data: [
+          {
+            ...MOCK_COUNT,
+            lines: MOCK_COUNT_LINES.length,
+            counted: MOCK_COUNT_LINES.filter((line) => line.countedQty !== null).length,
+            differences: MOCK_COUNT_LINES.filter(
+              (line) => line.countedQty !== null && line.countedQty !== line.bookQty,
+            ).length,
+          },
+        ] as CountListRow[],
+        page: { page: 1, limit: 30, total: 1, hasMore: false },
+      })
     : call<{ data: CountListRow[]; page: { page: number; limit: number; total: number; hasMore: boolean } }>(
         `/counts?page=${page}${status === undefined ? '' : `&status=${status}`}`,
       )
 
 export const fetchCount = (id: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({ count: MOCK_COUNT, lines: MOCK_COUNT_LINES })
     : call<CountDetail>(`/counts/${id}`)
 

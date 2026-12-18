@@ -1,7 +1,7 @@
 /**
  * Settings, the database copies, and the company logo.
  */
-import { API, ApiError, authHeaders, call, downloadExport, isMock } from './core'
+import { MOCKS_ENABLED, API, ApiError, authHeaders, call, downloadExport, isMock } from './core'
 
 // ---------------------------------------------------------------------------
 // Settings (plan section 7.21): the catalogue, with its type and its bounds.
@@ -49,7 +49,7 @@ const MOCK_SETTINGS: SettingRow[] = [
 ]
 
 export const fetchSettings = () =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(MOCK_SETTINGS)
     : call<{ data: SettingRow[] }>('/settings').then((body) => body.data)
 
@@ -78,14 +78,14 @@ export type BackupRow = {
 
 /** The register of database copies, newest first. */
 export async function fetchBackups(): Promise<BackupRow[]> {
-  if (isMock()) return []
+  if (MOCKS_ENABLED && isMock()) return []
   const body = await call<{ data?: BackupRow[] }>('/backups')
   return body.data ?? []
 }
 
 /** Takes a copy now. The server writes it and answers with the finished row. */
 export async function createBackup(): Promise<BackupRow> {
-  if (isMock()) throw new Error('BACKUP_NEEDS_SERVER')
+  if (MOCKS_ENABLED && isMock()) throw new Error('BACKUP_NEEDS_SERVER')
   return await call<BackupRow>('/backups', { method: 'POST' })
 }
 
@@ -147,7 +147,7 @@ export interface BackupCheckOutcome {
 }
 
 export async function runBackupCheck(backupId?: string): Promise<BackupCheckOutcome> {
-  if (isMock())
+  if (MOCKS_ENABLED && isMock())
     return { passed: true, scratchDropped: true, dropError: null, check: { detail: null, status: 'passed' }, code: null }
   return await call<BackupCheckOutcome>('/backups/check', {
     method: 'POST',
@@ -157,7 +157,7 @@ export async function runBackupCheck(backupId?: string): Promise<BackupCheckOutc
 }
 
 export async function fetchBackupStatus(): Promise<BackupStatus | null> {
-  if (isMock()) return null
+  if (MOCKS_ENABLED && isMock()) return null
   return await call<BackupStatus>('/backups/status')
 }
 
@@ -171,7 +171,7 @@ export async function downloadBackup(id: string, fileName: string): Promise<void
  * normal state: the page draws its own mark until the owner uploads one.
  */
 export async function fetchCompanyLogo(): Promise<Blob | null> {
-  if (isMock()) return null
+  if (MOCKS_ENABLED && isMock()) return null
   const response = await fetch(`${API}/settings/company-logo`, {
     credentials: 'include',
     headers: authHeaders(),

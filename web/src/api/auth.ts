@@ -2,7 +2,7 @@
  * Signing in, the session, and the two settings that only an admin may
  * change: who I am, and putting the database back to nothing.
  */
-import { API, ApiError, PasswordChangeRequired, WeakPassword, accessToken, authHeaders, call, isMock, me, networkFailure, refreshSession, setAccessToken } from './core'
+import { MOCKS_ENABLED, API, ApiError, PasswordChangeRequired, WeakPassword, accessToken, authHeaders, call, isMock, me, networkFailure, refreshSession, setAccessToken } from './core'
 import type { Me } from './core'
 
 export async function login(username: string, password: string): Promise<Me> {
@@ -44,7 +44,7 @@ export async function login(username: string, password: string): Promise<Me> {
  * that token arrived; a server that sent none leaves the caller to sign in again.
  */
 export async function changePassword(currentPassword: string, newPassword: string): Promise<boolean> {
-  if (isMock()) return true
+  if (MOCKS_ENABLED && isMock()) return true
   const response = await fetch(`${API}/auth/change-password`, {
     method: 'POST',
     credentials: 'include',
@@ -75,7 +75,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
  * 'expired' means the session itself ended while the screen sat locked.
  */
 export async function confirmPassword(password: string, retried = false): Promise<'ok' | 'wrong' | 'many' | 'expired'> {
-  if (isMock()) return password === 'demo' ? 'ok' : 'wrong'
+  if (MOCKS_ENABLED && isMock()) return password === 'demo' ? 'ok' : 'wrong'
   const response = await fetch(`${API}/auth/unlock`, {
     method: 'POST',
     credentials: 'include',

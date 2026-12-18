@@ -1,7 +1,7 @@
 /**
  * The permit register: one permit, its lines, and the list of them.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 /**
  * الأذون: the permit as a document, a header and the lines under it.
@@ -156,7 +156,7 @@ export const fetchPermits = (
   } = {},
 ) => {
   const pageSize = 30
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const needle = (query.search ?? '').trim()
     const matched = MOCK_PERMITS.filter(
       (row) => needle === '' || row.permitNo.includes(needle) || (row.permitPassNo ?? '').includes(needle),
@@ -196,7 +196,7 @@ export const fetchPermits = (
 }
 
 export const fetchPermit = (id: string) => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     return Promise.resolve({
       permit: MOCK_PERMITS.find((row) => row.id === id) ?? MOCK_PERMITS[0]!,
       lines: MOCK_PERMIT_LINES[id] ?? [],

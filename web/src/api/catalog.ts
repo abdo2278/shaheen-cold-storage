@@ -2,7 +2,7 @@
  * The two lookup lists the item screens pick from: destinations and
  * categories.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 
 /** A destination: where the goods went, as one row the admin curates. */
 export interface DestinationRecord {
@@ -25,7 +25,7 @@ const MOCK_DESTINATIONS: DestinationRecord[] = [
  *        retired destinations included.
  */
 export const fetchDestinations = (active?: boolean): Promise<DestinationRecord[]> =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve(active === undefined ? MOCK_DESTINATIONS : MOCK_DESTINATIONS.filter((row) => row.isActive === active))
     : call<{ data?: Array<Record<string, unknown>> }>(
         `/destinations${active === undefined ? '' : `?active=${active ? 'true' : 'false'}`}`,
@@ -41,7 +41,7 @@ export const fetchDestinations = (active?: boolean): Promise<DestinationRecord[]
 
 /** Adds a category. A fresh install has none, and items cannot be made without one. */
 export const createDestination = (input: { nameAr: string; nameEn?: string }) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({})
     : call<unknown>('/destinations', {
         method: 'POST',
@@ -53,7 +53,7 @@ export const updateDestination = (
   id: string,
   patch: { nameAr?: string; nameEn?: string | null; isActive?: boolean },
 ) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({})
     : call<unknown>(`/destinations/${id}`, {
         method: 'PATCH',
@@ -62,7 +62,7 @@ export const updateDestination = (
       })
 
 export const createCategory = (nameAr: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({})
     : call<unknown>('/categories', {
         method: 'POST',

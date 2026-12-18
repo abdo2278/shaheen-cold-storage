@@ -2,7 +2,7 @@
  * Submissions on their way in, and the approvals waiting on a decision.
  */
 import type { OutboxItem } from '../outbox'
-import { API, authHeaders, call, isMock, refreshSession } from './core'
+import { MOCKS_ENABLED, API, authHeaders, call, isMock, refreshSession } from './core'
 import { MOCK_PERMITS } from './permits'
 import type { PermitQueueRow } from './queue'
 
@@ -24,7 +24,7 @@ export interface SendResult {
  * conflict (409) from a network failure (throw) from success.
  */
 export async function sendSubmission(item: OutboxItem): Promise<SendResult> {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     // In mock mode a dispatch bigger than the mock balance "conflicts", so the
     // conflict screen can be reached by hand as well as by the ?screen=conflict URL.
     const lines = (item.payload.lines as Array<{ qty?: number }> | undefined) ?? []
@@ -92,8 +92,8 @@ export interface PendingApproval {
 }
 
 export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
-  if (isMock() && new URLSearchParams(window.location.search).has('empty')) return []
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock() && new URLSearchParams(window.location.search).has('empty')) return []
+  if (MOCKS_ENABLED && isMock()) {
     return [
       { id: 'permit-1', kind: 'permit', batchCode: 'CH-3', qty: 40, lines: 2, requestedBy: 'store1', permitNo: 'P-88421', createdAt: '2026-12-08T12:40:00Z' },
       { id: 'sub-2', kind: 'submission', batchCode: 'B-2408', qty: 120, lines: 1, requestedBy: 'store1', permitNo: 'P-88422', createdAt: '2026-12-08T13:05:00Z' },
@@ -139,7 +139,7 @@ export async function decide(
   action: 'approve' | 'reject',
   reason?: string,
 ): Promise<void> {
-  if (isMock()) return
+  if (MOCKS_ENABLED && isMock()) return
   // A permit is decided as a document: the server writes every line or none.
   const path = kind === 'permit' ? `/permits/${id}/${action}` : `/submissions/${id}/${action}`
   const body = action === 'reject' ? { reason: reason ?? '' } : reason ? { note: reason } : {}

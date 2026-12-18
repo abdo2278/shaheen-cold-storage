@@ -1,7 +1,7 @@
 /**
  * Importing a spreadsheet: the preview, the commit, and undoing a run.
  */
-import { API, Forbidden, authHeaders, call, isMock } from './core'
+import { MOCKS_ENABLED, API, Forbidden, authHeaders, call, isMock } from './core'
 
 /**
  * الاستيراد: the workbook comes in as a preview first.
@@ -88,7 +88,7 @@ const MOCK_IMPORT_RUNS: ImportRunRow[] = [
 ]
 
 export const previewImport = (file: File): Promise<ImportPreview> => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     return Promise.resolve({
       runId: 'run-3',
       token: 'mock-token',
@@ -201,7 +201,7 @@ export const previewImport = (file: File): Promise<ImportPreview> => {
 
 /** Adds the chambers the preview listed as missing. Nothing is created until this is called. */
 export const createImportChambers = (runId: string) => {
-  if (isMock()) return Promise.resolve({ created: [{ id: 'c1', code: 'CH-1', name: 'عنبر 7' }], skipped: [] as string[] })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ created: [{ id: 'c1', code: 'CH-1', name: 'عنبر 7' }], skipped: [] as string[] })
   return call<{ created: Array<{ id: string; code: string; name: string }>; skipped: string[] }>(
     `/import/runs/${encodeURIComponent(runId)}/create-chambers`,
     { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
@@ -213,7 +213,7 @@ export const commitImport = (
   allowPartial = false,
   storekeeperMap: Record<string, string> = {},
 ) => {
-  if (isMock()) return Promise.resolve({ runId: 'run-3', status: 'committed' })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ runId: 'run-3', status: 'committed' })
   return call<Record<string, unknown>>('/import/excel/commit', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -231,7 +231,7 @@ export const commitImport = (
 export const fetchImportRuns = (params: { page?: number; limit?: number } = {}) => {
   const page = params.page ?? 1
   const limit = params.limit ?? 30
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     return Promise.resolve({
       rows: MOCK_IMPORT_RUNS.slice((page - 1) * limit, page * limit),
       total: MOCK_IMPORT_RUNS.length,
@@ -253,7 +253,7 @@ export const fetchImportRuns = (params: { page?: number; limit?: number } = {}) 
 }
 
 export const undoImportRun = (runId: string) => {
-  if (isMock()) return Promise.resolve({ undone: true })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ undone: true })
   return call<Record<string, unknown>>(`/import/runs/${runId}/undo`, { method: 'POST' })
 }
 
@@ -263,6 +263,6 @@ export const undoImportRun = (runId: string) => {
  * refuses on anything that committed.
  */
 export const discardImportRun = (runId: string) => {
-  if (isMock()) return Promise.resolve({ deleted: true })
+  if (MOCKS_ENABLED && isMock()) return Promise.resolve({ deleted: true })
   return call<Record<string, unknown>>(`/import/runs/${runId}`, { method: 'DELETE' })
 }

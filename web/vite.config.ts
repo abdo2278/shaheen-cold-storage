@@ -8,10 +8,16 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: 'web',
   base: '/',
   plugins: [react()],
+  define: {
+    // The mock fixtures answer under the dev server and never in a build. As a
+    // literal the bundler can drop `if (__SHAHEEN_DEV__ && isMock())` and the
+    // fixtures it reads, so the demo data is not in the download the office gets.
+    __SHAHEEN_DEV__: JSON.stringify(command === 'serve'),
+  },
   build: {
     outDir: '../dist-web',
     emptyOutDir: true,
@@ -44,4 +50,4 @@ export default defineConfig({
       '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false },
     },
   },
-})
+}))

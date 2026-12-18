@@ -1,7 +1,7 @@
 /**
  * The bell: what came in while nobody was looking.
  */
-import { authHeaders, call, isMock } from './core'
+import { MOCKS_ENABLED, authHeaders, call, isMock } from './core'
 
 /**
  * The bell (plan section 8).
@@ -139,12 +139,12 @@ const MOCK_NOTIFICATIONS: NotificationView[] = [
 ]
 
 export async function fetchNotifications(): Promise<{ count: number; items: NotificationView[] }> {
-  if (isMock()) return { count: MOCK_NOTIFICATIONS.length, items: MOCK_NOTIFICATIONS }
+  if (MOCKS_ENABLED && isMock()) return { count: MOCK_NOTIFICATIONS.length, items: MOCK_NOTIFICATIONS }
   return call('/notifications')
 }
 
 export async function dismissNotification(key: string): Promise<void> {
-  if (isMock()) return
+  if (MOCKS_ENABLED && isMock()) return
   await call('/notifications/dismiss', {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),

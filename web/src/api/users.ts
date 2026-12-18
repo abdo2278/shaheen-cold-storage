@@ -1,7 +1,7 @@
 /**
  * The accounts and what each one did.
  */
-import { call, isMock } from './core'
+import { MOCKS_ENABLED, call, isMock } from './core'
 import type { Role } from './core'
 
 // ---------------------------------------------------------------------------
@@ -89,7 +89,7 @@ export const fetchUsers = (
     page?: number
   } = {},
 ): Promise<{ data: UserRow[]; page: { total: number } }> => {
-  if (isMock()) {
+  if (MOCKS_ENABLED && isMock()) {
     const matching = MOCK_USERS.filter(
       (row) =>
         (params.role === undefined || row.role === params.role) &&
@@ -157,7 +157,7 @@ export const reactivateUser = (id: string) =>
   call<UserRow>(`/users/${id}/reactivate`, { method: 'POST' })
 
 export const fetchUserActivity = (id: string) =>
-  isMock()
+  MOCKS_ENABLED && isMock()
     ? Promise.resolve({
         movements: 41,
         approvals: 3,
