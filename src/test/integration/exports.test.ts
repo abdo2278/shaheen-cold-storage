@@ -94,16 +94,26 @@ describe('report exports', () => {
       qty: 40,
       actorUserId: adminId,
     })
+    // The one outside the window is dated before this batch was produced, which a
+    // movement may not be, so it goes on a batch that existed then. The point of
+    // the pair is the export range, not which batch carried them.
+    const oldest = await seedBatch({
+      warehouseId: chamberOne,
+      itemId,
+      productionDate: daysAgo(260),
+      qty: 40,
+      actorUserId: adminId,
+    })
     // One outflow inside the window, one well outside it.
-    for (const [date, permitNo] of [
-      [daysAgo(2), '7001'],
-      [daysAgo(200), '7002'],
+    for (const [date, permitNo, batchId] of [
+      [daysAgo(2), '7001', old.id],
+      [daysAgo(200), '7002', oldest.id],
     ] as const) {
       const response = await app.inject({
         method: 'POST',
         url: '/api/v1/movements/outflow',
         headers: authHeader(adminToken),
-        payload: { batchId: old.id, qty: 5, movementDate: date, permitNo },
+        payload: { batchId, qty: 5, movementDate: date, permitNo },
       })
       assert.equal(response.statusCode, 201, response.body)
     }
