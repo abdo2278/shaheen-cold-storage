@@ -179,5 +179,31 @@ export const enShell: Record<string, unknown> = {
     "weak": "The new password does not meet the rules above.",
     "network": "The request did not arrive. Check the network and try again.",
     "done": "Password changed. Sign in with the new password."
+  },
+  "palette": {
+    "title": "Quick search",
+    "open": "Quick search",
+    "placeholder": "A screen, a permit number, an item",
+    "screens": "Screens",
+    "records": "Opened lately",
+    "results": "Search results",
+    "screen": "screen",
+    "record": "record",
+    "result": "result",
+    "empty": "Nothing by that name",
+    "foot": "Enter opens · arrows move · Esc closes",
+    "recent": "Recent"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "palette": "Opens the quick search",
+    "help": "Opens this list",
+    "move": "Moves between results",
+    "choose": "Opens the highlighted one",
+    "escape": "Closes the window",
+    "close": "Close"
+  },
+  "columns": {
+    "open": "Columns"
   }
 }

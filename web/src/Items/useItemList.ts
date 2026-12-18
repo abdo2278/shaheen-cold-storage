@@ -10,13 +10,28 @@ import { useQuery } from '../query'
 import { LOOKUP } from '../query-keys'
 import { errorTextFor } from '../error-messages'
 import { ITEMS_PAGE } from './helpers'
+import { useListAddress, useOpeningListState } from '../use-list-address'
+import type { ListSpec } from '../list-state'
+
+/** What the item list keeps in the address: the search and the two filters. */
+const ITEM_SPEC: ListSpec = { filters: ['q', 'category', 'inactive'], sortable: [] }
 
 export function useItemList() {
-  const [search, setSearch] = useState('')
-  const [applied, setApplied] = useState('')
-  const [page, setPage] = useState(1)
-  const [categoryFilter, setCategoryFilter] = useState('')
-  const [showInactive, setShowInactive] = useState(false)
+  const opened = useOpeningListState('items', ITEM_SPEC)
+  const [search, setSearch] = useState(() => opened.filters.q ?? '')
+  const [applied, setApplied] = useState(() => opened.filters.q ?? '')
+  const [page, setPage] = useState(() => opened.page)
+  const [categoryFilter, setCategoryFilter] = useState(() => opened.filters.category ?? '')
+  const [showInactive, setShowInactive] = useState(() => opened.filters.inactive === '1')
+  useListAddress('items', ITEM_SPEC, {
+    filters: {
+      ...(applied === '' ? {} : { q: applied }),
+      ...(categoryFilter === '' ? {} : { category: categoryFilter }),
+      ...(showInactive ? { inactive: '1' } : {}),
+    },
+    sort: null,
+    page,
+  })
   const [itemRows, setItemRows] = useState<ItemRecord[]>([])
   const [itemTotal, setItemTotal] = useState(0)
   const [listLoading, setListLoading] = useState(true)

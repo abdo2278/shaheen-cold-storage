@@ -39,13 +39,19 @@ import { RoleMatrix } from './RoleMatrix'
 import { UserForm } from './UserForm'
 import { UsersListPanel } from './UsersListPanel'
 import { ROLES, USERS_PAGE, seenAt, type Mode, type Row } from './helpers'
+import { useListAddress, useOpeningListState } from '../use-list-address'
+import type { ListSpec } from '../list-state'
+
+/** What the accounts list keeps in the address: the search and the role. */
+const USER_SPEC: ListSpec = { filters: ['q', 'role'], sortable: [] }
 
 export function Users() {
   const { t } = useTranslation()
   const { show } = useToast()
-  const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
-  const [role, setRole] = useState<'' | Role>('')
+  const opened = useOpeningListState('users', USER_SPEC)
+  const [searchInput, setSearchInput] = useState(() => opened.filters.q ?? '')
+  const [search, setSearch] = useState(() => opened.filters.q ?? '')
+  const [role, setRole] = useState<'' | Role>(() => (opened.filters.role ?? '') as '' | Role)
 
   // One search per pause in typing, not one per keystroke.
   useEffect(() => {
@@ -53,7 +59,15 @@ export function Users() {
     return () => window.clearTimeout(timer)
   }, [searchInput])
 
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(() => opened.page)
+  useListAddress('users', USER_SPEC, {
+    filters: {
+      ...(search === '' ? {} : { q: search }),
+      ...(role === '' ? {} : { role }),
+    },
+    sort: null,
+    page,
+  })
   const [rows, setRows] = useState<Row[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)

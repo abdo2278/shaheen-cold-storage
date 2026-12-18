@@ -33,6 +33,15 @@ import { errorTextFor } from '../error-messages'
 import { useQuery, afterWrite } from '../query'
 import { KEYS, LOOKUP, keysFor } from '../query-keys'
 import { LEDGER_PAGE, today, type Action, type MovementsProps } from './helpers'
+import { useListAddress, useOpeningListState } from '../use-list-address'
+import type { ListSpec } from '../list-state'
+
+/**
+ * What the ledger keeps in the address: the item, the expiry date and the kinds
+ * of movement. A storekeeper who filtered to one batch and opened its permit
+ * comes back to the same rows.
+ */
+const LEDGER_SPEC: ListSpec = { filters: ['item', 'expiry', 'type'], sortable: [] }
 
 export function useMovements({
   canCreate,
@@ -49,13 +58,27 @@ export function useMovements({
   const chambers = useQuery(LOOKUP.chambers, useCallback(() => fetchChamberRows(), []))
   const items = useQuery(LOOKUP.items, useCallback(() => fetchItemOptions(), []))
 
-  const [ledgerItem, setLedgerItem] = useState('')
-  const [ledgerExpiry, setLedgerExpiry] = useState('')
-  const [ledgerTypes, setLedgerTypes] = useState<string[]>([])
+  const openedLedger = useOpeningListState('movements', LEDGER_SPEC)
+  const [ledgerItem, setLedgerItem] = useState(() => openedLedger.filters.item ?? '')
+  const [ledgerExpiry, setLedgerExpiry] = useState(() => openedLedger.filters.expiry ?? '')
+  const [ledgerTypes, setLedgerTypes] = useState<string[]>(() =>
+    openedLedger.filters.type === undefined || openedLedger.filters.type === ''
+      ? []
+      : openedLedger.filters.type.split(','),
+  )
   const ledgerItemName = (items.data ?? []).find((option) => option.id === ledgerItem)?.nameAr
   // The ledger pages at 30, like every other list: the server sends one page and
   // the true count, so "صفحة 2 من 9 · 264 حركة" is the number the rows add up to.
-  const [ledgerPage, setLedgerPage] = useState(1)
+  const [ledgerPage, setLedgerPage] = useState(() => openedLedger.page)
+  useListAddress('movements', LEDGER_SPEC, {
+    filters: {
+      ...(ledgerItem === '' ? {} : { item: ledgerItem }),
+      ...(ledgerExpiry === '' ? {} : { expiry: ledgerExpiry }),
+      ...(ledgerTypes.length === 0 ? {} : { type: ledgerTypes.join(',') }),
+    },
+    sort: null,
+    page: ledgerPage,
+  })
   const ledger = useQuery(
     KEYS.movements,
     useCallback(

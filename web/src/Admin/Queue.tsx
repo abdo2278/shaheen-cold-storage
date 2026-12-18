@@ -244,12 +244,14 @@ export function AdminQueue() {
       <PageHeader
         title={t('queue.title')}
         sub={rows.length === 0 ? t('queue.subEmpty') : t('queue.sub', { count: rows.length, hours: oldest })}
-      >
-        {chosen.length > 0 && (
-          <>
-            <span className="inline-note">
-              {t('admin.queue.selected', { count: chosen.length, cartons })}
-            </span>
+      />
+
+      {/* The bar stays at the top of the list while it is scrolled: a decision on
+          twelve permits should not need a scroll back to the buttons. */}
+      {chosen.length > 0 && (
+        <div className="bulk-bar no-print" role="status">
+          <span className="bulk-bar-count">{t('admin.queue.selected', { count: chosen.length, cartons })}</span>
+          <div className="bulk-bar-actions">
             <Button variant="ghost" type="button" onClick={() => setConfirming('reject')}>
               {t('queue.reject')}
             </Button>
@@ -261,9 +263,9 @@ export function AdminQueue() {
             >
               {t('queue.approveSelected')}
             </button>
-          </>
-        )}
-      </PageHeader>
+          </div>
+        </div>
+      )}
 
       {problem && <ErrorState title={t('queue.error')} body={problem} />}
       {result && (

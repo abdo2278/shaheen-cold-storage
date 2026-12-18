@@ -1211,3 +1211,106 @@ and the chunk sizes are unchanged - app entry 163.06 kB / 46.07 gzip, react
 `typecheck:web` clean, `test:web` 88 pass 0 fail, 11 QA combinations at 1366x800
 Arabic light across five screens, 0 findings.
 
+### Prompt 10, first slice: the quick search and the words it matches on (2026-12-18)
+
+**`web/src/arabic.ts`** — the folding every search box now shares. The short
+vowels and the tatweel come off, أ إ آ ا are one letter, ى and ئ become ي, ة
+becomes ه, ؤ becomes و, Arabic-Indic digits become Latin, and runs of whitespace
+collapse. `matchesArabic` asks whether a folded text contains a folded word, and
+`arabicScore` orders the answers: the same word first, then a name that starts
+with it, then a word inside it.
+
+**`web/src/recent.ts`** — the screens and the records used lately, newest first,
+eight records and three screens, in `localStorage`, with listeners so the shell
+redraws when it changes. Home is not remembered: nobody returns to it.
+
+**`web/src/CommandPalette.tsx`** — Ctrl+K (Cmd+K on a Mac), and a "بحث سريع" button
+in the top bar that carries the hint. Three groups: the screens this role may
+open, filtered with `canOpen`; the records opened lately; and the server's answer
+to the same words through the existing `searchAll`, debounced by 220 ms and
+discarded if a later keystroke has already asked its own question. Enter opens
+what is highlighted, the arrows move, Esc closes, and the keys are read on the
+input rather than on the window so a letter that is also a shortcut cannot fire
+one. The list is a real `listbox` with `aria-activedescendant`, so a reader hears
+which row is current.
+
+**`web/src/Shortcuts.tsx`** — `?` opens the list of keys, from anywhere the
+keyboard is not already in a field.
+
+**The shell** remembers a screen when it is opened, remembers a record when a
+search hit opens one, and shows the last three screens as a "الأخيرة" group at the
+top of the side navigation.
+
+One thing to know: `searchAll` has no mock branch, so in mock mode the search
+group of the palette stays empty and the request goes to an API that is not
+running. That is how the top-bar search already behaved; the palette catches the
+failure and shows nothing rather than an error.
+
+Checks: `typecheck:web` clean, `test:web` 107 pass 0 fail (19 new cases across
+`arabic.test.ts` and `list-state.test.ts`), `build:web` ok, 40 QA combinations
+across home, permits, batches, settings and the three roles at 360x740 and
+1366x800, both languages, light and dark, 0 findings. In the production build:
+Ctrl+K opens the palette, typing "دف" lists الدفعات, Enter lands on the batches
+screen, `?` opens the five shortcuts, and both were looked at as screenshots.
+
+Still to do for prompt 10: the URL state for the seven lists, the column chooser,
+the sticky filter bar and the export-this-view button, the bulk actions, and the
+Recent group in the More sheet.
+
+### Prompt 10, second slice: the ledger's filters live in the address (2026-12-18)
+
+**`web/src/use-list-address.ts`** — `useOpeningListState` reads what a list opens
+with (the address, then the screen's memory, then nothing) once, on mount, and
+`useListAddress` writes the state back with `replaceState`, keeping `?mock=1`,
+`?lang=` and `?tab=` untouched, and remembers it per screen.
+
+The movements ledger is the first list on it: the item, the expiry date and the
+kinds of movement are `?item=`, `?expiry=` and `?type=` now, and the page is
+`?page=`. A storekeeper who filtered to one batch and opened its permit comes
+back to the same rows, and a reload keeps the filter.
+
+Checks: `typecheck:web` clean, `test:web` 107 pass 0 fail, `build:web` ok. In the
+production build: choosing an item writes `&item=it-1`, `?mock=1` and `?tab=`
+survive, and a reload comes back with the same item chosen.
+
+The other lists followed the same way: the register (`?q`, `?status`,
+`?direction`, `?from`, `?to`), the stock list (`?q`, `?band`, `?item`, `?expiry`),
+the items (`?q`, `?category`, `?inactive`), the accounts (`?q`, `?role`) and the
+audit trail (`?from`, `?to`). Approvals has nothing to keep: it is one queue with
+no filters and no pages.
+
+The More sheet on a phone now opens with the same "الأخيرة" group the side
+navigation has.
+
+**`web/src/columns.ts` and `web/src/ColumnChooser.tsx`** — the column chooser a
+desk table carries: a small popover of checkboxes, the hidden keys stored per
+screen, and the last visible column cannot be turned off (a table with no columns
+answers nothing). Only the hidden keys are stored, so a column added later shows
+up rather than staying invisible because somebody hid its neighbour.
+
+**`web/src/DeskTable.tsx`** — the DataTable with the chooser over it. The six desk
+tables that carry filters now use it (the ledger, the register, the stock list,
+the items, the accounts, the audit trail), so each of them got one line changed
+and the chooser works the same way on all of them. On a phone the chooser is not
+drawn and nothing is hidden: a card is not a row of columns.
+
+**Sticky bars.** The filter rail of a desk screen (`.work-side`) and the ledger's
+own filter line stay in view while the list beside them scrolls, and the approval
+queue's decisions sit in a `.bulk-bar` that stays at the top of the list with the
+count in it, so a decision on twelve permits does not need a scroll back up. The
+count moved out of the page header, where it appeared twice.
+
+**Export this view.** The movements ledger already had it (`exportLedger`, which
+sends the active item, expiry and type filters to `/exports/ledger.xlsx` and
+prints the ledger PDF), and every reports section has its own print and export.
+The other lists - permits, batches, items, users, audit - have no export endpoint
+in the API, and adding a button there would mean inventing a request, which the
+brief forbids, so they have none and that is a gap to fill server-side first.
+
+**Bulk actions.** The approval queue already had them from the earlier work:
+checkbox selection through the DataTable's `selection`, a count, approve and
+reject over `bulkApprovePermits`/`bulkRejectPermits` and the submission pair, and
+a reason dialog for a rejection because a rejection without a reason is not
+something the record should hold. What changed here is the sticky bar and that
+the count is stated once.
+

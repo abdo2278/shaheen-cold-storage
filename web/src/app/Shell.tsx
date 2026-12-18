@@ -25,6 +25,9 @@ import {
 import { fetchCountSheetPdf, isMock, type Me, type NotificationView, type SearchHit } from '../api'
 import { useHistoryLayer } from '../history-guards'
 import { switchLanguage } from '../lang'
+import { CommandPalette } from '../CommandPalette'
+import { Shortcuts } from '../Shortcuts'
+import { readRecentScreens, rememberRecord, rememberScreen, subscribeRecent } from '../recent'
 import type { Tab } from '../nav'
 import { useCompanyLogo } from '../use-logo'
 import { errorTextFor } from '../error-messages'
@@ -121,6 +124,10 @@ export function Shell({
   const [moreOpen, setMoreOpen] = useState(false)
   const [phoneSearchOpen, setPhoneSearchOpen] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  /** The screens used lately, for the top of the side navigation. */
+  const [recentScreens, setRecentScreens] = useState<Tab[]>(() => readRecentScreens())
   /** Why the blind sheet did not open, if it did not. */
   const [sheetProblem, setSheetProblem] = useState<string | null>(null)
   const userMenuRef = useMenuClose(userMenuOpen, () => setUserMenuOpen(false))
@@ -132,6 +139,8 @@ export function Shell({
   useHistoryLayer(userMenuOpen, 'user-menu', () => setUserMenuOpen(false))
   useHistoryLayer(phoneSearchOpen, 'search', () => setPhoneSearchOpen(false))
   useHistoryLayer(scanOpen, 'scan', () => setScanOpen(false))
+  useHistoryLayer(paletteOpen, 'palette', () => setPaletteOpen(false))
+  useHistoryLayer(shortcutsOpen, 'shortcuts', () => setShortcutsOpen(false))
 
   const isCurrent = (id: Tab) => {
     const target = navTarget(id, desk)
@@ -165,6 +174,43 @@ export function Shell({
     }
   }, [])
 
+  // The navigation shows what was used lately, so it redraws when it changes.
+  useEffect(() => subscribeRecent(() => setRecentScreens(readRecentScreens())), [])
+
+  /*
+   * Ctrl+K (Cmd+K on a Mac) opens the palette from anywhere, and `?` opens the
+   * list of keys. A question mark typed into a field is a question mark, so the
+   * target is checked first.
+   */
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null
+      const typing =
+        target !== null &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen((was) => !was)
+        return
+      }
+      if (event.key === '?' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault()
+        setShortcutsOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  /** Every way of opening a screen records it, so "lately" means what it says. */
+  const go = useCallback(
+    (tab: Tab) => {
+      rememberScreen(tab)
+      onGo(tab)
+    },
+    [onGo],
+  )
+
   /** A search hit: a permit, an item, or a batch, each on its own screen. */
   const pickHit = (hit: SearchHit) => {
     if ('itemId' in hit) {
@@ -172,11 +218,13 @@ export function Shell({
       return
     }
     if ('permitNo' in hit) {
+      rememberRecord({ tab: 'permits', id: hit.id, label: hit.permitNo })
       onOpenRecord('permits', hit.id)
       return
     }
     // An item hit opens the item, not the edit form: a search is how a
     // storekeeper looks a product up, not how he changes it.
+    rememberRecord({ tab: 'item', id: hit.id, label: `${hit.code} · ${hit.nameAr}` })
     onOpenRecord('item', hit.id)
   }
 
@@ -198,6 +246,30 @@ export function Shell({
             </div>
           </div>
           <nav className="sidenav-groups">
+            {recentScreens.length > 0 && (
+              <div className="sidenav-group">
+                <div className="sidenav-group-title" aria-hidden="true">
+                  {t('palette.recent')}
+                </div>
+                {recentScreens.map((id) => {
+                  const entry = navEntry(id)
+                  if (entry === undefined || !reachable.has(id)) return null
+                  const Icon = entry.icon
+                  return (
+                    <button
+                      key={`recent-${id}`}
+                      type="button"
+                      className={isCurrent(id) ? 'sidenav-item sidenav-item-current' : 'sidenav-item'}
+                      aria-current={isCurrent(id) ? 'page' : undefined}
+                      onClick={() => go(navTarget(id, desk))}
+                    >
+                      <Icon size={20} aria-hidden="true" />
+                      <span className="sidenav-item-label">{t(`nav.${id}`)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             {groups.map((group) => (
               <div key={group.id} className="sidenav-group">
                 <div className="sidenav-group-title" aria-hidden="true">
@@ -213,7 +285,7 @@ export function Shell({
                       type="button"
                       className={isCurrent(id) ? 'sidenav-item sidenav-item-current' : 'sidenav-item'}
                       aria-current={isCurrent(id) ? 'page' : undefined}
-                      onClick={() => onGo(navTarget(id, desk))}
+                      onClick={() => go(navTarget(id, desk))}
                     >
                       <Icon size={20} aria-hidden="true" />
                       <span className="sidenav-item-label">{t(`nav.${id}`)}</span>
@@ -243,6 +315,17 @@ export function Shell({
                 <Search onPick={pickHit} />
               </div>
             )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm topbar-palette"
+              onClick={() => setPaletteOpen(true)}
+              aria-keyshortcuts="Control+K Meta+K"
+              title={t('palette.open')}
+            >
+              <SearchIcon size={18} aria-hidden="true" />
+              <span className="topbar-palette-label">{t('palette.open')}</span>
+              <kbd className="kbd">Ctrl K</kbd>
+            </button>
             <div className="topbar-actions">
               {!desk && (
                 <button
@@ -337,7 +420,7 @@ export function Shell({
                       <Languages size={18} aria-hidden="true" />
                       {document.documentElement.dir === 'rtl' ? 'English' : 'عربي'}
                     </button>
-                    <button type="button" role="menuitem" className="usermenu-item" onClick={() => onGo('account')}>
+                    <button type="button" role="menuitem" className="usermenu-item" onClick={() => go('account')}>
                       <KeyRound size={18} aria-hidden="true" />
                       {t('account.link')}
                     </button>
@@ -376,7 +459,7 @@ export function Shell({
             the bell and the user menu off a 360px phone. */}
         <div className={fetching ? 'updating-bar is-on' : 'updating-bar'} aria-hidden="true" />
         <div className="statusbar-strip">
-          <StatusBar online={online} queued={queued} failed={failed} onOpenOutbox={() => onGo('outbox')} />
+          <StatusBar online={online} queued={queued} failed={failed} onOpenOutbox={() => go('outbox')} />
           {isMock() && <span className="demo-pill">{t('shell.demo')}</span>}
         </div>
 
@@ -421,7 +504,7 @@ export function Shell({
           <BottomNav
             tabs={bottomTabs}
             current={isCurrent}
-            onGo={onGo}
+            onGo={go}
             queued={queued}
             moreNeeded={moreNeeded}
             moreOpen={moreOpen}
@@ -433,7 +516,7 @@ export function Shell({
           <MoreSheet
             groups={sheetGroups}
             current={isCurrent}
-            onGo={onGo}
+            onGo={go}
             queued={queued}
             hasAccount={sheetHasAccount}
             onClose={() => setMoreOpen(false)}
@@ -442,6 +525,22 @@ export function Shell({
           />
         )}
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        session={session}
+        onGo={(tab) => {
+          rememberScreen(tab)
+          onGo(tab)
+        }}
+        onPickHit={pickHit}
+        onOpenRecord={(tab, id, label) => {
+          rememberRecord({ tab, id, label })
+          onOpenRecord(tab, id)
+        }}
+      />
+      <Shortcuts open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   )
 }

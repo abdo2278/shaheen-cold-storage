@@ -73,9 +73,15 @@ import {
   useAsync,
   useToast,
 } from '../ui'
+import { DeskTable } from '../DeskTable'
 import { errorTextFor } from '../error-messages'
 import { invalidate, peek, setQueryData, useQuery } from '../query'
 import { KEYS, keysFor } from '../query-keys'
+import { useListAddress, useOpeningListState } from '../use-list-address'
+import type { ListSpec } from '../list-state'
+
+/** What the audit trail keeps in the address: the two dates of the range. */
+const AUDIT_SPEC: ListSpec = { filters: ['from', 'to'], sortable: [] }
 
 const AUDIT_ACTION_KEYS: Record<string, string> = {
   'auth.login_succeeded': 'audit.action.loginSucceeded',
@@ -158,8 +164,9 @@ export function AdminAudit() {
   const { show } = useToast()
   const today = cairoToday()
   const weekAgo = cairoDaysAgo(7)
-  const [from, setFrom] = useState(weekAgo)
-  const [to, setTo] = useState(today)
+  const opened = useOpeningListState('audit', AUDIT_SPEC)
+  const [from, setFrom] = useState(() => opened.filters.from ?? weekAgo)
+  const [to, setTo] = useState(() => opened.filters.to ?? today)
   const [chain, setChain] = useState<AuditVerify | null>(null)
   const [chainProblem, setChainProblem] = useState<string | null>(null)
   const [verifying, setVerifying] = useState(false)
@@ -176,7 +183,12 @@ export function AdminAudit() {
       setVerifying(false)
     }
   }
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(() => opened.page)
+  useListAddress('audit', AUDIT_SPEC, {
+    filters: { ...(from === weekAgo ? {} : { from }), ...(to === today ? {} : { to }) },
+    sort: null,
+    page,
+  })
   const load = useCallback(() => fetchAudit({ from, to, page, limit: AUDIT_PAGE }), [from, to, page])
   const audit = useAsync(load)
   const rows = (audit.data?.data as AuditRow[] | undefined) ?? []
@@ -245,7 +257,7 @@ export function AdminAudit() {
       {rows.length > 0 && (
         <div ref={listTop}>
           <section className="panel">
-            <DataTable
+            <DeskTable screen="audit"
               caption={t('admin.audit.title')}
               rows={rows}
               rowKey={(row) => row.id}

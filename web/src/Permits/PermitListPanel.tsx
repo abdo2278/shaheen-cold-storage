@@ -7,6 +7,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Button, DataTable, EmptyState, ErrorState, Pager, Pill, Skeleton, formatQty } from '../ui'
+import { DeskTable } from '../DeskTable'
 import { directionLabel, permitDateLabel, statusTone } from './helpers'
 import type { PermitList, PermitListRow } from './usePermitList'
 
@@ -37,7 +38,8 @@ export function PermitListPanel({
       ) : (
         <>
           <div ref={phoneList}>
-            <DataTable<PermitListRow>
+            <DeskTable<PermitListRow>
+              screen="permits"
               caption={t('permits.title')}
               rows={rows}
               rowKey={(row) => row.id}

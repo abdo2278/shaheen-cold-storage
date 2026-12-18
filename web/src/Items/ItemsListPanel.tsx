@@ -7,6 +7,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Button, DataTable, EmptyState, ErrorState, Pager, Pill, Skeleton } from '../ui'
+import { DeskTable } from '../DeskTable'
 import { shelfLifeLabel } from './helpers'
 import type { ItemList } from './useItemList'
 
@@ -38,7 +39,7 @@ export function ItemsListPanel({
         </div>
       ) : (
         <>
-          <DataTable
+          <DeskTable screen="items"
             caption={t('items.title')}
             rows={rows}
             rowKey={(row) => row.id}

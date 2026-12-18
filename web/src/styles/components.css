@@ -1830,3 +1830,209 @@ main {
 .sessions-current {
   margin-inline-start: 8px;
 }
+
+/* ---------------------------------------------------------------------------
+ * The quick search (Ctrl+K) and the shortcut list.
+ *
+ * The palette is a dialog with one field and one list: the field is the only
+ * thing that can be typed into, the list is read with the arrows, and the hint
+ * at the foot says so. Everything uses the tokens, so it is the same palette in
+ * the dark theme.
+ * ------------------------------------------------------------------------ */
+.topbar-palette {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-2);
+  white-space: nowrap;
+}
+
+.kbd {
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+  padding: 0 6px;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  background: var(--surface-2);
+  font-family: inherit;
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+  width: 100%;
+}
+
+.palette-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.palette-list {
+  max-height: 52vh;
+  overflow-y: auto;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+}
+
+.palette-group {
+  padding: var(--gap-2) var(--gap-3) 4px;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  background: var(--surface-2);
+  position: sticky;
+  top: 0;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-3);
+  padding: 8px var(--gap-3);
+  cursor: pointer;
+}
+
+.palette-row-on {
+  background: var(--primary-soft);
+}
+
+.palette-label {
+  color: var(--text);
+}
+
+.palette-kind {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.palette-empty {
+  padding: var(--gap-3);
+  color: var(--text-2);
+}
+
+.palette-foot {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+  margin: 0;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-3);
+}
+
+.shortcuts-row dt {
+  min-width: 72px;
+}
+
+.shortcuts-row dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* On a phone the palette button is the icon alone: the top bar already holds
+   the search, the scan and the user, and a label with a shortcut hint in it
+   would push one of them off the screen. */
+@media (max-width: 899px) {
+  .topbar-palette-label,
+  .topbar-palette .kbd {
+    display: none;
+  }
+}
+
+/* The column chooser: a small popover under the button that opened it. */
+.column-chooser {
+  position: relative;
+  display: inline-flex;
+}
+
+.column-chooser-panel {
+  position: absolute;
+  z-index: 40;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  min-width: 200px;
+  padding: var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.column-chooser-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  padding: 2px 4px;
+}
+
+/* The tools a table carries above it: the chooser, and later the bulk actions. */
+.table-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-2);
+  padding: var(--gap-2) var(--gap-3);
+  border-bottom: 1px solid var(--divider);
+}
+
+/* The bulk action bar: the count and the decisions, stuck to the top of the
+   list while it is scrolled. */
+.bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-3);
+  flex-wrap: wrap;
+  padding: var(--gap-2) var(--gap-3);
+  margin-block-end: var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+}
+
+.bulk-bar-count {
+  color: var(--text);
+}
+
+.bulk-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+}
+
+/* A desk screen's filter rail stays in view while the list beside it scrolls. */
+@media (min-width: 900px) {
+  .work-side {
+    position: sticky;
+    top: var(--gap-3);
+    align-self: start;
+  }
+
+  .ledger-filters {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--surface);
+  }
+}

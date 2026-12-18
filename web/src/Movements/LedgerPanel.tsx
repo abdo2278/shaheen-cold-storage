@@ -7,6 +7,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Button, DataTable, DateField, EmptyState, ErrorState, Pager, Pill, Skeleton, formatDate } from '../ui'
+import { DeskTable } from '../DeskTable'
 import { LEDGER_PAGE, TYPE_TOKENS, TYPE_TONE, num } from './helpers'
 import type { MovementsState } from './useMovements'
 
@@ -116,7 +117,7 @@ export function LedgerPanel({ s }: { s: MovementsState }) {
             </div>
           ) : (
             <>
-            <DataTable
+            <DeskTable screen="movements"
               caption={t('manual.ledger')}
               rows={rows}
               rowKey={(row) => row.id}

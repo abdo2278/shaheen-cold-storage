@@ -6,6 +6,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { Button, DataTable, ErrorState, Pager, Pill, Skeleton, formatDateTime } from '../ui'
+import { DeskTable } from '../DeskTable'
 import { lockedUntilLabel, seenAt, type Row } from './helpers'
 
 export interface UsersListPanelProps {
@@ -61,7 +62,7 @@ export function UsersListPanel({
             </div>
           )}
           {rows.length > 0 && (
-            <DataTable
+            <DeskTable screen="users"
               caption={t('users.title')}
               rows={rows}
               rowKey={(entry) => entry.row.id}

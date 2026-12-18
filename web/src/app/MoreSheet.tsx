@@ -10,6 +10,7 @@ import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KeyRound, LogOut, X } from 'lucide-react'
 import type { Tab } from '../nav'
+import { readRecentScreens } from '../recent'
 import { navEntry, navTarget } from './routes'
 
 export interface MoreSheetProps {
@@ -26,6 +27,9 @@ export interface MoreSheetProps {
 
 export function MoreSheet({ groups, current, onGo, queued, hasAccount, onClose, onLogout, backdropRef }: MoreSheetProps) {
   const { t } = useTranslation()
+  // The three screens used lately, at the top: the sheet is long, and the one
+  // somebody wants on a phone is usually the one they were just on.
+  const recent = readRecentScreens().filter((id) => navEntry(id) !== undefined && !current(id))
   return (
     <div className="moresheet-backdrop" ref={backdropRef}>
       <div className="moresheet" role="dialog" aria-modal="true" aria-label={t('shell.more')}>
@@ -36,6 +40,29 @@ export function MoreSheet({ groups, current, onGo, queued, hasAccount, onClose, 
           </button>
         </div>
         <div className="moresheet-body">
+          {recent.length > 0 && (
+            <div className="moresheet-group">
+              <div className="moresheet-group-title" aria-hidden="true">
+                {t('palette.recent')}
+              </div>
+              {recent.map((id) => {
+                const entry = navEntry(id)
+                if (entry === undefined) return null
+                const Icon = entry.icon
+                return (
+                  <button
+                    key={`recent-${id}`}
+                    type="button"
+                    className="moresheet-item"
+                    onClick={() => onGo(navTarget(id, false))}
+                  >
+                    <Icon size={22} aria-hidden="true" />
+                    <span>{t(`nav.${id}`)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
           {groups.map((group) => (
             <div key={group.id} className="moresheet-group">
               <div className="moresheet-group-title" aria-hidden="true">

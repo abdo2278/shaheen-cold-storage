@@ -42,10 +42,16 @@ import {
 } from '../ui'
 import { bandTone } from '../bands'
 import { Button, DataTable } from '../ui'
+import { DeskTable } from '../DeskTable'
 import { errorTextFor } from '../error-messages'
 import { useQuery } from '../query'
 import { LOOKUP } from '../query-keys'
 import { BatchPanel } from './BatchPanel'
+import { useListAddress, useOpeningListState } from '../use-list-address'
+import type { ListSpec } from '../list-state'
+
+/** What the stock list keeps in the address: the search and the three filters. */
+const BATCH_SPEC: ListSpec = { filters: ['q', 'band', 'item', 'expiry'], sortable: [] }
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 /** The list pages at 30, the same as every other list. */
@@ -71,14 +77,25 @@ export function Batches({
 } = {}) {
   const { t } = useTranslation()
   const { show } = useToast()
-  const [search, setSearch] = useState('')
-  const [band, setBand] = useState('')
-  const [itemId, setItemId] = useState(focus?.itemId ?? '')
-  const [expiryDate, setExpiryDate] = useState(focus?.expiryDate ?? '')
+  const opened = useOpeningListState('batches', BATCH_SPEC)
+  const [search, setSearch] = useState(() => opened.filters.q ?? '')
+  const [band, setBand] = useState(() => opened.filters.band ?? '')
+  const [itemId, setItemId] = useState(() => focus?.itemId ?? opened.filters.item ?? '')
+  const [expiryDate, setExpiryDate] = useState(() => focus?.expiryDate ?? opened.filters.expiry ?? '')
 
   const [rows, setRows] = useState<BatchRecord[]>([])
   const [total, setTotal] = useState(0)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(() => opened.page)
+  useListAddress('batches', BATCH_SPEC, {
+    filters: {
+      ...(search.trim() === '' ? {} : { q: search.trim() }),
+      ...(band === '' ? {} : { band }),
+      ...(itemId === '' ? {} : { item: itemId }),
+      ...(expiryDate === '' ? {} : { expiry: expiryDate }),
+    },
+    sort: null,
+    page,
+  })
   const [loading, setLoading] = useState(true)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -315,7 +332,7 @@ export function Batches({
       {!loading && problem === null && shown.length > 0 && (
         <div className="split split-items">
           <section className="panel">
-            <DataTable
+            <DeskTable screen="batches"
               caption={t('batches.title')}
               rows={shown}
               rowKey={(row) => row.id}
