@@ -51,7 +51,7 @@ img {
 }
 
 a {
-  color: var(--primary);
+  color: var(--link);
 }
 
 :focus-visible {
@@ -75,7 +75,7 @@ a {
 
 .value-lg {
   font-size: var(--fs-head);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 /* Small stack: children get the gap, no fixed margin. */

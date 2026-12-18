@@ -6,6 +6,7 @@
  * because the dismissal is stored against their account.
  */
 import { useState } from 'react'
+import { Bell as BellIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { dismissNotification, fetchNotifications, type NotificationView } from './api'
 import { KEYS } from './query-keys'
@@ -128,7 +129,7 @@ export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
           setOpen((current) => !current)
         }}
       >
-        <span aria-hidden="true">{'\u{1F514}'}</span>
+        <BellIcon size={20} aria-hidden="true" />
         {items.length > 0 && <span className="bell-count">{items.length}</span>}
       </button>
 

@@ -9,27 +9,37 @@
 
 :root {
   /* Colour */
-  --bg: #f6f7f7;
+  --bg: #eef2f1;
   --surface: #ffffff;
-  --surface-2: #eff1f2; /* a quieter surface for toolbars and nested lists */
+  --surface-2: #f2f6f5; /* a quieter surface for toolbars and nested lists */
+  /* A table's other row. One step off white, enough to follow a line across a
+     wide desk table and not enough to look like a second surface. */
+  --stripe: #f7faf9;
   --text: #1c2024;
   --text-2: #4b5563;
-  --divider: #e2e5e8;
+  --divider: #dfe7e3; /* hairlines inside a surface */
+  --border: #c3d0cb; /* the edge of a card or a panel */
   --input-border: #868e96;
   --primary: #0f5e5a;
+  /* Links are the primary in a light skin and a lifted teal in a dark one, where
+     the button colour would be unreadable as text. */
+  --link: #0f5e5a;
   --primary-text: #ffffff;
   --primary-hover: #0b4a47;
   --primary-soft: rgba(15, 94, 90, 0.1);
-  --ok: #176b3a;
+  /* Green means done, teal means "this is the action". They sat a shade apart and
+     read as the same colour; the green is now clearly its own hue. */
+  --ok: #1a7f4b;
   --ok-soft: rgba(23, 107, 58, 0.1);
   --warn: #8a4b00;
   --warn-soft: rgba(138, 75, 0, 0.12);
   --bad: #a8241c;
   --bad-soft: rgba(168, 36, 28, 0.1);
-  --shadow: 0 8px 24px rgba(28, 32, 36, 0.14);
+  --shadow: 0 1px 2px rgba(16, 40, 38, 0.05), 0 6px 18px rgba(16, 40, 38, 0.07);
 
   /* Shape and space: one radius, an 8px scale. */
-  --radius: 10px;
+  --radius: 14px;
+  --radius-sm: 10px;
   --gap-1: 4px;
   --gap-2: 8px;
   --gap-3: 16px;
@@ -57,18 +67,23 @@
 }
 
 :root[data-skin='dark'] {
-  --bg: #121416;
+  --bg: #101315;
   --surface: #1a1d21;
   --surface-2: #23272d;
+  --stripe: #1e2226;
   --text: #e6e8ea;
   --text-2: #b0b7bf;
   --divider: #2c3137;
+  --border: #38423f;
   --input-border: #6b737c;
-  --primary: #5ec4bc;
-  --primary-text: #08211f;
-  --primary-hover: #79d0c9;
+  /* The dark skin's primary is a deep teal with white on it, not a mint block:
+     the mint was the brightest thing on every screen. */
+  --primary: #2f8f88;
+  --primary-text: #ffffff;
+  --primary-hover: #37a099;
+  --link: #86d8d1;
   --primary-soft: rgba(94, 196, 188, 0.16);
-  --ok: #63c88f;
+  --ok: #6ed69a;
   --ok-soft: rgba(99, 200, 143, 0.16);
   --warn: #f0b45c;
   --warn-soft: rgba(240, 180, 92, 0.16);
@@ -79,11 +94,24 @@
   color-scheme: dark;
 }
 
-/* The phone is the cold room's device: a 20px base so every word stays readable
-   through a fogged visor, and every rem below scales with it. */
+/* The phone is the cold room's device.
+ *
+ * The comment here used to promise a 20px base that nothing applied: the base
+ * stayed 16px and most text was 14px, which is why a storekeeper held the phone
+ * at arm's length. The base is now 17.5px on a phone, with the body at 17px, the
+ * small print at 15px, and 1.7 line height, which is what Arabic needs to be
+ * read without the diacritics colliding. */
 @media (max-width: 899px) {
   :root {
+    --fs-base: 17.5px;
+    --fs-body: 17px;
+    --fs-small: 15px;
     --fs-head: 1.6rem;
+    --lh: 1.7;
+  }
+
+  html {
+    font-size: var(--fs-base);
   }
 }
 

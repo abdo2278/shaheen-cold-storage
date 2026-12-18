@@ -126,7 +126,13 @@ export function Permits({
           )}
 
           {!list.list.loading && !list.list.error && (list.rows.length > 0 || create.creating) && (
-            <div className="split split-items">
+            <div
+              className={
+                create.creating || permit.detailLoading || permit.detail !== null
+                  ? 'split split-items'
+                  : 'split split-items is-empty'
+              }
+            >
               <PermitListPanel
                 list={list}
                 selectedId={permit.openId}

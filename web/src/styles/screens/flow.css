@@ -69,7 +69,7 @@
 }
 
 .batch-name {
-  font-weight: 700;
+  font-weight: 600;
   min-width: 0;
   flex: 1;
 }
@@ -85,7 +85,7 @@
 
 .batch-qty {
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
 }
 
@@ -161,7 +161,7 @@
 }
 
 .line-qty {
-  font-weight: 700;
+  font-weight: 800;
 }
 
 @media (max-width: 899px) {
@@ -239,7 +239,7 @@
   border-radius: var(--radius);
   background: var(--surface);
   font-size: var(--fs-title);
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   min-height: 64px;
 }
@@ -357,7 +357,7 @@
 
 .scan-hint-live {
   color: var(--ok);
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -388,7 +388,7 @@
 
 .scan-found-label {
   font-size: var(--fs-small);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .scan-found-code {
@@ -397,7 +397,7 @@
 }
 
 .scan-found-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .scan-actions {
@@ -411,7 +411,7 @@
 
 .done-line {
   color: var(--ok);
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   align-items: center;
   gap: 6px;

@@ -61,8 +61,21 @@
   font-weight: 700;
 }
 
+/* The floor's one action. It was a grey browser button with no styling at all:
+   now it is the primary, 64px tall, and the full width of a phone. */
 .home-cta {
   align-self: flex-start;
+  width: auto;
+  min-height: 64px;
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+@media (max-width: 899px) {
+  .home-cta {
+    width: 100%;
+    align-self: stretch;
+  }
 }
 
 /* The line under the hero: is everything recorded actually sent? */
@@ -158,7 +171,7 @@
 
 .attention-action {
   font-size: var(--fs-small);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--primary);
   display: inline-flex;
   align-items: center;
@@ -190,7 +203,7 @@
 }
 
 .home-chamber-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .home-chamber-code {

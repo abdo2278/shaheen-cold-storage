@@ -137,7 +137,7 @@ export function Home({
             {t('home.workTitle')}
           </h2>
           <p className="muted">{t('home.workSub')}</p>
-          <button type="button" className="home-cta" onClick={onNewDispatch}>
+          <button type="button" className="tap tap-primary home-cta" onClick={onNewDispatch}>
             <Truck size={28} aria-hidden="true" />
             {t('home.newDispatch')}
           </button>
