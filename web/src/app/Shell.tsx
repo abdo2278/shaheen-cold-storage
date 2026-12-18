@@ -243,6 +243,11 @@ export function Shell({
 
   return (
     <div className={desk ? 'app app-desk' : 'app app-phone'}>
+      {/* The first Tab lands here, not in the side menu: nineteen links stand
+          between a keyboard user and the page on a desk. */}
+      <a className="skip-link" href="#main">
+        {t('shell.skipToContent')}
+      </a>
       {desk && (
         <aside className="sidenav" aria-label={t('app.name')}>
           <div className="sidenav-brand">
@@ -514,11 +519,6 @@ export function Shell({
           />
         )}
 
-        {/* The first Tab lands here, not in the side menu: nineteen links stand
-            between a keyboard user and the page on a desk. */}
-        <a className="skip-link" href="#main">
-          {t('shell.skipToContent')}
-        </a>
         <main className="content" id="main" tabIndex={-1}>
           {children}
         </main>
