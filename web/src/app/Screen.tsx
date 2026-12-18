@@ -180,6 +180,7 @@ export function Screen({
           <AdminAudit />
         ) : activeTab === 'chambers' ? (
           <Chambers
+            session={session}
             canManage={session.capabilities.includes('masterdata.manage')}
             canReceive={session.capabilities.includes('batch.create')}
             canAdjust={session.capabilities.includes('adjustment.post')}

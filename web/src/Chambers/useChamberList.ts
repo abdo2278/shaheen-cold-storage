@@ -52,6 +52,19 @@ export function useChamberList() {
     setProblem(null)
   }, [openId])
 
+  /** Open one door: the chamber is the screen on a phone, the panel on a desk. */
+  function openChamber(id: string): void {
+    setOpenId(id)
+    setMode('detail')
+    setProblem(null)
+  }
+
+  /** Back to the wall. */
+  function close(): void {
+    setOpenId(null)
+    setMode('detail')
+  }
+
   function startAdd() {
     setOpenId(null)
     setMode('add')
@@ -122,6 +135,8 @@ export function useChamberList() {
     rows,
     openId,
     setOpenId,
+    openChamber,
+    close,
     open,
     detail,
     mode,

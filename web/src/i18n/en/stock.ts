@@ -209,6 +209,26 @@ export const enStock: Record<string, unknown> = {
     }
   },
   "chambers": {
+    "stats": {
+      "cartons": "cartons in the chambers",
+      "holding": "chambers with stock",
+      "alerts": "chambers to look at"
+    },
+    "door": {
+      "cartons": "cartons",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "noStock": "Nothing in it",
+      "allFresh": "All of it is fresh",
+      "someClose": "Some of it is close to expiry",
+      "someExpired": "Some of it has expired or nearly has",
+      "empty": "Empty",
+      "ready": "Ready to receive",
+      "yours": "Yours"
+    },
+    "detail": {
+      "close": "Back to the chambers"
+    },
     "created": "Added the chamber {{name}}",
     "renamed": "Renamed the chamber",
     "stopped": "The chamber is stopped",

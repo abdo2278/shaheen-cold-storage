@@ -230,6 +230,29 @@ export const arStock: Record<string, unknown> = {
     }
   },
   "chambers": {
+    "stats": {
+      "cartons": "كرتونة في العنابر",
+      "holding": "عنبر فيه مخزون",
+      "alerts": "عنابر تحتاج نظرة"
+    },
+    "door": {
+      "cartons": "كرتونة",
+      "items_one": "صنف واحد",
+      "items_two": "صنفان",
+      "items_few": "{{count}} أصناف",
+      "items_many": "{{count}} صنفاً",
+      "items_other": "{{count}} صنف",
+      "noStock": "لا يوجد مخزون",
+      "allFresh": "كله طازج",
+      "someClose": "بعضه قريب من الانتهاء",
+      "someExpired": "فيه كميات منتهية أو قاربت",
+      "empty": "فارغ",
+      "ready": "جاهز للاستلام",
+      "yours": "عنبرك"
+    },
+    "detail": {
+      "close": "رجوع للعنابر"
+    },
     "created": "تم إضافة العنبر {{name}}",
     "renamed": "تم تغيير اسم العنبر",
     "stopped": "تم إيقاف العنبر",

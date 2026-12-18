@@ -667,3 +667,223 @@
 .role-viewer {
   border-color: var(--divider);
 }
+
+
+/* ---------------------------------------------------------------------------
+ * العنابر as a wall of doors (2026-12-18, phase 3).
+ *
+ * A chamber is a room with a number on the door: the number is the largest thing
+ * on the card, the figure is next, and the bar says what state the stock is in
+ * without a legend. Two columns on a phone, four on a desk.
+ * ------------------------------------------------------------------------ */
+
+.door-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--gap-3);
+}
+
+.door-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.door-stat-value {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.door-stat-label {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.door-stat.is-alert .door-stat-value {
+  color: var(--bad);
+}
+
+.chamber-wall-panel {
+  min-width: 0;
+}
+
+.chamber-wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-3);
+}
+
+@media (min-width: 900px) {
+  .chamber-wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.door {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  text-align: start;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--gap-3);
+  color: var(--text);
+  min-height: 168px;
+}
+
+.door:hover {
+  border-color: var(--primary);
+}
+
+.door-top {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.door-no {
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--primary);
+}
+
+.door-code {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.door-cartons {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+  font-size: var(--fs-head);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.door-cartons-unit {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.door-items {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.band-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-block: var(--gap-1);
+}
+
+.band-seg {
+  flex: 1;
+  border-radius: 2px;
+}
+
+.band-seg-fresh {
+  background: var(--ok);
+}
+
+.band-seg-close {
+  background: var(--warn);
+}
+
+.band-seg-expired {
+  background: var(--bad);
+}
+
+.door-note {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.door-band-word:empty {
+  display: none;
+}
+
+.door-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block-start: var(--gap-1);
+  padding-block-start: var(--gap-1);
+  border-block-start: 1px solid var(--divider);
+}
+
+.door-preview-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+  font-size: var(--fs-small);
+}
+
+.door-preview-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.door-preview-qty {
+  font-weight: 800;
+}
+
+.door-preview-date {
+  color: var(--text-2);
+}
+
+.door.is-mine {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.door.is-empty {
+  border-style: dashed;
+  opacity: 0.72;
+  box-shadow: none;
+}
+
+.door.is-stopped {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.door-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-block: auto;
+}
+
+.door-empty-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.door-empty-sub {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.chamber-aside {
+  min-width: 0;
+}
+
+.split-chambers.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
