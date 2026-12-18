@@ -707,3 +707,11 @@
   font-size: var(--fs-small);
   color: var(--text-2);
 }
+
+/* The item picker has no band pill, so its second line gets the whole width: the
+   code and the chamber count are one sentence, and a separator that wraps to the
+   start of the next line reads as a fragment. */
+.dispatch-item-row .batch-meta {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+}

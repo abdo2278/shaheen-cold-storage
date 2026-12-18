@@ -141,8 +141,10 @@ export const enFlow: Record<string, unknown> = {
     "changeChamber": "Change chamber",
     "chambersCount_one": "{{count}} chamber",
     "chambersCount_other": "{{count}} chambers",
+    "chambersNone": "in no chamber",
     "batchesCount_one": "{{count}} batch",
     "batchesCount_other": "{{count}} batches",
+    "batchesNone": "no batches",
     "lines": "Permit lines",
     "addLine": "Add a line",
     "remove": "Remove line",
@@ -160,14 +162,6 @@ export const enFlow: Record<string, unknown> = {
     "incompleteOver": "The quantity is more than this batch has left",
     "incompleteItem": "A quantity is typed but no item is chosen",
     "incompletePermit": "The permit number is still missing",
-    "chambersCount": {
-      "one": "{{count}} chamber",
-      "other": "{{count}} chambers"
-    },
-    "batchesCount": {
-      "one": "{{count}} batch",
-      "other": "{{count}} batches"
-    },
     "receiverHint": "Receiver name",
     "notRecorded": "The dispatch was not recorded",
     "openOutbox": "Open the queue",
