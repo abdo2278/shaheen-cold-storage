@@ -13,7 +13,7 @@
  * The screen is the rail, the list, the create form and the item panel; this file
  * holds the three hooks that own the state and the seam between them.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchItemDetail, type ItemRecord } from '../api'
 import { Button, EmptyState, PageHeader } from '../ui'
@@ -55,6 +55,7 @@ export function Items({
   const [sort, setSort] = useState<ItemSort>('expiry')
   const asideRef = useRef<HTMLElement | null>(null)
 
+
   /* The order the catalogue is read in. Nearest expiry first, because that is
      what a cold store acts on; the other two are for looking something up. */
   const rows = useMemo(() => {
@@ -88,6 +89,18 @@ export function Items({
     reload: () => void list.loadItems(),
     closeCreate: () => links.current.closeCreate?.(),
   })
+  /* One handler for every card, so the memoised cards are not redrawn by a new
+     function identity on each keystroke. */
+  const openItem = useCallback(
+    (id: string) => {
+      const row = list.rows.find((entry) => entry.id === id)
+      if (row === undefined) return
+      if (canManage) void detail.openEdit(row)
+      else onOpenItem?.(id)
+    },
+    [canManage, detail.openEdit, list.rows, onOpenItem],
+  )
+
   links.current = {
     openItem: detail.openEdit,
     closeItem: detail.close,
@@ -182,7 +195,7 @@ export function Items({
                         key={row.id}
                         item={row}
                         stock={stock.byItem.get(row.id)}
-                        onOpen={() => (canManage ? void detail.openEdit(row) : onOpenItem?.(row.id))}
+                        onOpen={openItem}
                       />
                     ))}
                   </div>

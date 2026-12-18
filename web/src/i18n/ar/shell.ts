@@ -49,6 +49,7 @@ export const arShell: Record<string, unknown> = {
     "office": "التقارير والإدارة"
   },
   "shell": {
+    "skipToContent": "روح للمحتوى",
     "signedInAs": "الداخل: {{name}}",
     "chamber": "عنبرك: {{names}}",
     "noChamber": "لم يُسند إليك عنبر بعد",

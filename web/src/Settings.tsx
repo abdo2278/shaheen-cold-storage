@@ -292,7 +292,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
             {logoUrl === null ? (
               <span className="logo-preview-none">{t('settings.company.none')}</span>
             ) : (
-              <img className="logo-preview-img" src={logoUrl} alt="" />
+              <img className="logo-preview-img" src={logoUrl} alt="" decoding="async" />
             )}
           </div>
           <div className="logo-copy">

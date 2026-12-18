@@ -251,7 +251,7 @@ export function Shell({
                 <SnowflakeMark />
               </span>
             ) : (
-              <img className="brand-mark brand-logo" src={logo} alt="" />
+              <img className="brand-mark brand-logo" src={logo} alt="" decoding="async" />
             )}
             <div className="brand-text">
               <div className="brand-name">{t('app.name')}</div>
@@ -319,7 +319,7 @@ export function Shell({
             {!desk && (
               <div className="topbar-brand">
                 <span className="brand-mark" aria-hidden="true">
-                  {logo === null ? <SnowflakeMark /> : <img className="brand-logo" src={logo} alt="" />}
+                  {logo === null ? <SnowflakeMark /> : <img className="brand-logo" src={logo} alt="" decoding="async" />}
                 </span>
                 <span className="brand-name">{t('app.name')}</span>
               </div>
@@ -514,7 +514,12 @@ export function Shell({
           />
         )}
 
-        <main className="content" id="main">
+        {/* The first Tab lands here, not in the side menu: nineteen links stand
+            between a keyboard user and the page on a desk. */}
+        <a className="skip-link" href="#main">
+          {t('shell.skipToContent')}
+        </a>
+        <main className="content" id="main" tabIndex={-1}>
           {children}
         </main>
 
