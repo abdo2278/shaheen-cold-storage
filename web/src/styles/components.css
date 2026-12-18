@@ -1458,17 +1458,28 @@ main {
   width: 100%;
 }
 
+/* ---------- Filter boxes ---------- *
+ * A filter is a control like any other: 44px, and 48 on a phone. These were 34,
+ * which is a mouse height, not a thumb one. */
+@media (max-width: 899px) {
+  .users-search,
+  .users-role-filter,
+  .counts-filter {
+    min-height: 48px;
+  }
+}
+
 /* ---------- The users screen (2026-12-18) ---------- */
 
 .users-search {
   font-size: var(--fs-small);
   width: 220px;
-  min-height: 34px;
+  min-height: 44px;
 }
 
 .users-role-filter {
   font-size: var(--fs-small);
-  min-height: 34px;
+  min-height: 44px;
   width: auto;
 }
 
@@ -1515,7 +1526,7 @@ main {
 
 .counts-filter {
   font-size: var(--fs-small);
-  min-height: 34px;
+  min-height: 44px;
 }
 
 .filters-row-10 {

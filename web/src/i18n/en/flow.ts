@@ -12,6 +12,27 @@ export const enFlow: Record<string, unknown> = {
     "workTitle": "Your work today",
     "workSub": "Record cartons leaving a chamber, with the paper permit number.",
     "newDispatch": "New dispatch",
+    "receiveGoods": "Receive goods",
+    "scanPermit": "Scan a permit",
+    "startHere": {
+      "title": "Start here",
+      "done": "Done",
+      "storekeeper": {
+        "0": "Record your first dispatch from the chamber",
+        "1": "Check what has not reached the server yet",
+        "2": "Print the count sheet and count the chamber"
+      },
+      "admin": {
+        "0": "Set the settings and the permissions",
+        "1": "Review the items and the chambers",
+        "2": "Review the approval queue"
+      },
+      "viewer": {
+        "0": "Open the stock screen",
+        "1": "Open the movements",
+        "2": "Print a report"
+      }
+    },
     "unsentOnline": "{{count}} dispatches have not arrived. Tap to send now.",
     "unsentOffline": "{{count}} dispatches waiting. They send by themselves when the network returns.",
     "allSent": "Everything you recorded has arrived.",
