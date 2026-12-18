@@ -698,6 +698,33 @@ async function ensureItems(
 }
 
 /** One chamber, one transaction: a failure in chamber 7 leaves chambers 1–6 imported. */
+/**
+ * The balance of every batch in a chamber, from the ledger.
+ *
+ * The rule is that a balance IS the sum of its movements, whatever the sign: the
+ * owner's decision is that stock may go negative and the app shows it, so a
+ * balance is never floored at zero. GREATEST(SUM(...), 0) used to be here, and it
+ * did the one thing this ledger must not do: a batch whose history came to -4
+ * read as 0, and the shortage the owner wanted to see was hidden by the number
+ * that was supposed to show it.
+ *
+ * A batch with no movements at all still gets a row (the LEFT JOIN): the row is
+ * the batch's place in the ledger, and without it a zero-crate batch reads as a
+ * missing batch the next time somebody dispatches from it.
+ */
+export async function recomputeChamberBalances(tx: Tx, warehouseId: string): Promise<void> {
+  await tx.query(
+    `INSERT INTO batch_balances (batch_id, qty_on_hand)
+     SELECT b.id, COALESCE(SUM(m.qty_delta), 0)::numeric(14,3)
+       FROM batches b
+       LEFT JOIN movements m ON m.batch_id = b.id
+      WHERE b.warehouse_id = $1
+      GROUP BY b.id
+     ON CONFLICT (batch_id) DO UPDATE SET qty_on_hand = EXCLUDED.qty_on_hand, row_version = batch_balances.row_version + 1, updated_at = now()`,
+    [warehouseId],
+  )
+}
+
 async function importChamber(
   tx: Tx,
   args: {
@@ -830,17 +857,8 @@ async function importChamber(
     imported += inserted.rowCount ?? 0
   }
 
-  // ---- balances: the ledger is the truth, the balance is its sum and never below zero.
-  await tx.query(
-    `INSERT INTO batch_balances (batch_id, qty_on_hand)
-     SELECT m.batch_id, GREATEST(SUM(m.qty_delta), 0)::numeric(14,3)
-       FROM movements m
-       JOIN batches b ON b.id = m.batch_id
-      WHERE b.warehouse_id = $1
-      GROUP BY m.batch_id
-     ON CONFLICT (batch_id) DO UPDATE SET qty_on_hand = EXCLUDED.qty_on_hand, row_version = batch_balances.row_version + 1, updated_at = now()`,
-    [args.warehouseId],
-  )
+  // ---- balances: the ledger is the truth, so the balance is exactly its sum.
+  await recomputeChamberBalances(tx, args.warehouseId)
 
   return imported
 }
