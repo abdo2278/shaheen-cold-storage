@@ -13,14 +13,17 @@ export const arShell: Record<string, unknown> = {
   },
   "nav": {
     "dispatch": "صرف",
-    "outbox": "الانتظار",
-    "approvals": "الموافقات",
-    "queue": "قائمة الموافقات",
+    "outbox": "صرف لم يصل",
+    "approvals": "الأذون في الانتظار",
+    "queue": "الأذون في الانتظار",
     "reports": "التقارير",
-    "audit": "سجل التدقيق",
+    "audit": "سجل العمليات",
     "viewer": "المخزون",
+    "stock": "المخزون",
+    "admin": "الإدارة",
+    "receive": "استلام",
     "chambers": "العنابر",
-    "movements": "الحركات اليدوية",
+    "movements": "حركات وتسويات",
     "overview": "نظرة عامة",
     "users": "المستخدمون والصلاحيات",
     "settings": "الإعدادات",
@@ -30,7 +33,7 @@ export const arShell: Record<string, unknown> = {
     "permits": "الأذون",
     "batches": "الدفعات",
     "import": "الاستيراد",
-    "destinations": "الوجهات",
+    "destinations": "العملاء والجهات",
     "home": "الرئيسية",
     "forbiddenTitle": "الشاشة دي مش متاحة لحسابك",
     "forbiddenBody": "دور حسابك مش بيفتح الشاشة دي. ارجع للرئيسية، أو كلّم المدير لو محتاجها.",
@@ -39,11 +42,10 @@ export const arShell: Record<string, unknown> = {
     "gallery": "معرض المكوّنات"
   },
   "navGroup": {
+    "today": "اليوم",
     "stock": "المخزون",
-    "movement": "الحركة",
-    "reports": "التقارير",
-    "admin": "الإدارة",
-    "daily": "العمل اليومي"
+    "papers": "الأوراق والحركات",
+    "office": "التقارير والإدارة"
   },
   "shell": {
     "signedInAs": "الداخل: {{name}}",

@@ -13,14 +13,17 @@ export const enShell: Record<string, unknown> = {
   },
   "nav": {
     "dispatch": "Dispatch",
-    "outbox": "Outbox",
-    "approvals": "Approvals",
-    "queue": "Approval queue",
+    "outbox": "Dispatched, not delivered",
+    "approvals": "Permits waiting",
+    "queue": "Permits waiting",
     "reports": "Reports",
-    "audit": "Audit log",
+    "audit": "Activity log",
     "viewer": "Stock",
+    "stock": "Stock",
+    "admin": "Administration",
+    "receive": "Receive",
     "chambers": "Chambers",
-    "movements": "Manual movements",
+    "movements": "Movements and adjustments",
     "overview": "Overview",
     "users": "Users and permissions",
     "settings": "Settings",
@@ -30,7 +33,7 @@ export const enShell: Record<string, unknown> = {
     "permits": "Permits",
     "batches": "Batches",
     "import": "Import",
-    "destinations": "Destinations",
+    "destinations": "Customers and destinations",
     "home": "Home",
     "forbiddenTitle": "This screen is not open to your account",
     "forbiddenBody": "Your role does not open this screen. Go back to Home, or ask the admin if you need it.",
@@ -39,11 +42,10 @@ export const enShell: Record<string, unknown> = {
     "gallery": "Component gallery"
   },
   "navGroup": {
+    "today": "Today",
     "stock": "Stock",
-    "movement": "Movements",
-    "reports": "Reports",
-    "admin": "Administration",
-    "daily": "Daily work"
+    "papers": "Papers and movements",
+    "office": "Reports and administration"
   },
   "shell": {
     "signedInAs": "Signed in: {{name}}",

@@ -15,6 +15,8 @@ import type { Tab } from '../nav'
 import { ErrorState, Skeleton } from '../ui'
 import { demoOutbox } from '../demo'
 import { isSwitching, subscribeSwitching } from '../lang'
+import { canOpen, menuFor } from './routes'
+import { GroupTabs } from './GroupTabs'
 import { Home } from '../screens/Home'
 
 /*
@@ -50,7 +52,6 @@ const Import = lazy(() => import('../Import').then((module) => ({ default: modul
 const ItemDetail = lazy(() => import('../ItemDetail').then((module) => ({ default: module.ItemDetail })))
 const Items = lazy(() => import('../Items').then((module) => ({ default: module.Items })))
 const Movements = lazy(() => import('../Movements').then((module) => ({ default: module.Movements })))
-const Overview = lazy(() => import('../Overview').then((module) => ({ default: module.Overview })))
 const Permits = lazy(() => import('../Permits').then((module) => ({ default: module.Permits })))
 const AdminReports = lazy(() => import('../Reports').then((module) => ({ default: module.AdminReports })))
 const Settings = lazy(() => import('../Settings').then((module) => ({ default: module.Settings })))
@@ -122,9 +123,14 @@ export function Screen({
   // screen shows the skeleton it already shows while a list loads.
   const waitingForWords = useSyncExternalStore(subscribeSwitching, isSwitching, () => false)
   if (waitingForWords) return <Skeleton rows={4} />
+  // A place in the menu that holds several screens draws the strip above them.
+  const group = menuFor(activeTab)
   return (
     <Suspense fallback={<Skeleton rows={4} />}>
       <>
+        {allowed && group !== undefined && group.tabs.length > 1 && (
+          <GroupTabs entry={group} active={activeTab} session={session} onGo={onGo} />
+        )}
         {!allowed ? (
           <ErrorState title={t('nav.forbiddenTitle')} body={t('nav.forbiddenBody')} />
         ) : conflict ? (
@@ -166,8 +172,6 @@ export function Screen({
           />
         ) : activeTab === 'approvals' ? (
           <ApprovalsScreen />
-        ) : activeTab === 'overview' ? (
-          <Overview canApprove={session.capabilities.includes('approval.decide')} />
         ) : activeTab === 'queue' ? (
           <AdminQueue />
         ) : activeTab === 'reports' ? (

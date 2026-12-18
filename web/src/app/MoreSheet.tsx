@@ -11,10 +11,11 @@ import { useTranslation } from 'react-i18next'
 import { KeyRound, LogOut, X } from 'lucide-react'
 import type { Tab } from '../nav'
 import { readRecentScreens } from '../recent'
-import { navEntry, navTarget } from './routes'
+import { landing, navTarget, screenEntry, type MenuEntry } from './routes'
 
 export interface MoreSheetProps {
-  groups: Array<{ id: string; label: string; tabs: Tab[] }>
+  groups: Array<{ id: string; label: string; entries: MenuEntry[] }>
+  reachable: Set<Tab>
   current: (tab: Tab) => boolean
   onGo: (tab: Tab) => void
   queued: number
@@ -25,11 +26,11 @@ export interface MoreSheetProps {
   backdropRef: RefObject<HTMLDivElement | null>
 }
 
-export function MoreSheet({ groups, current, onGo, queued, hasAccount, onClose, onLogout, backdropRef }: MoreSheetProps) {
+export function MoreSheet({ groups, reachable, current, onGo, queued, hasAccount, onClose, onLogout, backdropRef }: MoreSheetProps) {
   const { t } = useTranslation()
   // The three screens used lately, at the top: the sheet is long, and the one
   // somebody wants on a phone is usually the one they were just on.
-  const recent = readRecentScreens().filter((id) => navEntry(id) !== undefined && !current(id))
+  const recent = readRecentScreens().filter((id) => screenEntry(id) !== undefined && !current(id))
   return (
     <div className="moresheet-backdrop" ref={backdropRef}>
       <div className="moresheet" role="dialog" aria-modal="true" aria-label={t('shell.more')}>
@@ -46,7 +47,7 @@ export function MoreSheet({ groups, current, onGo, queued, hasAccount, onClose, 
                 {t('palette.recent')}
               </div>
               {recent.map((id) => {
-                const entry = navEntry(id)
+                const entry = screenEntry(id)
                 if (entry === undefined) return null
                 const Icon = entry.icon
                 return (
@@ -68,21 +69,22 @@ export function MoreSheet({ groups, current, onGo, queued, hasAccount, onClose, 
               <div className="moresheet-group-title" aria-hidden="true">
                 {t(group.label)}
               </div>
-              {group.tabs.map((id) => {
-                const entry = navEntry(id)
-                if (entry === undefined) return null
+              {group.entries.map((entry) => {
                 const Icon = entry.icon
+                const here = entry.tabs.some((tab) => current(tab))
+                const target = landing(entry, reachable)
+                if (target === null) return null
                 return (
                   <button
-                    key={id}
+                    key={entry.id}
                     type="button"
-                    className={current(id) ? 'moresheet-item moresheet-item-current' : 'moresheet-item'}
-                    aria-current={current(id) ? 'page' : undefined}
-                    onClick={() => onGo(navTarget(id, false))}
+                    className={here ? 'moresheet-item moresheet-item-current' : 'moresheet-item'}
+                    aria-current={here ? 'page' : undefined}
+                    onClick={() => onGo(navTarget(target, false))}
                   >
                     <Icon size={22} aria-hidden="true" />
-                    <span>{t(`nav.${id}`)}</span>
-                    {id === 'outbox' && queued > 0 && <span className="sidenav-count">{queued}</span>}
+                    <span>{t(entry.labelKey)}</span>
+                    {entry.tabs.includes('outbox') && queued > 0 && <span className="sidenav-count">{queued}</span>}
                   </button>
                 )
               })}

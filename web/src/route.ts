@@ -19,7 +19,6 @@ export const TAB_IDS: Tab[] = [
   'dispatch',
   'outbox',
   'approvals',
-  'overview',
   'queue',
   'reports',
   'audit',

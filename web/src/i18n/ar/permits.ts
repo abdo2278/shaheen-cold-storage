@@ -185,7 +185,7 @@ export const arPermits: Record<string, unknown> = {
     }
   },
   "approvals": {
-    "title": "في انتظار الموافقة",
+    "title": "في انتظار الاعتماد",
     "empty": "لا شيء في الانتظار",
     "emptyHint": "كل ما يحتاج موافقتك يظهر هنا، والأقدم أولاً.",
     "loading": "جارٍ تحميل الطلبات…",

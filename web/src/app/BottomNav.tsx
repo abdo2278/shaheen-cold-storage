@@ -8,10 +8,10 @@
 import { useTranslation } from 'react-i18next'
 import { LayoutGrid } from 'lucide-react'
 import type { Tab } from '../nav'
-import { navEntry, navTarget } from './routes'
+import { navTarget, screenEntry, type BottomEntry } from './routes'
 
 export interface BottomNavProps {
-  tabs: Tab[]
+  tabs: BottomEntry[]
   current: (tab: Tab) => boolean
   onGo: (tab: Tab) => void
   /** How many dispatches are waiting; the queue's own badge. */
@@ -26,8 +26,9 @@ export function BottomNav({ tabs, current, onGo, queued, moreNeeded, moreOpen, o
   const { t } = useTranslation()
   return (
     <nav className="bottomnav" aria-label={t('app.name')}>
-      {tabs.map((id) => {
-        const entry = navEntry(id)
+      {tabs.map((slot) => {
+        const id = slot.id
+        const entry = screenEntry(id)
         if (entry === undefined) return null
         const Icon = entry.icon
         const here = current(id)
@@ -43,7 +44,7 @@ export function BottomNav({ tabs, current, onGo, queued, moreNeeded, moreOpen, o
               <Icon size={24} aria-hidden="true" />
               {id === 'outbox' && queued > 0 && <span className="bottomnav-count">{queued}</span>}
             </span>
-            <span className="bottomnav-label">{t(`nav.${id}`)}</span>
+            <span className="bottomnav-label">{t(slot.labelKey)}</span>
           </button>
         )
       })}

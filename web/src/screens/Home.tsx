@@ -349,8 +349,39 @@ export function Home({
               <Stat label={t('home.numberTurnover')} value={formatQty(kpis.data.turnover ?? 0)} />
               <Stat label={t('home.numberAvgAge')} value={formatQty(kpis.data.avgAgeDays ?? 0)} />
               <Stat label={t('home.numberDispatch')} value={formatQty(kpis.data.dispatchPerDay ?? 0)} />
+              {/* The two figures نظرة عامة used to hold: the stock that has already
+                  gone past its date, and the permits still waiting for a decision. */}
+              <Stat label={t('home.numberExpired')} value={formatQty(kpis.data.expiredValueCartons ?? 0)} />
+              {canApprove && <Stat label={t('home.numberBacklog')} value={formatQty(waitingCount)} />}
             </div>
           )}
+        </section>
+      )}
+
+      {/* The backlog by chamber: what has been sitting longest, the one thing on
+          نظرة عامة that called for a decision rather than a number. */}
+      {canApprove && Array.isArray(aging.data) && aging.data.length > 0 && (
+        <section className="home-numbers" aria-labelledby="home-aging-title">
+          <h2 className="home-section-title" id="home-aging-title">
+            {t('home.agingTitle')}
+          </h2>
+          <p className="muted">{t('home.agingHint')}</p>
+          <ul className="list-plain">
+            {[...aging.data]
+              .sort((left, right) => right.oldestHours - left.oldestHours)
+              .slice(0, 5)
+              .map((bucket) => (
+                <li key={bucket.warehouseId ?? bucket.storekeeper ?? 'all'}>
+                  <div className="ci-main">
+                    <span>{bucket.warehouseNameAr ?? bucket.warehouseCode ?? bucket.storekeeper ?? '—'}</span>
+                    <span className="ci-code">{t('home.agingHours', { hours: bucket.oldestHours })}</span>
+                  </div>
+                  <div className="ci-sub">
+                    {t('home.agingCount', { count: bucket.count })}
+                  </div>
+                </li>
+              ))}
+          </ul>
         </section>
       )}
 

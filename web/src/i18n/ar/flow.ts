@@ -25,7 +25,7 @@ export const arFlow: Record<string, unknown> = {
       "admin": {
         "0": "اضبط الإعدادات والصلاحيات",
         "1": "راجع الأصناف والعنابر",
-        "2": "راجع طلبات الموافقة"
+        "2": "راجع الأذون اللي في الانتظار"
       },
       "viewer": {
         "0": "افتح شاشة المخزون",
@@ -49,6 +49,16 @@ export const arFlow: Record<string, unknown> = {
     "numberTurnover": "معدل الدوران",
     "numberAvgAge": "متوسط عمر المخزون (يوم)",
     "numberDispatch": "صرف في اليوم",
+    "numberExpired": "كرتونة منتهية",
+    "numberBacklog": "أذون في الانتظار",
+    "agingTitle": "الأقدم في العنابر",
+    "agingHint": "أقدم مخزون لسه واقف في كل عنبر، بالساعات.",
+    "agingHours": "أقدمه {{hours}} ساعة",
+    "agingCount_one": "حركة واحدة في الانتظار",
+    "agingCount_two": "حركتان في الانتظار",
+    "agingCount_few": "{{count}} حركات في الانتظار",
+    "agingCount_many": "{{count}} حركة في الانتظار",
+    "agingCount_other": "{{count}} حركة في الانتظار",
     "wayin": "تصفح المخزون والأصناف والدفعات."
   },
   "scan": {

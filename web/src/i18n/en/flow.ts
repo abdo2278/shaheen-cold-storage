@@ -49,6 +49,13 @@ export const enFlow: Record<string, unknown> = {
     "numberTurnover": "Turnover",
     "numberAvgAge": "Average stock age (days)",
     "numberDispatch": "Dispatches per day",
+    "numberExpired": "Expired cartons",
+    "numberBacklog": "Permits waiting",
+    "agingTitle": "Oldest in the chambers",
+    "agingHint": "The oldest stock still sitting in each chamber, in hours.",
+    "agingHours": "oldest {{hours}} h",
+    "agingCount_one": "1 movement waiting",
+    "agingCount_other": "{{count}} movements waiting",
     "wayin": "Browse the stock, the items and the batches."
   },
   "scan": {

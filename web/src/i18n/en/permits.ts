@@ -179,7 +179,7 @@ export const enPermits: Record<string, unknown> = {
     }
   },
   "approvals": {
-    "title": "Waiting for approval",
+    "title": "Waiting for a decision",
     "empty": "Nothing waiting",
     "emptyHint": "Anything that needs your approval appears here, oldest first.",
     "loading": "Loading requests…",

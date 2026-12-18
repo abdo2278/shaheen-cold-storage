@@ -8,7 +8,6 @@ export type Tab =
   | 'dispatch'
   | 'outbox'
   | 'approvals'
-  | 'overview'
   | 'queue'
   | 'reports'
   | 'audit'

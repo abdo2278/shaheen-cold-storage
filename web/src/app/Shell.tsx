@@ -35,7 +35,7 @@ import { Button, formatDateTime } from '../ui'
 import { Bell as BellPanel } from '../Bell'
 import { Scan } from '../Scan'
 import { Search } from '../Search'
-import { navEntry, navTarget } from './routes'
+import { landing, menuFor, navTarget, screenEntry, type BottomEntry, type MenuEntry } from './routes'
 import { BottomNav } from './BottomNav'
 import { MoreSheet } from './MoreSheet'
 import type { Skin } from './session'
@@ -78,11 +78,11 @@ export interface ShellProps {
   /** A refresh is in flight somewhere: one thin line, never a skeleton. */
   fetching: boolean
   activeTab: Tab
-  groups: Array<{ id: string; label: string; tabs: Tab[] }>
-  sheetGroups: Array<{ id: string; label: string; tabs: Tab[] }>
+  groups: Array<{ id: string; label: string; entries: MenuEntry[] }>
+  sheetGroups: Array<{ id: string; label: string; entries: MenuEntry[] }>
   sheetHasAccount: boolean
   moreNeeded: boolean
-  bottomTabs: Tab[]
+  bottomTabs: BottomEntry[]
   reachable: Set<Tab>
   onGo: (tab: Tab) => void
   onOpenRecord: (tab: Tab, id: string) => void
@@ -155,6 +155,10 @@ export function Shell({
     const target = navTarget(id, desk)
     return target === activeTab || (activeTab === 'item' && target === 'items')
   }
+
+  /* A bar slot that holds several screens lights while any of them is open:
+     standing in الأصناف is standing in المخزون. */
+  const bottomCurrent = (id: Tab) => isCurrent(id) || menuFor(activeTab)?.id === id
 
   /**
    * The blind sheet for one of his own chambers, printed from the server's A4 page.
@@ -261,7 +265,7 @@ export function Shell({
                   {t('palette.recent')}
                 </div>
                 {recentScreens.map((id) => {
-                  const entry = navEntry(id)
+                  const entry = screenEntry(id)
                   if (entry === undefined || !reachable.has(id)) return null
                   const Icon = entry.icon
                   return (
@@ -284,21 +288,22 @@ export function Shell({
                 <div className="sidenav-group-title" aria-hidden="true">
                   {t(group.label)}
                 </div>
-                {group.tabs.map((id) => {
-                  const entry = navEntry(id)
-                  if (entry === undefined) return null
+                {group.entries.map((entry) => {
                   const Icon = entry.icon
+                  const here = entry.tabs.some((tab) => isCurrent(tab))
+                  const target = landing(entry, reachable)
+                  if (target === null) return null
                   return (
                     <button
-                      key={id}
+                      key={entry.id}
                       type="button"
-                      className={isCurrent(id) ? 'sidenav-item sidenav-item-current' : 'sidenav-item'}
-                      aria-current={isCurrent(id) ? 'page' : undefined}
-                      onClick={() => go(navTarget(id, desk))}
+                      className={here ? 'sidenav-item sidenav-item-current' : 'sidenav-item'}
+                      aria-current={here ? 'page' : undefined}
+                      onClick={() => go(navTarget(target, desk))}
                     >
                       <Icon size={20} aria-hidden="true" />
-                      <span className="sidenav-item-label">{t(`nav.${id}`)}</span>
-                      {id === 'outbox' && queued > 0 && <span className="sidenav-count">{queued}</span>}
+                      <span className="sidenav-item-label">{t(entry.labelKey)}</span>
+                      {entry.tabs.includes('outbox') && queued > 0 && <span className="sidenav-count">{queued}</span>}
                     </button>
                   )
                 })}
@@ -512,7 +517,7 @@ export function Shell({
         {!desk && (
           <BottomNav
             tabs={bottomTabs}
-            current={isCurrent}
+            current={bottomCurrent}
             onGo={go}
             queued={queued}
             moreNeeded={moreNeeded}
@@ -524,6 +529,7 @@ export function Shell({
         {!desk && moreOpen && (
           <MoreSheet
             groups={sheetGroups}
+            reachable={reachable}
             current={isCurrent}
             onGo={go}
             queued={queued}

@@ -674,3 +674,44 @@
     display: none !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * The strip above a group's screens: المخزون's four tabs, الإدارة's three.
+ * One place in the menu, several screens behind it.
+ * ------------------------------------------------------------------------ */
+
+.group-tabs {
+  display: flex;
+  gap: var(--gap-1);
+  overflow-x: auto;
+  padding-block-end: var(--gap-1);
+  margin-block-end: calc(var(--gap-2) * -1);
+  scrollbar-width: none;
+}
+
+.group-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.group-tab {
+  flex: none;
+  min-height: 44px;
+  padding: var(--gap-1) var(--gap-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.group-tab:hover {
+  color: var(--text);
+  border-color: var(--primary);
+}
+
+.group-tab-current {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
