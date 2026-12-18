@@ -728,3 +728,37 @@ and `startCreate()` did to the shared pair is now each hook's own.
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and the
 permits screen walked at 360x740 and 1366x800 Arabic light for all three roles
 (6 tests, 0 findings).
+
+### التقارير (reports) into a folder (2026-12-18)
+
+`web/src/Reports.tsx` was 1,377 lines: the sheet furniture, seven reads, the
+period control, the print and export paths, and six report sections in one
+return. It is `web/src/Reports/` now, and the largest file is 239 lines:
+
+- **`index.tsx`** (133) — the sheet, and which section is drawn. The workbook
+  link for the report on screen is built here, because it is the only thing that
+  needs both the period and the export path.
+- **`useReportData.ts`** (123) — what the page reads on opening (KPIs, expiry,
+  slow) and the two admin blocks, each skipped entirely for a role that cannot
+  read it, so no 403 lands in the console.
+- **`useReportPeriod.ts`** (143) — which report, which period, the on-demand
+  reads, and the two searchable tables that belong to a read report.
+- **`useReportPrint.ts`** (139) — the server's own PDF where one exists, the
+  browser's printer where none does, and one section printing alone.
+- **`sheet.tsx`** (239) — `Facts`, `Stack`, `DayTable` and `Block`, the furniture
+  every section shares.
+- **`ReportsHeader.tsx`** (50), **`ReportsControls.tsx`** (203) — the sheet's
+  head, and the two screen-only blocks (what can be produced, which period).
+- **`sections/`** — one file per report: Stock (160), Movements (129), Expiry
+  (125), Slow (118), Keeper (87), Daily (54).
+
+Each section takes one bundle (`data`, `run`, `print`, `can`, the two openers)
+typed in `types.ts`, so a section's props are one object and the hooks cannot
+drift from what a section reads.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and the
+reports screen walked at 360x740 and 1366x800 Arabic light for all three roles
+(6 tests, 0 findings). The walk opens the page on its default report (stock), so
+the other five sections are covered by the type check and by the JSX being moved
+verbatim, not by a screenshot this time; that is worth a click-through when the
+QA suite gains per-section coverage.
