@@ -1063,3 +1063,72 @@ every batches combination of the QA walk passed as far as the run got (15 of the
 across 360x740, 768x1024 and 1366x800, both languages, both themes, plus the
 storekeeper variants), 0 findings.
 
+### Loading: one download became a first screen and the rest on demand (2026-12-18)
+
+The build shipped everything in one file: `index-*.js` at 887.32 kB (244.72 kB
+gzip), plus 62.95 kB of CSS, and the build warned that a chunk was over 500 kB.
+A storekeeper opening the app on a phone downloaded every table, every form and
+both languages before the home screen could draw.
+
+What changed:
+
+- **`web/src/app/Screen.tsx`** — Home stays in the first download, because it is
+  the tab the app opens on. The other 22 screens are `lazy()` now, each fetched
+  the first time it is opened, and the switch sits in one `Suspense` whose
+  fallback is the skeleton the screens already use while a list loads. A screen
+  the role may not open, and the conflict screen, still draw without waiting.
+- **`web/vite.config.ts`** — `manualChunks` gives React (with `react-dom` and
+  `scheduler`) and the translation runtime their own files. They change far less
+  often than the app, so a returning phone keeps them and only the app chunk is
+  replaced.
+
+The numbers, from `npm run build:web` on both sides:
+
+| | before (0826e3a) | after |
+| --- | --- | --- |
+| app entry | 887.32 kB / 244.72 gzip | 324.59 kB / 93.19 gzip |
+| react | — | 221.72 kB / 68.98 gzip |
+| i18n runtime | — | 49.39 kB / 16.26 gzip |
+| css | 62.95 kB / 10.99 gzip | 62.95 kB / 10.99 gzip |
+| **first load** | **950.27 kB / 255.71 gzip** | **658.65 kB / 189.42 gzip** |
+
+So the first download is 291.62 kB smaller (66.29 kB smaller gzipped, -25.9%),
+and the over-500-kB warning is gone. The 22 screen chunks are 6.0 to 34.4 kB
+each (Batches 10.74, Counts 17.40, Movements 18.48, Import 25.69, Dispatch
+26.92, Reports 29.36, Permits 34.44), so opening one screen costs one small file
+rather than nothing at all.
+
+Where the rest of the first download goes, measured by building with the four
+groups forced into their own files (that build was not committed):
+
+- react-dom and friends 227.42 kB / 71.54 gzip
+- **the two languages' text 162.69 kB / 47.53 gzip**
+- the api client 67.20 kB / 16.41 gzip
+- the i18next runtime 43.91 kB / 14.03 gzip
+- the app shell and everything shared 108.79 kB / 33.12 gzip
+
+The language text is the next real lever: half of it is English, which an
+Arabic-first app only needs if the reader switches. Splitting it by language
+would take about 81 kB (24 kB gzipped) off the first download, but it puts a
+serial fetch in front of the first paint and makes the in-place language switch
+asynchronous, and that switch exists because a reload used to sign people out
+(`web/src/lang.ts`, owner 2026-12-14). I did not take it on my own; it is worth
+a decision of its own.
+
+The api client is in the first download because Home asks it for the session and
+the counts, and every screen imports from the same `./api` index. The mock
+fixtures are part of that 67.20 kB; they cannot be dropped from a production
+build without changing what `?mock=1` does, which is how the screenshots and the
+QA walk are taken.
+
+Proven on this machine: `typecheck:web` clean, `test:web` 88 pass 0 fail,
+`build:web` ok with no chunk warning, 15 QA combinations at 1366x800 Arabic
+light across six screens and three roles with 0 findings, and every one of the
+22 screens opened from the **production build** served by `vite preview` in mock
+mode, each fetching its own chunks, no failed asset request.
+
+Not proven here: there is no Lighthouse and no throttled network on this
+machine, so these are transfer sizes from the build, not measured load times;
+the service worker's caching of the new chunks was not re-tested; and the full
+732-combination QA matrix was not walked.
+

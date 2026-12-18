@@ -15,6 +15,25 @@ export default defineConfig({
   build: {
     outDir: '../dist-web',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // React and the translation runtime change far less often than the app
+        // does. Given their own files, a new build only replaces the app chunk
+        // and a returning phone keeps the two vendors it already has.
+        // React and the translation runtime change far less often than the app
+        // does. Given their own files, a new build only replaces the app chunk
+        // and a returning phone keeps the two vendors it already has.
+        manualChunks(id: string) {
+          if (id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react/') || id.includes('/node_modules/scheduler/')) {
+            return 'react'
+          }
+          if (id.includes('/node_modules/i18next') || id.includes('/node_modules/react-i18next') || id.includes('/node_modules/@babel/runtime')) {
+            return 'i18n'
+          }
+          return undefined
+        },
+      },
+    },
   },
   server: {
     port: 5173,
