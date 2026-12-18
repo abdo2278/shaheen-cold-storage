@@ -1024,3 +1024,22 @@ batches, counts, movements, users, settings and the three report variants passed
 with 0 findings. The rest of the matrix was not walked for this commit; the
 baseline is untouched.
 
+### error-messages.ts into a folder (2026-12-18)
+
+`web/src/error-messages.ts` was 697 lines and nearly all of it was three tables.
+It is `web/src/error-messages/` now:
+
+- **`codes.ts`** (107) — `ERROR_CODES`, the list the parity test walks.
+- **`next-steps.ts`** (349) — `NEXT_STEPS`, the suggested next step per code.
+- **`sentences.ts`** (190) — `GENERIC`, `ErrorLang`, `AR_ERRORS`, `EN_ERRORS`.
+- **`describe.ts`** (73) — `describeError`, `errorSentence`, `errorTextFor` and
+  the generic fallback step they use.
+- **`index.ts`** (25) — the original file header, kept word for word, and the
+  nine names the old file exported.
+
+Adding a code is still one place: the code list, its two sentences and its next
+step, then `i18n` picks it up. Nothing that imports `./error-messages` changed.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail (the parity test and the
+code tests both read through the new index), `build:web` ok.
+
