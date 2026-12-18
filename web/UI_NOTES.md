@@ -1043,3 +1043,23 @@ step, then `i18n` picks it up. Nothing that imports `./error-messages` changed.
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail (the parity test and the
 code tests both read through the new index), `build:web` ok.
 
+### الدفعات (batches) into a folder (2026-12-18)
+
+`web/src/Batches.tsx` was 570 lines: the list with its filters and pager, and the
+aside that opens one batch with its correction form and its movements. It is
+`web/src/Batches/` now:
+
+- **`index.tsx`** (426) — the page: the two reads, the filters, the table, the
+  pager, and the correction flow with its reload.
+- **`BatchPanel.tsx`** (235) — the aside: what the batch is, the correction form
+  when an admin may make one, and the movements table with its "more" button.
+
+The panel takes the batch and the handlers as explicit props, so the state and
+the reload after a correction stay in the page. The movements table keeps its row
+type because the rows arrive as a typed prop, not through an indirection.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and
+every batches combination of the QA walk passed as far as the run got (15 of them
+across 360x740, 768x1024 and 1366x800, both languages, both themes, plus the
+storekeeper variants), 0 findings.
+

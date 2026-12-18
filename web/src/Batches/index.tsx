@@ -24,7 +24,7 @@ import {
   type BatchBand,
   type BatchMovement,
   type BatchRecord,
-} from './api'
+} from '../api'
 import {
   DateField,
   EmptyState,
@@ -39,12 +39,13 @@ import {
   roleName,
   useAsync,
   useToast,
-} from './ui'
-import { bandTone } from './bands'
-import { Button, DataTable } from './ui'
-import { errorTextFor } from './error-messages'
-import { useQuery } from './query'
-import { LOOKUP } from './query-keys'
+} from '../ui'
+import { bandTone } from '../bands'
+import { Button, DataTable } from '../ui'
+import { errorTextFor } from '../error-messages'
+import { useQuery } from '../query'
+import { LOOKUP } from '../query-keys'
+import { BatchPanel } from './BatchPanel'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 /** The list pages at 30, the same as every other list. */
@@ -392,177 +393,33 @@ export function Batches({
             </div>
           </section>
 
-          <aside className="panel split-aside">
-            {open === null && (
-              <div className="panel-body">
-                <EmptyState title={t('batches.pick')} />
-              </div>
-            )}
-
-            {open !== null && (
-              <>
-                <div className="panel-head">
-                  <span className="panel-title" dir="ltr">
-                    {open.itemCode}
-                  </span>
-                  <Pill tone={bandTone(open.band)}>{t(`bandValue.${open.band}`, { defaultValue: open.band })}</Pill>
-                </div>
-                <div className="panel-body">
-                  <dl className="kv">
-                    <div>
-                      <dt>{t('batches.col.item')}</dt>
-                      <dd>{open.itemNameAr}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('batches.col.chamber')}</dt>
-                      <dd dir="ltr">{open.warehouseCode}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('batches.col.produced')}</dt>
-                      <dd dir="ltr">{formatDate(open.productionDate)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('batches.col.expires')}</dt>
-                      <dd dir="ltr">{formatDate(open.expiryDate)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('batches.col.qty')}</dt>
-                      <dd dir="ltr"><Qty value={open.qtyOnHand} /></dd>
-                    </div>
-                    <div>
-                      <dt>{t('batches.shelfLife')}</dt>
-                      <dd>{t('items.months', { count: open.shelfLifeMonths })}</dd>
-                    </div>
-                  </dl>
-
-                  {canCorrect && !correcting && (
-                    <div className="row-actions">
-                      <Button variant="ghost" size="sm" type="button" onClick={startCorrect}>
-                        {t('batches.correct.open')}
-                      </Button>
-                    </div>
-                  )}
-
-                  {canCorrect && correcting && (
-                    <div className="batch-correct">
-                      <h4 className="sub-title">{t('batches.correct.title')}</h4>
-                      <span className="inline-note">{t('batches.correct.hint')}</span>
-                      <label className="field">
-                        <span>{t('batches.col.produced')}</span>
-                        <DateField value={correctDate} onChange={setCorrectDate} />
-                      </label>
-                      <label className="field">
-                        <span>{t('batches.col.chamber')}</span>
-                        <select
-                          value={correctChamberId}
-                          onChange={(event) => setCorrectChamberId(event.target.value)}
-                        >
-                          {(chambers.data ?? []).map((chamber) => (
-                            <option key={chamber.id} value={chamber.id}>
-                              {chamber.nameAr}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="field">
-                        <span>{t('batches.correct.reason')}</span>
-                        <input
-                          className="batch-correct-reason"
-                          value={correctReason}
-                          onChange={(event) => setCorrectReason(event.target.value)}
-                          placeholder={t('batches.correct.reasonHint')}
-                        />
-                      </label>
-                      <span className="inline-note">{t('batches.correct.expiryNote')}</span>
-                      {correctProblem !== null && <p className="form-error">{correctProblem}</p>}
-                      <div className="row-actions">
-                        <Button variant="primary" type="button"
-                          disabled={correctBusy}
-                          onClick={() => void saveCorrect()}>
-                          {t('batches.correct.save')}
-                        </Button>
-                        <Button variant="ghost" type="button"
-                          disabled={correctBusy}
-                          onClick={() => {
-                            setCorrecting(false)
-                            setCorrectProblem(null)
-                          }}>
-                          {t('common.cancel')}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  {correctNotice !== null && <div className="notice notice-ok">{correctNotice}</div>}
-
-                  <h4 className="sub-title">{t('batches.movements')}</h4>
-                  {movementProblem !== null && <p className="form-error">{movementProblem}</p>}
-                  {movementProblem === null && movements.length === 0 && (
-                    <p className="muted">{t('batches.movementsEmpty')}</p>
-                  )}
-                  {movements.length > 0 && (
-                    <DataTable
-                      caption={t('batches.movements')}
-                      rows={movements}
-                      rowKey={(movement: BatchMovement) => movement.id}
-                      columns={[
-                        {
-                          key: 'type',
-                          label: t('batches.movType'),
-                          priority: 'primary',
-                          render: (movement: BatchMovement) => (
-                            <>
-                              <div>{t(`permits.direction.${movement.type}`, { defaultValue: movement.type })}</div>
-                              {movement.storekeeperName !== null && (
-                                <div className="inline-note">{roleName(t, movement.storekeeperName)}</div>
-                              )}
-                            </>
-                          ),
-                        },
-                        {
-                          key: 'qty',
-                          label: t('batches.col.qty'),
-                          priority: 'secondary',
-                          numeric: true,
-                          render: (movement: BatchMovement) => <span dir="ltr">{formatQty(movement.qty)}</span>,
-                        },
-                        {
-                          key: 'date',
-                          label: t('batches.movDate'),
-                          priority: 'secondary',
-                          render: (movement: BatchMovement) => <span dir="ltr">{formatDate(movement.movementDate)}</span>,
-                        },
-                        {
-                          key: 'permit',
-                          label: t('batches.movPermit'),
-                          priority: 'secondary',
-                          render: (movement: BatchMovement) =>
-                            movement.permitId ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => onOpenPermit?.(movement.permitId as string)}
-                              >
-                                {movement.permitNo ?? t('batches.movPermit')}
-                              </Button>
-                            ) : (
-                              <span className="inline-note">{t('batches.movNoPermit')}</span>
-                            ),
-                        },
-                      ]}
-                    />
-                  )}
-                  {movementCursor !== null && (
-                    <Button variant="ghost" size="sm" type="button"
-                      onClick={() => void moreMovements()}
-                      disabled={movementLoading}>
-                      {movementLoading ? t('batches.loadingMore') : t('batches.movementsMore')}
-                    </Button>
-                  )}
-                </div>
-              </>
-            )}
-          </aside>
+          <BatchPanel
+            batch={open}
+            canCorrect={canCorrect}
+            chambers={chambers.data ?? []}
+            movements={movements}
+            movementCursor={movementCursor}
+            movementLoading={movementLoading}
+            movementProblem={movementProblem}
+            onMoreMovements={() => void moreMovements()}
+            onOpenPermit={onOpenPermit}
+            correcting={correcting}
+            correctDate={correctDate}
+            correctChamberId={correctChamberId}
+            correctReason={correctReason}
+            correctBusy={correctBusy}
+            correctProblem={correctProblem}
+            correctNotice={correctNotice}
+            onStartCorrect={startCorrect}
+            onCancelCorrect={() => {
+              setCorrecting(false)
+              setCorrectProblem(null)
+            }}
+            onCorrectDate={setCorrectDate}
+            onCorrectChamber={setCorrectChamberId}
+            onCorrectReason={setCorrectReason}
+            onSaveCorrect={() => void saveCorrect()}
+          />
         </div>
       )}
     </div>
