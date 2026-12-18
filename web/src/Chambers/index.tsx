@@ -14,6 +14,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import type { Me } from '../api'
+import type { Tab } from '../nav'
 import { Button, EmptyState, ForbiddenNotice, PageHeader } from '../ui'
 import { useIsDesk } from '../app/useViewport'
 import { ChamberStats, DoorCard } from './ChamberDoors'
@@ -34,6 +35,7 @@ export function Chambers({
   canAdjust = false,
   canReverse = false,
   onEditItem,
+  onGo,
 }: {
   session: Me
   canManage: boolean
@@ -41,6 +43,8 @@ export function Chambers({
   canAdjust?: boolean
   canReverse?: boolean
   onEditItem?: (itemId: string) => void
+  /** Another screen, for the chamber's own dispatch and count actions. */
+  onGo?: (tab: Tab) => void
 }) {
   const { t } = useTranslation()
   const list = useChamberList()
@@ -90,7 +94,13 @@ export function Chambers({
       )}
 
       {!list.list.loading && !list.list.error && list.rows.length > 0 && (
-        <div className={desk || list.open === null ? 'split split-chambers' : 'split split-chambers is-single'}>
+        <div
+          className={
+            desk && (list.open !== null || list.mode === 'add')
+              ? 'split split-chambers'
+              : 'split split-chambers is-single'
+          }
+        >
           <section className="chamber-wall-panel" aria-label={t('chambers.title')}>
             {desk || list.open === null ? (
               <div className="chamber-wall">
@@ -132,7 +142,7 @@ export function Chambers({
                   {list.mode === 'addItem' && <AddItemForm s={s} />}
                   {list.mode === 'adjust' && <AdjustForm s={s} />}
                   {list.mode === 'reverse' && <ReverseForm s={s} />}
-                  {list.mode === 'detail' && <ChamberDetailPanel s={s} />}
+                  {list.mode === 'detail' && <ChamberDetailPanel s={s} onGo={onGo} />}
                 </div>
               </>
             )}

@@ -826,9 +826,16 @@
 
 .door-preview-row {
   display: flex;
+  flex-direction: column;
+  gap: 0;
+  font-size: var(--fs-small);
+  line-height: 1.35;
+}
+
+.door-preview-facts {
+  display: flex;
   align-items: baseline;
   gap: var(--gap-1);
-  font-size: var(--fs-small);
 }
 
 .door-preview-name {
@@ -886,4 +893,174 @@
 
 .split-chambers.is-single {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------------------------------------------------------------------------
+ * One chamber, open (phase 3): the room's figures, its three actions, and what
+ * is inside it as rows that open into their batches.
+ * ------------------------------------------------------------------------ */
+
+.chamber-hero-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap-2);
+  padding-block-end: var(--gap-2);
+}
+
+.chamber-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.chamber-figure-value {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.chamber-figure-label {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.chamber-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--gap-2);
+  margin-block: var(--gap-2);
+}
+
+.inside-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.inside-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.inside-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--gap-2) var(--gap-3) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+
+.inside-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+}
+
+.inside-name {
+  font-weight: 600;
+}
+
+.inside-code {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.inside-figures {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-2);
+}
+
+.inside-qty {
+  font-size: var(--fs-head);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.inside-qty-unit {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-2);
+  margin-inline-start: var(--gap-1);
+}
+
+.inside-batches {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.inside-expiry {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-1);
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+}
+
+.inside-date {
+  color: var(--text-2);
+}
+
+.inside-days {
+  color: var(--text-2);
+}
+
+.inside-bar {
+  display: block;
+  height: 4px;
+  margin-block-start: var(--gap-1);
+  border-radius: 2px 2px 0 0;
+}
+
+.inside-bar-ok {
+  background: var(--ok);
+}
+
+.inside-bar-warn {
+  background: var(--warn);
+}
+
+.inside-bar-bad {
+  background: var(--bad);
+}
+
+.inside-bar-neutral {
+  background: var(--divider);
+}
+
+.inside-batches-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  padding: var(--gap-2) var(--gap-3) var(--gap-3);
+  background: var(--surface-2);
+}
+
+.inside-batch {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  font-size: var(--fs-small);
+  flex-wrap: wrap;
+}
+
+.inside-batch-dates {
+  display: flex;
+  gap: var(--gap-2);
+  color: var(--text-2);
+}
+
+.inside-batch-qty {
+  font-weight: 800;
 }

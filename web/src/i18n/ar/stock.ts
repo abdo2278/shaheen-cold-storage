@@ -250,6 +250,23 @@ export const arStock: Record<string, unknown> = {
       "ready": "جاهز للاستلام",
       "yours": "عنبرك"
     },
+    "actions": {
+      "dispatch": "صرف من العنبر",
+      "count": "جرد العنبر"
+    },
+    "inside": {
+      "title": "اللي جوه العنبر",
+      "batches_one": "دفعة واحدة",
+      "batches_two": "دفعتان",
+      "batches_few": "{{count}} دفعات",
+      "batches_many": "{{count}} دفعة",
+      "batches_other": "{{count}} دفعة",
+      "daysLeft": "باقي {{days}} يوم",
+      "expiredDays": "منتهي من {{days}} يوم",
+      "produced": "إنتاج",
+      "expires": "انتهاء",
+      "noBatches": "لا دفعات لهذا الصنف في هذا العنبر."
+    },
     "detail": {
       "close": "رجوع للعنابر"
     },

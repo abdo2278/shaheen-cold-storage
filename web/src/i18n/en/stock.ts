@@ -226,6 +226,20 @@ export const enStock: Record<string, unknown> = {
       "ready": "Ready to receive",
       "yours": "Yours"
     },
+    "actions": {
+      "dispatch": "Dispatch from here",
+      "count": "Count this chamber"
+    },
+    "inside": {
+      "title": "What is in it",
+      "batches_one": "{{count}} batch",
+      "batches_other": "{{count}} batches",
+      "daysLeft": "{{days}} days left",
+      "expiredDays": "expired {{days}} days ago",
+      "produced": "Produced",
+      "expires": "Expires",
+      "noBatches": "This item has no batches in this chamber."
+    },
     "detail": {
       "close": "Back to the chambers"
     },

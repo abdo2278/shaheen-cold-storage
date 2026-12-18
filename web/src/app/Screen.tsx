@@ -189,6 +189,7 @@ export function Screen({
               onEditItemConsumed()
               onGo('items')
             }}
+            onGo={onGo}
           />
         ) : activeTab === 'items' ? (
           <Items

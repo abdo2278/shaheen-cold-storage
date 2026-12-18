@@ -67,6 +67,20 @@ export function BandBar({ bands }: { bands: Record<string, string | number> | un
   )
 }
 
+/**
+ * The bar's own caption, per band.
+ *
+ * A raw key on a card is an unfinished screen: every band has a sentence in both
+ * languages (chambers.band.*), and a row with no band gets no caption at all
+ * rather than the key it would have looked up.
+ */
+function bandCaption(t: (key: string, options?: Record<string, unknown>) => string, band: string | null): string {
+  if (band === null) return ''
+  // The catalogue already names every band for the chips; the door reads the same
+  // sentences, so a band can never say one thing on a card and another in a row.
+  return t(`bandValue.${band}`, { defaultValue: '' })
+}
+
 /** The same fact as the bar, in the words a storekeeper would use. */
 function sentenceFor(t: (key: string, options?: Record<string, unknown>) => string, bands: Record<string, string | number> | undefined): string {
   const share = sharesOf(bands)
@@ -127,7 +141,11 @@ export function ChamberDoor({
           </span>
           <span className="door-items">{t('chambers.door.items', { count: totals?.items ?? 0 })}</span>
           <BandBar bands={totals?.bands} />
-          <span className="door-note">{sentenceFor(t, totals?.bands)}</span>
+          <span className="door-note">
+            {bandCaption(t, worstBand(totals?.bands))}
+            {bandCaption(t, worstBand(totals?.bands)) === '' ? '' : ' · '}
+            {sentenceFor(t, totals?.bands)}
+          </span>
         </>
       )}
 
@@ -135,15 +153,19 @@ export function ChamberDoor({
         <span className="door-preview">
           {preview.slice(0, 3).map((item) => (
             <span key={item.itemId} className="door-preview-row">
+              {/* The name gets the whole width of its line, because at 360 a name
+                  sharing a line with a figure came out as one letter and a dot. */}
               <span className="door-preview-name">{item.itemNameAr}</span>
-              <span className="door-preview-qty num">
-                <Qty value={item.cartons} />
-              </span>
-              {item.nearestExpiry !== null && (
-                <span className="door-preview-date" dir="ltr">
-                  {formatDate(item.nearestExpiry)}
+              <span className="door-preview-facts">
+                <span className="door-preview-qty num">
+                  <Qty value={item.cartons} />
                 </span>
-              )}
+                {item.nearestExpiry !== null && (
+                  <span className="door-preview-date" dir="ltr">
+                    {formatDate(item.nearestExpiry)}
+                  </span>
+                )}
+              </span>
             </span>
           ))}
         </span>
