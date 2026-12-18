@@ -10,16 +10,11 @@
  * checkboxes for it. What can be changed about a person is their role, their
  * chambers (a storekeeper's only) and whether the account is active.
  *
- * The list has no last-activity column in the API, so the screen asks each row's
- * activity endpoint once. With a handful of accounts that is a handful of small
- * requests; if the account list grows, this becomes one server-side join and the
- * screen does not change shape.
+ * The screen is the list panel, the matrix, the account panel and the form; the
+ * state behind them is this component's own.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useUnsavedGuard } from './history-guards'
-import { focusFirstInvalidSoon, isValid } from './validation'
-import { clearDraft, useDraft } from './use-draft'
 import {
   Forbidden,
   createUser,
@@ -30,62 +25,20 @@ import {
   reactivateUser,
   resetUserPassword,
   updateUser,
-  type Chamber,
   type Role,
   type UserActivity,
   type UserRow,
-} from './api'
-import {
-  Button,
-  CopyButton,
-  DataTable,
-  ErrorState,
-  ErrorSummary,
-  Field,
-  Select,
-  TextInput,
-  PasswordField,
-  ForbiddenNotice,
-  PageHeader,
-  Pill,
-  Pager,
-  Skeleton,
-  formatDateTime,
-  useAsync,
-  useToast,
-} from './ui'
-import { errorTextFor } from './error-messages'
-import { useQuery, afterWrite } from './query'
-import { LOOKUP, keysFor } from './query-keys'
-
-type Mode = 'matrix' | 'detail' | 'create' | 'edit'
-type Row = { row: UserRow; activity: UserActivity | null }
-
-/**
- * آخر نشاط: when the account was last active, which the server writes on login
- * and on every token refresh. Falls back to the audit log's last sign-in for a
- * row the backfill could not reach, so an account that has signed in never
- * reads "لم يدخل بعد".
- */
-function seenAt(activity: UserActivity | null | undefined): string | null {
-  return activity?.lastSeenAt ?? activity?.lastLoginAt ?? null
-}
-
-/**
- * A lock that has not expired yet, as the time it ends. The column is on the row
- * because the admin looking at a person's account is exactly who needs to know
- * the account is shut, and until when, without opening the audit log.
- */
-function lockedUntilLabel(iso: string | null): string | null {
-  if (iso === null || iso === '') return null
-  const until = Date.parse(iso)
-  if (Number.isNaN(until) || until <= Date.now()) return null
-  return formatDateTime(iso)
-}
-
-const ROLES: Role[] = ['admin', 'storekeeper', 'viewer']
-/** How many accounts one page of the list holds. */
-const USERS_PAGE = 30
+} from '../api'
+import { Button, CopyButton, ErrorState, ForbiddenNotice, PageHeader, PasswordField, formatDateTime, useToast } from '../ui'
+import { errorTextFor } from '../error-messages'
+import { useQuery, afterWrite } from '../query'
+import { LOOKUP, keysFor } from '../query-keys'
+import { clearDraft } from '../use-draft'
+import { useUnsavedGuard } from '../history-guards'
+import { RoleMatrix } from './RoleMatrix'
+import { UserForm } from './UserForm'
+import { UsersListPanel } from './UsersListPanel'
+import { ROLES, USERS_PAGE, seenAt, type Mode, type Row } from './helpers'
 
 export function Users() {
   const { t } = useTranslation()
@@ -200,7 +153,6 @@ export function Users() {
   }
 
   if (forbidden) return <ForbiddenNotice />
-
   return (
     <div className="page">
       <PageHeader
@@ -240,153 +192,26 @@ export function Users() {
 
       {problem && <ErrorState title={t('users.error')} body={problem} />}
 
-      <div className="split split-wide">
-        <section className="panel">
-          {loading && (
-            <div className="panel-body">
-              <Skeleton rows={3} />
-            </div>
-          )}
-          {loadProblem !== null && (
-            <div className="panel-body">
-              <ErrorState title={t('users.error')} body={loadProblem} onRetry={() => void load()} />
-            </div>
-          )}
-          {!loading && loadProblem === null && rows.length === 0 && (
-            <div className="panel-body">
-              <div className="empty">
-                <div className="empty-title">{t('users.empty')}</div>
-                <p className="muted">{t('users.emptyHint')}</p>
-              </div>
-            </div>
-          )}
-          {rows.length > 0 && (
-            <DataTable
-              caption={t('users.title')}
-              rows={rows}
-              rowKey={(entry) => entry.row.id}
-              selectedKey={selectedId}
-              rowClassName={(entry) => (entry.row.isActive ? '' : 'row-inactive')}
-              onRowClick={(entry) => pick(entry.row.id)}
-              columns={[
-                {
-                  key: 'user',
-                  label: t('users.col.user'),
-                  priority: 'primary',
-                  render: ({ row }) => (
-                    <>
-                      <div className="strong nowrap">{row.fullName}</div>
-                      <div className="inline-note" dir="ltr">
-                        {row.username}
-                      </div>
-                    </>
-                  ),
-                },
-                {
-                  key: 'role',
-                  label: t('users.col.role'),
-                  priority: 'secondary',
-                  render: ({ row }) => <span className={`pill-role role-${row.role}`}>{t(`shell.role.${row.role}`)}</span>,
-                },
-                {
-                  key: 'chambers',
-                  label: t('users.col.chambers'),
-                  priority: 'secondary',
-                  render: ({ row }) =>
-                    row.warehouses.length === 0 ? (
-                      <span className={row.role === 'storekeeper' ? 'chip chip-none' : 'chip chip-all'}>
-                        {row.role === 'storekeeper' ? t('users.noChambers') : t('users.allChambers')}
-                      </span>
-                    ) : (
-                      <span className="chips-inline">
-                        {row.warehouses.map((chamber) => (
-                          <span key={chamber.id} className="chip" dir="ltr">
-                            {chamber.code}
-                          </span>
-                        ))}
-                      </span>
-                    ),
-                },
-                {
-                  key: 'status',
-                  label: t('users.col.status'),
-                  priority: 'secondary',
-                  render: ({ row }) => (
-                    <>
-                      <Pill tone={row.isActive ? 'ok' : 'bad'}>{row.isActive ? t('users.active') : t('users.inactive')}</Pill>
-                      {lockedUntilLabel(row.lockedUntil) !== null && (
-                        <Pill tone="bad">{t('users.lockedUntil', { time: lockedUntilLabel(row.lockedUntil) })}</Pill>
-                      )}
-                    </>
-                  ),
-                },
-                {
-                  key: 'activity',
-                  label: t('users.col.activity'),
-                  priority: 'extra',
-                  render: ({ activity }) =>
-                    seenAt(activity) ? (
-                      <span className="num setting-key" dir="ltr">
-                        {formatDateTime(seenAt(activity)!)}
-                      </span>
-                    ) : (
-                      <span className="inline-note">{t('users.never')}</span>
-                    ),
-                },
-              ]}
-              rowActions={({ row }) => (
-                <div className="row-actions row-actions-flush">
-                  <Button variant="ghost" size="sm" type="button" onClick={() => pick(row.id)}>
-                    {t('users.edit')}
-                  </Button>
-                  <Button variant="ghost" size="sm" type="button"
-                    onClick={() => {
-                      pick(row.id)
-                      openReset(row)
-                    }}>
-                    {t('users.reset')}
-                  </Button>
-                  {row.isActive ? (
-                    <Button variant="danger" size="sm" type="button"
-                      onClick={() => {
-                        pick(row.id)
-                        setConfirmOff(true)
-                      }}>
-                      {t('users.deactivate')}
-                    </Button>
-                  ) : (
-                    <Button variant="primary" size="sm" type="button"
-                      onClick={() => {
-                        pick(row.id)
-                        void run(async () => {
-                          await reactivateUser(row.id)
-                          void load()
-                        })
-                      }}>
-                      {t('users.reactivate')}
-                    </Button>
-                  )}
-                </div>
-              )}
-            />
-          )}
-
-          {loadProblem === null && total > 0 && (
-            <Pager
-              state={t('users.pagerState', { page, pages: pageCount, total })}
-              page={page}
-              pageCount={pageCount}
-              onPrev={() => {
-                setPage((value) => Math.max(1, value - 1))
-                window.scrollTo({ top: 0 })
-              }}
-              onNext={() => {
-                setPage((value) => Math.min(pageCount, value + 1))
-                window.scrollTo({ top: 0 })
-              }}
-            />
-          )}
-        </section>
+      <div className="split split-wide">        <UsersListPanel
+          rows={rows}
+          total={total}
+          loading={loading}
+          loadProblem={loadProblem}
+          selectedId={selectedId}
+          page={page}
+          pageCount={pageCount}
+          onPage={(next) => setPage(next)}
+          onReload={() => void load()}
+          onPick={pick}
+          onReset={openReset}
+          onDeactivate={() => setConfirmOff(true)}
+          onReactivate={(id) =>
+            void run(async () => {
+              await reactivateUser(id)
+              void load()
+            })
+          }
+        />
 
         <aside className="panel">
           {mode === 'matrix' && <RoleMatrix />}
@@ -612,190 +437,5 @@ export function Users() {
         </div>
       )}
     </div>
-  )
-}
-
-function RoleMatrix() {
-  const { t } = useTranslation()
-  return (
-    <>
-      <div className="panel-head">
-        <span className="panel-title">{t('users.matrix.title')}</span>
-      </div>
-      <div className="panel-body">
-        <p className="inline-note mb-12">
-          {t('users.matrix.intro')}
-        </p>
-        <div className="matrix">
-          {ROLES.map((name) => (
-            <div key={name} className="matrix-role">
-              <h3>
-                {t(`shell.role.${name}`)}
-                <span className={`pill-role role-${name}`}>
-                  <span className="code" dir="ltr">
-                    {name}
-                  </span>
-                </span>
-              </h3>
-              <p>{t(`users.matrix.${name}`)}</p>
-            </div>
-          ))}
-        </div>
-        <div className="notice mt-12">
-          {t('users.matrix.note')}
-        </div>
-      </div>
-    </>
-  )
-}
-
-function UserForm({
-  user,
-  chambers,
-  busy,
-  onSubmit,
-  onCancel,
-}: {
-  user: UserRow | null
-  chambers: Chamber[]
-  busy: boolean
-  onSubmit: (input: { fullName: string; username: string; role: Role; warehouseIds: string[] }) => void
-  onCancel: () => void
-}) {
-  const { t } = useTranslation()
-  const [fullName, setFullName] = useState(user?.fullName ?? '')
-  const [username, setUsername] = useState(user?.username ?? '')
-  const [role, setRole] = useState<Role>(user?.role ?? 'storekeeper')
-  const [warehouseIds, setWarehouseIds] = useState<string[]>(user?.warehouses.map((chamber) => chamber.id) ?? [])
-  /** The messages appear after the first attempt, not while he is still typing. */
-  const [attempted, setAttempted] = useState(false)
-
-  /* A new account is written once and thought about for a while: the draft
-     keeps the name and the role across a refresh, and the edit form keeps none
-     (the record is the draft). */
-  useDraft(
-    user === null ? 'users.new' : '',
-    { fullName, username, role, warehouseIds },
-    (draft) => {
-      setFullName(draft.fullName)
-      setUsername(draft.username)
-      setRole(draft.role)
-      setWarehouseIds(draft.warehouseIds)
-    },
-  )
-
-  const usernameText = username.trim()
-  const errors = {
-    fullName: fullName.trim() === '' ? t('users.form.errFullName') : null,
-    username:
-      user !== null || usernameText === '' || usernameText.length >= 3 ? null : t('users.form.errUsername'),
-  }
-  const valid = isValid(errors)
-  const shown = (field: keyof typeof errors) => (attempted ? errors[field] : null)
-
-  return (
-    <>
-      <div className="panel-head">
-        <span className="panel-title">{user ? t('users.form.editTitle') : t('users.form.addTitle')}</span>
-      </div>
-      <form
-        className="panel-body stack-12"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!valid) {
-            setAttempted(true)
-            const form = event.currentTarget
-            focusFirstInvalidSoon(() => form)
-            return
-          }
-          onSubmit({ fullName: fullName.trim(), username: usernameText.toLowerCase(), role, warehouseIds })
-        }}
-      >
-        {attempted && !valid && (
-          <ErrorSummary
-            title={t('users.form.errSummary')}
-            items={[
-              ...(errors.fullName === null
-                ? []
-                : [{ field: 'user-full-name', label: t('users.form.fullName'), message: errors.fullName }]),
-              ...(errors.username === null
-                ? []
-                : [{ field: 'user-username', label: t('users.form.username'), message: errors.username }]),
-            ]}
-          />
-        )}
-        <Field id="user-full-name" label={t('users.form.fullName')} error={shown('fullName')} required>
-          {(control) => (
-            <TextInput {...control} value={fullName} onChange={(event) => setFullName(event.target.value)} />
-          )}
-        </Field>
-        <Field
-          id="user-username"
-          label={t('users.form.username')}
-          hint={t('users.form.usernameHint')}
-          error={shown('username')}
-          required
-        >
-          {(control) => (
-            <TextInput
-              {...control}
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              dir="ltr"
-              disabled={user !== null}
-              autoCapitalize="none"
-              autoCorrect="off"
-              enterKeyHint="next"
-            />
-          )}
-        </Field>
-        <Field id="user-role" label={t('users.form.role')}>
-          {(control) => (
-            <Select
-              {...control}
-              value={role}
-              onChange={(event) => setRole(event.target.value as Role)}
-              options={ROLES.map((name) => ({ value: name, label: t(`shell.role.${name}`) }))}
-            />
-          )}
-        </Field>
-
-        {role === 'storekeeper' && (
-          <div className="field">
-            <span>{t('users.form.chambers')}</span>
-            <div className="chips-inline chips-wrap">
-              {chambers.map((chamber) => {
-                const checked = warehouseIds.includes(chamber.id)
-                return (
-                  <label key={chamber.id} className="chip chip-check">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setWarehouseIds((current) =>
-                          checked ? current.filter((id) => id !== chamber.id) : [...current, chamber.id],
-                        )
-                      }
-                    />
-                    <span dir="ltr">{chamber.code}</span>
-                  </label>
-                )
-              })}
-            </div>
-            <span className="inline-note">{t('users.form.chambersHint')}</span>
-          </div>
-        )}
-
-        <div className="dialog-actions">
-          <Button variant="ghost" type="button" onClick={onCancel}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="primary" type="submit" loading={busy}>
-            {user ? t('users.form.save') : t('users.form.create')}
-          </Button>
-        </div>
-      </form>
-    </>
   )
 }

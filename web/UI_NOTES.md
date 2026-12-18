@@ -930,3 +930,24 @@ shape or behaviour changed.
 
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, the
 import screen walked at 360x740 and 1366x800 Arabic light, 0 findings.
+
+### المستخدمون (users) into a folder (2026-12-18)
+
+`web/src/Users.tsx` was 801 lines: the accounts list, the role matrix, one account's
+panel with its reset and deactivate flows, and the form. It is `web/src/Users/`
+now:
+
+- **`index.tsx`** (441) — the page, the list read, and the account panel with its
+  three flows.
+- **`UsersListPanel.tsx`** (188) — the accounts, their state and their last use.
+- **`UserForm.tsx`** (166) — one account being written, moved verbatim.
+- **`RoleMatrix.tsx`** (41) — the matrix, which was already a component of its own.
+- **`helpers.ts`** (35) — the modes, the row shape, the two readers of an account's
+  state, the roles and the page size.
+
+The list panel takes explicit props rather than the whole component's state, so the
+two actions on a row (deactivate, reactivate) stay in `index.tsx` where the
+optimistic reload lives.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, the users
+screen walked at 360x740 and 1366x800 Arabic light, 0 findings.
