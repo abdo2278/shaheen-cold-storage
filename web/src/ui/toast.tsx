@@ -10,7 +10,7 @@
  * the provider only owns the timers.
  */
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Button } from './index'
+import { Button } from './button'
 
 export type ToastTone = 'ok' | 'bad' | 'neutral'
 

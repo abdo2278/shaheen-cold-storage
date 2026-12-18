@@ -1187,3 +1187,27 @@ Not proven here: no measured load times (no throttled network or Lighthouse on
 this box), and the full QA matrix was not walked - the language cases of the
 suite were run separately (15 combinations, 0 findings).
 
+### The barrel's cycle, not the warning (2026-12-18)
+
+The loading commit made Rollup print 95 warnings of the same shape: an export of
+`ui/surfaces.tsx` or `ui/toast.tsx` was re-exported through `ui/index.ts` while
+the two modules depended on each other, which Rollup says will likely break the
+execution order.
+
+The cause was not the chunk settings, it was the barrel: `surfaces.tsx` and
+`toast.tsx` both imported `Button` from `./index`, the file that re-exports them.
+Two modules importing the barrel that exports them is a cycle in the source, and
+splitting the build differently would only have hidden it.
+
+So the fix is the source: both files import `Button` from `./button` now. Nothing
+outside `ui/` imports the barrel from inside it, so the cycle is gone and the
+build prints no such warning. Grouping the ui files into one chunk was the other
+way; it would have left the circular import in the code and made the ui files
+un-splittable later.
+
+Checks: `build:web` prints no "reexported through" warning (95 before, 0 after)
+and the chunk sizes are unchanged - app entry 163.06 kB / 46.07 gzip, react
+221.72 / 68.98, i18n 49.39 / 16.26, Arabic 94.22 / 25.86, English 68.19 / 21.89.
+`typecheck:web` clean, `test:web` 88 pass 0 fail, 11 QA combinations at 1366x800
+Arabic light across five screens, 0 findings.
+
