@@ -332,7 +332,7 @@ export function Shell({
                       type="button"
                       role="menuitem"
                       className="usermenu-item"
-                      onClick={() => switchLanguage(i18n)}
+                      onClick={() => void switchLanguage(i18n)}
                     >
                       <Languages size={18} aria-hidden="true" />
                       {document.documentElement.dir === 'rtl' ? 'English' : 'عربي'}

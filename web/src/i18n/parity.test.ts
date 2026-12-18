@@ -7,7 +7,8 @@
  */
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { resources } from './index'
+import { arTranslation } from './ar'
+import { enTranslation } from './en'
 
 type Tree = Record<string, unknown>
 
@@ -36,8 +37,8 @@ function withoutPlural(path: string): string {
     .replace(/\.$/, '')
 }
 
-const ar = [...new Set(paths(resources.ar.translation as unknown as Tree).map(withoutPlural))].sort()
-const en = [...new Set(paths(resources.en.translation as unknown as Tree).map(withoutPlural))].sort()
+const ar = [...new Set(paths(arTranslation as unknown as Tree).map(withoutPlural))].sort()
+const en = [...new Set(paths(enTranslation as unknown as Tree).map(withoutPlural))].sort()
 
 test('the two languages hold the same keys', () => {
   const onlyArabic = ar.filter((key) => !en.includes(key))
@@ -62,15 +63,15 @@ test('a label is filled in both languages or in neither', () => {
     walk(tree, '')
     return out
   }
-  const arBlank = blanks(resources.ar.translation as unknown as Tree)
-  const enBlank = blanks(resources.en.translation as unknown as Tree)
+  const arBlank = blanks(arTranslation as unknown as Tree)
+  const enBlank = blanks(enTranslation as unknown as Tree)
   const oneSided = [...arBlank].filter((key) => !enBlank.has(key)).concat([...enBlank].filter((key) => !arBlank.has(key)))
   assert.deepEqual(oneSided, [], `blank in one language only: ${oneSided.slice(0, 10).join(', ')}`)
 })
 
 test('every error code the API can send has a sentence in both languages', async () => {
   const { ERROR_CODES } = await import('../error-messages')
-  const errors = resources.en.translation as unknown as { errors: Record<string, string> }
+  const errors = enTranslation as unknown as { errors: Record<string, string> }
   for (const code of ERROR_CODES) {
     assert.equal(typeof errors.errors[code], 'string', `${code} has no English sentence`)
   }

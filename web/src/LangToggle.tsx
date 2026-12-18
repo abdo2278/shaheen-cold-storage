@@ -13,7 +13,7 @@ export function LangToggle() {
   const { i18n } = useTranslation()
   const arabic = i18n.language === 'ar'
   function switchTo() {
-    switchLanguage(i18n)
+    void switchLanguage(i18n)
   }
   return (
     <button type="button" className="btn btn-ghost btn-sm lang-toggle" onClick={switchTo} lang={arabic ? 'en' : 'ar'}>

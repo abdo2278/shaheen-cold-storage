@@ -1,79 +1,57 @@
 /**
- * The interface's words, one file per area of the screen.
+ * The interface's words, one file per area of the screen, one folder per
+ * language.
  *
- * Every label lives in `ar/` and `en/` beside each other, the same key path in
- * both: `parity.test.ts` walks the two trees and fails when a key exists in one
- * language and not the other, which is the failure a person actually notices (a
- * screen with a blank label in English and the Arabic showing through).
+ * The words used to be one object holding both languages, so an Arabic-first
+ * phone downloaded every English sentence before it could draw the home screen.
+ * Each language is now its own file, fetched when it is needed: the language the
+ * app starts in, and then the other one quietly, in the background, so the
+ * switch is instant for anyone who presses it after the first seconds.
  *
- * This file is the assembly: it merges the areas into the resource object i18next
- * is started with, and it is the only place that knows which areas exist.
+ * `parity.test.ts` still walks both trees and fails when a key exists in one
+ * language and not the other, which is the failure a person actually notices.
  */
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import { arShell } from './ar/shell'
-import { arPermits } from './ar/permits'
-import { arStock } from './ar/stock'
-import { arFlow } from './ar/flow'
-import { arCounts } from './ar/counts'
-import { arReports } from './ar/reports'
-import { arAdmin } from './ar/admin'
-import { arPeople } from './ar/people'
-import { arImport } from './ar/import'
-import { arBell } from './ar/bell'
-import { arErrors } from './ar/errors'
-import { enShell } from './en/shell'
-import { enPermits } from './en/permits'
-import { enStock } from './en/stock'
-import { enFlow } from './en/flow'
-import { enCounts } from './en/counts'
-import { enReports } from './en/reports'
-import { enAdmin } from './en/admin'
-import { enPeople } from './en/people'
-import { enImport } from './en/import'
-import { enBell } from './en/bell'
-import { enErrors } from './en/errors'
 
-export const resources = {
-  ar: {
-    translation: {
-      ...arShell,
-      ...arPermits,
-      ...arStock,
-      ...arFlow,
-      ...arCounts,
-      ...arReports,
-      ...arAdmin,
-      ...arPeople,
-      ...arImport,
-      ...arBell,
-      ...arErrors,
-    },
-  },
-  en: {
-    translation: {
-      ...enShell,
-      ...enPermits,
-      ...enStock,
-      ...enFlow,
-      ...enCounts,
-      ...enReports,
-      ...enAdmin,
-      ...enPeople,
-      ...enImport,
-      ...enBell,
-      ...enErrors,
-    },
-  },
+export type Lang = 'ar' | 'en'
+
+/** One fetch per language, and the fetch is remembered after it lands. */
+const loaders: Record<Lang, () => Promise<Record<string, unknown>>> = {
+  ar: () => import('./ar').then((module) => module.arTranslation),
+  en: () => import('./en').then((module) => module.enTranslation),
 }
 
-export type Lang = keyof typeof resources
+/** The other language, for the switch and the background preload. */
+export function otherLanguage(lang: string): Lang {
+  return lang === 'ar' ? 'en' : 'ar'
+}
 
-export function startI18n(lang: Lang) {
-  void i18next.use(initReactI18next).init({
-    resources,
+/** Loads a language into i18next if it is not there yet. Safe to call twice. */
+export async function ensureLanguage(lang: Lang): Promise<void> {
+  if (i18next.hasResourceBundle(lang, 'translation')) return
+  const translation = await loaders[lang]()
+  i18next.addResourceBundle(lang, 'translation', translation, true, true)
+}
+
+/** Fetches a language without waiting: the switch finds it ready later. */
+export function preloadLanguage(lang: Lang): void {
+  void ensureLanguage(lang).catch(() => undefined)
+}
+
+/**
+ * Starts i18next in one language, before the first screen draws.
+ *
+ * `fallbackLng` is the same language, not English: the two languages are held to
+ * the same keys by the parity test, so a fallback to English could only ever
+ * leak an English sentence onto an Arabic screen.
+ */
+export async function startI18n(lang: Lang): Promise<typeof i18next> {
+  const translation = await loaders[lang]()
+  await i18next.use(initReactI18next).init({
+    resources: { [lang]: { translation } },
     lng: lang,
-    fallbackLng: 'en',
+    fallbackLng: lang,
     interpolation: { escapeValue: false },
   })
   document.documentElement.lang = lang

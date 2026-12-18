@@ -1132,3 +1132,58 @@ machine, so these are transfer sizes from the build, not measured load times;
 the service worker's caching of the new chunks was not re-tested; and the full
 732-combination QA matrix was not walked.
 
+### One language at a time (2026-12-18)
+
+The two languages were one object in `web/src/i18n/index.ts`, so an Arabic-first
+phone downloaded every English sentence before it could draw the home screen. The
+measured cost of both was 162.69 kB (47.53 kB gzipped), and the Arabic half alone
+is 94.22 kB.
+
+What changed:
+
+- **`web/src/i18n/ar/index.ts` and `en/index.ts`** — each language assembles its
+  own areas. `web/src/i18n/index.ts` keeps the assembly rules: it loads one
+  language at start, and fetches the other through `import()`.
+- **`startI18n(lang)` is async** now, so `main.tsx` renders after the starting
+  language has landed. `fallbackLng` is the same language rather than English:
+  the parity test holds both trees to the same keys, so an English fallback could
+  only ever leak an English sentence onto an Arabic screen.
+- **`main.tsx`** preloads the other language in an idle callback (a 1.5 s timer
+  where `requestIdleCallback` does not exist), so the switch is instant for
+  anyone who presses it after the first seconds.
+- **`web/src/lang.ts`** — `switchLanguage` is async and sets a "switching" flag
+  while it waits. `Screen.tsx` reads that flag through `useSyncExternalStore` and
+  draws the same `Skeleton` a list draws, so a switch pressed before the other
+  language arrived shows the skeleton rather than a blank or a jump. Nothing
+  reloads: that was the whole point of the in-place switch (`lang.ts`, owner
+  2026-12-14).
+- **`parity.test.ts`** reads the two language files directly instead of the
+  merged object, and still fails when a key exists in one language and not the
+  other.
+
+The numbers, from `npm run build:web`:
+
+| | before this commit | after |
+| --- | --- | --- |
+| app entry | 324.59 kB / 93.19 gzip | 163.06 kB / 46.07 gzip |
+| react | 221.72 kB / 68.98 gzip | 221.72 kB / 68.98 gzip |
+| i18n runtime | 49.39 kB / 16.26 gzip | 49.39 kB / 16.26 gzip |
+| Arabic words | — (inside the entry) | 94.22 kB / 25.86 gzip |
+| English words | — (inside the entry) | 68.19 kB / 21.89 gzip, fetched in the background |
+| css | 62.95 kB / 10.99 gzip | 62.95 kB / 10.99 gzip |
+| **first load** | **658.65 kB / 189.42 gzip** | **591.34 kB / 179.17 gzip** |
+
+Against the 0826e3a build that started prompt 9, the first download is now
+358.93 kB smaller (76.54 kB gzipped, -29.9%). English never reaches a phone that
+stays in Arabic.
+
+Proven on this machine, against the production build served by `vite preview`:
+Arabic start draws Arabic; an English start draws English with `dir="ltr"`; the
+menu's language item switches in place with no reload and writes `shaheen.lang`;
+and with the English chunk held back by a route rule, the switch showed the
+skeleton and then the English screen, no console errors in any of the three.
+
+Not proven here: no measured load times (no throttled network or Lighthouse on
+this box), and the full QA matrix was not walked - the language cases of the
+suite were run separately (15 combinations, 0 findings).
+

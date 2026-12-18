@@ -6,7 +6,7 @@
  * capability the session carries decides the props each one gets. A screen the
  * role may not open is refused here rather than silently replaced by Home.
  */
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Me } from '../api'
 import type { OutboxItem } from '../outbox'
@@ -14,6 +14,7 @@ import type { Route } from '../route'
 import type { Tab } from '../nav'
 import { ErrorState, Skeleton } from '../ui'
 import { demoOutbox } from '../demo'
+import { isSwitching, subscribeSwitching } from '../lang'
 import { Home } from '../screens/Home'
 
 /*
@@ -97,6 +98,10 @@ export function Screen({
 }: ScreenProps) {
   const { t } = useTranslation()
   const query = new URLSearchParams(window.location.search)
+  // A language switch waits for the other language's text; until it lands the
+  // screen shows the skeleton it already shows while a list loads.
+  const waitingForWords = useSyncExternalStore(subscribeSwitching, isSwitching, () => false)
+  if (waitingForWords) return <Skeleton rows={4} />
   return (
     <Suspense fallback={<Skeleton rows={4} />}>
       <>

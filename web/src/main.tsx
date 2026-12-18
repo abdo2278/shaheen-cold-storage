@@ -5,7 +5,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
-import { startI18n, type Lang } from './i18n'
+import { otherLanguage, preloadLanguage, startI18n, type Lang } from './i18n'
 import { ToastProvider } from './ui/index'
 import './styles/index.css'
 
@@ -19,15 +19,24 @@ try {
 // Arabic is the language of the product: it is the default unless the URL or the
 // user's saved choice says English.
 const pick = (value: string | null) => (value === 'ar' || value === 'en' ? value : null)
-startI18n((pick(asked) ?? pick(saved) ?? 'ar') as Lang)
+const startLang = (pick(asked) ?? pick(saved) ?? 'ar') as Lang
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ToastProvider>
-      <App />
-    </ToastProvider>
-  </StrictMode>,
-)
+void startI18n(startLang).then(() => {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </StrictMode>,
+  )
+
+  // The other language is fetched while the first screen is being read, so the
+  // switch is instant for anyone who presses it after the first seconds. When
+  // the browser has no idle callback, a short timer does the same job.
+  const preload = () => preloadLanguage(otherLanguage(startLang))
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(preload, { timeout: 3000 })
+  else window.setTimeout(preload, 1500)
+})
 
 if ('serviceWorker' in navigator && !new URLSearchParams(window.location.search).has('mock')) {
   window.addEventListener('load', () => {
