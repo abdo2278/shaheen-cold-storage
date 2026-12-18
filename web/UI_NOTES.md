@@ -971,3 +971,56 @@ state, so nothing about the reload or the navigation changed.
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, the counts
 screen walked at 360x740 and 1366x800 Arabic light, 0 findings.
 
+### api.ts into a folder (2026-12-18)
+
+`web/src/api.ts` was 4,450 lines and held the whole API surface. It is
+`web/src/api/` now, one file per area, with `index.ts` re-exporting the same 214
+names the old file exported. Nothing that imports `./api` changed: the check was
+to list the exports of the old file and of `index.ts` and compare them, and both
+sides are the same 214 names with none missing and none extra.
+
+- **`core.ts`** (293) — the base path, the session token, the error classes,
+  `errorText`, the mock switch, `me`/`refreshSession`, and the one `call()`.
+- **`auth.ts`** (148) — signing in, changing a password, the session list, and
+  the admin reset of the database.
+- **`approvals.ts`** (154) — submissions on the way in, and the approvals waiting.
+- **`queue.ts`** (280) — the approval queue and the bulk decisions on it.
+- **`permits.ts`** (251) — the register: the permit, its lines, the list.
+- **`permitActions.ts`** (224) — writing a permit: header, lines, submit, undo.
+- **`reports.ts`** (417) — summary, aging, expiry, reconciliation, audit, and the
+  movement and storekeeper report shapes.
+- **`movements.ts`** (269) — the ledger rows, their filters, the four postings.
+- **`dispatch.ts`** (169) — one day of dispatch, and one item's movements.
+- **`batches.ts`** (441) — stock, expiry bands, corrections, slow-moving.
+- **`counts.ts`** (135) — stock counts and the sheet a storekeeper counts.
+- **`items.ts`** (377) — items, shelf life, the item page and its writes.
+- **`catalog.ts`** (71) — destinations and categories.
+- **`chambers.ts`** (235) — the rooms, their contents, their movements.
+- **`users.ts`** (167) — the accounts and what each one did.
+- **`settings.ts`** (209) — settings, database copies, the company logo.
+- **`pdf.ts`** (218) — every printout, fetched as a blob.
+- **`imports.ts`** (268) — the spreadsheet preview, the commit, undoing a run.
+- **`notifications.ts`** (153) — the bell.
+- **`search.ts`** (56) — the one search behind the command palette.
+
+Two things worth recording about how it was cut:
+
+- The helpers that used to be module-private but are needed by more than one
+  area (`API`, `call`, `authHeaders`, `networkFailure`, `accessToken`, the mock
+  fixtures, the row mappers) are now `export`ed from their own file. They are
+  not re-exported from `index.ts`, so the public surface is unchanged and no
+  screen can see them.
+- `call()` refreshes the session on a 401, so `refreshSession` and `me` moved
+  into `core.ts` with it rather than into `auth.ts`. Otherwise `core` and `auth`
+  would import each other, and a module cycle around the one function every
+  other module calls is a bad thing to leave in a build. There is no import
+  cycle between the twenty files now.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok. The QA
+walk was run twice and did not fit in one call either time: every screen at
+1366x800 Arabic light passed as far as the run got (61 combinations before the
+call timed out), and 12 combinations at 360x740 Arabic light covering import,
+batches, counts, movements, users, settings and the three report variants passed
+with 0 findings. The rest of the matrix was not walked for this commit; the
+baseline is untouched.
+
