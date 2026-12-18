@@ -53,7 +53,7 @@
 }
 
 .rdoc-pick-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .rdoc-pick-what {
@@ -104,7 +104,7 @@
 
 .rdoc-org-name {
   font-size: var(--fs-title);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .rdoc-org-sub {
@@ -210,7 +210,7 @@
 .rdoc-table th {
   font-size: var(--fs-small);
   color: var(--text-2);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .rdoc-table .num,
@@ -230,7 +230,7 @@
 
 .rdoc-problem {
   color: var(--bad);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .rdoc-print-one {
@@ -306,7 +306,7 @@
   }
 
   body {
-    background: #fff;
+    background: var(--paper);
     color: #000;
   }
 
@@ -344,12 +344,12 @@
   .sheet-table td,
   .data-table th,
   .data-table td {
-    border-block-end: 1px solid #999;
+    border-block-end: 1px solid var(--paper-rule);
   }
 
   .sheet-table th,
   .sheet-table td {
-    border: 1px solid #999;
+    border: 1px solid var(--paper-rule);
   }
 }
 
@@ -402,8 +402,8 @@
 
 /* The reference box on a printed report: the period label on black. */
 .rdoc-ref .k {
-  background: #111;
-  color: #fff;
+  background: var(--paper-ink);
+  color: var(--paper);
   font-size: 10.5px;
   font-weight: 600;
   padding: 3px 4px;
@@ -411,10 +411,10 @@
 
 .rdoc-ref .v {
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 5px 6px;
   line-height: 1.3;
-  color: #111;
+  color: var(--paper-ink);
   white-space: nowrap;
 }
 
@@ -571,16 +571,18 @@
 }
 
 
-/* The count sheet's mark. print.css is the one place a literal colour belongs:
- * a printed sheet is not a skin, and the paper has to keep the company's navy
- * and gold whatever the screen is set to. */
+/* The count sheet's mark: the company's navy and gold, the same on paper and in
+ * the preview of the paper. The values are the --print-* tokens, so this file
+ * holds no literal colour; what stays preview-only is this mark and the report
+ * sheet's black reference box (.rdoc-ref), both of which draw the paper itself
+ * rather than a screen. */
 .print-mark-base {
-  fill: #0a2233;
-  stroke: #ffd23f;
+  fill: var(--print-navy);
+  stroke: var(--print-gold);
 }
 
 .print-mark-accent {
-  fill: #ffd23f;
+  fill: var(--print-gold);
 }
 
 /* One report section at a time, the rest of the sheet stepping aside. */

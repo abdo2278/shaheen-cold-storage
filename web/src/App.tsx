@@ -68,6 +68,8 @@ export default function App() {
   const [editItemId, setEditItemId] = useState<string | null>(null)
   // A scanned code, waiting for the dispatch screen to take it.
   const [scannedItemId, setScannedItemId] = useState<string | null>(null)
+  /** Bumped when a screen asks the shell to open the scanner. */
+  const [scanRequest, setScanRequest] = useState(0)
   /** The batch an expiry row asked to open, handed to the stock screen. */
   const [batchFocus, setBatchFocus] = useState<{ itemId: string; expiryDate: string } | null>(null)
 
@@ -212,6 +214,7 @@ export default function App() {
           setBatchFocus(focus)
           go('batches')
         }}
+        scanSignal={scanRequest}
         onScanDispatch={(itemId) => {
           setScannedItemId(itemId)
           go('dispatch')
@@ -240,6 +243,7 @@ export default function App() {
           onReduce={(qty) => void reduceTo(qty)}
           onGo={go}
           onOpenRecord={openRecord}
+          onScan={() => setScanRequest((current) => current + 1)}
           onCloseRecord={closeRecord}
         />
       </Shell>

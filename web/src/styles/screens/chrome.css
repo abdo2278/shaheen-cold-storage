@@ -32,7 +32,7 @@
 
 .login-app-name {
   font-size: var(--fs-title);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .login-title {
@@ -86,7 +86,7 @@
   background: var(--bad);
   color: var(--surface);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -119,7 +119,7 @@
 }
 
 .bell-total {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .bell-empty {
@@ -288,7 +288,7 @@
 }
 
 .search-main {
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   align-items: center;
   gap: var(--gap-2);

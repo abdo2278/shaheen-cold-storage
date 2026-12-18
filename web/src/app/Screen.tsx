@@ -87,6 +87,8 @@ export interface ScreenProps {
   onGo: (tab: Tab) => void
   /** False when the shell refused the move (an edited form said no). */
   onOpenRecord: (tab: Tab, id: string) => boolean
+  /** Ask the shell to open the scanner. */
+  onScan: () => void
   onCloseRecord: (tab: Tab) => void
 }
 
@@ -109,6 +111,7 @@ export function Screen({
   onGo,
   onOpenRecord,
   onCloseRecord,
+  onScan,
 }: ScreenProps) {
   const { t } = useTranslation()
   const query = new URLSearchParams(window.location.search)
@@ -141,6 +144,7 @@ export function Screen({
             onNewDispatch={() => onGo('dispatch')}
             onOpenOutbox={() => onGo('outbox')}
             onOpenTab={(target) => onGo(target)}
+            onScan={onScan}
           />
         ) : activeTab === 'dispatch' ? (
           <DispatchScreen

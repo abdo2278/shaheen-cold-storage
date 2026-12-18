@@ -87,6 +87,8 @@ export interface ShellProps {
   onGo: (tab: Tab) => void
   onOpenRecord: (tab: Tab, id: string) => void
   onOpenBatch: (focus: { itemId: string; expiryDate: string }) => void
+  /** Counts requests to open the scan layer, so a screen can ask for it. */
+  scanSignal?: number
   onScanDispatch: (itemId: string) => void
   onScanOpenItem: (itemId: string) => void
   onSignOut: () => void
@@ -114,6 +116,7 @@ export function Shell({
   onGo,
   onOpenRecord,
   onOpenBatch,
+  scanSignal = 0,
   onScanDispatch,
   onScanOpenItem,
   onSignOut,
@@ -124,6 +127,12 @@ export function Shell({
   const [moreOpen, setMoreOpen] = useState(false)
   const [phoneSearchOpen, setPhoneSearchOpen] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
+  /* A screen asked for the scanner (the home screen's "scan a permit" button).
+     The layer lives here, so the request is a signal the shell watches rather
+     than a second copy of the scanner on the screen. */
+  useEffect(() => {
+    if (scanSignal > 0) setScanOpen(true)
+  }, [scanSignal])
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   /** The screens used lately, for the top of the side navigation. */

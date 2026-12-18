@@ -56,7 +56,7 @@
 }
 
 .ci-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .ci-code {
@@ -67,7 +67,7 @@
 }
 
 .ci-main {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .ci-sub {
@@ -254,7 +254,7 @@
 }
 
 .permit-bar-state {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .permit-note,
@@ -489,7 +489,7 @@
   height: 1.1em;
   display: inline-grid;
   place-items: center;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .pw-rule.is-ok {
@@ -589,7 +589,7 @@
 
 .big {
   font-size: var(--fs-title);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 /* The generic table (Viewer): same shape as the data table. */
@@ -608,7 +608,7 @@
 
 .table th {
   font-size: var(--fs-small);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-2);
 }
 

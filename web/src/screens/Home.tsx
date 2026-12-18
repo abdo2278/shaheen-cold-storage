@@ -13,7 +13,7 @@
  * Everything here is a read the API already answers; nothing is computed in the
  * browser that the server owns.
  */
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertTriangle,
@@ -21,6 +21,8 @@ import {
   Check,
   ClipboardCheck,
   Layers,
+  PackagePlus,
+  ScanLine,
   Send,
   Snowflake,
   Truck,
@@ -78,6 +80,73 @@ function AttentionRow({
   )
 }
 
+/**
+ * The three first steps, by role.
+ *
+ * A new person opens this app and does not know what it is for yet. The card
+ * names the three things that role does first, each one a link to the screen,
+ * and each one can be ticked off; when all three are ticked the card is gone for
+ * good. The ticks are kept per role in this browser.
+ */
+const FIRST_STEPS: Record<string, Array<{ tab: Tab }>> = {
+  storekeeper: [{ tab: 'dispatch' }, { tab: 'outbox' }, { tab: 'counts' }],
+  admin: [{ tab: 'settings' }, { tab: 'items' }, { tab: 'approvals' }],
+  viewer: [{ tab: 'viewer' }, { tab: 'movements' }, { tab: 'reports' }],
+}
+
+function StartHere({ role, onOpenTab }: { role: string; onOpenTab: (tab: Tab) => void }) {
+  const { t } = useTranslation()
+  const steps = FIRST_STEPS[role] ?? FIRST_STEPS.viewer!
+  const key = `shaheen.startHere.${role}`
+  const [done, setDone] = useState<number[]>(() => {
+    try {
+      const saved = window.localStorage.getItem(key)
+      return saved === null ? [] : (JSON.parse(saved) as number[])
+    } catch {
+      return []
+    }
+  })
+  if (done.length >= steps.length) return null
+
+  function tick(index: number) {
+    const next = [...new Set([...done, index])]
+    setDone(next)
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next))
+    } catch {
+      /* No storage: the card comes back next visit, which is harmless. */
+    }
+  }
+
+  return (
+    <section className="start-here" aria-labelledby="start-here-title">
+      <h2 className="home-section-title" id="start-here-title">
+        {t('home.startHere.title')}
+      </h2>
+      <ol className="start-here-list">
+        {steps.map((step, index) => (
+          <li key={step.tab} className={done.includes(index) ? 'start-here-step is-done' : 'start-here-step'}>
+            <button type="button" className="start-here-go" onClick={() => onOpenTab(step.tab)}>
+              <span className="start-here-no">{index + 1}</span>
+              <span>{t(`home.startHere.${role}.${index}`)}</span>
+              <ArrowRight size={18} className="attention-arrow" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="start-here-tick"
+              aria-pressed={done.includes(index)}
+              aria-label={t('home.startHere.done')}
+              onClick={() => tick(index)}
+            >
+              <Check size={18} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 export function Home({
   session,
   queued,
@@ -85,6 +154,7 @@ export function Home({
   onNewDispatch,
   onOpenOutbox,
   onOpenTab,
+  onScan,
 }: {
   session: Me
   queued: number
@@ -92,11 +162,14 @@ export function Home({
   onNewDispatch: () => void
   onOpenOutbox: () => void
   onOpenTab: (tab: Tab) => void
+  /** Asks the shell to open the scanner: the layer lives in the shell. */
+  onScan: () => void
 }) {
   const { t } = useTranslation()
   const canApprove = session.capabilities.includes('approval.decide')
   const canRead = session.capabilities.includes('masterdata.read')
   const canDispatch = session.capabilities.includes('submission.create')
+  const canReceive = session.capabilities.includes('batch.create')
 
   const range = useMemo(() => ({ from: cairoDaysAgo(30), to: cairoToday() }), [])
   const loadKpis = useCallback(() => fetchKpis(range.from, range.to), [range])
@@ -137,10 +210,23 @@ export function Home({
             {t('home.workTitle')}
           </h2>
           <p className="muted">{t('home.workSub')}</p>
-          <button type="button" className="home-cta" onClick={onNewDispatch}>
+          <button type="button" className="tap tap-primary home-cta" onClick={onNewDispatch}>
             <Truck size={28} aria-hidden="true" />
             {t('home.newDispatch')}
           </button>
+          {/* The two things the same person does at the same door. */}
+          <div className="home-cta-row">
+            {canReceive && (
+              <button type="button" className="tap tap-secondary" onClick={() => onOpenTab('chambers')}>
+                <PackagePlus size={22} aria-hidden="true" />
+                {t('home.receiveGoods')}
+              </button>
+            )}
+            <button type="button" className="tap tap-secondary" onClick={onScan}>
+              <ScanLine size={22} aria-hidden="true" />
+              {t('home.scanPermit')}
+            </button>
+          </div>
           {queued > 0 ? (
             <button type="button" className="home-unsent" onClick={onOpenOutbox}>
               <Send size={20} aria-hidden="true" />
@@ -160,6 +246,9 @@ export function Home({
           )}
         </section>
       ) : null}
+
+      {/* The way in, for whoever has just been handed this app. */}
+      <StartHere role={role} onOpenTab={onOpenTab} />
 
       {/* What the office has to act on now, before any number. */}
       {canApprove && (

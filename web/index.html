@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f6f7f7" />
+    <meta name="theme-color" content="#eef2f1" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <!-- Cairo carries both scripts of the product: one voice for Arabic and
@@ -14,6 +14,24 @@
          screen, the count sheet and every printed document read the same face
          in a warehouse with no internet. -->
     <link rel="stylesheet" href="/fonts/cairo.css" />
+    <script>
+      /* Paint the saved skin and language before the first frame.
+         React applies both on mount, which is after the browser has already
+         painted the page in the light default: opening the app in dark mode
+         flashed white first. This runs before the stylesheet has anything to
+         paint, so the first frame is already the right one. */
+      try {
+        var skin = window.localStorage.getItem('shaheen.skin')
+        if (skin === 'dark') document.documentElement.setAttribute('data-skin', 'dark')
+        var lang = window.localStorage.getItem('shaheen.lang')
+        if (lang === 'en') {
+          document.documentElement.lang = 'en'
+          document.documentElement.dir = 'ltr'
+        }
+      } catch (error) {
+        /* No storage: the app's own defaults are the light skin and Arabic. */
+      }
+    </script>
     <title>الإسلامية 1 - Al-Islamiya 1</title>
   </head>
   <body>

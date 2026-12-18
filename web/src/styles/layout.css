@@ -123,7 +123,7 @@
 .sidenav-item[aria-current='page'] {
   background: var(--primary-soft);
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .sidenav-item-label {
@@ -139,7 +139,7 @@
   color: var(--primary-text);
   border-radius: 999px;
   font-size: var(--fs-small);
-  font-weight: 700;
+  font-weight: 600;
   min-width: 22px;
   height: 22px;
   display: grid;
@@ -246,7 +246,7 @@
   background: var(--warn-soft);
   color: var(--warn);
   font-size: var(--fs-small);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* ---------- Status strip ---------- */
@@ -356,7 +356,7 @@
   border-radius: 50%;
   background: var(--primary-soft);
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 600;
   display: grid;
   place-items: center;
   flex: none;
@@ -370,7 +370,7 @@
 }
 
 .usermenu-name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .usermenu-role {
@@ -456,7 +456,7 @@
 
 .bottomnav-item[aria-current='page'] {
   color: var(--primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .bottomnav-item[aria-current='page'] .bottomnav-icon::after {
@@ -484,7 +484,7 @@
   background: var(--bad);
   color: var(--surface);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   display: grid;
   place-items: center;
 }
