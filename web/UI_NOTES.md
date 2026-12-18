@@ -814,3 +814,29 @@ and header cards are screenshotted and measured instead of only existing.
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and the
 dispatch screen green at 360x740, 768x1024 and 1366x800, Arabic light and English
 dark, for the admin and the storekeeper, on both steps, with 0 findings.
+
+### الأصناف (items) into a folder (2026-12-18)
+
+`web/src/Items.tsx` was 1,060 lines: the list read, one item's holdings and ledger,
+the create form with its five refusals, the shelf-life versions and the edit form.
+It is `web/src/Items/` now, largest file 289 lines:
+
+- **`index.tsx`** (140) — the three hooks, the page, and the focus handover from
+  the chamber detail.
+- **`useItemList.ts`** (88) — the search, the category filter, the "show stopped"
+  switch, the page and the read behind them.
+- **`useItemCreate.ts`** (197) — the new صنف, its five field refusals, the device
+  draft and the unsaved guard.
+- **`useItemDetail.ts`** (282) — one item open: its holdings and ledger reads, the
+  edit and shelf-life save, stopping and restoring.
+- **`ItemDetailPanel.tsx`** (289), **`ItemsListPanel.tsx`** (144),
+  **`ItemCreatePanel.tsx`** (128), **`ItemsFilters.tsx`** (52),
+  **`StopDialog.tsx`** (37), **`helpers.ts`** (21).
+
+Opening an item puts the create form away and starting one puts the open item
+away; as on الأذون, the two hooks meet through one holder ref rather than through
+a prop that cannot exist yet.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and the
+items screen walked at 360x740 and 1366x800 Arabic light for all three roles
+(6 tests, 0 findings).
