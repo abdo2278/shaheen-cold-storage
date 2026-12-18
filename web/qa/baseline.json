@@ -1,0 +1,564 @@
+{
+  "generatedAt": "2026-12-18T09:34:48.998Z",
+  "combinations": 552,
+  "entries": [
+    {
+      "key": "account|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "account",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-ghost — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "approvals|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "approvals",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "audit|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "audit",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "backups|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "backups",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-ghost — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "batches|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "batches",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "chambers|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "chambers",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-ghost — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "chambers|axe|scrollable-region-focusable",
+      "kind": "axe",
+      "screen": "chambers",
+      "rule": "scrollable-region-focusable",
+      "impact": "serious",
+      "detail": "1 node(s), first: .table-scroll — Scrollable region must have keyboard access",
+      "first": "360x740 · ar · dark"
+    },
+    {
+      "key": "counts|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "counts",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "destinations|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "destinations",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "dispatch|axe|aria-allowed-attr",
+      "kind": "axe",
+      "screen": "dispatch",
+      "rule": "aria-allowed-attr",
+      "impact": "critical",
+      "detail": "1 node(s), first: #dispatch-item-field — Elements must only use supported ARIA attributes",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "dispatch|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "dispatch",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "gallery|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "gallery",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "home|axe|color-contrast",
+      "kind": "axe",
+      "screen": "home",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "1 node(s), first: .home-cta — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "home|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "home",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "import|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "import",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "items|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "items",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "item|axe|color-contrast",
+      "kind": "axe",
+      "screen": "item",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "2 node(s), first: section:nth-child(5) > .rdoc-tools > .rdoc-size > select — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "item|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "item",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "movements|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "movements",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "outbox|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "outbox",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "overview|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "overview",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "permits|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "permits",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "queue|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "queue",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-ghost — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "reports|axe|color-contrast",
+      "kind": "axe",
+      "screen": "reports",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "1 node(s), first: .v — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "reports|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "reports",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "settings|axe|label",
+      "kind": "axe",
+      "screen": "settings",
+      "rule": "label",
+      "impact": "critical",
+      "detail": "2 node(s), first: td:nth-child(2) > .tap-input[type=\"text\"][value=\"ثلاجة الإسلامية 1\"] — Form elements must have labels",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "settings|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "settings",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/account|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/account",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-ghost — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/batches|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/batches",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/chambers|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/chambers",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/chambers|axe|scrollable-region-focusable",
+      "kind": "axe",
+      "screen": "storekeeper/chambers",
+      "rule": "scrollable-region-focusable",
+      "impact": "serious",
+      "detail": "1 node(s), first: .table-scroll — Scrollable region must have keyboard access",
+      "first": "360x740 · ar · dark"
+    },
+    {
+      "key": "storekeeper/counts|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/counts",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/dispatch|axe|aria-allowed-attr",
+      "kind": "axe",
+      "screen": "storekeeper/dispatch",
+      "rule": "aria-allowed-attr",
+      "impact": "critical",
+      "detail": "1 node(s), first: #dispatch-item-field — Elements must only use supported ARIA attributes",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "storekeeper/dispatch|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/dispatch",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/home|axe|color-contrast",
+      "kind": "axe",
+      "screen": "storekeeper/home",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "1 node(s), first: .home-cta — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/home|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/home",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/items|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/items",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/item|axe|color-contrast",
+      "kind": "axe",
+      "screen": "storekeeper/item",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "2 node(s), first: section:nth-child(5) > .rdoc-tools > .rdoc-size > select — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "storekeeper/item|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/item",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/outbox|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/outbox",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/overview|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/overview",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/permits|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/permits",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/reports|axe|color-contrast",
+      "kind": "axe",
+      "screen": "storekeeper/reports",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "1 node(s), first: .v — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "storekeeper/reports|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/reports",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "storekeeper/viewer|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "storekeeper/viewer",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "users|axe|aria-allowed-attr",
+      "kind": "axe",
+      "screen": "users",
+      "rule": "aria-allowed-attr",
+      "impact": "critical",
+      "detail": "4 node(s), first: li:nth-child(1) — Elements must only use supported ARIA attributes",
+      "first": "360x740 · ar · dark"
+    },
+    {
+      "key": "users|axe|color-contrast",
+      "kind": "axe",
+      "screen": "users",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "5 node(s), first: tr:nth-child(3) > td:nth-child(1) > .inline-note[dir=\"ltr\"] — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "users|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "users",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/account|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/account",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-ghost — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/batches|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/batches",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/chambers|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/chambers",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/chambers|axe|scrollable-region-focusable",
+      "kind": "axe",
+      "screen": "viewer/chambers",
+      "rule": "scrollable-region-focusable",
+      "impact": "serious",
+      "detail": "1 node(s), first: .table-scroll — Scrollable region must have keyboard access",
+      "first": "360x740 · ar · dark"
+    },
+    {
+      "key": "viewer/home|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/home",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/items|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/items",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/item|axe|color-contrast",
+      "kind": "axe",
+      "screen": "viewer/item",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "2 node(s), first: section:nth-child(5) > .rdoc-tools > .rdoc-size > select — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "viewer/item|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/item",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/overview|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/overview",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/permits|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/permits",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .bell-btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/reports|axe|color-contrast",
+      "kind": "axe",
+      "screen": "viewer/reports",
+      "rule": "color-contrast",
+      "impact": "serious",
+      "detail": "1 node(s), first: .v — Elements must meet minimum color contrast ratio thresholds",
+      "first": "1366x800 · ar · dark"
+    },
+    {
+      "key": "viewer/reports|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/reports",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn-sm — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer/viewer|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer/viewer",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    },
+    {
+      "key": "viewer|axe|label-content-name-mismatch",
+      "kind": "axe",
+      "screen": "viewer",
+      "rule": "label-content-name-mismatch",
+      "impact": "serious",
+      "detail": "2 node(s), first: .btn — Elements must have their visible text as part of their accessible name",
+      "first": "1366x800 · en · dark"
+    }
+  ]
+}

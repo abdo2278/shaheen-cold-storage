@@ -20,3 +20,11 @@ imports/
 *.mjs
 *.pyc
 deploy_key*
+
+# The visual and accessibility suite (web/qa). Screenshots are evidence on the
+# machine that ran them, not repository content: they would add ~100 MB of PNGs
+# to a public repository. The baseline itself is committed, and so is the runner
+# the two npm scripts call.
+web/qa/screenshots/
+web/qa/.artifacts/
+!web/qa/run.mjs
