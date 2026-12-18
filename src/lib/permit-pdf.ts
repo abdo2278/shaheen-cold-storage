@@ -203,6 +203,18 @@ export async function renderPdf(html: string): Promise<Buffer> {
           '--headless=new',
           '--disable-gpu',
           '--no-sandbox',
+          /* Reproducible output. Chrome's font subsetter is otherwise free to
+             order the glyphs it embeds differently from one render to the next,
+             which changes the font program, the CID mapping and the ToUnicode
+             table even when the page is byte-for-byte the same input. That is
+             what made "printing it twice gives the same bytes" fail on roughly
+             one full-suite run in two. --deterministic-mode is Chrome's own
+             switch for this (fixed seed, no font hinting variance, the
+             compositor flushed before the print); the two flags after it are
+             what it turns on, written out so a reader does not have to know. */
+          '--deterministic-mode',
+          '--font-render-hinting=none',
+          '--run-all-compositor-stages-before-draw',
           // Chrome's own header and footer are off; the document draws its own
           // footer band, with the page number, from CSS `@page` margin boxes.
           '--no-pdf-header-footer',
