@@ -951,3 +951,23 @@ optimistic reload lives.
 
 Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, the users
 screen walked at 360x740 and 1366x800 Arabic light, 0 findings.
+### الجرد (counts) into a folder (2026-12-18)
+
+`web/src/Counts.tsx` was 703 lines: the counts list, the new-count and blank-sheet
+flows, and one count's whole detail view with its chamber and line tables. It is
+`web/src/Counts/` now:
+
+- **`index.tsx`** (298) — the page, the list read, the new-count and blank-sheet
+  flows, and the detail switch.
+- **`CountDetailView.tsx`** (400) — one count opened: its header, its lines, its
+  chamber totals and its posting action, moved verbatim and exported so the page
+  can render it.
+- **`sheet.ts`** (26) — the sheet page size and the sheet PDF opener, both now
+  exported instead of module-local.
+
+The detail view keeps taking `id`, `canCount` and `onBack` rather than the page's
+state, so nothing about the reload or the navigation changed.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, the counts
+screen walked at 360x740 and 1366x800 Arabic light, 0 findings.
+
