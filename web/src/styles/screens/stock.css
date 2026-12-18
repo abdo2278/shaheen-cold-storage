@@ -861,8 +861,15 @@
 
 .door.is-empty {
   border-style: dashed;
-  opacity: 0.72;
+  background: var(--surface-2);
   box-shadow: none;
+}
+
+/* Dimming the whole card took the code and the figures under 4.5:1. The surface
+   says empty; the words keep their contrast. */
+.door.is-empty .door-code,
+.door.is-empty .door-cartons {
+  color: var(--text-2);
 }
 
 .door.is-stopped {

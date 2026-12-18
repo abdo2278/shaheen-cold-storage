@@ -591,7 +591,9 @@
 .dispatch-step.is-now {
   border-color: var(--primary);
   background: var(--primary-soft);
-  color: var(--primary);
+  /* The accent on its own soft fill is 2.9:1 on the dark skin; the border and the
+     fill say "you are here", the words stay readable. */
+  color: var(--text);
   font-weight: 700;
 }
 

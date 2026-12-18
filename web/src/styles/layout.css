@@ -122,8 +122,10 @@
 
 .sidenav-item[aria-current='page'] {
   background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 600;
+  /* The accent on its own soft background measured 2.9:1 on the dark skin. The
+     background carries the accent; the words stay in the text colour. */
+  color: var(--text);
+  font-weight: 700;
 }
 
 .sidenav-item-label {

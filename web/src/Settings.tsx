@@ -190,9 +190,13 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
   /** The control for one row: locked notice, yes/no, choices, number or text. */
   function controlOf(row: SettingRow) {
     if (row.locked) return <span className="pill">{t('settings.locked')}</span>
+    /* Each control carries the setting's own name, because the label in the cell
+       beside it is not associated with the input: a screen reader read "spin
+       button, 25" with nothing saying 25 of what. */
     if (row.type === 'boolean') {
       return (
         <select
+          aria-label={labelOf(row)}
           className="tap-input setting-select"
           value={valueOf(row)}
           onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
@@ -205,6 +209,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     if (row.type === 'enum' && row.values) {
       return (
         <select
+          aria-label={labelOf(row)}
           className="tap-input setting-select"
           value={valueOf(row)}
           onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
@@ -219,6 +224,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     }
     return (
       <input
+        aria-label={labelOf(row)}
         className="tap-input setting-input"
         type={isNumeric(row) ? 'number' : 'text'}
         min={row.min ?? undefined}

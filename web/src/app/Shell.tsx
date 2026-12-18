@@ -378,8 +378,12 @@ export function Shell({
                   type="button"
                   className={userMenuOpen ? 'usermenu-btn usermenu-btn-open' : 'usermenu-btn'}
                   aria-haspopup="menu"
+                  /* On a phone the name and role are hidden and only the initial
+                     shows, so the button needs its name from here; on a desk the
+                     words on it are the name, and a second one would be read
+                     twice. */
+                  aria-label={desk ? undefined : session.user.fullName}
                   aria-expanded={userMenuOpen}
-                  aria-label={session.user.fullName}
                   onClick={() => setUserMenuOpen((was) => !was)}
                 >
                   <span className="usermenu-avatar" aria-hidden="true">

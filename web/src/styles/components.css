@@ -476,7 +476,7 @@
 
 .pill-ok {
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
   --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
@@ -1748,8 +1748,15 @@ main {
 }
 
 /* A row that is not active: still readable, visibly set aside. */
+/* A stopped account is marked by its surface and its badge, not by fading its
+   own text: 0.62 opacity took the row's small print to 3.1:1. */
 .row-inactive {
-  opacity: 0.62;
+  background: var(--surface-2);
+}
+
+.row-inactive .data-card-title,
+.row-inactive .data-card-main {
+  color: var(--text-2);
 }
 
 .data-card-current {

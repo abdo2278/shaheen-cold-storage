@@ -272,7 +272,7 @@
 .attention-action {
   font-size: var(--fs-small);
   font-weight: 600;
-  color: var(--primary);
+  color: var(--link);
   display: inline-flex;
   align-items: center;
   gap: 4px;

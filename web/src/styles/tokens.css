@@ -30,6 +30,8 @@
   /* Green means done, teal means "this is the action". They sat a shade apart and
      read as the same colour; the green is now clearly its own hue. */
   --ok: #1a7f4b;
+  /* The tone as ink: same hue, dark enough to read on the tone's own soft fill. */
+  --ok-ink: #14603a;
   --ok-soft: rgba(23, 107, 58, 0.1);
   --warn: #8a4b00;
   --warn-soft: rgba(138, 75, 0, 0.12);
@@ -93,11 +95,15 @@
   /* The dark skin's primary is a deep teal with white on it, not a mint block:
      the mint was the brightest thing on every screen. */
   --primary: #2f8f88;
-  --primary-text: #ffffff;
+  /* White on this teal measured 3.9:1, under the 4.5 the audit asks for on a
+     normal-size label. The ink goes dark instead of the fill going darker: the
+     accent keeps its weight and every label on it passes. */
+  --primary-text: #06110f;
   --primary-hover: #37a099;
   --link: #86d8d1;
   --primary-soft: rgba(94, 196, 188, 0.16);
   --ok: #6ed69a;
+  --ok-ink: #a8ecc4;
   --ok-soft: rgba(99, 200, 143, 0.16);
   --warn: #f0b45c;
   --warn-soft: rgba(240, 180, 92, 0.16);
