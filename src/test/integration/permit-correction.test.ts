@@ -34,10 +34,12 @@ beforeEach(async () => {
   const admin = await createUser({ username: 'admin1', role: 'admin' })
   adminId = admin.id
   adminToken = (await loginAs(app, 'admin1')).accessToken
-  await createUser({ username: 'keeper1', role: 'storekeeper' })
-  keeperToken = (await loginAs(app, 'keeper1')).accessToken
-
   warehouseId = (await createWarehouse({ code: 'CH01' })).id
+
+  // The keeper works in this chamber: the write paths check the chamber a line's
+  // batch lives in, so a keeper with none can build no permit.
+  await createUser({ username: 'keeper1', role: 'storekeeper', warehouseIds: [warehouseId] })
+  keeperToken = (await loginAs(app, 'keeper1')).accessToken
   const category = await createCategory()
   itemId = (await createItem({ code: 'CHK-01', categoryId: category.id, effectiveFrom: '2025-01-01' })).id
 

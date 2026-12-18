@@ -36,11 +36,14 @@ beforeEach(async () => {
   const admin = await createUser({ username: 'admin1', role: 'admin' })
   adminId = admin.id
   adminToken = (await loginAs(app, 'admin1')).accessToken
-  await createUser({ username: 'keeper1', role: 'storekeeper' })
-  keeperToken = (await loginAs(app, 'keeper1')).accessToken
-
   warehouseId = (await createWarehouse({ code: 'CH01' })).id
   otherWarehouseId = (await createWarehouse({ code: 'CH02' })).id
+
+  // The keeper works in these chambers: a permit line posts stock out of the
+  // chamber its batch lives in, and since the write paths check the chamber, a
+  // keeper with none can build nothing.
+  await createUser({ username: 'keeper1', role: 'storekeeper', warehouseIds: [warehouseId, otherWarehouseId] })
+  keeperToken = (await loginAs(app, 'keeper1')).accessToken
   const category = await createCategory()
   itemId = (await createItem({ code: 'CHK-01', categoryId: category.id, effectiveFrom: '2025-01-01' })).id
 

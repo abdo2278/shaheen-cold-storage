@@ -26,12 +26,38 @@ import { todayInCairo } from '../../lib/dates.js'
 import { errors } from '../../lib/errors.js'
 import { readLimit } from '../../lib/pagination.js'
 import type { AuthContext } from '../../types/fastify.js'
-import { chamberScope, mayUseChamber } from '../../lib/scope.js'
+import { chamberScope, mayUseChamber, assertChamberAllowed } from '../../lib/scope.js'
 import * as repo from './repository.js'
 import { renderPermitSheetPdf } from '../../lib/permit-sheet-pdf.js'
 import { printContext, type PrintContextOptions } from '../../lib/paper-context.js'
 
 export type Direction = repo.Direction
+
+/**
+ * A draft belongs to the keeper who opened it.
+ *
+ * The read rule already lets a storekeeper open a permit that touches one of his
+ * chambers, or one of his own drafts (getForActor). Writing is narrower on
+ * purpose: a draft is one man's paper until it is decided, so only he or the
+ * admin may add to it, take from it, or hand it in. Anybody else gets the same
+ * 404 an unknown id gets, so the answer does not confirm that the permit exists.
+ */
+function assertDraftOwner(actor: AuthContext, permit: repo.PermitRow): void {
+  if (actor.role === 'admin') return
+  if (permit.storekeeperUserId === actor.userId) return
+  throw errors.notFound('Permit')
+}
+
+/**
+ * Every chamber the permit's lines come from has to be one the actor may write
+ * in. A storekeeper who could submit a permit holding another chamber's line
+ * would be posting stock out of a chamber he does not work in, which is the
+ * write that the read rule never covered.
+ */
+async function assertLinesInChamber(actor: AuthContext, warehouseIds: string[]): Promise<void> {
+  if (chamberScope(actor) === undefined) return
+  for (const warehouseId of warehouseIds) assertChamberAllowed(actor, warehouseId)
+}
 
 /** The permits register reads 30 to a page (owner, 2026-12-09). */
 export const PERMIT_PAGE_SIZE = 30
@@ -70,6 +96,18 @@ async function decideInTx(
 ): Promise<DecisionOutcome> {
   const permit = await repo.lockById(tx, permitId)
   if (permit === undefined) throw errors.notFound('Permit')
+
+  /* Handing the paper in is the keeper's own act, and it posts stock out of the
+     chambers its lines come from. Both were unchecked here: the row was locked
+     for the decision but nobody asked whose permit it was or where its lines
+     were, so a storekeeper could submit a permit that posted another chamber's
+     stock. A line in a chamber he does not work in refuses the whole permit,
+     before anything is written, which is the same all-or-nothing rule the rest
+     of this function follows. */
+  if (mode === 'submit') {
+    assertDraftOwner(actor, permit)
+    await assertLinesInChamber(actor, await repo.lineWarehouseIdsIn(tx, permitId))
+  }
 
   const allowed = mode === 'submit' ? permit.status === 'draft' : permit.status === 'pending'
   if (!allowed) {
@@ -435,31 +473,6 @@ export async function addLine(
   permitId: string,
   input: { batchId: string; qty: number; lineDate?: string; direction: Direction },
 ): Promise<{ permit: repo.PermitRow; lines: repo.PermitLineRow[] }> {
-  const permit = await repo.findById(permitId)
-  if (permit === undefined) throw errors.notFound('Permit')
-
-  if (permit.status !== 'draft') {
-    throw errors.conflict('PERMIT_NOT_DRAFT', 'Only a draft permit takes new lines', {
-      status: permit.status,
-    })
-  }
-  if (permit.direction === null) {
-    throw errors.conflict('PERMIT_NEEDS_DIRECTION', 'Set the permit direction before adding lines', {})
-  }
-  if (input.direction !== permit.direction) {
-    throw errors.conflict(
-      'LINE_DIRECTION_MISMATCH',
-      `This permit is ${permit.direction}; a ${input.direction} line does not belong on it`,
-      { headerDirection: permit.direction, lineDirection: input.direction },
-    )
-  }
-  /* A permit has one day (owner, 03:33): "ازاي لازم يكون يوم الإذن منطقيا". The
-     line belongs to the permit's day, so the server derives the date and any
-     lineDate a client still sends is ignored rather than rejected: an older
-     app build cannot put a second day on the document, and nothing that is
-     already in the ledger is rewritten. */
-  const lineDate = permit.permitDate ?? input.lineDate ?? todayInCairo()
-
   const batch = await repo.batchFacts(input.batchId)
   if (batch === undefined) {
     throw errors.validationFailed([{ path: 'batchId', message: 'no batch has that id' }])
@@ -472,7 +485,42 @@ export async function addLine(
      the chamber that is short. */
 
   await withTransaction(async (tx) => {
-    const position = await repo.nextPosition(permitId)
+    /* The permit row is locked before anything about it is read. Reading the
+       status outside the transaction and inserting inside it let a line land on
+       a permit a concurrent submit had already decided: the movements were
+       posted from the lines that existed then, and the new line stayed behind on
+       an approved permit as a line that never became stock. With the row locked
+       first, the submit either waits here or this waits for it, and the status
+       this code reads is the status it writes against. */
+    const permit = await repo.lockById(tx, permitId)
+    if (permit === undefined) throw errors.notFound('Permit')
+
+    assertDraftOwner(actor, permit)
+    assertChamberAllowed(actor, batch.warehouseId)
+
+    if (permit.status !== 'draft') {
+      throw errors.conflict('PERMIT_NOT_DRAFT', 'Only a draft permit takes new lines', {
+        status: permit.status,
+      })
+    }
+    if (permit.direction === null) {
+      throw errors.conflict('PERMIT_NEEDS_DIRECTION', 'Set the permit direction before adding lines', {})
+    }
+    if (input.direction !== permit.direction) {
+      throw errors.conflict(
+        'LINE_DIRECTION_MISMATCH',
+        `This permit is ${permit.direction}; a ${input.direction} line does not belong on it`,
+        { headerDirection: permit.direction, lineDirection: input.direction },
+      )
+    }
+    /* A permit has one day (owner, 03:33): "ازاي لازم يكون يوم الإذن منطقيا". The
+       line belongs to the permit's day, so the server derives the date and any
+       lineDate a client still sends is ignored rather than rejected: an older
+       app build cannot put a second day on the document, and nothing already in
+       the ledger is rewritten. */
+    const lineDate = permit.permitDate ?? input.lineDate ?? todayInCairo()
+
+    const position = await repo.nextPositionIn(tx, permitId)
     const line = await repo.insertLine(tx, {
       permitId,
       batchId: batch.id,
@@ -523,26 +571,30 @@ export async function removeLine(
   permitId: string,
   lineId: string,
 ): Promise<{ permit: repo.PermitRow; lines: repo.PermitLineRow[] }> {
-  const permit = await repo.findById(permitId)
-  if (permit === undefined) throw errors.notFound('Permit')
-
-  if (permit.status !== 'draft') {
-    throw errors.conflict('PERMIT_NOT_DRAFT', 'Only a draft permit loses a line', {
-      status: permit.status,
-    })
-  }
-
-  const line = await repo.findLine(permitId, lineId)
-  if (line === undefined) throw errors.notFound('Permit line')
-  if (line.movementId !== null) {
-    throw errors.conflict(
-      'LINE_ALREADY_MOVED',
-      'That line already became a movement; reverse the movement instead',
-      { movementId: line.movementId },
-    )
-  }
-
   await withTransaction(async (tx) => {
+    // Same reason as addLine: the row is locked before its status is read, so a
+    // delete cannot race the decision that posts this permit's movements.
+    const permit = await repo.lockById(tx, permitId)
+    if (permit === undefined) throw errors.notFound('Permit')
+
+    assertDraftOwner(actor, permit)
+
+    if (permit.status !== 'draft') {
+      throw errors.conflict('PERMIT_NOT_DRAFT', 'Only a draft permit loses a line', {
+        status: permit.status,
+      })
+    }
+
+    const line = await repo.findLineIn(tx, permitId, lineId)
+    if (line === undefined) throw errors.notFound('Permit line')
+    if (line.movementId !== null) {
+      throw errors.conflict(
+        'LINE_ALREADY_MOVED',
+        'That line already became a movement; reverse the movement instead',
+        { movementId: line.movementId },
+      )
+    }
+
     await repo.deleteLine(tx, permitId, lineId)
     await repo.bumpVersion(tx, permitId)
 
@@ -970,6 +1022,10 @@ export async function dispatch(
       if (batch === undefined) {
         throw errors.validationFailed([{ path: `lines[${index}].batchId`, message: 'no batch has that id' }])
       }
+      // The phone may only dispatch out of the chambers its keeper works in. The
+      // check is per line and before anything is written, so a dispatch that
+      // names one chamber too many posts nothing at all.
+      assertChamberAllowed(actor, batch.warehouseId)
       await repo.insertLine(tx, {
         permitId: inserted.id,
         batchId: batch.id,

@@ -7,7 +7,7 @@ import { after, before, beforeEach, describe, test } from 'node:test'
 import type { FastifyInstance } from 'fastify'
 import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
 import { appSql, closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
-import { createUser } from '../helpers/factories.js'
+import { createUser, createWarehouse } from '../helpers/factories.js'
 import { closePool } from '../../db/pool.js'
 
 let app: FastifyInstance
@@ -22,7 +22,10 @@ before(async () => {
 beforeEach(async () => {
   await resetDatabase()
   await createUser({ username: 'admin1', role: 'admin' })
-  await createUser({ username: 'keeper1', role: 'storekeeper' })
+  // A keeper works in a chamber, and the write paths check it: the note route
+  // follows the permit's chamber, so he needs one to own a permit at all.
+  const noteChamber = (await createWarehouse({ code: 'CH09' })).id
+  await createUser({ username: 'keeper1', role: 'storekeeper', warehouseIds: [noteChamber] })
   await createUser({ username: 'viewer1', role: 'viewer' })
   admin = (await loginAs(app, 'admin1')).accessToken
   keeper = (await loginAs(app, 'keeper1')).accessToken
