@@ -468,6 +468,24 @@ on the server" while the reason sits in the log. The app now names that case
 is named `DB_SCHEMA_OUT_OF_DATE` and says to run `npm run migrate` — but running
 both is what keeps either from happening.
 
+### Before 102 runs: see what it would change
+
+Migration `102_reconcile_balances.sql` sets every batch balance to its ledger's
+sum, because two old code paths wrote a balance that was not the ledger: one
+floored it at zero, and one left a batch with no balance row at all. It is a
+repair of real numbers, so look at it before it runs:
+
+```powershell
+npx tsx scripts/reconcile-preview.ts
+```
+
+It reads and writes nothing, and it prints the balances that disagree (chamber,
+item, production date, what the balance says, what the ledger says, and the
+change) and the batches that have no balance row at all. Run it with the same
+`DATABASE_URL` the API uses, from the project folder, before `npm run migrate`.
+The migration itself keeps every number it replaces in
+`batch_balance_reconcile_backup`, so a row can be put back by hand afterwards.
+
 ## The copies: what runs, and how to prove one works
 
 A copy is a plain-SQL dump of the `public` schema, gzipped, with ownership and
