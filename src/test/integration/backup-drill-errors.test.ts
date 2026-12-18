@@ -74,14 +74,28 @@ function drill() {
   })
 }
 
-/** The words a screen needs for a code, from the dictionary the app ships. */
+/**
+ * The words a screen needs for a code, from the dictionary the app ships.
+ *
+ * The codes and their Arabic sentences moved out of `web/src/i18n.ts` into
+ * `web/src/error-messages/`, which spreads them into i18n under `errors`. The
+ * test reads the file that owns them now, and only the Arabic block of it: the
+ * English block repeats the same keys.
+ */
 function arabicFor(code: string): string {
-  const source = readFileSync(resolve(process.cwd(), 'web/src/i18n.ts'), 'utf8')
-  const line = source.split('\n').find((row) => row.trimStart().startsWith(`${code}:`))
-  assert.ok(line !== undefined, `no entry for ${code} in the dictionary`)
-  const value = line.slice(line.indexOf(':') + 1)
-  assert.match(value, /[\u0600-\u06FF]/, `${code} has no Arabic words: ${line.trim()}`)
-  return line
+  const files = ['web/src/error-messages/sentences.ts', 'web/src/i18n.ts']
+  for (const file of files) {
+    const source = readFileSync(resolve(process.cwd(), file), 'utf8')
+    const start = source.indexOf('AR_ERRORS')
+    const end = source.indexOf('EN_ERRORS')
+    const arabic = start !== -1 && end > start ? source.slice(start, end) : source
+    const line = arabic.split('\n').find((row) => row.trimStart().startsWith(`${code}:`))
+    if (line === undefined) continue
+    const value = line.slice(line.indexOf(':') + 1)
+    assert.match(value, /[\u0600-\u06FF]/, `${code} has no Arabic words: ${line.trim()}`)
+    return line
+  }
+  assert.fail(`no entry for ${code} in the dictionary`)
 }
 
 describe('a drill that cannot run', () => {
