@@ -17,6 +17,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useUnsavedGuard } from './history-guards'
 import {
   Forbidden,
   createUser,
@@ -140,6 +141,8 @@ export function Users() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('matrix')
+  // The user form is unsaved work while it is open.
+  useUnsavedGuard(mode !== 'matrix')
   const [temporary, setTemporary] = useState<{ username: string; password: string } | null>(null)
   const [resetFor, setResetFor] = useState<{ id: string; username: string } | null>(null)
   const [resetTyped, setResetTyped] = useState('')

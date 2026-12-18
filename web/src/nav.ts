@@ -26,3 +26,4 @@ export type Tab =
   | 'settings'
   | 'destinations'
   | 'account'
+  | 'gallery'

@@ -604,34 +604,63 @@ export async function logout(): Promise<void> {
   }
 }
 
-export const me = () =>
-  isMock()
-    ? Promise.resolve({
-        user: { id: 'demo', username: 'demo', fullName: 'مستخدم تجريبي', role: 'admin' as Role },
-        role: 'admin' as Role,
-        warehouses: [],
-        capabilities: [
-          'masterdata.read',
-          'approval.decide',
-          'export.all',
-          'audit.read',
-          'backup.read',
-          'users.read',
-          'users.manage',
-          'users.deactivate',
-          'settings.read',
-          'settings.manage',
-          'masterdata.manage',
-          'destination.manage',
-          'movement.create',
-          'submission.create',
-          'import.run',
-          'adjustment.post',
-          'movement.reverse',
-          'count.post',
-        ],
-      })
-    : call<Me>('/auth/me')
+/**
+ * The capability set the mock answers with, per role.
+ *
+ * `?mock=1` alone is the admin the screenshot pages have always shown. Adding
+ * `&role=storekeeper` or `&role=viewer` narrows it to that role's row of the
+ * server's matrix (src/lib/capabilities.ts), so a screenshot suite can open
+ * every screen each role is offered without a database. The real app never
+ * reads this: `me()` asks the server.
+ */
+const MOCK_CAPABILITIES: Record<Role, string[]> = {
+  admin: [
+    'masterdata.read',
+    'approval.decide',
+    'export.all',
+    'audit.read',
+    'backup.read',
+    'users.read',
+    'users.manage',
+    'users.deactivate',
+    'settings.read',
+    'settings.manage',
+    'masterdata.manage',
+    'destination.manage',
+    'movement.create',
+    'submission.create',
+    'import.run',
+    'adjustment.post',
+    'movement.reverse',
+    'count.post',
+  ],
+  storekeeper: [
+    'masterdata.read',
+    'batch.create',
+    'submission.create',
+    'count.post',
+    'export.own',
+  ],
+  viewer: ['masterdata.read', 'export.all'],
+}
+
+/** Which role the mock plays; anything else is the admin it always was. */
+function mockRole(): Role {
+  const asked = new URLSearchParams(window.location.search).get('role')
+  return asked === 'storekeeper' || asked === 'viewer' ? asked : 'admin'
+}
+
+export const me = () => {
+  if (!isMock()) return call<Me>('/auth/me')
+  const role = mockRole()
+  return Promise.resolve({
+    user: { id: 'demo', username: 'demo', fullName: 'مستخدم تجريبي', role },
+    role,
+    warehouses:
+      role === 'storekeeper' ? [{ id: 'w-3', code: 'CH-3', nameAr: 'عنبر ٣' }] : [],
+    capabilities: MOCK_CAPABILITIES[role],
+  })
+}
 
 /**
  * A request whose answer never came back.
@@ -4371,7 +4400,48 @@ export interface ItemPageBody {
   totals: { qty: number; batches: number; chambers: number }
 }
 
+/**
+ * One item's page for the mock: the same shape the server answers with, built
+ * from the fixtures above so the screen can be opened, screenshotted and read
+ * by a screen reader without a database. It answers for any id, because the
+ * mock has no ids of its own for the detail call.
+ */
+const MOCK_ITEM_PAGE: ItemPageBody = {
+  item: { id: 'it-1', code: 'CHK-01', nameAr: 'دجاج مجمد', nameEn: 'Frozen chicken', categoryName: 'دواجن', unit: 'كرتونة' },
+  from: null,
+  to: null,
+  chambers: [
+    { warehouseId: 'w-3', code: 'CH-3', nameAr: 'عنبر ٣', qty: 173, batchCount: 2 },
+    { warehouseId: 'w-1', code: 'CH-1', nameAr: 'عنبر ١', qty: 252, batchCount: 2 },
+  ],
+  batches: [
+    { batchId: 'bt-1', chamberCode: 'CH-3', productionDate: '2026-11-01', expiryDate: '2027-11-01', qty: 180, daysRemaining: 318, band: 'green' },
+    { batchId: 'bt-2', chamberCode: 'CH-3', productionDate: '2025-12-20', expiryDate: '2026-12-20', qty: -7, daysRemaining: 2, band: 'red' },
+    { batchId: 'bt-5', chamberCode: 'CH-1', productionDate: '2026-11-01', expiryDate: '2027-11-01', qty: 240, daysRemaining: 318, band: 'green' },
+    { batchId: 'bt-6', chamberCode: 'CH-1', productionDate: '2026-01-05', expiryDate: '2027-01-05', qty: 12, daysRemaining: 18, band: 'red' },
+  ],
+  movements: [
+    {
+      id: 'mv-1', movementDate: '2026-12-01', type: 'outflow', qty: 30, qtyDelta: -30,
+      chamberCode: 'CH-1', productionDate: '2026-11-01', expiryDate: '2027-11-01',
+      permitNo: '1043', permitId: 'pm-1', destinationName: 'مستلم تجريبي', reason: null,
+    },
+    {
+      id: 'mv-2', movementDate: '2026-11-24', type: 'return', qty: 5, qtyDelta: 5,
+      chamberCode: 'CH-3', productionDate: '2026-11-01', expiryDate: '2027-11-01',
+      permitNo: '1044', permitId: 'pm-2', destinationName: 'عميل تجريبي', reason: null,
+    },
+    {
+      id: 'mv-3', movementDate: '2026-11-20', type: 'adjustment', qty: 2, qtyDelta: -2,
+      chamberCode: 'CH-1', productionDate: '2026-01-05', expiryDate: '2027-01-05',
+      permitNo: null, permitId: null, destinationName: null, reason: 'تسوية جرد',
+    },
+  ],
+  totals: { qty: 425, batches: 4, chambers: 2 },
+}
+
 export async function fetchItemOverview(id: string, from?: string, to?: string): Promise<ItemPageBody> {
+  if (isMock()) return MOCK_ITEM_PAGE
   const query = new URLSearchParams()
   if (from !== undefined) query.set('from', from)
   if (to !== undefined) query.set('to', to)

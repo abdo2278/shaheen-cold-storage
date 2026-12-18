@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useUnsavedGuard } from './history-guards'
 import {
   addShelfLife,
   createItem,
@@ -75,6 +76,8 @@ export function Items({
   const [selected, setSelected] = useState<ItemRecord | null>(null)
   const [versions, setVersions] = useState<ShelfLifeVersion[]>([])
   const [creating, setCreating] = useState(false)
+  // The item form, new or edited, is unsaved work until it is saved.
+  useUnsavedGuard(creating || selected !== null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)

@@ -25,7 +25,7 @@ import {
   type ImportRunRow,
 } from './api'
 import { fetchImportRun, type ImportRunDetail } from './api-import-runs'
-import { EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync } from './ui'
+import { ConfirmDialog, EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync } from './ui'
 
 function kilobytes(bytes: number): string {
   if (bytes <= 0) return '—'
@@ -214,8 +214,15 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     }
   }
 
+  /**
+   * تراجع and حذف both asked with `window.confirm`, which the browser draws and
+   * which no screen can style or read out the way the rest of the app does. The
+   * question is now the shared ConfirmDialog, and the work still starts only
+   * when it is confirmed.
+   */
+  const [pending, setPending] = useState<{ kind: 'undo' | 'discard'; run: ImportRunRow } | null>(null)
+
   async function undo(run: ImportRunRow) {
-    if (!window.confirm(t('import.undoConfirm', { file: run.fileName }))) return
     setBusy(true)
     setProblem(null)
     try {
@@ -235,7 +242,6 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
    * server and keeps the تراجع action instead.
    */
   async function discard(run: ImportRunRow) {
-    if (!window.confirm(t('import.deleteConfirm', { file: run.fileName }))) return
     setBusy(true)
     setProblem(null)
     try {
@@ -603,7 +609,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                           disabled={busy}
                           onClick={(event) => {
                             event.stopPropagation()
-                            void undo(run)
+                            setPending({ kind: 'undo', run })
                           }}
                         >
                           {t('import.undo')}
@@ -616,7 +622,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                           disabled={busy}
                           onClick={(event) => {
                             event.stopPropagation()
-                            void discard(run)
+                            setPending({ kind: 'discard', run })
                           }}
                         >
                           {t('import.delete')}
@@ -649,12 +655,12 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
                     {openRunId === run.id ? t('import.detail.close') : t('import.detail.open')}
                   </button>
                   {run.status === 'committed' && canRun && (
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void undo(run)}>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setPending({ kind: 'undo', run })}>
                       {t('import.undo')}
                     </button>
                   )}
                   {run.status !== 'committed' && run.status !== 'undone' && canRun && (
-                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void discard(run)}>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setPending({ kind: 'discard', run })}>
                       {t('import.delete')}
                     </button>
                   )}
@@ -815,6 +821,29 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={pending !== null}
+        danger
+        title={pending?.kind === 'undo' ? t('import.undo') : t('import.deleteLabel')}
+        body={
+          pending === null
+            ? undefined
+            : pending.kind === 'undo'
+              ? t('import.undoConfirm', { file: pending.run.fileName })
+              : t('import.deleteConfirm', { file: pending.run.fileName })
+        }
+        confirmLabel={pending?.kind === 'undo' ? t('import.undo') : t('import.deleteLabel')}
+        busy={busy}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          const ask = pending
+          if (ask === null) return
+          setPending(null)
+          if (ask.kind === 'undo') void undo(ask.run)
+          else void discard(ask.run)
+        }}
+      />
     </div>
   )
 }

@@ -4385,3 +4385,169 @@ const enRedesign = {
 
 mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arRedesign)
 mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enRedesign)
+
+/* ---------------------------------------------------------------------------
+ * Navigation over the History API (2026-12-18): what a screen the role may not
+ * open says, and what an edited form asks before it is left.
+ * ------------------------------------------------------------------------ */
+const arRouting = {
+  nav: {
+    forbiddenTitle: 'الشاشة دي مش متاحة لحسابك',
+    forbiddenBody: 'دور حسابك مش بيفتح الشاشة دي. ارجع للرئيسية، أو كلّم المدير لو محتاجها.',
+    unsaved: 'فيه تغييرات لسه ما اتحفظتش. تسيب الشاشة؟',
+    leaveApp: 'تخرج من النظام؟',
+  },
+}
+
+const enRouting = {
+  nav: {
+    forbiddenTitle: 'This screen is not open to your account',
+    forbiddenBody: 'Your role does not open this screen. Go back to Home, or ask the admin if you need it.',
+    unsaved: 'There are unsaved changes. Leave this screen?',
+    leaveApp: 'Leave the app?',
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arRouting)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enRouting)
+
+/* ---------------------------------------------------------------------------
+ * The component library's gallery (2026-12-18): a hidden page that shows every
+ * shared component and its states, used by the visual suite.
+ * ------------------------------------------------------------------------ */
+const arGallery = {
+  nav: { gallery: 'معرض المكوّنات' },
+  import: { deleteLabel: 'حذف العملية' },
+  gallery: {
+    title: 'معرض المكوّنات',
+    sub: 'كل مكوّن في المكتبة، وكل حالة منه. صفحة مخفية للفحص البصري.',
+    buttons: 'الأزرار',
+    primary: 'إجراء أساسي',
+    secondary: 'إجراء ثانوي',
+    danger: 'إجراء خطر',
+    ghost: 'إجراء خفيف',
+    small: 'صغير',
+    loading: 'جارٍ',
+    withIcon: 'بأيقونة',
+    iconButton: 'زر أيقونة',
+    fields: 'الحقول',
+    section: 'قسم من نموذج',
+    sectionHint: 'عنوان القسم وشرحه، ثم الحقول تحته.',
+    name: 'اسم الصنف',
+    nameHint: 'الاسم كما يظهر في الأذون.',
+    nameError: 'اكتب الاسم.',
+    quantity: 'الكمية',
+    quantityHint: 'الأرقام العربية مقبولة: ٢٥٫٥ تصبح 25.5',
+    category: 'التصنيف',
+    cat1: 'دواجن',
+    cat2: 'لحوم',
+    note: 'ملاحظة',
+    active: 'مفعّل',
+    segment: 'شريط الاختيار',
+    tabs: 'التبويبات',
+    one: 'الأول',
+    two: 'الثاني',
+    badges: 'الشارات',
+    ok: 'سليم',
+    warn: 'قريب الانتهاء',
+    bad: 'سالب',
+    neutral: 'عادي',
+    table: 'الجدول',
+    code: 'الكود',
+    nameCol: 'الصنف',
+    qtyCol: 'الكراتين',
+    states: 'الحالات',
+    empty: 'لا شيء هنا',
+    emptyBody: 'الحالة الفارغة تقول ما العمل بعدها.',
+    error: 'تعذر التحميل',
+    errorBody: 'الحالة الخطأ تحمل زر إعادة المحاولة.',
+    dialogs: 'النوافذ',
+    openDialog: 'افتح نافذة',
+    openConfirm: 'افتح تأكيداً',
+    dialogTitle: 'نافذة تجريبية',
+    dialogBody: 'النافذة تحبس التركيز، وتُغلق بمفتاح Esc، وتُرجع التركيز إلى الزر الذي فتحها.',
+    confirmTitle: 'تأكيد تجريبي',
+    confirmBody: 'هل تريد المتابعة؟',
+    confirm: 'متابعة',
+    confirmed: 'تم التأكيد.',
+    toasts: 'التنبيهات',
+    toastOk: 'تنبيه ناجح',
+    toastBad: 'تنبيه فاشل',
+    toastUndo: 'تنبيه بتراجع',
+    toastMessage: 'تم الحفظ.',
+    toastBadMessage: 'تعذر الحفظ.',
+    toastUndoMessage: 'تم الحذف.',
+    undone: 'تم التراجع.',
+    undo: 'تراجع',
+  },
+}
+
+const enGallery = {
+  nav: { gallery: 'Component gallery' },
+  import: { deleteLabel: 'Delete attempt' },
+  gallery: {
+    title: 'Component gallery',
+    sub: 'Every component in the library, and every state of it. A hidden page for the visual check.',
+    buttons: 'Buttons',
+    primary: 'Primary action',
+    secondary: 'Secondary action',
+    danger: 'Danger action',
+    ghost: 'Quiet action',
+    small: 'Small',
+    loading: 'Working',
+    withIcon: 'With icon',
+    iconButton: 'Icon button',
+    fields: 'Fields',
+    section: 'A section of a form',
+    sectionHint: 'The section title and its hint, then the fields under them.',
+    name: 'Item name',
+    nameHint: 'The name as it appears on the permits.',
+    nameError: 'Write the name.',
+    quantity: 'Quantity',
+    quantityHint: 'Arabic digits are accepted: ٢٥٫٥ becomes 25.5',
+    category: 'Category',
+    cat1: 'Poultry',
+    cat2: 'Meat',
+    note: 'Note',
+    active: 'Active',
+    segment: 'Segment control',
+    tabs: 'Tabs',
+    one: 'First',
+    two: 'Second',
+    badges: 'Badges',
+    ok: 'Fine',
+    warn: 'Expiring soon',
+    bad: 'Negative',
+    neutral: 'Plain',
+    table: 'Table',
+    code: 'Code',
+    nameCol: 'Item',
+    qtyCol: 'Cartons',
+    states: 'States',
+    empty: 'Nothing here',
+    emptyBody: 'The empty state says what to do next.',
+    error: 'Could not load',
+    errorBody: 'The error state carries a retry button.',
+    dialogs: 'Dialogs',
+    openDialog: 'Open a dialog',
+    openConfirm: 'Open a confirm',
+    dialogTitle: 'A dialog',
+    dialogBody: 'The dialog traps the focus, closes on Esc, and gives the focus back to the button that opened it.',
+    confirmTitle: 'A confirmation',
+    confirmBody: 'Do you want to continue?',
+    confirm: 'Continue',
+    confirmed: 'Confirmed.',
+    toasts: 'Toasts',
+    toastOk: 'Success toast',
+    toastBad: 'Failure toast',
+    toastUndo: 'Toast with undo',
+    toastMessage: 'Saved.',
+    toastBadMessage: 'Could not save.',
+    toastUndoMessage: 'Deleted.',
+    undone: 'Undone.',
+    undo: 'Undo',
+  },
+}
+
+mergeDeep(resources.ar.translation as unknown as Record<string, unknown>, arGallery)
+mergeDeep(resources.en.translation as unknown as Record<string, unknown>, enGallery)

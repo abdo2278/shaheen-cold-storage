@@ -10,6 +10,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Forbidden } from './api'
+import { EmptyState } from './ui/surfaces'
+
+/**
+ * The shared components live in ./ui/ now and are re-exported here, so every
+ * `from './ui'` in the screens keeps working and there is one place to look.
+ * The path is explicit because `./ui` from this file is this file.
+ */
+export * from './ui/index'
 
 /** DD-MM-YYYY, built by hand: in an Arabic line the hyphens are neutral and an
  * ISO date comes back reversed. U+2066/U+2069 pin it left-to-right. */
@@ -59,79 +67,12 @@ export function hoursSince(iso: string): number {
   return Math.max(0, Math.round((Date.now() - then) / 3_600_000))
 }
 
-export function PageHeader({
-  title,
-  sub,
-  children,
-}: {
-  title: string
-  sub?: ReactNode
-  children?: ReactNode
-}) {
-  return (
-    <div className="page-head">
-      <div className="page-head-main">
-        <h1 className="page-title">{title}</h1>
-        {sub !== undefined && <p className="page-sub">{sub}</p>}
-      </div>
-      {children !== undefined && <div className="page-actions">{children}</div>}
-    </div>
-  )
-}
-
-export type Tone = 'ok' | 'warn' | 'bad' | 'neutral'
-
-export function Pill({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
-  const cls = tone === 'ok' ? 'pill pill-ok' : tone === 'warn' ? 'pill pill-queued' : tone === 'bad' ? 'pill pill-off' : 'pill'
-  return <span className={cls}>{children}</span>
-}
-
 export function Skeleton({ rows = 3 }: { rows?: number }) {
   return (
     <div className="list" aria-hidden="true">
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="skeleton" />
       ))}
-    </div>
-  )
-}
-
-export function EmptyState({ title, body }: { title: string; body?: string }) {
-  return (
-    <div className="empty">
-      <div className="empty-title">{title}</div>
-      {body !== undefined && <p className="muted">{body}</p>}
-    </div>
-  )
-}
-
-/**
- * What the operator sees when a call fails.
- *
- * A proxy or a wrong base URL answers with a whole HTML document; showing that
- * verbatim is noise, so a payload that looks like markup keeps only the status
- * line and a plain sentence.
- */
-function readableError(body: string, fallback: string): string {
-  const looksLikeMarkup = /<\w|<!doctype/i.test(body)
-  if (looksLikeMarkup) {
-    const status = body.split('<')[0].trim()
-    return status ? `${status} · ${fallback}` : fallback
-  }
-  return body.length > 240 ? `${body.slice(0, 240)}…` : body
-}
-
-export function ErrorState({ title, body, onRetry }: { title: string; body?: string; onRetry?: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <div className="error-state">
-      <div className="error-title">{title}</div>
-      {body !== undefined && <p className="muted">{readableError(body, t('common.errorServer'))}</p>}
-      {onRetry && (
-        <button type="button" className="btn btn-ghost" onClick={onRetry}>
-          {t('common.retry')}
-        </button>
-      )}
     </div>
   )
 }

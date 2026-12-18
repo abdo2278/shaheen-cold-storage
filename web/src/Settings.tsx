@@ -17,6 +17,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useUnsavedGuard } from './history-guards'
 import {
   fetchCompanyLogo,
   fetchResetScope,
@@ -36,6 +37,8 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
   const load = useCallback(() => fetchSettings(), [])
   const settings = useAsync(load)
   const [draft, setDraft] = useState<Record<string, string>>({})
+  // Anything typed into a setting and not saved is unsaved work.
+  useUnsavedGuard(Object.keys(draft).length > 0)
   const [saving, setSaving] = useState(false)
   const [savedCount, setSavedCount] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)

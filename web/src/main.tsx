@@ -6,6 +6,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { startI18n, type Lang } from './i18n'
+import { ToastProvider } from './ui/index'
 import './styles/index.css'
 
 const asked = new URLSearchParams(window.location.search).get('lang')
@@ -22,7 +23,9 @@ startI18n((pick(asked) ?? pick(saved) ?? 'ar') as Lang)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ToastProvider>
+      <App />
+    </ToastProvider>
   </StrictMode>,
 )
 

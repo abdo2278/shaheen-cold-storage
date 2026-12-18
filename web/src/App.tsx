@@ -64,6 +64,7 @@ import {
   PasswordChangeRequired,
 } from './api'
 import { useCompanyLogo } from './use-logo'
+import { ErrorState } from './ui'
 import { AdminAudit, AdminQueue } from './Admin'
 import { AdminReports } from './Reports'
 import { Destinations } from './Destinations'
@@ -89,10 +90,13 @@ import { Import } from './Import'
 import { Movements } from './Movements'
 import { Home } from './screens/Home'
 import type { Tab } from './nav'
+import { listTabFor, parseRoute, routeUrl, sameRoute, withRoute, type Route } from './route'
+import { confirmLeave, hasUnsavedChanges, useHistoryLayer } from './history-guards'
 import { DispatchScreen } from './screens/Dispatch'
 import { ConflictScreen, OutboxScreen } from './screens/Outbox'
 import { switchLanguage } from './lang'
 import { ApprovalsScreen } from './screens/Approvals'
+import { Gallery } from './Gallery'
 
 /**
  * Two skins of one design language, not two designs: the same layout, spacing and
@@ -366,6 +370,8 @@ export default function App() {
   // cookie if there is one, and the access token this tab is already holding.
   const [skin, toggleSkin] = useSkin()
   const [session, setSession] = useState<Me | null>(null)
+  const sessionRef = useRef<Me | null>(session)
+  sessionRef.current = session
   // The company's own mark in the header. It waits for the session: the first
   // fetch at mount happens before anyone is signed in, and a 401 there used to
   // leave the header with the app's tile for the whole visit (2026-12-12).
@@ -419,35 +425,15 @@ export default function App() {
     }
   }, [])
 
-  // ?tab= lets a screenshot (or a bookmark the office keeps) open on one screen.
-  const [tab, setTab] = useState<Tab>(() => {
-    const asked = new URLSearchParams(window.location.search).get('tab')
-    const known: Tab[] = [
-      'home',
-      'dispatch',
-      'outbox',
-      'approvals',
-      'overview',
-      'queue',
-      'reports',
-      'audit',
-      'viewer',
-      'chambers',
-      'items',
-      'item',
-      'permits',
-      'batches',
-      'import',
-      'movements',
-      'users',
-      'counts',
-      'backups',
-      'settings',
-      'destinations',
-      'account',
-    ]
-    return known.includes(asked as Tab) ? (asked as Tab) : 'home'
-  })
+  /**
+   * Where the app is, read from the address bar and kept in step with it
+   * (route.ts). Every screen has a URL, a screen that shows one record carries
+   * its id, and Back and Forward move between them because they are history
+   * entries rather than React state.
+   */
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.search))
+  const routeRef = useRef<Route>(route)
+  routeRef.current = route
   // Set when the chamber detail asks for one item to open on the items screen.
   const [editItemId, setEditItemId] = useState<string | null>(null)
   // A scanned code, waiting for the dispatch screen to take it.
@@ -455,10 +441,6 @@ export default function App() {
   const [scanOpen, setScanOpen] = useState(false)
   /** The batch an expiry row asked to open, handed to the stock screen. */
   const [batchFocus, setBatchFocus] = useState<{ itemId: string; expiryDate: string } | null>(null)
-  /** A permit the search box asked to open, by id. */
-  const [permitFocus, setPermitFocus] = useState<string | null>(null)
-  /** The item the detail page is showing, by id. */
-  const [itemPageFocus, setItemPageFocus] = useState<string | null>(null)
   /** The user menu and the phone's More sheet: one open at a time. */
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -497,6 +479,14 @@ export default function App() {
   }, [])
   const moreRef = useMenuClose(moreOpen, () => setMoreOpen(false))
 
+  /* Each open layer owns a history entry, so the phone's back gesture closes the
+     topmost one before it changes screen, and Forward reopens it
+     (history-guards.ts). */
+  useHistoryLayer(moreOpen, 'more', () => setMoreOpen(false))
+  useHistoryLayer(userMenuOpen, 'user-menu', () => setUserMenuOpen(false))
+  useHistoryLayer(phoneSearchOpen, 'search', () => setPhoneSearchOpen(false))
+  useHistoryLayer(scanOpen, 'scan', () => setScanOpen(false))
+
   const query = new URLSearchParams(window.location.search)
   const conflict = useMemo(
     // ?screen=conflict renders the fixture for screenshots only; the real
@@ -529,13 +519,104 @@ export default function App() {
     await outbox.flush()
   }
 
+  /** Where the page was scrolled to, so Back returns to the same line. */
+  function readScroll(): { y: number; main: number } {
+    return {
+      y: window.scrollY,
+      main: document.getElementById('main')?.scrollTop ?? 0,
+    }
+  }
+
+  function writeScroll(position: { y: number; main: number }): void {
+    window.scrollTo(0, position.y)
+    document.getElementById('main')?.scrollTo({ top: position.main })
+  }
+
+  /** Remember this entry's scroll position before leaving it. */
+  function keepScroll(): void {
+    window.history.replaceState({ ...(window.history.state ?? {}), scroll: readScroll() }, '')
+  }
+
+  /**
+   * Back and Forward. The route comes from the address, the scroll position
+   * from the entry itself, and an edited form answers before either happens.
+   */
+  useEffect(() => {
+    function onPop(event: PopStateEvent): void {
+      const state = event.state as
+        | { app?: boolean; sentinel?: boolean; scroll?: { y: number; main: number } }
+        | null
+      // The entry under Home: the gesture would leave the app, so ask first.
+      if (state?.sentinel === true) {
+        if (sessionRef.current !== null && !confirmLeave(t('nav.leaveApp'))) {
+          window.history.pushState({ app: true }, '')
+          return
+        }
+        window.history.back()
+        return
+      }
+      const next = parseRoute(window.location.search)
+      const previous = routeRef.current
+      if (!sameRoute(previous, next) && hasUnsavedChanges() && !confirmLeave(t('nav.unsaved'))) {
+        window.history.pushState({ app: true }, '', routeUrl(window.location.search, previous))
+        return
+      }
+      setRoute((current) => (sameRoute(current, next) ? current : next))
+      // The screen draws its data first; the position is restored after it.
+      const scroll = state?.scroll
+      if (scroll !== undefined) {
+        window.setTimeout(() => writeScroll(scroll), 0)
+        window.setTimeout(() => writeScroll(scroll), 150)
+      }
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [t])
+
+  /**
+   * One entry of our own under Home, so the phone's back gesture on the first
+   * screen cannot drop out of the app without a question.
+   */
+  useEffect(() => {
+    const state = window.history.state as { app?: boolean } | null
+    if (state?.app === true) return
+    window.history.replaceState({ ...(state ?? {}), app: true, sentinel: true }, '')
+    window.history.pushState({ app: true }, '')
+  }, [])
+
+  /** Leave for another screen: a new history entry, at the top of the page. */
   function go(next: Tab) {
     setMoreOpen(false)
     setUserMenuOpen(false)
     setPhoneSearchOpen(false)
-    setTab(next)
-    // The new screen starts at the top, not where the last one was scrolled to.
-    document.getElementById('main')?.scrollTo({ top: 0 })
+    const target = navTarget(next, desk)
+    const current = routeRef.current
+    if (target === current.tab && current.id === null) {
+      writeScroll({ y: 0, main: 0 })
+      return
+    }
+    if (hasUnsavedChanges() && !confirmLeave(t('nav.unsaved'))) return
+    keepScroll()
+    const search = withRoute(window.location.search, { tab: target, id: null })
+    window.history.pushState({ app: true, scroll: { y: 0, main: 0 } }, '', `?${search}`)
+    setRoute({ tab: target, id: null })
+    writeScroll({ y: 0, main: 0 })
+  }
+
+  /** Open one record: its id goes into the address as well as the screen. */
+  function openRecord(tab: Tab, id: string) {
+    const next: Route = { tab, id }
+    if (sameRoute(routeRef.current, next)) return
+    if (hasUnsavedChanges() && !confirmLeave(t('nav.unsaved'))) return
+    keepScroll()
+    const search = withRoute(window.location.search, next)
+    window.history.pushState({ app: true, scroll: { y: 0, main: 0 } }, '', `?${search}`)
+    setRoute(next)
+  }
+
+  /** Close a record back to its list, which is an entry of its own. */
+  function closeRecord(tab: Tab) {
+    go(listTabFor(tab))
   }
 
   if (booting) {
@@ -590,7 +671,18 @@ export default function App() {
   if (session.capabilities.includes('approval.decide')) reachable.add('queue')
   // Everyone may change their own password.
   reachable.add('account')
-  const activeTab: Tab = reachable.has(tab) ? tab : 'home'
+  // The component gallery is not a screen of the product: it opens only from a
+  // mock session (the visual suite) with the admin capability, and no navigation
+  // entry points at it.
+  if (isMock() && session.capabilities.includes('settings.read')) reachable.add('gallery')
+  const activeTab: Tab = route.tab
+  /**
+   * A screen the matrix does not give this role is not drawn at all: the
+   * address can be typed, so the guard has to be here as well as in the nav.
+   * The idle lock and the forced password change are answered before this
+   * point, because they come before any screen is chosen.
+   */
+  const allowed = reachable.has(activeTab)
 
   /** The nav groups, filtered to what this role may open, with the desk twin
    *  resolved so "where am I" reads the same in the bar and on the screen. */
@@ -681,13 +773,11 @@ export default function App() {
                 <Search
                   onPick={(hit) => {
                     if ('permitNo' in hit) {
-                      setPermitFocus(hit.id)
-                      go('permits')
+                      openRecord('permits', hit.id)
                     } else if ('categoryName' in hit) {
                       // An item hit opens the item, not the edit form: a search is
                       // how a storekeeper looks a product up, not how he changes it.
-                      setItemPageFocus(hit.id)
-                      go('item')
+                      openRecord('item', hit.id)
                     } else {
                       setBatchFocus({ itemId: hit.itemId, expiryDate: hit.expiryDate })
                       go('batches')
@@ -814,11 +904,9 @@ export default function App() {
               <Search
                 onPick={(hit) => {
                   if ('permitNo' in hit) {
-                    setPermitFocus(hit.id)
-                    go('permits')
+                    openRecord('permits', hit.id)
                   } else if ('categoryName' in hit) {
-                    setItemPageFocus(hit.id)
-                    go('item')
+                    openRecord('item', hit.id)
                   } else {
                     setBatchFocus({ itemId: hit.itemId, expiryDate: hit.expiryDate })
                     go('batches')
@@ -864,7 +952,9 @@ export default function App() {
         )}
 
         <main className="content" id="main">
-          {conflict ? (
+          {!allowed ? (
+            <ErrorState title={t('nav.forbiddenTitle')} body={t('nav.forbiddenBody')} />
+          ) : conflict ? (
             <ConflictScreen
               item={conflict}
               onReduce={(qty) => void reduceTo(qty)}
@@ -913,10 +1003,7 @@ export default function App() {
                 setBatchFocus(target)
                 go('batches')
               }}
-              onOpenPermit={(id) => {
-                setPermitFocus(id)
-                go('permits')
-              }}
+              onOpenPermit={(id) => openRecord('permits', id)}
             />
           ) : activeTab === 'audit' ? (
             <AdminAudit />
@@ -936,37 +1023,29 @@ export default function App() {
               canManage={session.capabilities.includes('masterdata.manage')}
               focusItemId={editItemId}
               onFocusConsumed={() => setEditItemId(null)}
-              onOpenItem={(itemId) => {
-                setItemPageFocus(itemId)
-                go('item')
-              }}
+              onOpenItem={(itemId) => openRecord('item', itemId)}
             />
           ) : activeTab === 'item' ? (
             <ItemDetail
-              itemId={itemPageFocus ?? ''}
-              onBack={() => go('items')}
-              onOpenPermit={(id) => {
-                setPermitFocus(id)
-                go('permits')
-              }}
+              itemId={route.tab === 'item' ? route.id ?? '' : ''}
+              onBack={() => closeRecord('item')}
+              onOpenPermit={(id) => openRecord('permits', id)}
             />
           ) : activeTab === 'permits' ? (
             <Permits
               canWrite={session.capabilities.includes('submission.create')}
               canDecide={session.capabilities.includes('approval.decide')}
               canReverse={session.capabilities.includes('movement.reverse')}
-              focusPermitId={permitFocus}
-              onFocusConsumed={() => setPermitFocus(null)}
+              focusPermitId={route.tab === 'permits' ? route.id : null}
+              onOpened={(id) => openRecord('permits', id)}
+              onClosed={() => closeRecord('permits')}
             />
           ) : activeTab === 'batches' ? (
             <Batches
               focus={batchFocus}
               onFocusConsumed={() => setBatchFocus(null)}
               canCorrect={session.capabilities.includes('masterdata.manage')}
-              onOpenPermit={(id) => {
-                setPermitFocus(id)
-                go('permits')
-              }}
+              onOpenPermit={(id) => openRecord('permits', id)}
             />
           ) : activeTab === 'import' ? (
             <Import canRun={session.capabilities.includes('import.run')} />
@@ -988,14 +1067,13 @@ export default function App() {
             <Settings onOpenAccount={() => go('account')} />
           ) : activeTab === 'destinations' ? (
             <Destinations />
+          ) : activeTab === 'gallery' ? (
+            <Gallery />
           ) : activeTab === 'account' ? (
             <AccountPassword />
           ) : (
             <Viewer
-              onOpenItem={(itemId) => {
-                setItemPageFocus(itemId)
-                go('item')
-              }}
+              onOpenItem={(itemId) => openRecord('item', itemId)}
             />
           )}
         </main>

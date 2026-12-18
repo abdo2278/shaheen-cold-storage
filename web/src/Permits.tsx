@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { markWork } from './idle-lock'
 import { useTranslation } from 'react-i18next'
+import { useUnsavedGuard } from './history-guards'
 import {
   addPermitLine,
   ApiError,
@@ -82,6 +83,8 @@ export function Permits({
   canReverse = false,
   focusPermitId = null,
   onFocusConsumed,
+  onOpened,
+  onClosed,
 }: {
   canWrite?: boolean
   /** The approver's right to refuse a waiting permit on its own page. */
@@ -91,6 +94,10 @@ export function Permits({
   /** A permit the search box asked to open, by id. */
   focusPermitId?: string | null
   onFocusConsumed?: () => void
+  /** The permit now on screen, so the shell can put its id in the address. */
+  onOpened?: (id: string) => void
+  /** Back to the list: the record leaves the address with the screen. */
+  onClosed?: () => void
 }) {
   const { t } = useTranslation()
 
@@ -101,6 +108,8 @@ export function Permits({
   const [detailProblem, setDetailProblem] = useState<string | null>(null)
 
   const [creating, setCreating] = useState(false)
+  // A permit being written is unsaved work: the shell asks before it leaves.
+  useUnsavedGuard(creating)
   const [newNo, setNewNo] = useState('')
   const [newDate, setNewDate] = useState(todayIso)
   const [newDirection, setNewDirection] = useState<PermitDirection>('outflow')
@@ -201,7 +210,9 @@ export function Permits({
     ),
   )
 
-  const open = useCallback(async (id: string) => {
+  const open = useCallback(
+    async (id: string) => {
+    onOpened?.(id)
     setOpenId(id)
     setDetailProblem(null)
     setProblem(null)
@@ -217,7 +228,9 @@ export function Permits({
     } catch (failure) {
       setDetailProblem(failure instanceof Error ? failure.message : String(failure))
     }
-  }, [])
+    },
+    [onOpened],
+  )
 
   // A permit picked from the search box opens itself, once, and then the screen
   // is the screen again: the id is handed back so a second visit to the tab does
@@ -231,6 +244,7 @@ export function Permits({
   function startCreate() {
     setCreating(true)
     setOpenId(null)
+    onClosed?.()
     setDetail(null)
     setProblem(null)
     setNotice(null)
