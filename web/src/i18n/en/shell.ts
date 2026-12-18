@@ -14,6 +14,7 @@ export const enShell: Record<string, unknown> = {
   "nav": {
     "dispatch": "Dispatch",
     "outbox": "Dispatched, not delivered",
+    "approvalsShort": "Permits",
     "approvals": "Permits waiting",
     "queue": "Permits waiting",
     "reports": "Reports",

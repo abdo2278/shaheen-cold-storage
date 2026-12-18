@@ -169,7 +169,7 @@ export function bottomEntries(session: Me): BottomEntry[] {
     { id: 'dispatch', labelKey: 'nav.dispatch' },
   ]
   if (session.capabilities.includes('approval.decide')) {
-    entries.push({ id: 'approvals', labelKey: 'nav.approvals' })
+    entries.push({ id: 'approvals', labelKey: 'nav.approvalsShort' })
   } else if (session.capabilities.includes('batch.create')) {
     entries.push({ id: 'chambers', labelKey: 'nav.receive' })
   }

@@ -5,6 +5,7 @@
  * No answer is not an empty store, and the screen says which of the four it is.
  */
 import { useTranslation } from 'react-i18next'
+import { StepBar } from './StepBar'
 import { snapshotClock } from '../../snapshot'
 import { ItemField } from './ItemField'
 import type { DispatchState } from './types'
@@ -17,6 +18,7 @@ export function LoadingScreen({ s }: { s: DispatchState }) {
   return (
     <div className="screen screen-dispatch">
       <h1>{t('dispatch.title')}</h1>
+      <StepBar step={1} />
 
       {load === 'loading' && (
         <>

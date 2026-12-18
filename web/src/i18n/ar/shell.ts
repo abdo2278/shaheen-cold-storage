@@ -14,6 +14,7 @@ export const arShell: Record<string, unknown> = {
   "nav": {
     "dispatch": "صرف",
     "outbox": "صرف لم يصل",
+    "approvalsShort": "الأذون",
     "approvals": "الأذون في الانتظار",
     "queue": "الأذون في الانتظار",
     "reports": "التقارير",

@@ -7,6 +7,7 @@
  */
 import { useTranslation } from 'react-i18next'
 import { bandPill, formatDate, formatQty, leftLabel } from './helpers'
+import { StepBar } from './StepBar'
 import type { DispatchState } from './types'
 
 /** The chamber step: one item, and every chamber that holds it. */
@@ -19,6 +20,7 @@ export function ChamberStep({ s }: { s: DispatchState }) {
   return (
     <div className="screen screen-dispatch" ref={refs.stepScreen} tabIndex={-1} onKeyDown={s.keys.onKeyDown}>
       <h1>{t('dispatch.title')}</h1>
+      <StepBar step={2} />
       <div className="row-between batch-head">
         <div className="value-lg">{item === null ? '' : arabic ? item.itemName : item.itemNameEn}</div>
         <button type="button" className="tap tap-secondary tap-small" onClick={entry.backToItems}>
@@ -88,6 +90,7 @@ export function BatchStep({ s }: { s: DispatchState }) {
   return (
     <div className="screen screen-dispatch" ref={refs.stepScreen} tabIndex={-1} onKeyDown={s.keys.onKeyDown}>
       <h1>{t('dispatch.title')}</h1>
+      <StepBar step={3} />
       <div className="row-between batch-head">
         <div className="value-lg">
           {t('dispatch.chamber')} <span dir="ltr">{chamber?.warehouseCode ?? ''}</span>
