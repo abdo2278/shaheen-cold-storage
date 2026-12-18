@@ -59,7 +59,7 @@
 
 .btn-danger-text {
   background: none;
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .btn-danger-text:not(:disabled):hover {
@@ -226,7 +226,7 @@
 
 .form-error,
 .form-problem {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-size: var(--fs-small);
   font-weight: 600;
   display: flex;
@@ -285,7 +285,7 @@
 }
 
 .datefield-bad {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-size: var(--fs-small);
   font-weight: 600;
 }
@@ -456,12 +456,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
   padding: 2px 10px;
   border-radius: 999px;
   font-size: var(--fs-small);
   font-weight: 600;
   border: 1px solid transparent;
-  white-space: nowrap;
+  /* A pill is a label, not a rule: a long one wraps inside its own shape rather
+     than widening the card it belongs to. */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pill::before {
@@ -476,27 +480,27 @@
 
 .pill-ok {
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
   --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
 .pill-queued,
 .pill-warn {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");
 }
 
 .pill-off,
 .pill-bad {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
   --pill-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v5M12 16.5v.5'/%3E%3Cpath d='M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3C/svg%3E");
 }
 
 .pill-failed {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* Neutral pill (a role, a plain fact) needs no icon. */
@@ -534,20 +538,20 @@
 
 .notice-ok {
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
   --notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
 }
 
 .notice-warn {
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   --notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");
 }
 
 .notice-error,
 .notice-danger {
   background: var(--bad-soft);
-  color: var(--bad);
+  color: var(--bad-ink);
   --notice-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8v5M12 16.5v.5'/%3E%3Cpath d='M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3C/svg%3E");
 }
 
@@ -709,12 +713,16 @@
 .chip-btn[aria-pressed='true'] {
   background: var(--primary-soft);
   border-color: var(--primary);
-  color: var(--primary);
-  font-weight: 600;
+  /* Same accent-on-soft problem as the nav: the fill says pressed, the words
+     stay in the text colour. */
+  color: var(--text);
+  font-weight: 700;
 }
 
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   padding: 3px;
   background: var(--surface-2);
   border-radius: var(--radius);
@@ -722,6 +730,7 @@
 }
 
 .seg-btn {
+  min-width: 0;
   min-height: 40px;
   padding: 4px var(--gap-2);
   border: 0;
@@ -790,7 +799,7 @@
 
 /* Negative stock is an event, not just a colour. */
 .qty-negative {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -809,7 +818,7 @@
 .qty-negative-flag {
   font-size: var(--fs-small);
   font-weight: 800;
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* ---------- Action bar and split layouts ---------- */
@@ -984,7 +993,7 @@ main {
 /* A line that asks for more than its batch holds: the figure is marked in the
    line itself, in the same words as the queue row's pill. */
 .qty-short {
-  color: var(--warn);
+  color: var(--warn-ink);
   font-weight: 800;
 }
 
@@ -1041,7 +1050,7 @@ main {
 }
 
 .field-required {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .card-head {
@@ -1195,11 +1204,23 @@ main {
   overflow: hidden;
 }
 
+/* The placeholder is a whole sentence, so the box is a minimum, not a cage: it
+   grows with its own words instead of clipping them. */
+.logo-preview {
+  min-width: 96px;
+  min-height: 96px;
+  width: auto;
+  height: auto;
+  max-width: 240px;
+  padding: 4px;
+}
+
 .logo-preview-none {
   color: var(--text-2);
   font-size: var(--fs-small);
   padding: var(--gap-2);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .logo-preview-img {
@@ -1225,7 +1246,7 @@ main {
 
 .panel-danger-title {
   margin: 0;
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .panel-danger-body {
@@ -1658,18 +1679,18 @@ main {
 
 /* A password rule that is not met yet (the met one is .is-ok, above). */
 .pw-rule.is-bad {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* The note under the logo field on الإعدادات. */
 .logo-note {
   margin-block-start: 4px;
   font-size: var(--fs-small);
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .logo-note.is-ok {
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 
@@ -1748,8 +1769,15 @@ main {
 }
 
 /* A row that is not active: still readable, visibly set aside. */
+/* A stopped account is marked by its surface and its badge, not by fading its
+   own text: 0.62 opacity took the row's small print to 3.1:1. */
 .row-inactive {
-  opacity: 0.62;
+  background: var(--surface-2);
+}
+
+.row-inactive .data-card-title,
+.row-inactive .data-card-main {
+  color: var(--text-2);
 }
 
 .data-card-current {

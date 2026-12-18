@@ -24,7 +24,7 @@ export function ReportsHeader({ data, run }: { data: ReportData; run: ReportPeri
               ش
             </span>
           ) : (
-            <img className="rdoc-mark rdoc-logo" src={logo} alt="" />
+            <img className="rdoc-mark rdoc-logo" src={logo} alt="" decoding="async" />
           )}
           <div>
             <div className="rdoc-org-name">{owner === '' ? t('app.name') : owner}</div>

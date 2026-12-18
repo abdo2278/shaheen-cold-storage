@@ -35,7 +35,7 @@ const MOCK_SETTINGS: SettingRow[] = [
     updatedByName: null,
   },
   {
-    key: 'approval.carton_threshold',
+    key: 'approval.cartonThreshold',
     value: 25,
     type: 'number',
     min: 1,

@@ -49,6 +49,7 @@ export const enShell: Record<string, unknown> = {
     "office": "Reports and administration"
   },
   "shell": {
+    "skipToContent": "Skip to content",
     "signedInAs": "Signed in: {{name}}",
     "chamber": "Your chamber: {{names}}",
     "noChamber": "No chamber assigned to you yet",

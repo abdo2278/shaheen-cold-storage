@@ -178,6 +178,10 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
   // label comes from the Arabic dictionary by the row's own key; a key with no
   // entry falls back to the description instead of showing a blank cell.
   function labelOf(row: SettingRow): string {
+    // The catalogue is the only place a label may come from. The server's own
+    // description is the last resort for a key the catalogue has never seen, and
+    // it is never preferred over a label: a description written in one language
+    // once turned up as Arabic copy on an English screen.
     return t(`settings.items.${row.key.replaceAll('.', '__')}.label`, {
       defaultValue: row.description ?? row.key,
     })
@@ -190,9 +194,13 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
   /** The control for one row: locked notice, yes/no, choices, number or text. */
   function controlOf(row: SettingRow) {
     if (row.locked) return <span className="pill">{t('settings.locked')}</span>
+    /* Each control carries the setting's own name, because the label in the cell
+       beside it is not associated with the input: a screen reader read "spin
+       button, 25" with nothing saying 25 of what. */
     if (row.type === 'boolean') {
       return (
         <select
+          aria-label={labelOf(row)}
           className="tap-input setting-select"
           value={valueOf(row)}
           onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
@@ -205,6 +213,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     if (row.type === 'enum' && row.values) {
       return (
         <select
+          aria-label={labelOf(row)}
           className="tap-input setting-select"
           value={valueOf(row)}
           onChange={(event) => setDraft((current) => ({ ...current, [row.key]: event.target.value }))}
@@ -219,6 +228,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
     }
     return (
       <input
+        aria-label={labelOf(row)}
         className="tap-input setting-input"
         type={isNumeric(row) ? 'number' : 'text'}
         min={row.min ?? undefined}
@@ -286,7 +296,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
             {logoUrl === null ? (
               <span className="logo-preview-none">{t('settings.company.none')}</span>
             ) : (
-              <img className="logo-preview-img" src={logoUrl} alt="" />
+              <img className="logo-preview-img" src={logoUrl} alt="" decoding="async" />
             )}
           </div>
           <div className="logo-copy">

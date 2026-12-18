@@ -243,6 +243,11 @@ export function Shell({
 
   return (
     <div className={desk ? 'app app-desk' : 'app app-phone'}>
+      {/* The first Tab lands here, not in the side menu: nineteen links stand
+          between a keyboard user and the page on a desk. */}
+      <a className="skip-link" href="#main">
+        {t('shell.skipToContent')}
+      </a>
       {desk && (
         <aside className="sidenav" aria-label={t('app.name')}>
           <div className="sidenav-brand">
@@ -251,7 +256,7 @@ export function Shell({
                 <SnowflakeMark />
               </span>
             ) : (
-              <img className="brand-mark brand-logo" src={logo} alt="" />
+              <img className="brand-mark brand-logo" src={logo} alt="" decoding="async" />
             )}
             <div className="brand-text">
               <div className="brand-name">{t('app.name')}</div>
@@ -319,7 +324,7 @@ export function Shell({
             {!desk && (
               <div className="topbar-brand">
                 <span className="brand-mark" aria-hidden="true">
-                  {logo === null ? <SnowflakeMark /> : <img className="brand-logo" src={logo} alt="" />}
+                  {logo === null ? <SnowflakeMark /> : <img className="brand-logo" src={logo} alt="" decoding="async" />}
                 </span>
                 <span className="brand-name">{t('app.name')}</span>
               </div>
@@ -378,8 +383,12 @@ export function Shell({
                   type="button"
                   className={userMenuOpen ? 'usermenu-btn usermenu-btn-open' : 'usermenu-btn'}
                   aria-haspopup="menu"
+                  /* On a phone the name and role are hidden and only the initial
+                     shows, so the button needs its name from here; on a desk the
+                     words on it are the name, and a second one would be read
+                     twice. */
+                  aria-label={desk ? undefined : session.user.fullName}
                   aria-expanded={userMenuOpen}
-                  aria-label={session.user.fullName}
                   onClick={() => setUserMenuOpen((was) => !was)}
                 >
                   <span className="usermenu-avatar" aria-hidden="true">
@@ -510,7 +519,7 @@ export function Shell({
           />
         )}
 
-        <main className="content" id="main">
+        <main className="content" id="main" tabIndex={-1}>
           {children}
         </main>
 

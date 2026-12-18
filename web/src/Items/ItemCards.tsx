@@ -10,6 +10,7 @@
  * The chips above the grid are the categories, and on a desk the same row carries
  * the sort. Both filter what is on screen; the search is the list's own.
  */
+import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Boxes, Drumstick, Fish, Beef, Package } from 'lucide-react'
 import { Pill, Qty, formatDate } from '../ui'
@@ -88,20 +89,27 @@ function DistributionBar({ stock }: { stock: ItemStock | undefined }) {
   )
 }
 
-export function ItemCard({
+/**
+ * One card, memoised.
+ *
+ * The search box and the chips live in the same component as the grid, so every
+ * keystroke re-rendered all of it. With a stable handler and a memo, only the
+ * cards whose item or stock actually changed redraw.
+ */
+export const ItemCard = memo(function ItemCard({
   item,
   stock,
   onOpen,
 }: {
   item: ItemRecord
   stock: ItemStock | undefined
-  onOpen: () => void
+  onOpen: (id: string) => void
 }) {
   const { t } = useTranslation()
   const band = worstBand(stock?.bands)
   const className = ['item-card', item.isActive ? '' : 'is-stopped'].filter(Boolean).join(' ')
   return (
-    <button type="button" className={className} onClick={onOpen}>
+    <button type="button" className={className} onClick={() => onOpen(item.id)}>
       <span className="item-card-top">
         <CategoryMark category={item.categoryNameAr} />
         <span className="item-card-names">
@@ -143,7 +151,7 @@ export function ItemCard({
       </span>
     </button>
   )
-}
+})
 
 /** The chips, and the sort on a desk. */
 export function ItemTools({

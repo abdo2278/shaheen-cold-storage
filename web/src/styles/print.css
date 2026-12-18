@@ -49,7 +49,8 @@
 .rdoc-pick.is-on {
   background: var(--primary-soft);
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--text);
+  font-weight: 700;
 }
 
 .rdoc-pick-name {
@@ -229,7 +230,7 @@
 }
 
 .rdoc-problem {
-  color: var(--bad);
+  color: var(--bad-ink);
   font-weight: 600;
 }
 
@@ -389,6 +390,16 @@
   color: var(--text-2);
 }
 
+/* The sheet is shown as it prints, so its own controls read on paper too: a
+   select that inherited the skin's colours printed dark text on the paper. */
+.rdoc-size select {
+  background: var(--paper);
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-rule);
+  border-radius: var(--radius-sm);
+  padding: 2px 4px;
+}
+
 .rdoc-pager {
   display: flex;
   align-items: center;
@@ -415,6 +426,7 @@
   padding: 5px 6px;
   line-height: 1.3;
   color: var(--paper-ink);
+  background: var(--paper);
   white-space: nowrap;
 }
 

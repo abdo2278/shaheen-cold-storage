@@ -21,7 +21,7 @@
 }
 
 .screen .danger {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* On the desk these screens sit inside the content column like any page. */
@@ -291,7 +291,7 @@
 }
 
 .qty-note-warn {
-  color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .qty-side {
@@ -383,7 +383,7 @@
 }
 
 .scan-hint-live {
-  color: var(--ok);
+  color: var(--ok-ink);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -410,7 +410,7 @@
   padding: var(--gap-3);
   border-radius: var(--radius);
   background: var(--ok-soft);
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .scan-found-label {
@@ -437,7 +437,7 @@
 /* ---------- Outbox (queue) and approvals ---------- */
 
 .done-line {
-  color: var(--ok);
+  color: var(--ok-ink);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -585,13 +585,15 @@
 
 .dispatch-step.is-done {
   border-color: var(--ok);
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .dispatch-step.is-now {
   border-color: var(--primary);
   background: var(--primary-soft);
-  color: var(--primary);
+  /* The accent on its own soft fill is 2.9:1 on the dark skin; the border and the
+     fill say "you are here", the words stay readable. */
+  color: var(--text);
   font-weight: 700;
 }
 

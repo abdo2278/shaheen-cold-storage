@@ -122,8 +122,10 @@
 
 .sidenav-item[aria-current='page'] {
   background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 600;
+  /* The accent on its own soft background measured 2.9:1 on the dark skin. The
+     background carries the accent; the words stay in the text colour. */
+  color: var(--text);
+  font-weight: 700;
 }
 
 .sidenav-item-label {
@@ -244,7 +246,7 @@
   padding: 2px 10px;
   border-radius: 999px;
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   font-size: var(--fs-small);
   font-weight: 600;
 }
@@ -286,7 +288,7 @@
 }
 
 .status-ok {
-  color: var(--ok);
+  color: var(--ok-ink);
   border-color: color-mix(in srgb, var(--ok) 30%, var(--divider));
 }
 
@@ -295,12 +297,12 @@
 }
 
 .status-bad {
-  color: var(--bad);
+  color: var(--bad-ink);
   border-color: color-mix(in srgb, var(--bad) 30%, var(--divider));
 }
 
 .status-warn {
-  color: var(--warn);
+  color: var(--warn-ink);
   border-color: color-mix(in srgb, var(--warn) 30%, var(--divider));
 }
 
@@ -419,7 +421,7 @@
 }
 
 .usermenu-item-danger {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 .usermenu-rule {
@@ -454,9 +456,11 @@
   position: relative;
 }
 
+/* The accent on the bar's own surface is 4.4:1 on the dark skin, just under the
+   4.5 a label this size needs. The link token is the accent made readable. */
 .bottomnav-item[aria-current='page'] {
-  color: var(--primary);
-  font-weight: 600;
+  color: var(--link);
+  font-weight: 700;
 }
 
 .bottomnav-item[aria-current='page'] .bottomnav-icon::after {
@@ -571,7 +575,7 @@
 }
 
 .moresheet-item-danger {
-  color: var(--bad);
+  color: var(--bad-ink);
 }
 
 /* ---------- Content area ---------- */
@@ -714,4 +718,26 @@
   background: var(--primary);
   border-color: var(--primary);
   color: var(--primary-text);
+}
+
+/* ---------------------------------------------------------------------------
+ * The skip link: out of the way until it is focused, then the first thing on
+ * the page.
+ * ------------------------------------------------------------------------ */
+
+.skip-link {
+  position: fixed;
+  inset-inline-start: var(--gap-2);
+  top: var(--gap-2);
+  z-index: 100;
+  padding: var(--gap-1) var(--gap-3);
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-text);
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
 }

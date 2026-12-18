@@ -118,7 +118,7 @@ export function ChamberDoor({
     .join(' ')
 
   return (
-    <button type="button" className={className} onClick={onOpen} aria-label={`${row.nameAr} · ${row.code}`}>
+    <button type="button" className={className} onClick={onOpen}>
       <span className="door-top">
         <span className="door-no">{doorNumber(row)}</span>
         <span className="door-code" dir="ltr">
