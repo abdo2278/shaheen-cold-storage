@@ -89,14 +89,20 @@ export interface PendingApproval {
   requestedBy: string
   permitNo: string
   createdAt: string
+  /* What the queue row already says about the document, so the card can name the
+     item, the chamber and the destination without a second read. A permit can
+     span chambers, so the first two are lists joined for the card. */
+  items: string[]
+  chambers: string[]
+  destination: string | null
 }
 
 export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
   if (MOCKS_ENABLED && isMock() && new URLSearchParams(window.location.search).has('empty')) return []
   if (MOCKS_ENABLED && isMock()) {
     return [
-      { id: 'permit-1', kind: 'permit', batchCode: 'CH-3', qty: 40, lines: 2, requestedBy: 'store1', permitNo: 'P-88421', createdAt: '2026-12-08T12:40:00Z' },
-      { id: 'sub-2', kind: 'submission', batchCode: 'B-2408', qty: 120, lines: 1, requestedBy: 'store1', permitNo: 'P-88422', createdAt: '2026-12-08T13:05:00Z' },
+      { id: 'permit-1', kind: 'permit', batchCode: 'CH-3', qty: 40, lines: 2, requestedBy: 'store1', permitNo: 'P-88421', createdAt: '2026-12-08T12:40:00Z', items: ['دجاج مجمد'], chambers: ['CH-1'], destination: 'فرع المعادي' },
+      { id: 'sub-2', kind: 'submission', batchCode: 'B-2408', qty: 120, lines: 1, requestedBy: 'store1', permitNo: 'P-88422', createdAt: '2026-12-08T13:05:00Z', items: ['لحم بقري'], chambers: ['CH-3'], destination: null },
     ]
   }
   // A permit with its lines is what waits for a decision now. Rows recorded
@@ -119,6 +125,9 @@ export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
       requestedBy: row.storekeeperName ?? '',
       permitNo: row.permitNo,
       createdAt: row.createdAt ?? '',
+      items: row.itemNames ?? [],
+      chambers: row.chamberCodes ?? [],
+      destination: row.destinationName ?? null,
     })),
     ...legacy.map((row) => ({
       id: String(row.id),
@@ -129,6 +138,9 @@ export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
       requestedBy: String(row.requested_by_name ?? ''),
       permitNo: String(row.permit_no ?? ''),
       createdAt: String(row.created_at ?? ''),
+      items: row.item_name !== undefined ? [String(row.item_name)] : [],
+      chambers: row.batch_code !== undefined ? [String(row.batch_code)] : [],
+      destination: row.destination_name === undefined ? null : String(row.destination_name),
     })),
   ]
 }

@@ -637,3 +637,73 @@
 .dispatch-consequence {
   text-align: center;
 }
+
+/* ---------------------------------------------------------------------------
+ * The phone's approval card: enough of the document to decide from, and the
+ * decision asked for once more with the lines in front of him.
+ * ------------------------------------------------------------------------ */
+
+.approve-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-1) var(--gap-2);
+  margin: 0;
+}
+
+.approve-facts dt {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.approve-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.approve-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+}
+
+.approve-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.approve-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 2px var(--gap-2);
+  padding: var(--gap-1) var(--gap-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+}
+
+.approve-line-item {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approve-line-meta {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.approve-line-qty {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.approve-line-expiry {
+  grid-column: 1 / -1;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
