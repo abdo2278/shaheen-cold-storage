@@ -19,7 +19,7 @@
     "build:web": "vite build --config web/vite.config.ts",
     "dev:web": "vite --config web/vite.config.ts",
     "typecheck:web": "node web/scripts/check-ui-rules.mjs && tsc -p web/tsconfig.json",
-    "test:web": "tsx --test web/src/outbox.test.ts web/src/scan-code.test.ts web/src/permit-keys.test.ts web/src/idle-lock.test.ts web/src/bands.test.ts web/src/route.test.ts web/src/ui/digits.test.ts web/src/ui/toast.test.ts web/src/error-messages.test.ts web/src/validation.test.ts",
+    "test:web": "tsx --test web/src/outbox.test.ts web/src/scan-code.test.ts web/src/permit-keys.test.ts web/src/idle-lock.test.ts web/src/bands.test.ts web/src/route.test.ts web/src/ui/digits.test.ts web/src/ui/toast.test.ts web/src/error-messages.test.ts web/src/validation.test.ts web/src/query-keys.test.ts",
     "qa:ui": "node web/qa/run.mjs",
     "qa:ui:update": "node web/qa/run.mjs --update",
     "backup:check": "tsx scripts/verify-backup.ts",

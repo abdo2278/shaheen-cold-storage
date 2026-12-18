@@ -55,6 +55,8 @@ import {
   useToast,
 } from './ui'
 import { errorTextFor } from './error-messages'
+import { useQuery, afterWrite } from './query'
+import { LOOKUP, keysFor } from './query-keys'
 
 type Mode = 'matrix' | 'detail' | 'create' | 'edit'
 type Row = { row: UserRow; activity: UserActivity | null }
@@ -147,7 +149,7 @@ export function Users() {
   }, [role, search])
 
   const loadChambers = useCallback(() => fetchChambers(), [])
-  const chambers = useAsync(loadChambers)
+  const chambers = useQuery(LOOKUP.chambers, loadChambers)
   const pageCount = Math.max(1, Math.ceil(total / USERS_PAGE))
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -462,11 +464,13 @@ export function Users() {
                       warehouseIds: input.warehouseIds,
                     })
                     show(t('users.saved', { name: input.fullName }))
+                    afterWrite('user.update', keysFor('user.update'))
                     setMode('detail')
                   } else {
                     clearDraft('users.new')
                     const result = await createUser(input)
                     show(t('users.created', { name: result.user.fullName }))
+                    afterWrite('user.create', keysFor('user.create'))
                     if (result.temporaryPassword) {
                       setTemporary({ username: result.user.username, password: result.temporaryPassword })
                     }

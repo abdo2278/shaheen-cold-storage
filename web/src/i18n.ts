@@ -22,7 +22,21 @@ export const resources = {
         emptyHint: 'كل صرف يُسجل بدون شبكة يظهر هنا حتى يصل.',
         status: { queued: 'في الانتظار', syncing: 'يُرسل', failed: 'فشل', conflict: 'يحتاج قراراً', done: 'تم' },
       },
-      status: { online: 'متصل', offline: 'بدون شبكة', queued: '{{count}} في الانتظار' },
+    
+
+  status: { online: 'متصل', offline: 'بدون شبكة', queued: '{{count}} في الانتظار' },
+  offline: {
+    waiting_one: 'انت بدون شبكة، وصرف واحد في الانتظار',
+    waiting_two: 'انت بدون شبكة، وصرفان في الانتظار',
+    waiting_few: 'انت بدون شبكة، و{{count}} صرف في الانتظار',
+    waiting_many: 'انت بدون شبكة، و{{count}} صرفاً في الانتظار',
+    waiting_other: 'انت بدون شبكة، و{{count}} صرف في الانتظار',
+    nothingWaiting: 'انت بدون شبكة، ومفيش حاجة في الانتظار',
+    lastSync: 'آخر مزامنة: {{time}}',
+    neverSynced: 'لسه ماحصلتش مزامنة على الجهاز ده',
+    openOutbox: 'افتح قائمة الانتظار',
+  },
+
       dispatch: {
         title: 'صرف كراتين',
         chamber: 'عنبر',
@@ -119,7 +133,15 @@ export const resources = {
         emptyHint: 'Anything you record without a network waits here until it sends.',
         status: { queued: 'queued', syncing: 'sending', failed: 'failed', conflict: 'needs a decision', done: 'sent' },
       },
-      status: { online: 'Online', offline: 'No network', queued: '{{count}} queued' },
+  status: { online: 'Online', offline: 'No network', queued: '{{count}} queued' },
+  offline: {
+    waiting_one: 'You are offline, 1 dispatch is waiting',
+    waiting_other: 'You are offline, {{count}} dispatches are waiting',
+    nothingWaiting: 'You are offline, nothing is waiting',
+    lastSync: 'Last sync: {{time}}',
+    neverSynced: 'This device has not synced yet',
+    openOutbox: 'Open the queue',
+  },
       dispatch: {
         title: 'Dispatch cartons',
         chamber: 'Chamber',

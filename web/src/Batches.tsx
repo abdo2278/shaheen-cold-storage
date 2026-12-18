@@ -43,6 +43,8 @@ import {
 import { bandTone } from './bands'
 import { Button, DataTable } from './ui'
 import { errorTextFor } from './error-messages'
+import { useQuery } from './query'
+import { LOOKUP } from './query-keys'
 
 const BANDS: BatchBand[] = ['ok', 'yellow', 'expired']
 /** The list pages at 30, the same as every other list. */
@@ -96,7 +98,7 @@ export function Batches({
   const [correctProblem, setCorrectProblem] = useState<string | null>(null)
   const [correctNotice, setCorrectNotice] = useState<string | null>(null)
 
-  const items = useAsync(useCallback(() => fetchItemOptions(), []))
+  const items = useQuery(LOOKUP.items, useCallback(() => fetchItemOptions(), []))
 
   const filters = useCallback(
     () => ({
@@ -190,7 +192,7 @@ export function Batches({
 
   // The chambers a correction can move the batch into. Only an admin asks for the
   // form, so only an admin's screen asks the server for the list.
-  const chambers = useAsync(useCallback(() => (canCorrect ? fetchChambers() : Promise.resolve([])), [canCorrect]))
+  const chambers = useQuery(LOOKUP.chambers, useCallback(() => (canCorrect ? fetchChambers() : Promise.resolve([])), [canCorrect]))
 
   function startCorrect() {
     if (open === null) return

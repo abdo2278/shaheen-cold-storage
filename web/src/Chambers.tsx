@@ -34,6 +34,8 @@ import { CategoryAdd } from './CategoryAdd'
 import { DataTable, DateField, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Pill, Qty, Skeleton, formatDate, useAsync, NumberInput, useToast } from './ui'
 import { Button } from './ui'
 import { errorTextFor } from './error-messages'
+import { useQuery, afterWrite } from './query'
+import { KEYS, LOOKUP, keysFor } from './query-keys'
 
 type Row = ChamberRow & {
   totals?: { cartons: string; items: number; batches: number; bands: Record<string, string> }
@@ -81,7 +83,7 @@ export function Chambers({
 }) {
   const { t, i18n } = useTranslation()
   const { show } = useToast()
-  const list = useAsync(useCallback(() => fetchChamberRows() as Promise<Row[]>, []))
+  const list = useQuery(KEYS.chambers, useCallback(() => fetchChamberRows() as Promise<Row[]>, []))
   const [openId, setOpenId] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('detail')
   const [addCode, setAddCode] = useState('')
@@ -93,7 +95,7 @@ export function Chambers({
   const [addProduction, setAddProduction] = useState(todayIso())
   const [addCartons, setAddCartons] = useState('')
   const [addProblem, setAddProblem] = useState<string | null>(null)
-  const categories = useAsync(useCallback(() => fetchCategories(), []))
+  const categories = useQuery(LOOKUP.categories, useCallback(() => fetchCategories(), []))
   const [adjustItem, setAdjustItem] = useState<ChamberItem | null>(null)
   const [adjustBatches, setAdjustBatches] = useState<BatchView[]>([])
   const [adjustBatchId, setAdjustBatchId] = useState('')
@@ -110,7 +112,7 @@ export function Chambers({
   const rows = list.data ?? []
   const open = rows.find((row) => row.id === openId) ?? null
 
-  const itemOptions = useAsync(useCallback(() => fetchItemOptions(), []))
+  const itemOptions = useQuery(LOOKUP.items, useCallback(() => fetchItemOptions(), []))
   /* The list he picks from: every item the warehouse already knows, narrowed by
      what he types, so adding a second batch to an existing item is one choice. */
   const itemChoices = (itemOptions.data ?? []).filter((option) => {
@@ -151,6 +153,7 @@ export function Chambers({
     try {
       await createChamber({ code: draftCode.trim().toUpperCase(), nameAr: draftName.trim(), sortOrder: rows.length + 1 })
       show(t('chambers.created', { name: draftName.trim() }))
+      afterWrite('chamber.create', keysFor('chamber.create'))
       setMode('detail')
       list.reload()
     } catch (failure) {
@@ -167,6 +170,7 @@ export function Chambers({
     try {
       await updateChamber(open.id, { nameAr: draftName.trim() })
       show(t('chambers.renamed'))
+      afterWrite('chamber.rename', keysFor('chamber.rename'))
       setMode('detail')
       list.reload()
       detail.reload()
@@ -184,6 +188,7 @@ export function Chambers({
     try {
       await updateChamber(open.id, { isActive: !open.isActive })
       show(open.isActive ? t('chambers.stopped') : t('chambers.restored'))
+      afterWrite('chamber.toggle', keysFor('chamber.toggle'))
       setMode('detail')
       list.reload()
     } catch (failure) {

@@ -1770,6 +1770,45 @@ main {
   }
 }
 
+/* A refresh in flight: a thin line under the top bar, never a skeleton over data
+   that is already on screen. */
+.updating-bar {
+  height: 2px;
+  background: transparent;
+}
+
+.updating-bar.is-on {
+  background: var(--primary);
+  animation: updating-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes updating-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Offline, the queue is the story: what is waiting and how old the last sync is. */
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-2);
+  flex-wrap: wrap;
+  padding: var(--gap-2) var(--gap-3);
+  background: var(--warn-soft);
+  color: var(--text);
+  border-block-end: 1px solid var(--divider);
+  font-size: var(--fs-small);
+}
+
+.offline-since {
+  color: var(--text-2);
+}
+
 /* The list of what a long form refused, at its top: one link per field. */
 .error-summary {
   border: 1px solid var(--bad);

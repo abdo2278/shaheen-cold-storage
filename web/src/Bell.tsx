@@ -5,9 +5,11 @@
  * hides it for this user only, and the next read from the server leaves it out
  * because the dismissal is stored against their account.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { dismissNotification, fetchNotifications, type NotificationView } from './api'
+import { KEYS } from './query-keys'
+import { invalidate, useQuery } from './query'
 
 function clockOf(iso: string | null): string {
   if (!iso) return ''
@@ -75,23 +77,15 @@ function detailOf(item: NotificationView, t: (key: string, options?: Record<stri
 
 export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
   const { t } = useTranslation()
-  const [items, setItems] = useState<NotificationView[]>([])
   const [open, setOpen] = useState(false)
-
-  useEffect(() => {
-    let alive = true
-    void fetchNotifications()
-      .then((result) => {
-        if (alive) setItems(result.items)
-      })
-      .catch(() => {
-        // A bell that cannot reach the server is silent rather than an error
-        // banner: the screens themselves already say when the app is offline.
-      })
-    return () => {
-      alive = false
-    }
-  }, [])
+  /**
+   * The bell is the one thing that has to be true without being asked: it polls
+   * every 45 seconds, and only while the tab is visible (the query layer stops a
+   * hidden tab's timer). The cached count is drawn at once, so opening the app
+   * does not flash an empty bell.
+   */
+  const notifications = useQuery(KEYS.notifications, fetchNotifications, { refetchInterval: 45_000 })
+  const items: NotificationView[] = notifications.data?.items ?? []
 
   // The server sends the sources in a fixed order, so the panel keeps that order
   // and puts one heading per source: a long list reads as groups, not a pile.
@@ -103,11 +97,12 @@ export function Bell({ onGo }: { onGo: (item: NotificationView) => void }) {
   }
 
   async function dismiss(key: string) {
-    setItems((current) => current.filter((entry) => entry.key !== key))
+    // Gone from the panel at once; the server is told behind the scenes, and the
+    // next read is what decides whether it stays gone.
     try {
       await dismissNotification(key)
-    } catch {
-      // The item comes back on the next read, which is the honest outcome.
+    } finally {
+      invalidate(KEYS.notifications)
     }
   }
 

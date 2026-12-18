@@ -79,14 +79,31 @@ import {
   useToast,
 } from './ui'
 import { errorTextFor } from './error-messages'
+import { invalidate, peek, setQueryData, useQuery } from './query'
+import { KEYS, keysFor } from './query-keys'
 
 export function AdminQueue() {
   const { t, i18n } = useTranslation()
   const { show } = useToast()
   const arabic = i18n.language === 'ar'
   const load = useCallback(() => fetchQueue(), [])
-  const queue = useAsync(load)
+  // The queue is the screen an admin leaves open: it polls every 45 seconds, and
+  // only while the tab is visible (the query layer stops a hidden tab's timer).
+  const queue = useQuery(KEYS.approvals, load, { refetchInterval: 45_000 })
   const rows = queue.data ?? []
+
+  /**
+   * Take the decided rows off the list before the server answers.
+   *
+   * A decision that has to wait for a round trip leaves the row on screen, and a
+   * person who has just pressed اعتماد presses it again. The snapshot comes back
+   * if the server refuses, with the reason in a toast.
+   */
+  function removeOptimistically(ids: string[]): () => void {
+    const before = peek<QueueRow[]>(KEYS.approvals) ?? []
+    setQueryData<QueueRow[]>(KEYS.approvals, before.filter((row) => !ids.includes(row.id)))
+    return () => setQueryData<QueueRow[]>(KEYS.approvals, before)
+  }
 
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [openId, setOpenId] = useState<string | null>(null)
@@ -147,14 +164,17 @@ export function AdminQueue() {
     if (open === null) return
     setBusy(true)
     setProblem(null)
+    const rollback = removeOptimistically([open.id])
     try {
       await decideOne('permit', open.id, action, action === 'reject' ? reason : note || undefined)
       setNote('')
       setReason('')
       setOpenId(null)
-      queue.reload()
+      invalidate(keysFor(action === 'approve' ? 'approval.approve' : 'approval.reject'))
     } catch (error) {
+      rollback()
       setProblem(errorTextFor(error))
+      show(errorTextFor(error), { tone: 'bad' })
     } finally {
       setBusy(false)
     }
@@ -166,6 +186,7 @@ export function AdminQueue() {
     if (permitIds.length === 0 && submissionIds.length === 0) return
     setBusy(true)
     setProblem(null)
+    const rollback = removeOptimistically(chosen.map((row) => row.id))
     try {
       const approved = { count: 0, totalQty: 0 }
       const rejected = { count: 0 }
@@ -210,7 +231,7 @@ export function AdminQueue() {
       setReason('')
       setConfirming(null)
       setOpenId(null)
-      queue.reload()
+      invalidate(keysFor(kind === 'approve' ? 'approval.approve' : 'approval.reject'))
       show(
         kind === 'approve'
           ? t('admin.queue.approved', { count: approved.count, cartons: approved.totalQty })
@@ -218,7 +239,9 @@ export function AdminQueue() {
         { tone: failed.length > 0 ? 'bad' : 'ok' },
       )
     } catch (error) {
+      rollback()
       setProblem(errorTextFor(error))
+      show(errorTextFor(error), { tone: 'bad' })
       setConfirming(null)
     } finally {
       setBusy(false)
@@ -238,12 +261,15 @@ export function AdminQueue() {
     }
     setBusy(true)
     setProblem(null)
+    const rollback = removeOptimistically([row.id])
     try {
       await decideOne(row.kind, row.id, 'approve', note || undefined)
       setOpenId(null)
-      queue.reload()
+      invalidate(keysFor('approval.approve'))
     } catch (error) {
+      rollback()
       setProblem(errorTextFor(error))
+      show(errorTextFor(error), { tone: 'bad' })
     } finally {
       setBusy(false)
     }

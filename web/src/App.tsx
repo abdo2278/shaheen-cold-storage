@@ -64,7 +64,8 @@ import {
   PasswordChangeRequired,
 } from './api'
 import { useCompanyLogo } from './use-logo'
-import { ErrorState } from './ui'
+import { Button, ErrorState, formatDateTime } from './ui'
+import { useIsFetching, useRefetchOnFocus } from './query'
 import { AdminAudit, AdminQueue } from './Admin'
 import { AdminReports } from './Reports'
 import { Destinations } from './Destinations'
@@ -220,10 +221,23 @@ function useOnline() {
  */
 type OutboxOutcome = 'sent' | 'queued' | 'failed' | 'conflict'
 
+/** Where the last time the queue reached the server is kept, across reloads. */
+const LAST_SYNC_KEY = 'shaheen.outbox.lastSync'
+
+function readLastSync(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_SYNC_KEY)
+  } catch {
+    return null
+  }
+}
+
 function useOutbox() {
   const outboxRef = useRef<ReturnType<typeof createOutbox> | null>(null)
   const [items, setItems] = useState<OutboxItem[]>([])
   const [ready, setReady] = useState(false)
+  /** When the queue last emptied into the server, so the banner can say how old it is. */
+  const [lastSync, setLastSync] = useState<string | null>(readLastSync)
 
   useEffect(() => {
     let cancelled = false
@@ -240,7 +254,19 @@ function useOutbox() {
 
   const refresh = useCallback(async () => {
     if (!outboxRef.current) return
-    setItems(await outboxRef.current.list())
+    const list = await outboxRef.current.list()
+    setItems(list)
+    // The queue emptying is the only honest signal that the server has everything:
+    // an item that failed is still in it.
+    if (list.length === 0) {
+      const now = new Date().toISOString()
+      setLastSync(now)
+      try {
+        window.localStorage.setItem(LAST_SYNC_KEY, now)
+      } catch {
+        // No storage: the banner says it does not know, which is the truth.
+      }
+    }
   }, [])
 
   const enqueue = useCallback(
@@ -295,7 +321,7 @@ function useOutbox() {
     [refresh],
   )
 
-  return { items, ready, enqueue, flush, drop, refresh, submit }
+  return { items, ready, enqueue, flush, drop, refresh, submit, lastSync }
 }
 
 /**
@@ -364,6 +390,10 @@ function useMenuClose(open: boolean, close: () => void) {
 export default function App() {
   const { t, i18n } = useTranslation()
   const online = useOnline()
+  // A phone that slept comes back with hours-old numbers: refresh what is on screen.
+  useRefetchOnFocus()
+  // One quiet line for every refresh in flight, instead of a skeleton per screen.
+  const fetching = useIsFetching()
   const outbox = useOutbox()
   const desk = useIsDesk()
 
@@ -929,10 +959,35 @@ export default function App() {
         {/* The connection and unsent-queue facts are a slim strip of their own
             under the top bar, at every width: inside the actions row they pushed
             the bell and the user menu off a 360px phone. */}
+        <div className={fetching ? 'updating-bar is-on' : 'updating-bar'} aria-hidden="true" />
         <div className="statusbar-strip">
           <StatusBar online={online} queued={queued} failed={failed} onOpenOutbox={() => go('outbox')} />
           {isMock() && <span className="demo-pill">{t('shell.demo')}</span>}
         </div>
+
+        {/* Offline, the queue is the whole story: how many dispatches are waiting
+            and how old the last sync is. The strip above says the connection is
+            gone; this says what that costs right now. */}
+        {!online && (
+          <div className="offline-banner" role="status">
+            <AlertTriangle size={18} aria-hidden="true" />
+            <span>
+              {queued === 0
+                ? t('offline.nothingWaiting')
+                : t('offline.waiting', { count: queued })}
+            </span>
+            <span className="offline-since">
+              {outbox.lastSync === null
+                ? t('offline.neverSynced')
+                : t('offline.lastSync', { time: formatDateTime(outbox.lastSync) })}
+            </span>
+            {queued > 0 && (
+              <Button variant="ghost" size="sm" type="button" onClick={() => go('outbox')}>
+                {t('offline.openOutbox')}
+              </Button>
+            )}
+          </div>
+        )}
 
         {scanOpen && (
           <Scan

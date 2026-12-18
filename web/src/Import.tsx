@@ -28,6 +28,8 @@ import { fetchImportRun, type ImportRunDetail } from './api-import-runs'
 import { ConfirmDialog, DataTable, EmptyState, ErrorState, PageHeader, Pager, Pill, Skeleton, formatDateTime, useAsync, useToast } from './ui'
 import { Button } from './ui'
 import { errorTextFor } from './error-messages'
+import { useQuery, afterWrite } from './query'
+import { KEYS, keysFor } from './query-keys'
 
 function kilobytes(bytes: number): string {
   if (bytes <= 0) return '—'
@@ -79,7 +81,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
 
   const [runsPage, setRunsPage] = useState(1)
   const RUNS_PAGE = 30
-  const runs = useAsync(useCallback(() => fetchImportRuns({ page: runsPage }), [runsPage]))
+  const runs = useQuery(`${KEYS.importRuns}:${runsPage}`, useCallback(() => fetchImportRuns({ page: runsPage }), [runsPage]))
   const runRows = runs.data?.rows ?? []
   const runTotal = runs.data?.total ?? 0
   const runsPageCount = Math.max(1, Math.ceil(runTotal / RUNS_PAGE))
@@ -204,6 +206,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     try {
       await commitImport(preview.token, partial, keeperMap)
       show(t('import.committed'))
+      afterWrite('import.commit', keysFor('import.commit'))
       setPreview(null)
       if (fileInput.current !== null) fileInput.current.value = ''
       setChosenFile('')
@@ -229,6 +232,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     try {
       await undoImportRun(run.id)
       show(t('import.undone'))
+      afterWrite('import.undo', keysFor('import.undo'))
       runs.reload()
     } catch (failure) {
       setProblem(failureText(failure, t))
@@ -248,6 +252,7 @@ export function Import({ canRun = false }: { canRun?: boolean }) {
     try {
       await discardImportRun(run.id)
       show(t('import.deleted'))
+      afterWrite('import.discard', keysFor('import.discard'))
       if (openRunId === run.id) setOpenRunId(null)
       runs.reload()
     } catch (failure) {

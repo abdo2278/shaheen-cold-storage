@@ -23,6 +23,8 @@ import { ApiError, errorText } from './api'
 import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync, useToast } from './ui'
 import { Button, DataTable } from './ui'
 import { errorTextFor } from './error-messages'
+import { useQuery, afterWrite } from './query'
+import { KEYS, keysFor } from './query-keys'
 
 /**
  * What a stored failure says on the screen.
@@ -62,9 +64,9 @@ export function Backups() {
   // told where the program is, and that instruction belongs on the page.
   const [missingTool, setMissingTool] = useState<{ tool: string; tried: string } | null>(null)
   const load = useCallback(() => fetchBackups(), [])
-  const list = useAsync(load)
+  const list = useQuery(KEYS.backups, load)
   const statusLoad = useCallback(() => fetchBackupStatus(), [])
-  const status = useAsync(statusLoad)
+  const status = useQuery(KEYS.backupStatus, statusLoad)
 
   async function take() {
     setBusy(true)
@@ -75,6 +77,7 @@ export function Backups() {
       await list.reload()
       await status.reload()
       show(t('backups.taken'))
+      afterWrite('backup.run', keysFor('backup.run'))
     } catch (error) {
       if (error instanceof ApiError && error.code === 'TOOL_MISSING') {
         setMissingTool({

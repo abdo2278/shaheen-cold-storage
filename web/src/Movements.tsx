@@ -49,6 +49,9 @@ import {
   useToast,
 } from './ui'
 import { errorTextFor } from './error-messages'
+import { useQuery, afterWrite } from './query'
+import { LOOKUP, keysFor } from './query-keys'
+import { KEYS } from './query-keys'
 
 type Action = 'opening' | 'return' | 'adjustment' | 'reverse'
 
@@ -96,9 +99,9 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   const { t } = useTranslation()
   const { show } = useToast()
 
-  const batches = useAsync(useCallback(() => fetchBatches(), []))
-  const chambers = useAsync(useCallback(() => fetchChamberRows(), []))
-  const items = useAsync(useCallback(() => fetchItemOptions(), []))
+  const batches = useQuery(LOOKUP.batches, useCallback(() => fetchBatches(), []))
+  const chambers = useQuery(LOOKUP.chambers, useCallback(() => fetchChamberRows(), []))
+  const items = useQuery(LOOKUP.items, useCallback(() => fetchItemOptions(), []))
 
   const [ledgerItem, setLedgerItem] = useState('')
   const [ledgerExpiry, setLedgerExpiry] = useState('')
@@ -107,7 +110,7 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
   // The ledger pages at 30, like every other list: the server sends one page and
   // the true count, so "صفحة 2 من 9 · 264 حركة" is the number the rows add up to.
   const [ledgerPage, setLedgerPage] = useState(1)
-  const ledger = useAsync(
+  const ledger = useQuery(KEYS.movements, 
     useCallback(
       () =>
         fetchMovementPage({
@@ -255,6 +258,8 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
         ],
       })
       show(t('manual.done'))
+      afterWrite('movement.opening', keysFor('movement.opening'))
+      afterWrite('movement.opening', keysFor('movement.opening'))
       setOpeningCartons('')
       setOpeningNote('')
       ledger.reload()
@@ -281,6 +286,8 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
         note: returnNote.trim() === '' ? undefined : returnNote.trim(),
       })
       show(t('manual.done'))
+      afterWrite('movement.return', keysFor('movement.return'))
+      afterWrite('movement.opening', keysFor('movement.opening'))
       setReturnQty('')
       setReturnNote('')
       ledger.reload()
@@ -307,6 +314,8 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
         movementDate: adjustDate,
       })
       show(t('manual.done'))
+      afterWrite('movement.adjust', keysFor('movement.adjust'))
+      afterWrite('movement.opening', keysFor('movement.opening'))
       setAdjustDelta('')
       setAdjustReason('')
       ledger.reload()
@@ -332,6 +341,8 @@ export function Movements({ canCreate, canPrint = false, canAdjust, canReverse, 
     try {
       await reverseMovement(reverseTarget.id, reverseReason.trim())
       show(t('manual.done'))
+      afterWrite('movement.reverse', keysFor('movement.reverse'))
+      afterWrite('movement.opening', keysFor('movement.opening'))
       setReverseReason('')
       setReverseTarget(null)
       ledger.reload()

@@ -33,12 +33,14 @@ import { ApiError } from './api'
 import { announceLogoChanged } from './use-logo'
 import { Button, DataTable, useToast } from './ui'
 import { errorTextFor } from './error-messages'
+import { useQuery, afterWrite } from './query'
+import { KEYS, LOOKUP, keysFor } from './query-keys'
 
 export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {}) {
   const { t } = useTranslation()
   const { show } = useToast()
   const load = useCallback(() => fetchSettings(), [])
-  const settings = useAsync(load)
+  const settings = useQuery(KEYS.settings, load)
   const [draft, setDraft] = useState<Record<string, string>>({})
   // Anything typed into a setting and not saved is unsaved work.
   useUnsavedGuard(Object.keys(draft).length > 0)
@@ -157,6 +159,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
       }
       setSavedCount(saved.length)
       show(t('settings.savedCount', { count: saved.length }))
+      afterWrite('settings.save', keysFor('settings.save'))
     } catch (problem) {
       setError(errorTextFor(problem))
     } finally {
@@ -381,7 +384,7 @@ export function Settings({ onOpenAccount }: { onOpenAccount?: () => void } = {})
  */
 function ResetPanel() {
   const { t } = useTranslation()
-  const who = useAsync(useCallback(() => me(), []))
+  const who = useQuery(LOOKUP.me, useCallback(() => me(), []))
   const [scope, setScope] = useState<{ tables: string[]; kept: string[] } | null>(null)
   const [armed, setArmed] = useState(false)
   const [password, setPassword] = useState('')

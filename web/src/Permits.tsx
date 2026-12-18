@@ -64,6 +64,8 @@ import {
 } from './ui'
 import { errorTextFor } from './error-messages'
 import { dateIssue, focusFirstInvalidSoon, quantityIssue } from './validation'
+import { useQuery, afterWrite } from './query'
+import { KEYS, LOOKUP, keysFor } from './query-keys'
 
 const DIRECTIONS: PermitDirection[] = ['outflow', 'inflow', 'return']
 /** The states a permit can be in, in the order the register reads them. */
@@ -212,7 +214,8 @@ export function Permits({
     setPage(1)
   }, [applied, statusFilter, directionFilter, dateFrom, dateTo])
 
-  const list = useAsync(
+  const list = useQuery(
+    KEYS.permits,
     useCallback(
       () =>
         fetchPermits({
@@ -232,20 +235,22 @@ export function Permits({
   const total = list.data?.total ?? 0
   const pageSize = list.data?.pageSize ?? 30
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
-  const batches = useAsync(useCallback(() => fetchBatches(), []))
+  const batches = useQuery(LOOKUP.batches, useCallback(() => fetchBatches(), []))
   /* الوجهة: the list the permit header picks from. It is the same list the
      dispatch screen offers, so a permit and a phone dispatch name the same row
      and the movement report can group by it. */
-  const destinations = useAsync(useCallback(() => fetchDestinations(true), []))
+  const destinations = useQuery(LOOKUP.destinations, useCallback(() => fetchDestinations(true), []))
   /* The picker follows the paper's direction. وارد is how stock arrives, so it
      offers every item and then every chamber that holds that item even at zero,
      because a chamber that has run out is where the next cartons go. صادر keeps
      the old rule: only what there is to take. */
   const inbound = lineDirection === 'inflow'
-  const catalogue = useAsync(
+  const catalogue = useQuery(
+    `${LOOKUP.items}:permit-picker:${inbound ? 'in' : 'out'}`,
     useCallback(() => (inbound ? fetchItems({ limit: 200 }) : Promise.resolve([])), [inbound]),
   )
-  const itemChambers = useAsync(
+  const itemChambers = useQuery(
+    `${LOOKUP.batches}:permit-line:${itemId}`,
     useCallback(
       () => (inbound && itemId !== '' ? fetchItemBatches(itemId) : Promise.resolve([])),
       [inbound, itemId],
@@ -335,6 +340,7 @@ export function Permits({
       clearDraft('permits.new')
       list.reload()
       show(t('permits.created', { no: created.permit.permitNo }))
+      afterWrite('permit.create', keysFor('permit.create'))
       await open(created.permit.id)
     } catch (failure) {
       setProblem(errorTextFor(failure))
@@ -384,6 +390,7 @@ export function Permits({
       setQty('')
       list.reload()
       show(t('permits.lineAdded'))
+      afterWrite('permit.addLine', keysFor('permit.addLine'))
     } catch (failure) {
       setProblem(errorTextFor(failure))
     } finally {
@@ -433,6 +440,7 @@ export function Permits({
       setRejectReason('')
       list.reload()
       show(t('permits.reject.done'))
+      afterWrite('permit.reject', keysFor('permit.reject'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.locked'))
@@ -451,6 +459,7 @@ export function Permits({
       setDetail({ ...detail, permit: { ...detail.permit, notes: saved.permit.notes } })
       list.reload()
       show(t('permits.note.saved'))
+      afterWrite('permit.note', keysFor('permit.note'))
     } catch (failure) {
       setProblem(errorTextFor(failure))
     } finally {
@@ -494,6 +503,7 @@ export function Permits({
       setEditing(false)
       list.reload()
       show(t('permits.edit.saved'))
+      afterWrite('permit.updateHeader', keysFor('permit.updateHeader'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'PERMIT_DUPLICATE') setProblem(t('permits.edit.duplicate'))
@@ -517,6 +527,7 @@ export function Permits({
       setDeleting(false)
       list.reload()
       show(t('permits.remove.done', { no: removed.permitNo }))
+      afterWrite('permit.remove', keysFor('permit.remove'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.remove.refused'))
@@ -546,6 +557,7 @@ export function Permits({
           ? t('permits.reverse.partial', { done: done.reversalIds.length, skipped: done.alreadyReversed })
           : t('permits.reverse.done'),
       )
+      afterWrite('permit.reverse', keysFor('permit.reverse'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'ALREADY_REVERSED') setProblem(t('permits.reverse.already'))
@@ -568,6 +580,7 @@ export function Permits({
       setDetail(refreshed)
       list.reload()
       show(t('permits.sent'))
+      afterWrite('permit.submit', keysFor('permit.submit'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'PERMIT_NOT_OPEN') setProblem(t('permits.nothingToSend'))
@@ -589,6 +602,7 @@ export function Permits({
       setDetail(refreshed)
       list.reload()
       show(t('permits.lineRemoved'))
+      afterWrite('permit.removeLine', keysFor('permit.removeLine'))
     } catch (failure) {
       const code = failure instanceof ApiError ? failure.code : ''
       if (code === 'LINE_ALREADY_MOVED') setProblem(t('permits.lineMoved'))

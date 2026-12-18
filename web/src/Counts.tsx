@@ -31,6 +31,8 @@ import {
 import { DataTable, ErrorState, PageHeader, Pill, Qty, Skeleton, formatDate, formatDateTime, useAsync, useToast } from './ui'
 import { Button } from './ui'
 import { errorTextFor } from './error-messages'
+import { useQuery, afterWrite } from './query'
+import { KEYS, LOOKUP, keysFor } from './query-keys'
 
 const PAGE = 30
 
@@ -69,8 +71,8 @@ export function Counts({ canCount }: { canCount: boolean }) {
     () => fetchCounts(page, status === '' ? undefined : status),
     [page, status],
   )
-  const list = useAsync(loadList)
-  const chambers = useAsync(useCallback(() => fetchChambers(), []))
+  const list = useQuery(KEYS.counts, loadList)
+  const chambers = useQuery(LOOKUP.chambers, useCallback(() => fetchChambers(), []))
 
   const [newFor, setNewFor] = useState('')
   const [newNote, setNewNote] = useState('')
@@ -165,6 +167,7 @@ export function Counts({ canCount }: { canCount: boolean }) {
                 void run(async () => {
                   const created = await openStockCount(newFor, newNote)
                   show(t('counts.opened'))
+                  afterWrite('count.open', keysFor('count.open'))
                   setNewFor('')
                   setNewNote('')
                   list.reload()
@@ -641,6 +644,7 @@ function CountDetailView({ id, canCount, onBack }: { id: string; canCount: boole
                           try {
                             setDetail(await closeStockCount(id, closeNote))
                             show(t('counts.closed'))
+                            afterWrite('count.close', keysFor('count.close'))
                             setConfirming(false)
                           } catch (error) {
                             setProblem(errorTextFor(error))

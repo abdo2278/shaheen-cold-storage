@@ -21,6 +21,8 @@ import {
 import { EmptyState, ErrorState, PageHeader, Pill, Skeleton, useAsync } from './ui'
 import { Button, DataTable, useToast } from './ui'
 import { errorTextFor } from './error-messages'
+import { invalidate, useQuery, afterWrite } from './query'
+import { KEYS, keysFor } from './query-keys'
 
 /** What the row's two name fields hold while it is being edited. */
 type Draft = { nameAr: string; nameEn: string }
@@ -33,7 +35,7 @@ export function Destinations() {
   // The admin's list, retired rows included: a retired customer is exactly the
   // one he may want to bring back.
   const load = useCallback(() => fetchDestinations(), [])
-  const list = useAsync(load)
+  const list = useQuery(KEYS.destinations, load)
 
   const [newNameAr, setNewNameAr] = useState('')
   const [newNameEn, setNewNameEn] = useState('')
@@ -63,6 +65,7 @@ export function Destinations() {
       setNewNameAr('')
       setNewNameEn('')
       show(t('destinations.added', { name: nameAr }))
+      afterWrite('destination.create', keysFor('destination.create'))
       list.reload()
     } catch (failure) {
       setProblem(errorTextFor(failure))
@@ -82,6 +85,7 @@ export function Destinations() {
       await updateDestination(id, { nameAr, nameEn: nameEn === '' ? null : nameEn })
       setEditing(null)
       show(t('destinations.saved'))
+      afterWrite('destination.update', keysFor('destination.update'))
       list.reload()
     } catch (failure) {
       setProblem(errorTextFor(failure))
@@ -96,6 +100,7 @@ export function Destinations() {
     try {
       await updateDestination(row.id, { isActive })
       show(isActive ? t('destinations.restored', { name: nameOf(row) }) : t('destinations.retired', { name: nameOf(row) }))
+      afterWrite('destination.update', keysFor('destination.update'))
       list.reload()
     } catch (failure) {
       setProblem(errorTextFor(failure))

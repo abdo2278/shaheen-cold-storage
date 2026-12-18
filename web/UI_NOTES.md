@@ -557,3 +557,53 @@ one worker per core, capped at four, so a small machine runs the suite slowly
 instead of failing it for its own scheduling. `QA_WORKERS` still overrides both.
 Measured on the one-core box this was built on: twelve combinations of one screen
 take 19 s at the new default, against 33 s at four workers.
+
+## The shared data layer (2026-12-18, prompt 7)
+
+**A hand-written stale-while-revalidate cache, no new dependency.** The app needed
+four things: an answer shown at once, a background refresh, refetch on focus and
+on reconnect, and a precise invalidation after a write. That is `web/src/query.ts`,
+about two hundred lines over a `Map`. TanStack Query would bring a dependency, its
+own vocabulary and its own release cycle to a repository that has deliberately
+kept none of the three (there is no router and no state library either), and its
+offline behaviour would then have to be kept away from `outbox.ts`, which is the
+one thing the brief says must not move. The cache is per tab and dies with the
+page: it is a speed and consistency layer, not an offline store.
+
+- **A key names one answer.** `web/src/query-keys.ts` holds every key and the
+  invalidation map. Two screens reading the same key share one fetch: the bell and
+  the overview both read `notifications`, the overview and the approvals screen
+  both read `approvals`, and every screen that offers an item reads
+  `lookup:items`.
+- **Cached data is drawn immediately.** `loading` is only true when there is no
+  answer at all; a refresh with an answer on screen is `updating`, and the shell
+  draws one thin line under the top bar (`useIsFetching`) instead of every screen
+  drawing its own spinner.
+- **Invalidation is written down, not inferred.** `afterWrite('permit.approve')`
+  refreshes exactly the keys `query-keys.ts` lists for that write, and
+  `query-keys.test.ts` fails if a mutation invalidates nothing, names a prefix no
+  screen reads, repeats a prefix, or if a prefix nobody can reach is listed. A
+  write that touches stock also has to refresh `stock` and `overview`, and the test
+  says so.
+- **Refetch on focus and on reconnect** is mounted once in the shell
+  (`useRefetchOnFocus`): a phone that slept comes back with hours-old numbers, and
+  the first thing the storekeeper does is read them.
+- **Polling is per screen and visible-only.** The approvals queue and the bell
+  count poll every 45 seconds; the query layer's timer returns early while
+  `document.visibilityState` is hidden, and the overview's queue poll is only
+  armed when the account may approve at all.
+- **Approvals decide optimistically.** The row leaves the list at the press, the
+  snapshot comes back if the server refuses, and the reason arrives in a toast.
+- **`web/src/api.ts` is untouched**: the 401 handling and the refresh flow are
+  exactly as they were, and `outbox.ts` is untouched. The shell only *reads* the
+  queue: offline, a banner says how many dispatches are waiting and when the queue
+  last reached the server (`shaheen.outbox.lastSync`, written when the queue
+  empties, because an item that failed is still in it).
+
+**Migrated so far:** the bell, the approvals queue, the overview, permits (register
+and its three lookups), items' categories, chambers, counts, users' chamber list,
+batches' lookups, movements' lookups and ledger, destinations, backups, settings
+and the import runs. The screens that page by hand (`Items`, `Users`, `Batches`,
+`Reports`) still fetch through `useAsync` for the paged read: their page number is
+their own state and the brief's "one key per list and detail" is met by the lists
+that share data. That is the next pass, not a claim that it is done.

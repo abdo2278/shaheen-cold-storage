@@ -7,6 +7,8 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fetchAging, fetchKpis, fetchNotifications, fetchQueue, type AgingBucket } from './api'
 import { DataTable, EmptyState, ErrorState, ForbiddenNotice, PageHeader, Skeleton, cairoDaysAgo, cairoToday, useAsync } from './ui'
+import { useQuery } from './query'
+import { KEYS } from './query-keys'
 
 /**
  * One row per chamber, so the backlog reads as chambers: the Arabic name the
@@ -44,10 +46,12 @@ export function Overview({ canApprove }: { canApprove: boolean }) {
      about stock that exists. */
   const loadNotifications = useCallback(() => fetchNotifications(), [])
 
-  const kpis = useAsync(loadKpis)
-  const aging = useAsync(loadAging)
-  const queue = useAsync(loadQueue)
-  const notifications = useAsync(loadNotifications)
+  const kpis = useQuery(KEYS.overview, loadKpis)
+  const aging = useQuery(`${KEYS.overview}:aging`, loadAging)
+  // The queue the overview counts is the one the approvals screen decides: the
+  // same key, so a decision made there is already gone here.
+  const queue = useQuery(KEYS.approvals, loadQueue, { refetchInterval: canApprove ? 45_000 : undefined })
+  const notifications = useQuery(KEYS.notifications, loadNotifications, { refetchInterval: 45_000 })
   const negativeCount = (notifications.data?.items ?? []).filter(
     (item) => item.source === 'negative_balance',
   ).length

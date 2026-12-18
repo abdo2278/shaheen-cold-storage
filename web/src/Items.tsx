@@ -51,6 +51,8 @@ import { Button } from './ui'
 import { errorTextFor } from './error-messages'
 import { dateIssue, focusFirstInvalidSoon } from './validation'
 import { clearDraft, useDraft } from './use-draft'
+import { useQuery } from './query'
+import { LOOKUP } from './query-keys'
 
 const CODE = /^[A-Z0-9][A-Z0-9-]*$/
 /** How many items one page of the list holds. */
@@ -163,7 +165,7 @@ export function Items({
     setPage(1)
   }, [applied, categoryFilter, showInactive])
 
-  const categories = useAsync(useCallback(() => fetchCategories(), []))
+  const categories = useQuery(LOOKUP.categories, useCallback(() => fetchCategories(), []))
   const rows = itemRows
   const pageCount = Math.max(1, Math.ceil(itemTotal / ITEMS_PAGE))
 
