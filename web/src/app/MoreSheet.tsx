@@ -1,0 +1,88 @@
+/**
+ * The phone's More sheet: every screen the four tabs left out, grouped the way
+ * the side navigation groups them, plus the account and the way out.
+ *
+ * It is a dialog and behaves like one: the focus goes in, the page behind does not
+ * scroll, and the phone's back gesture closes it because the shell gives it a
+ * history entry.
+ */
+import type { RefObject } from 'react'
+import { useTranslation } from 'react-i18next'
+import { KeyRound, LogOut, X } from 'lucide-react'
+import type { Tab } from '../nav'
+import { navEntry, navTarget } from './routes'
+
+export interface MoreSheetProps {
+  groups: Array<{ id: string; label: string; tabs: Tab[] }>
+  current: (tab: Tab) => boolean
+  onGo: (tab: Tab) => void
+  queued: number
+  /** The account screen and the sign-out are offered to everyone. */
+  hasAccount: boolean
+  onClose: () => void
+  onLogout: () => void
+  backdropRef: RefObject<HTMLDivElement | null>
+}
+
+export function MoreSheet({ groups, current, onGo, queued, hasAccount, onClose, onLogout, backdropRef }: MoreSheetProps) {
+  const { t } = useTranslation()
+  return (
+    <div className="moresheet-backdrop" ref={backdropRef}>
+      <div className="moresheet" role="dialog" aria-modal="true" aria-label={t('shell.more')}>
+        <div className="moresheet-head">
+          <div className="moresheet-title">{t('shell.more')}</div>
+          <button type="button" className="iconbtn" aria-label={t('common.close')} onClick={onClose}>
+            <X size={22} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="moresheet-body">
+          {groups.map((group) => (
+            <div key={group.id} className="moresheet-group">
+              <div className="moresheet-group-title" aria-hidden="true">
+                {t(group.label)}
+              </div>
+              {group.tabs.map((id) => {
+                const entry = navEntry(id)
+                if (entry === undefined) return null
+                const Icon = entry.icon
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={current(id) ? 'moresheet-item moresheet-item-current' : 'moresheet-item'}
+                    aria-current={current(id) ? 'page' : undefined}
+                    onClick={() => onGo(navTarget(id, false))}
+                  >
+                    <Icon size={22} aria-hidden="true" />
+                    <span>{t(`nav.${id}`)}</span>
+                    {id === 'outbox' && queued > 0 && <span className="sidenav-count">{queued}</span>}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+          {hasAccount && (
+            <div className="moresheet-group">
+              <div className="moresheet-group-title" aria-hidden="true">
+                {t('shell.userHead')}
+              </div>
+              <button
+                type="button"
+                className={current('account') ? 'moresheet-item moresheet-item-current' : 'moresheet-item'}
+                aria-current={current('account') ? 'page' : undefined}
+                onClick={() => onGo('account')}
+              >
+                <KeyRound size={22} aria-hidden="true" />
+                <span>{t('account.link')}</span>
+              </button>
+              <button type="button" className="moresheet-item moresheet-item-danger" onClick={onLogout}>
+                <LogOut size={22} aria-hidden="true" />
+                <span>{t('shell.logout')}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

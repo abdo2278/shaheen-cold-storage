@@ -607,3 +607,124 @@ and the import runs. The screens that page by hand (`Items`, `Users`, `Batches`,
 `Reports`) still fetch through `useAsync` for the paged read: their page number is
 their own state and the brief's "one key per list and detail" is met by the lists
 that share data. That is the next pass, not a claim that it is done.
+
+## The strings, split by area (2026-12-18, prompt 8)
+
+`web/src/i18n.ts` was one 4,557-line file. It is now `web/src/i18n/index.ts`
+(the assembly: eleven areas merged into the resource object i18next is started
+with) plus `web/src/i18n/ar/<area>.ts` and `web/src/i18n/en/<area>.ts`:
+`shell`, `permits`, `stock`, `flow`, `counts`, `reports`, `admin`, `people`,
+`import`, `bell`, `errors`. The old path stays as a two-line re-export, so every
+`from './i18n'` keeps working.
+
+The area files are **generated from the runtime object** rather than hand-split:
+the one file had grown through a dozen `mergeDeep` passes whose result was the
+only thing that mattered, and re-typing 4,500 lines by hand would have been a
+translation exercise with a build as the only proof. The generator dumped the
+merged object, wrote one file per area, and the `mergeDeep` layer went away with
+it. Nobody should edit them by hand expecting a merge: they are plain data now.
+
+`web/src/i18n/parity.test.ts` is the point of the split, and it found four real
+gaps that had been invisible because i18next falls back silently:
+
+- `import.checkCode` (R1–R10) existed only in Arabic, so the English import
+  report showed the bare code.
+- `import.issue.*` (22 refusal reasons) existed only in Arabic, so an English
+  screen fell back to the code.
+- `import.issues.title` and `import.issues.chamberHint` existed only in Arabic.
+- `admin.reports.openBatch` existed only in English, so an Arabic screen showed
+  an English sentence, which is the one thing the owner asked for in December.
+
+All four are filled in now, in the language that was missing, with the same
+meaning. The test also knows that Arabic has six plural forms and English two, and
+that a settings `hint: ''` means "this setting has no hint": it compares the key
+paths with the plural suffix removed, and it compares blanks as a set, so a
+deliberate blank in both languages passes and a blank in one language fails.
+
+## App.tsx, in pieces (2026-12-18, prompt 8, in progress)
+
+`App.tsx` was 1,268 lines holding the navigation table, the session restore, the
+skin, the outbox, the chrome and the screen switch. Three pieces have moved out so
+far, each a plain move with the checks run after it:
+
+- **`web/src/app/routes.ts`** — the navigation as data: `NAV_ENTRIES`,
+  `NAV_GROUPS`, `BOTTOM_NAV`, and the three readers (`navEntry`, `canOpen`,
+  `navTarget`). Nothing in it draws anything, which is why it is a `.ts` file.
+- **`web/src/app/session.ts`** — `useSkin` and `useSession`. The restore order
+  (this tab's token first, the refresh cookie second) moved with its comment,
+  because that order is the thing that was got wrong once.
+- **`web/src/app/BottomNav.tsx`** and **`web/src/app/MoreSheet.tsx`** — the phone's
+  bar and its sheet, taking the tabs, the current-screen test and the two
+  callbacks, and knowing nothing about the session or the data.
+
+App.tsx is 1,038 lines now. Still inside it: the top bar, the side navigation, the
+status strip and the offline banner (which belong in `app/Shell.tsx`), and the
+switch that turns a tab into a screen (`app/Screen.tsx`). Those two are the next
+move; App.tsx is not under 150 lines yet, and this note says so rather than
+implying the split is finished.
+
+### App.tsx: finished (2026-12-18)
+
+The rest of the shell left, and `App.tsx` is **250 lines**: who is signed in, where
+they are, what the queue holds, which screens the role may open, and the two
+components that draw it. Nothing in it positions a pixel.
+
+- **`web/src/app/Shell.tsx`** (489) — the frame: side navigation, top bar, search,
+  scan layer, bell, user menu, the status strip and offline banner, the phone's
+  bottom bar and More sheet, plus `SnowflakeMark` and `StatusBar`. It owns the
+  layers it opens (`moreOpen`, `userMenuOpen`, `phoneSearchOpen`, `scanOpen`) and
+  their history guards, because those are one open-at-a-time facts about the frame.
+- **`web/src/app/Screen.tsx`** (217) — the tab→screen switch and nothing else, so
+  the list of screens exists once.
+- **`web/src/app/navigation.ts`** (135) — `useNavigation(desk, hasSession)`: the
+  route state, the popstate handler, the sentinel entry, scroll restore and the
+  four moves (`go`, `openRecord`, `closeRecord`). The sentinel and the scroll
+  restore are the two things that were fragile, so they are in one file with
+  their reasons.
+- **`web/src/app/useViewport.ts`** (40) — `useIsDesk` and `useOnline`; the
+  breakpoint (900px) is written once.
+- **`web/src/app/useOutbox.ts`** (118) — the React wrapper over `outbox.ts`.
+
+Behaviour is unchanged: same routes, same guards, same back/forward behaviour.
+Checks after the move: `typecheck:web` clean, `test:web` 88 pass 0 fail,
+`build:web` ok, and the qa suite green on the two viewports that matter for the
+frame (360x740 ar light, 1366x800 ar light: 46 tests each) plus all 9 history and
+gallery tests, with 0 new findings.
+
+The screen files are next, and `api.ts` after them.
+
+### الأذون (permits) into a folder (2026-12-18)
+
+`web/src/Permits.tsx` was 1,511 lines: one component holding the register, the
+header being written, the permit open in the drawer and fifteen actions on it.
+It is a folder now, and no file in it is over 500 lines:
+
+- **`index.tsx`** (167) — the page, the split layout and the seam between the
+  three hooks. Opening a permit puts the create form away and starting one puts
+  the open permit away; each hook needs the other's move and one of them is
+  always declared second, so they meet through one holder ref, with the reason
+  written where it is used.
+- **`usePermitList.ts`** (102) — the search, the four filters, the page and the
+  query. `PermitListRow` is exported from here, so the table's generic is the
+  server's row and not a copy of it.
+- **`usePermitCreate.ts`** (157) — the header being written, its two refusals,
+  the device draft and the unsaved guard.
+- **`usePermitDetail.ts`** (500) — the permit open, and every action on it: add a
+  line, reject, note, correct the header, remove a draft, reverse, send, print.
+  Each action re-reads the document rather than guessing its new shape.
+- **`usePermitPicker.ts`** (73) — which items, which chambers, how much is left
+  on the picked batch, and the draft's own lines taken off the balance.
+- **`PermitFilters.tsx`** (84), **`PermitListPanel.tsx`** (120),
+  **`PermitCreatePanel.tsx`** (127), **`PermitDetailPanel.tsx`** (426),
+  **`PermitLinesTable.tsx`** (71), **`PermitLineForm.tsx`** (188),
+  **`helpers.ts`** (50) — the panels, one each, with the JSX moved verbatim.
+
+One behaviour had to be made explicit rather than shared: the create form and
+the drawer each had their own `busy`/`problem` once split, where they shared one
+before. They are never on screen at the same time (`creating` swaps one for the
+other), so no message can leak from one to the other; the reset that `open()`
+and `startCreate()` did to the shared pair is now each hook's own.
+
+Checks: `typecheck:web` clean, `test:web` 88 pass 0 fail, `build:web` ok, and the
+permits screen walked at 360x740 and 1366x800 Arabic light for all three roles
+(6 tests, 0 findings).
