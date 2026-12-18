@@ -207,14 +207,6 @@ export async function refresh(
   return { ...(await get(countId)), added }
 }
 
-/**
- * Closes the count: every counted line whose number differs from the book becomes
- * one adjustment movement, then the count is marked closed.
- *
- * Each settlement is its own transaction inside `movements.adjustment`, and the
- * line records the movement it produced, so a close that is interrupted half way
- * is finished by closing again: the lines already settled are skipped.
- */
 export async function close(
   actor: AuthContext,
   countId: string,
@@ -222,49 +214,59 @@ export async function close(
 ): Promise<{ count: repo.CountHeader; lines: repo.CountLine[]; settled: number }> {
   await requireDraftInChamber(actor, countId)
 
-  const before = await repo.linesOf(undefined, countId)
-  const stale = before.filter((line) => line.stale)
-  if (stale.length > 0) {
-    throw errors.conflict('COUNT_STALE', 'The chamber moved while this count was open', {
-      staleLines: stale.length,
-      items: stale.slice(0, 5).map((line) => line.itemCode),
-    })
-  }
-
-  const pending = before.filter(
-    (line) => line.countedQty !== null && line.movementId === null && line.countedQty !== line.bookQty,
-  )
-
-  let settled = 0
-  for (const line of pending) {
-    const delta = Number((line.countedQty! - line.bookQty).toFixed(3))
-    const reason = input.note === undefined ? COUNT_REASON : `${COUNT_REASON} — ${input.note}`
-    const movement = await movements.adjustment(actor, {
-      batchId: line.batchId,
-      qtyDelta: delta,
-      reason,
-      movementDate: today(),
-    })
-    await withTransaction(async (tx) => {
-      await repo.markSettled(tx, countId, line.batchId, movement.id)
-    })
-    settled += 1
-  }
-
-  const differences = before.filter(
-    (line) => line.countedQty !== null && line.countedQty !== line.bookQty,
-  ).length
-  const netQty = Number(
-    before
-      .filter((line) => line.countedQty !== null)
-      .reduce((sum, line) => sum + (line.countedQty! - line.bookQty), 0)
-      .toFixed(3),
-  )
-
-  await withTransaction(async (tx) => {
+  const settled = await withTransaction(async (tx) => {
+    /* The count is locked before anything about it is read. Everything below
+       happens on this one connection and inside this one transaction: the lines,
+       the settlements, the close. A second close either waits here and then sees
+       'closed', or is the one that wins; either way the difference is posted once. */
     const locked = await repo.lockCount(tx, countId)
     if (locked === undefined) throw errors.notFound('Stock count')
-    if (locked.status !== 'draft') throw errors.conflict('COUNT_CLOSED', 'This count is closed')
+    if (locked.status !== 'draft') {
+      throw errors.conflict('COUNT_CLOSED', 'This count is closed and cannot change', { countId })
+    }
+
+    const before = await repo.linesOf(tx, countId)
+
+    const stale = before.filter((line) => line.stale)
+    if (stale.length > 0) {
+      throw errors.conflict('COUNT_STALE', 'The chamber moved while this count was open', {
+        staleLines: stale.length,
+        items: stale.slice(0, 5).map((line) => line.itemCode),
+      })
+    }
+
+    const pending = before.filter(
+      (line) => line.countedQty !== null && line.movementId === null && line.countedQty !== line.bookQty,
+    )
+
+    // A stable order, so two closes touching the same pair of batches take their
+    // locks in the same order and one waits instead of deadlocking.
+    const ordered = [...pending].sort((a, b) => (a.batchId < b.batchId ? -1 : a.batchId > b.batchId ? 1 : 0))
+
+    const movementDate = todayInCairo()
+    let posted = 0
+    for (const line of ordered) {
+      const delta = Number((line.countedQty! - line.bookQty).toFixed(3))
+      const reason = input.note === undefined ? COUNT_REASON : `${COUNT_REASON} — ${input.note}`
+      const movementId = await movements.postAdjustmentIn(tx, actor, {
+        batchId: line.batchId,
+        qtyDelta: delta,
+        reason,
+        movementDate,
+      })
+      await repo.markSettled(tx, countId, line.batchId, movementId)
+      posted += 1
+    }
+
+    const differences = before.filter(
+      (line) => line.countedQty !== null && line.countedQty !== line.bookQty,
+    ).length
+    const netQty = Number(
+      before
+        .filter((line) => line.countedQty !== null)
+        .reduce((sum, line) => sum + (line.countedQty! - line.bookQty), 0)
+        .toFixed(3),
+    )
 
     await repo.close(tx, countId, actor.userId, input.note ?? null)
 
@@ -281,16 +283,20 @@ export async function close(
         lines: before.length,
         counted: before.filter((line) => line.countedQty !== null).length,
         differences,
-        settled,
+        settled: posted,
         netQty,
         note: input.note ?? null,
       },
       requestId: actor.requestId,
       deviceId: actor.deviceId,
     })
+
+    return posted
   })
 
-  return { ...(await get(countId)), settled }
+  const count = await repo.findHeader(undefined, countId)
+  if (count === undefined) throw errors.notFound('Stock count')
+  return { count, lines: await repo.linesOf(undefined, countId), settled }
 }
 
 /** Cancels a draft. A closed count is history and is never removed. */

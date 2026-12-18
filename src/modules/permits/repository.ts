@@ -24,6 +24,8 @@ export type PermitRow = {
   destinationId: string | null
   destinationName: string | null
   storekeeperName: string | null
+  /** Who opened it: the draft belongs to him until it is decided. */
+  storekeeperUserId: string | null
   notes: string | null
   /** Why a rejected permit was rejected, who decided and when. Kept on the permit itself. */
   decisionReason: string | null
@@ -89,6 +91,7 @@ const PERMIT_SELECT = `
          p.destination_id::text AS "destinationId",
          d.name_ar AS "destinationName",
          u.username AS "storekeeperName",
+         p.storekeeper_user_id AS "storekeeperUserId",
          p.notes,
          p.decision_reason AS "decisionReason",
          p.decided_at::text AS "decidedAt",
@@ -563,6 +566,85 @@ export async function nextPosition(permitId: string): Promise<number> {
     [permitId],
   )
   return row?.next ?? 1
+}
+
+/**
+ * The batch facts a line needs, read inside the transaction that writes the line.
+ *
+ * addLine holds the permit's row lock while it writes, so everything it reads has
+ * to come through the same connection: a fact read on the pool can be a version
+ * of the world the transaction is not looking at.
+ */
+export async function batchFactsIn(tx: Tx, batchId: string) {
+  const result = await tx.query<{
+    id: string
+    warehouseId: string
+    chamberCode: string
+    itemCode: string
+    itemNameAr: string
+    productionDate: string
+    expiryDate: string
+  }>(
+    `SELECT b.id,
+            b.warehouse_id AS "warehouseId",
+            w.code AS "chamberCode",
+            i.code AS "itemCode",
+            i.name_ar AS "itemNameAr",
+            b.production_date::text AS "productionDate",
+            b.expiry_date::text AS "expiryDate"
+       FROM batches b
+       JOIN warehouses w ON w.id = b.warehouse_id
+       JOIN items i ON i.id = b.item_id
+      WHERE b.id = $1`,
+    [batchId],
+  )
+  return result.rows[0]
+}
+
+/** The next position, read on the connection that holds the permit's lock. */
+export async function nextPositionIn(tx: Tx, permitId: string): Promise<number> {
+  const row = await tx.query<{ next: number }>(
+    `SELECT COALESCE(max(position), 0) + 1 AS next FROM permit_lines WHERE permit_id = $1`,
+    [permitId],
+  )
+  return row.rows[0]?.next ?? 1
+}
+
+/** One line, read inside the transaction that is about to delete it. */
+export async function findLineIn(tx: Tx, permitId: string, lineId: string) {
+  const row = await tx.query<{
+    id: string
+    position: number
+    batchId: string
+    qty: string
+    itemCode: string
+    chamberCode: string
+    movementId: string | null
+  }>(
+    `SELECT id,
+            position,
+            batch_id AS "batchId",
+            qty::text AS qty,
+            item_code AS "itemCode",
+            chamber_code AS "chamberCode",
+            movement_id AS "movementId"
+       FROM permit_lines
+      WHERE id = $1 AND permit_id = $2`,
+    [lineId, permitId],
+  )
+  return row.rows[0]
+}
+
+/** The chambers a permit's lines come from, inside the decision's transaction. */
+export async function lineWarehouseIdsIn(tx: Tx, permitId: string): Promise<string[]> {
+  const rows = await tx.query<{ warehouseId: string }>(
+    `SELECT DISTINCT b.warehouse_id AS "warehouseId"
+       FROM permit_lines pl
+       JOIN batches b ON b.id = pl.batch_id
+      WHERE pl.permit_id = $1`,
+    [permitId],
+  )
+  return rows.rows.map((row) => row.warehouseId)
 }
 
 export async function insertLine(

@@ -44,6 +44,32 @@ be edited to start. If you change a password, change it in both places.
 `src/config/env.ts` refuses to start on a missing or too-short value and names
 it.
 
+### Give the installation its own secrets
+
+Everything above is for a laptop. The workshop machine is different: `.env.example`
+is a file in a public repository, so its database passwords and its signing key
+are public too, and a process that starts with `NODE_ENV=production` refuses to
+run on them.
+
+Generate this machine's own three values in PowerShell:
+
+```powershell
+node -e "const c=require('node:crypto');const k=()=>c.randomBytes(48).toString('base64url');console.log('JWT_SECRET='+k());console.log('PRINT_TOKEN_SECRET='+k());console.log('DB_PASSWORD='+c.randomBytes(24).toString('base64url'))"
+```
+
+Put the two keys in `.env` as they are printed. The third value is the password
+of both database roles, so it goes in two more places: `ALTER ROLE shaheen_app
+PASSWORD '...'` and `ALTER ROLE shaheen_owner PASSWORD '...'` in psql, and the
+two connection strings in `.env`. Then set `NODE_ENV=production` in the service
+environment, and the app starts.
+
+`JWT_SECRET` signs the sessions. `PRINT_TOKEN_SECRET` signs the QR codes on the
+printed pages, and it is a second key on purpose: a code that leaves the
+building should not be signed with the key that keeps people signed in. Leaving
+it empty keeps the old behaviour (the codes are signed with `JWT_SECRET`), which
+is what an installation made before this key existed does, so upgrading changes
+nothing until the value is filled in.
+
 ## Run it on Windows, from nothing
 
 Every command below is run from the project folder, `C:\shaheen`, in PowerShell.
@@ -441,6 +467,24 @@ on the server" while the reason sits in the log. The app now names that case
 (`DB_PERMISSION_DENIED`) and says to run `npm run db:grants`, and a missing table
 is named `DB_SCHEMA_OUT_OF_DATE` and says to run `npm run migrate` — but running
 both is what keeps either from happening.
+
+### Before 102 runs: see what it would change
+
+Migration `102_reconcile_balances.sql` sets every batch balance to its ledger's
+sum, because two old code paths wrote a balance that was not the ledger: one
+floored it at zero, and one left a batch with no balance row at all. It is a
+repair of real numbers, so look at it before it runs:
+
+```powershell
+npx tsx scripts/reconcile-preview.ts
+```
+
+It reads and writes nothing, and it prints the balances that disagree (chamber,
+item, production date, what the balance says, what the ledger says, and the
+change) and the batches that have no balance row at all. Run it with the same
+`DATABASE_URL` the API uses, from the project folder, before `npm run migrate`.
+The migration itself keeps every number it replaces in
+`batch_balance_reconcile_backup`, so a row can be put back by hand afterwards.
 
 ## The copies: what runs, and how to prove one works
 

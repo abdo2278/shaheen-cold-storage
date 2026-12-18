@@ -233,53 +233,68 @@ export async function returned(actor: AuthContext, input: MovementInput): Promis
   return (await repo.findById(id))!
 }
 
+/**
+ * One adjustment, posted on the caller's transaction.
+ *
+ * Exported so the count close can post its settlements inside the transaction
+ * that also closes the count: a close that posted each line in its own
+ * transaction could be interrupted halfway and run twice, which is the finding
+ * this split fixes. Everything the standalone path does, this does: the balance
+ * is locked, the date is checked against the batch, the movement is written with
+ * its approver, the balance moves and the audit records both sides.
+ */
+export async function postAdjustmentIn(
+  tx: Parameters<Parameters<typeof withTransaction>[0]>[0],
+  actor: AuthContext,
+  input: { batchId: string; qtyDelta: number; reason: string; movementDate: string },
+): Promise<string> {
+  const { balance, batch } = await lockOrFail(tx, input.batchId)
+  checkMovementDate(input.movementDate, batch)
+
+  // A settlement may take the balance below zero: it is the correction tool, so
+  // it is the last place that should refuse to write what it was told.
+  const next = balance.qtyOnHand + input.qtyDelta
+
+  const inserted = await repo.insertMovement(tx, {
+    batchId: input.batchId,
+    type: 'adjustment',
+    qty: Math.abs(input.qtyDelta),
+    qtyDelta: input.qtyDelta,
+    movementDate: input.movementDate,
+    permitId: null,
+    destinationId: null,
+    receiverName: null,
+    storekeeperUserId: actor.userId,
+    // The CHECK on the table requires an approver on an adjustment. The admin
+    // posting it is that approver; Phase 4 adds the second-person path.
+    approvedBy: actor.userId,
+    reversesMovementId: null,
+    reason: input.reason,
+    deviceId: actor.deviceId,
+  })
+
+  await repo.updateBalance(tx, input.batchId, next)
+
+  await appendAudit(tx, {
+    actorUserId: actor.userId,
+    roleAtTime: actor.role,
+    action: 'movement.adjustment',
+    entity: 'movement',
+    entityId: inserted.id,
+    before: { qtyOnHand: balance.qtyOnHand },
+    after: { qtyOnHand: next, qtyDelta: input.qtyDelta, reason: input.reason },
+    requestId: actor.requestId,
+    deviceId: actor.deviceId,
+  })
+
+  return inserted.id
+}
+
 export async function adjustment(
   actor: AuthContext,
   input: { batchId: string; qtyDelta: number; reason: string; movementDate: string },
 ): Promise<repo.MovementRow> {
-  const id = await withTransaction(async (tx) => {
-    const { balance, batch } = await lockOrFail(tx, input.batchId)
-    checkMovementDate(input.movementDate, batch)
-
-    // A settlement may take the balance below zero: it is the correction tool,
-    // so it is the last place that should refuse to write what it was told.
-    const next = balance.qtyOnHand + input.qtyDelta
-
-    const inserted = await repo.insertMovement(tx, {
-      batchId: input.batchId,
-      type: 'adjustment',
-      qty: Math.abs(input.qtyDelta),
-      qtyDelta: input.qtyDelta,
-      movementDate: input.movementDate,
-      permitId: null,
-      destinationId: null,
-      receiverName: null,
-      storekeeperUserId: actor.userId,
-      // The CHECK on the table requires an approver on an adjustment. The admin
-      // posting it is that approver; Phase 4 adds the second-person path.
-      approvedBy: actor.userId,
-      reversesMovementId: null,
-      reason: input.reason,
-      deviceId: actor.deviceId,
-    })
-
-    await repo.updateBalance(tx, input.batchId, next)
-
-    await appendAudit(tx, {
-      actorUserId: actor.userId,
-      roleAtTime: actor.role,
-      action: 'movement.adjustment',
-      entity: 'movement',
-      entityId: inserted.id,
-      before: { qtyOnHand: balance.qtyOnHand },
-      after: { qtyOnHand: next, qtyDelta: input.qtyDelta, reason: input.reason },
-      requestId: actor.requestId,
-      deviceId: actor.deviceId,
-    })
-
-    return inserted.id
-  })
-
+  const id = await withTransaction((tx) => postAdjustmentIn(tx, actor, input))
   return (await repo.findById(id))!
 }
 

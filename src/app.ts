@@ -61,6 +61,22 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     genReqId,
     logger: options.logging === false ? false : loggerOptions,
     exposeHeadRoutes: false,
+    /*
+     * Caddy terminates HTTPS and forwards to this process over the loopback
+     * address (plan section 3.8), so the connection the request arrives on says
+     * "http from 127.0.0.1" about every request. Two things are decided from
+     * that connection and both were wrong without this line:
+     *
+     *   - the refresh cookie is marked Secure only when request.protocol is
+     *     https (auth/controller.ts), so behind Caddy it never was;
+     *   - the rate limiter counts per client address, so the whole shop floor
+     *     shared Caddy's bucket.
+     *
+     * "loopback" trusts X-Forwarded-* only from the proxy on this machine. A
+     * header arriving from anywhere else is ignored, so a caller cannot choose
+     * its own address and with it its own rate limit.
+     */
+    trustProxy: 'loopback',
   })
 
   // Registered first so a failure inside any later plugin still gets the one

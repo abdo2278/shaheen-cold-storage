@@ -6,12 +6,18 @@
  * than one that crashed and left the phone guessing.
  */
 import { buildApp } from './app.js'
-import { env } from './config/env.js'
+import { env, printKeyWarning } from './config/env.js'
 import { logger } from './config/logger.js'
 import { checkDatabase, closePool } from './db/pool.js'
 import { startNightly, stopNightly } from './modules/backups/service.js'
 
 async function main(): Promise<void> {
+  // Said once, at startup, not on every print: an installation that upgrades and
+  // sets nothing keeps working, and the operator still hears that the QR codes
+  // are being signed with the session key.
+  const printKey = printKeyWarning(process.env)
+  if (printKey !== null) logger.warn(printKey)
+
   const app = await buildApp()
 
   const db = await checkDatabase()

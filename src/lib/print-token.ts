@@ -5,7 +5,10 @@
  * page it points at is public. That makes the token the only thing standing
  * between "anyone can read a document's identity" and "anyone can read any
  * document's identity", so it is a keyed digest: HMAC over the document's kind
- * and its reference, keyed with the deployment's own JWT secret.
+ * and its reference, keyed with the installation's print key (`PRINT_TOKEN_SECRET`,
+ * which falls back to `JWT_SECRET` when it is not set). It used to be the session
+ * key itself: the key that keeps people signed in was also the key that signs
+ * paper leaving the building, and one published value would have signed both.
  *
  * Two properties this buys, both of which matter here:
  *

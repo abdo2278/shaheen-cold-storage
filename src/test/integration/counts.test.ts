@@ -161,7 +161,8 @@ describe('closing a count', () => {
   test('a chamber that moved while the count was open blocks the close until refreshed', async () => {
     const opened = (await openCount()).json() as { count: { id: string } }
     const countId = opened.count.id
-    assert.equal((await countLine(countId, batchId, 95)).statusCode, 200)
+    const counted = await countLine(countId, batchId, 95)
+    assert.equal(counted.statusCode, 200, counted.body)
 
     // A dispatch lands after the counter wrote his number down.
     const adjust = await app.inject({
@@ -219,6 +220,32 @@ describe('closing a count', () => {
     assert.equal(closed.statusCode, 200, closed.body)
     assert.equal((closed.json() as { settled: number }).settled, 0)
     assert.equal(await balanceOf(batchId), 100)
+  })
+})
+
+describe('two closes at once', () => {
+  test('post the difference once, and the second one is refused', async () => {
+    const opened = await openCount()
+    assert.equal(opened.statusCode, 201, opened.body)
+    const countId = (opened.json() as { count: { id: string } }).count.id
+    const counted = await countLine(countId, batchId, 95)
+    assert.equal(counted.statusCode, 200, counted.body)
+
+    // Both closes read the same draft and both see a difference of -5. Before the
+    // close was one transaction, each of them posted its own adjustment and the
+    // ledger lost ten cartons instead of five; the second only learned the count
+    // was closed after the stock had already moved.
+    const [first, second] = await Promise.all([closeCount(countId), closeCount(countId)])
+    const codes = [first.statusCode, second.statusCode].sort()
+    assert.deepEqual(codes, [200, 409], `${first.body} / ${second.body}`)
+
+    const adjustments = await appSql<{ qty: string }>(
+      `SELECT qty::text AS qty FROM movements WHERE batch_id = $1 AND type = 'adjustment'`,
+      [batchId],
+    )
+    assert.equal(adjustments.length, 1, 'the difference is in the ledger once')
+    assert.equal(Number(adjustments[0]!.qty), 5)
+    assert.equal(await balanceOf(batchId), 95)
   })
 })
 
