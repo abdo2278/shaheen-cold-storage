@@ -40,12 +40,12 @@ export async function discardRun(runId: string, actor: ImportActor): Promise<Dis
         { runId, status: run.status },
       )
     }
-    if (run.status === 'undone') {
-      throw errors.conflict('IMPORT_KEPT_AS_HISTORY', 'This import ran and was undone; its record stays as history.', {
-        runId,
-        status: run.status,
-      })
-    }
+    /*
+     * An undone run may be removed (owner, 2026-12-19): it wrote data that the
+     * undo already took back, so what is left is an empty attempt that fills the
+     * history list and stops him starting over. The undo itself stays in the
+     * audit log, which is the record that matters.
+     */
 
     // Belt and braces: a run that is not committed should own no ledger row at
     // all. If one is tagged with it anyway, the attempt is not the harmless

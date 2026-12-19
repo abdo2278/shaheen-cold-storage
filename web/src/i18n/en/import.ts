@@ -96,6 +96,11 @@ export const enImport: Record<string, unknown> = {
       "IMPORT_ROWS_REJECTED": "The file has {{rejectedMovements}} rejected movement rows and {{rejectedBatches}} rejected batch rows. Fix them and read the file again, or import the valid rows only with the second button.",
       "STOREKEEPER_UNMAPPED": "Some storekeeper names in the file are not mapped to a user. Map them and try again.",
       "WAREHOUSE_CODE_TAKEN": "That chamber code is already taken.",
+      "IMPORT_NOT_LATEST": "A newer import touched the same chambers. Undo that one first, then this one.",
+      "IMPORT_HAS_LATER_ACTIVITY": "Movements were recorded on these batches after this import, so it cannot be removed underneath them. Reverse those movements first if you need it gone.",
+      "IMPORT_ALREADY_UNDONE": "This import has already been undone.",
+      "IMPORT_NOT_COMMITTED": "This import wrote nothing, so it has nothing to undo. Use delete to remove it from the list.",
+      "IMPORT_ALREADY_COMMITTED": "This import wrote data, so it is removed with undo, not delete.",
       "generic": "The server refused the request. Try again, and tell the administrator if it repeats."
     },
     "partial": {

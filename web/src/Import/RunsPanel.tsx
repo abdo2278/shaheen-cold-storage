@@ -32,6 +32,7 @@ export function RunsPanel({ s }: { s: ImportState }) {
     undo,
     discard,
     canRun,
+    problem,
   } = s
 
   return (
@@ -48,6 +49,14 @@ export function RunsPanel({ s }: { s: ImportState }) {
         {!runs.loading && !runs.error && runRows.length === 0 && (
           <div className="panel-body">
             <EmptyState title={t('import.runsEmpty')} />
+          </div>
+        )}
+        {/* A refusal used to be written into the panel at the top of the screen,
+            where he never looked after pressing تراجع: it now says so here, next
+            to the row that refused. */}
+        {problem !== null && (
+          <div className="panel-body">
+            <p className="form-error">{problem}</p>
           </div>
         )}
         {!runs.loading && !runs.error && runRows.length > 0 && (
@@ -99,7 +108,7 @@ export function RunsPanel({ s }: { s: ImportState }) {
                     {t('import.undo')}
                   </Button>
                 )}
-                {run.status !== 'committed' && run.status !== 'undone' && canRun && (
+                {run.status !== 'committed' && canRun && (
                   <Button variant="ghost" size="sm" type="button"
                     disabled={busy}
                     onClick={() => setPending({ kind: 'discard', run })}>
