@@ -473,18 +473,31 @@
   /* A pill is one word plus an icon. Letting it wrap turned the permits status
      column into a stack of single letters when the detail panel squeezed the
      list; nowrap makes the column at least as wide as the word it holds. */
-  white-space: nowrap;
-  /* A pill is one word and an icon. It never breaks inside itself and it never
-     gives up width to a flex row beside it: a badge squeezed to a circle with
-     one letter per line is what the users screen looked like (owner, 2026-12-19). */
-  flex: none;
-  min-width: max-content;
   padding: 3px 11px;
   border-radius: 999px;
   font-size: var(--fs-small);
   font-weight: 600;
   line-height: 1.5;
   border: 1px solid transparent;
+  /* A pill that carries a sentence (a warning under a form, the dispatch
+     notices) wraps inside its own shape. A status badge is a word and is made
+     nowrap below, where it sits in a row of columns (owner, 2026-12-19). */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A status badge: one word and an icon. It never breaks inside itself and it
+ * never gives up width to the cell or the flex row beside it, so a squeezed
+ * column cannot turn it into a circle with one letter per line.
+ */
+.data-table .pill,
+.data-card .pill,
+.pill-role {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  flex: none;
+  min-width: max-content;
 }
 
 .pill::before {
