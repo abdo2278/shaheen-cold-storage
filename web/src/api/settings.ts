@@ -1,7 +1,7 @@
 /**
  * Settings, the database copies, and the company logo.
  */
-import { MOCKS_ENABLED, API, ApiError, authHeaders, call, downloadExport, isMock } from './core'
+import { MOCKS_ENABLED, ApiError, call, downloadExport, fetchAuthed, isMock } from './core'
 
 // ---------------------------------------------------------------------------
 // Settings (plan section 7.21): the catalogue, with its type and its bounds.
@@ -180,10 +180,7 @@ export async function downloadBackup(id: string, fileName: string): Promise<void
  */
 export async function fetchCompanyLogo(): Promise<Blob | null> {
   if (MOCKS_ENABLED && isMock()) return null
-  const response = await fetch(`${API}/settings/company-logo`, {
-    credentials: 'include',
-    headers: authHeaders(),
-  })
+  const response = await fetchAuthed('/settings/company-logo')
   if (response.status === 404) return null
   if (!response.ok) throw new ApiError(response.status, 'LOGO_FAILED', 'the logo could not be read')
   return await response.blob()
@@ -193,10 +190,8 @@ export async function fetchCompanyLogo(): Promise<Blob | null> {
 export async function uploadCompanyLogo(file: File): Promise<void> {
   const body = new FormData()
   body.append('file', file)
-  const response = await fetch(`${API}/settings/company-logo`, {
+  const response = await fetchAuthed('/settings/company-logo', {
     method: 'POST',
-    credentials: 'include',
-    headers: authHeaders(),
     body,
   })
   if (!response.ok) {

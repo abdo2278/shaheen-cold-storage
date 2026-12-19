@@ -40,6 +40,20 @@ void startI18n(startLang).then(() => {
 
 if ('serviceWorker' in navigator && !new URLSearchParams(window.location.search).has('mock')) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js')
+    void navigator.serviceWorker.register('/sw.js').then((registration) => {
+      const notifyUpdate = () => window.dispatchEvent(new CustomEvent('shaheen:sw-update'))
+      if (registration.waiting !== null && navigator.serviceWorker.controller !== null) {
+        notifyUpdate()
+      }
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing
+        if (worker === null) return
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed' && navigator.serviceWorker.controller !== null) {
+            notifyUpdate()
+          }
+        })
+      })
+    })
   })
 }

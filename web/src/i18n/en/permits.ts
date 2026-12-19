@@ -112,6 +112,15 @@ export const enPermits: Record<string, unknown> = {
     "lineMoved": "That line already became a movement, so it cannot be deleted. Reverse the movement instead.",
     "print": "Print the permit",
     "share": "Share PDF",
+    "attachments": {
+      "title": "Paper permit scans",
+      "add": "Attach photo",
+      "uploading": "Uploading…",
+      "uploaded": "Permit photo attached",
+      "empty": "No scans attached to this permit yet.",
+      "loadError": "Could not load permit scans.",
+      "uploadError": "Could not upload photo. Try again."
+    },
     "printEn": "Print English copy",
     "send": "Send for approval",
     "sent": "The permit went for approval.",

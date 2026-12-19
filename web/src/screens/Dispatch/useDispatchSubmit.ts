@@ -13,6 +13,7 @@ import { createBusyGuard } from '../../once'
 import { createFormUuid } from './form-uuid'
 import { newClientUuid } from '../../outbox'
 import { refusalText } from '../shared'
+import { uploadPermitAttachment } from '../../api'
 import { compressPermitPhoto, type CompressedPhoto } from '../../lib/compress-image'
 import { DESTINATION_KEY, localToday, RECEIVER_KEY, type OutboxOutcome } from './helpers'
 import type { DispatchEntry } from './useDispatchEntry'
@@ -30,7 +31,9 @@ export function useDispatchSubmit({
    * The answer is what the queue holds afterwards, so the button can never claim
    * a dispatch that the server refused.
    */
-  onSubmit: (payload: Record<string, unknown>) => Promise<{ status: OutboxOutcome; item: { payload: unknown } | null }>
+  onSubmit: (
+    payload: Record<string, unknown>,
+  ) => Promise<{ status: OutboxOutcome; item: { payload: unknown } | null; permitId?: string | null }>
 }) {
   const { t } = useTranslation()
   const [permit, setPermit] = useState('')
@@ -160,6 +163,14 @@ export function useDispatchSubmit({
     if (outcome.status === 'conflict') {
       setSaved('none')
       return
+    }
+    if (outcome.status === 'sent' && photo !== null && outcome.permitId != null) {
+      const fileToUpload = photo.file
+      const targetPermitId = outcome.permitId
+      // Best-effort upload after the permit itself is safely recorded.
+      void uploadPermitAttachment(targetPermitId, fileToUpload).catch(() => {
+        /* The permit is already saved; the photo can still be attached from the Permits screen. */
+      })
     }
     if (outcome.status === 'sent' || outcome.status === 'queued') {
       if (name !== '') window.localStorage.setItem(RECEIVER_KEY, name)

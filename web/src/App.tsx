@@ -37,7 +37,7 @@ import { Screen } from './app/Screen'
 import { Login } from './Login'
 import { ChangePassword } from './ChangePassword'
 import { IdleLock } from './IdleLock'
-import { ConfirmDialog } from './ui'
+import { Button, ConfirmDialog } from './ui'
 import type { Tab } from './nav'
 
 export default function App() {
@@ -76,6 +76,13 @@ export default function App() {
   const [scanRequest, setScanRequest] = useState(0)
   /** The batch an expiry row asked to open, handed to the stock screen. */
   const [batchFocus, setBatchFocus] = useState<{ itemId: string; expiryDate: string } | null>(null)
+  /** True when a newer PWA shell version finished installing in the background. */
+  const [updateReady, setUpdateReady] = useState(false)
+  useEffect(() => {
+    const onUpdate = () => setUpdateReady(true)
+    window.addEventListener('shaheen:sw-update', onUpdate)
+    return () => window.removeEventListener('shaheen:sw-update', onUpdate)
+  }, [])
 
   const query = new URLSearchParams(window.location.search)
   const conflict = useMemo(
@@ -261,6 +268,20 @@ export default function App() {
           onCloseRecord={closeRecord}
         />
       </Shell>
+
+      {updateReady && (
+        <div className="pwa-update-bar" role="status" aria-live="polite">
+          <span>{t('shell.updateReady')}</span>
+          <div className="row-actions">
+            <Button variant="primary" size="sm" type="button" onClick={() => window.location.reload()}>
+              {t('shell.updateNow')}
+            </Button>
+            <Button variant="ghost" size="sm" type="button" onClick={() => setUpdateReady(false)}>
+              {t('common.close')}
+            </Button>
+          </div>
+        </div>
+      )}
 
       <IdleLock minutes={session.idleLockMinutes ?? 30} onSignOut={signOut} />
       <ConfirmDialog

@@ -839,6 +839,26 @@ export async function postedMovementCount(tx: Tx, permitId: string): Promise<num
  * the audit log, with its header and every line, so the number it held and the
  * reason it was removed are still answerable.
  */
+/**
+ * The files behind a permit's scans, read before the rows that name them go.
+ *
+ * A permit that never reached the ledger can be deleted; its paper goes with it,
+ * because an attachments row pointing at a permit that is gone would fail the
+ * foreign key, and a file nobody names is a file nobody can find again.
+ */
+export async function listScanPaths(tx: Tx, permitId: string): Promise<string[]> {
+  const rows = await tx.query<{ relativePath: string }>(
+    `SELECT relative_path AS "relativePath" FROM attachments WHERE permit_id = $1`,
+    [permitId],
+  )
+  return rows.rows.map((row) => row.relativePath)
+}
+
+export async function deleteScans(tx: Tx, permitId: string): Promise<number> {
+  const result = await tx.query(`DELETE FROM attachments WHERE permit_id = $1`, [permitId])
+  return result.rowCount ?? 0
+}
+
 export async function deletePermit(tx: Tx, permitId: string): Promise<void> {
   await tx.query(`DELETE FROM permits WHERE id = $1`, [permitId])
 }

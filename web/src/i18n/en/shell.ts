@@ -67,7 +67,9 @@ export const enShell: Record<string, unknown> = {
       "switch": "Switch theme"
     },
     "more": "More",
-    "userHead": "My account"
+    "userHead": "My account",
+    "updateReady": "A newer version of the app is ready.",
+    "updateNow": "Refresh now"
   },
   "status": {
     "online": "Online",

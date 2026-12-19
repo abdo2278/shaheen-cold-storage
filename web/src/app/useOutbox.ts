@@ -111,17 +111,28 @@ export function useOutbox() {
    * a tick while nothing had reached the ledger (2026-12-10).
    */
   const submit = useCallback(
-    async (payload: Record<string, unknown>): Promise<{ status: OutboxOutcome; item: OutboxItem | null }> => {
+    async (
+      payload: Record<string, unknown>,
+    ): Promise<{ status: OutboxOutcome; item: OutboxItem | null; permitId?: string | null }> => {
       if (!outboxRef.current) return { status: 'queued', item: null }
       const item = await outboxRef.current.enqueue(payload)
       if (!navigator.onLine) {
         await refresh(false)
         return { status: 'queued', item }
       }
-      const result = await outboxRef.current.flush(sendSubmission)
+      let capturedPermitId: string | null = null
+      const result = await outboxRef.current.flush(async (candidate) => {
+        const res = await sendSubmission(candidate)
+        if (candidate.clientUuid === item.clientUuid && res.status >= 200 && res.status < 300) {
+          const permitObj = res.body.permit as { id?: unknown } | undefined
+          const rawId = permitObj?.id ?? res.body.permitId ?? res.body.id
+          if (typeof rawId === 'string' && rawId.length > 0) capturedPermitId = rawId
+        }
+        return res
+      })
       const after = (await outboxRef.current.list()).find((candidate) => candidate.clientUuid === item.clientUuid)
       await refresh(!result.stopped)
-      if (after === undefined) return { status: 'sent', item }
+      if (after === undefined) return { status: 'sent', item, permitId: capturedPermitId }
       if (after.status === 'conflict') return { status: 'conflict', item: after }
       if (after.status === 'failed') return { status: 'failed', item: after }
       return { status: 'queued', item: after }

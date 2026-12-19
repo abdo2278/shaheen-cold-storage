@@ -2312,3 +2312,83 @@ main {
   border-radius: var(--radius-md);
   background: var(--surface-2);
 }
+
+/* The paper-permit scans under a permit: the photos a person took of the sheet. */
+.permit-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-2);
+  margin-block: var(--gap-3);
+  padding-top: var(--gap-3);
+  border-top: 1px solid var(--border);
+}
+
+.permit-scan-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--gap-2);
+}
+
+.permit-scan-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  padding: var(--gap-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.permit-scan-link {
+  display: block;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.permit-scan-img {
+  display: block;
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+}
+
+.permit-scan-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-1);
+  height: 110px;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+
+.permit-scan-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-1);
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+/* A new shell finished installing in the background: say so, once. */
+.pwa-update-bar {
+  position: fixed;
+  inset-inline: var(--gap-3);
+  bottom: var(--gap-3);
+  z-index: 60;
+  max-width: 480px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-2);
+  padding: var(--gap-2) var(--gap-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: var(--fs-small);
+}
