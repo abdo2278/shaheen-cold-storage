@@ -93,6 +93,7 @@ export function PermitListPanel({
                   key: 'status',
                   label: t('permits.col.status'),
                   priority: 'secondary',
+                  cellClassName: 'cell-status',
                   render: (row) => (
                     <Pill tone={statusTone(row.status)}>{t(`permits.status.${row.status}`)}</Pill>
                   ),
