@@ -34,9 +34,9 @@ import type { Tab } from '../nav'
 function Greeting({ role, name }: { role: string; name: string }) {
   const { t } = useTranslation()
   return (
-    <p className="home-hello">
+    <span className="home-hello">
       {t('home.hello', { name })} · {t(`shell.role.${role}`, { defaultValue: role })}
-    </p>
+    </span>
   )
 }
 
@@ -318,12 +318,14 @@ export function Home({
           </h2>
           <ul className="home-chamber-list">
             {session.warehouses.map((chamber) => (
-              <li key={chamber.id} className="home-chamber">
-                <Snowflake size={22} aria-hidden="true" />
-                <span className="home-chamber-name">{chamber.nameAr}</span>
-                <span className="home-chamber-code" dir="ltr">
-                  {chamber.code}
-                </span>
+              <li key={chamber.id}>
+                <button type="button" className="home-chamber" onClick={() => onOpenTab('chambers')}>
+                  <Snowflake size={22} aria-hidden="true" />
+                  <span className="home-chamber-name">{chamber.nameAr}</span>
+                  <span className="home-chamber-code" dir="ltr">
+                    {chamber.code}
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
@@ -331,7 +333,7 @@ export function Home({
       )}
 
       {/* Key numbers, last: they describe, they do not call for action. */}
-      {canRead && kpis.data !== null && (
+      {canRead && (kpis.data !== null || kpis.error !== null) && (
         <section className="home-numbers" aria-labelledby="home-numbers-title">
           <h2 className="home-section-title" id="home-numbers-title">
             {t('home.numbersTitle')}
@@ -343,7 +345,7 @@ export function Home({
                 {t('common.retry')}
               </Button>
             </div>
-          ) : (
+          ) : kpis.data !== null ? (
             <div className="stats">
               <Stat label={t('home.numberStock')} value={formatQty(notifications.data?.count ?? 0)} />
               <Stat label={t('home.numberTurnover')} value={formatQty(kpis.data.turnover ?? 0)} />
@@ -354,7 +356,7 @@ export function Home({
               <Stat label={t('home.numberExpired')} value={formatQty(kpis.data.expiredValueCartons ?? 0)} />
               {canApprove && <Stat label={t('home.numberBacklog')} value={formatQty(waitingCount)} />}
             </div>
-          )}
+          ) : null}
         </section>
       )}
 
@@ -378,6 +380,12 @@ export function Home({
                   </div>
                   <div className="ci-sub">
                     {t('home.agingCount', { count: bucket.count })}
+                  </div>
+                  <div className="home-aging-track" aria-hidden="true">
+                    <div
+                      className="home-aging-fill"
+                      style={{ width: `${Math.max(8, Math.round((bucket.oldestHours / Math.max(oldest, 1)) * 100))}%` }} // ui-allow-inline dynamic aging bar width
+                    />
                   </div>
                 </li>
               ))}

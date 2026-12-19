@@ -117,6 +117,7 @@ export const arPermits: Record<string, unknown> = {
     "committedOnLine": "منه {{committed}} على سطور هذا الإذن، والمتبقي هو ما يظهر هنا.",
     "lineMoved": "هذا السطر صار حركة مخزنية، فلا يُحذف. اعكس الحركة بدل ذلك.",
     "print": "طباعة الإذن",
+    "share": "مشاركة PDF",
     "printEn": "طباعة نسخة إنجليزية",
     "send": "إرسال للاعتماد",
     "sent": "أُرسل الإذن للاعتماد.",

@@ -74,6 +74,8 @@ export interface ScreenProps {
     items: OutboxItem[]
     submit: (payload: Record<string, unknown>) => Promise<{ status: 'sent' | 'queued' | 'failed' | 'conflict'; item: OutboxItem | null }>
     flush: () => Promise<void>
+    /** Re-queue the items the server refused for good, and send them now. */
+    retryFailed: (clientUuid?: string) => Promise<void>
     drop: (clientUuid: string) => Promise<void>
   }
   online: boolean
@@ -168,6 +170,7 @@ export function Screen({
             items={outbox.items.length > 0 || !query.has('demo') ? outbox.items : demoOutbox}
             online={online}
             onFlush={outbox.flush}
+            onRetry={outbox.retryFailed}
             onDrop={outbox.drop}
           />
         ) : activeTab === 'approvals' ? (

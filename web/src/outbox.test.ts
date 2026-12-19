@@ -180,11 +180,25 @@ test('a 401 keeps the item queued and stops, so it sends after signing in again'
   assert.equal(await outbox.count(), 0)
 })
 
-test('a 422 is marked failed rather than retried forever', async () => {
+test('a 422 is marked failed and skipped on later flushes until explicitly requeued', async () => {
   const outbox = createOutbox(memoryStore(), clock())
-  await outbox.enqueue(body('P-1'))
+  const item = await outbox.enqueue(body('P-1'))
   await outbox.flush(async () => ({ status: 422, body: { code: 'VALIDATION' } }))
   const pending = await outbox.pending()
   assert.equal(pending[0].status, 'failed')
   assert.match(String(pending[0].lastError), /VALIDATION/)
+
+  // Later automatic flushes must not re-send a permanently failed item.
+  let retries = 0
+  await outbox.flush(async () => {
+    retries += 1
+    return { status: 201, body: {} }
+  })
+  assert.equal(retries, 0)
+
+  // Explicit requeue moves it back to queued so the next flush sends it.
+  assert.equal(await outbox.requeue(item.clientUuid), 1)
+  const retried = await outbox.flush(async () => ({ status: 201, body: { ok: true } }))
+  assert.deepEqual(retried, { sent: 1, stopped: false })
+  assert.equal(await outbox.count(), 0)
 })

@@ -2128,3 +2128,21 @@ main {
     background: var(--surface);
   }
 }
+
+/* Table density toggle: compact mode for long operational lists */
+.data-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+}
+
+.data-table-density {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.data-table-compact th,
+.data-table-compact td {
+  padding-block: 6px;
+  font-size: var(--fs-small);
+}

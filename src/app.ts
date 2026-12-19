@@ -113,6 +113,16 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   registerRequestId(app)
 
+  // Baseline security headers for defense-in-depth even when accessed directly
+  // without Caddy in front.
+  app.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('x-content-type-options', 'nosniff')
+    reply.header('x-frame-options', 'DENY')
+    reply.header('referrer-policy', 'strict-origin-when-cross-origin')
+    reply.header('permissions-policy', 'camera=(self), microphone=(), geolocation=()')
+    return payload
+  })
+
   await app.register(authPlugin)
   await app.register(rbacPlugin)
   await app.register(auditPlugin)

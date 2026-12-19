@@ -46,7 +46,7 @@ export { fetchUsers, createUser, updateUser, resetUserPassword, deactivateUser, 
 export type { UserRow, UserActivity } from './users'
 export { fetchSettings, updateSetting, fetchBackups, createBackup, runBackupCheck, fetchBackupStatus, downloadBackup, fetchCompanyLogo, uploadCompanyLogo } from './settings'
 export type { SettingRow, BackupRow, BackupCheck, BackupStatus, BackupCheckOutcome } from './settings'
-export { downloadPermitPdf, fetchPermitPdf, fetchDailyReportPdf, fetchStockReportPdf, fetchReconciliationPdf, fetchAgingPdf, fetchStockSummaryPdf, fetchLedgerPdf, fetchSlowStockReportPdf, fetchStorekeeperReportPdf, fetchMovementsReportPdf, fetchCountSheetPdf, fetchExpiryReportPdf, fetchReceiptNotePdf } from './pdf'
+export { canSharePdf, shareOrDownloadPdf, sharePermitPdf, downloadPermitPdf, fetchPermitPdf, fetchDailyReportPdf, fetchStockReportPdf, fetchReconciliationPdf, fetchAgingPdf, fetchStockSummaryPdf, fetchLedgerPdf, fetchSlowStockReportPdf, fetchStorekeeperReportPdf, fetchMovementsReportPdf, fetchCountSheetPdf, fetchExpiryReportPdf, fetchReceiptNotePdf } from './pdf'
 export type { PrintLang } from './pdf'
 export { previewImport, createImportChambers, commitImport, fetchImportRuns, undoImportRun, discardImportRun } from './imports'
 export type { ImportCounts, ImportCheck, ImportPreview, ImportIssue, ImportRunRow } from './imports'

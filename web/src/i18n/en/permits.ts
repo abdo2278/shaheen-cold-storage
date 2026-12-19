@@ -111,6 +111,7 @@ export const enPermits: Record<string, unknown> = {
     "committedOnLine": "{{committed}} of it is already on this permit; what is left is what you see here.",
     "lineMoved": "That line already became a movement, so it cannot be deleted. Reverse the movement instead.",
     "print": "Print the permit",
+    "share": "Share PDF",
     "printEn": "Print English copy",
     "send": "Send for approval",
     "sent": "The permit went for approval.",

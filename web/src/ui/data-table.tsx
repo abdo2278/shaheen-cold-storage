@@ -140,6 +140,24 @@ export function DataTable<Row>({
   // The desk table starts at the same 900px the shell switches layouts at.
   const desk = useMinWidth('(min-width: 900px)')
   const { t } = useTranslation()
+  const [compact, setCompact] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('shaheen.tableDensity') === 'compact'
+    } catch {
+      return false
+    }
+  })
+  const toggleDensity = () => {
+    setCompact((was) => {
+      const next = !was
+      try {
+        window.localStorage.setItem('shaheen.tableDensity', next ? 'compact' : 'comfortable')
+      } catch {
+        /* ignore storage errors */
+      }
+      return next
+    })
+  }
 
   if (rows.length === 0 && empty !== undefined) return <>{empty}</>
 
@@ -240,8 +258,21 @@ export function DataTable<Row>({
   }
 
   return (
-    <ScrollBox>
-      <table className="data-table data-table-sticky">
+    <div className="data-table-wrap">
+      {!hideHeader && rows.length > 5 && (
+        <div className="data-table-density">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-pressed={compact}
+            onClick={toggleDensity}
+          >
+            {compact ? t('common.densityComfortable') : t('common.densityCompact')}
+          </button>
+        </div>
+      )}
+      <ScrollBox>
+        <table className={compact ? 'data-table data-table-sticky data-table-compact' : 'data-table data-table-sticky'}>
         {caption !== undefined && <caption className="sr-only">{caption}</caption>}
         {(selection !== undefined || !hideHeader) && (
           <thead>
@@ -301,6 +332,7 @@ export function DataTable<Row>({
           })}
         </tbody>
       </table>
-    </ScrollBox>
+      </ScrollBox>
+    </div>
   )
 }

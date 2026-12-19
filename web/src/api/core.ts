@@ -29,23 +29,6 @@ export const isMock = (): boolean =>
 
 export class Forbidden extends Error {}
 
-/**
- * A refusal from the server, as the server wrote it: a code the screen can
- * translate, the sentence it sent, and the details (counts, names). The screen
- * never shows the raw body: an Arabic screen shows Arabic.
- */
-/**
- * The words a screen shows for a server error.
- *
- * The server writes its messages in English, because they also go to the log and
- * to the person running the database. The person reading the screen may read only
- * Arabic, so a screen must never print that sentence as it arrives: the code is
- * what the screen speaks from, through the same dictionary as every other string
- * in the app. A code with no entry yet falls back to the dictionary's generic
- * line, which still names the code, rather than to the English sentence
- * (owner, 2026-12-12: an Arabic screen must not show an English sentence, and
- * the same in reverse).
- */
 export function errorText(code: string, fallback: string): string {
   const key = `errors.${code}`
   if (i18next.exists(key)) return i18next.t(key)
@@ -87,15 +70,6 @@ export class WeakPassword extends Error {
   }
 }
 
-/**
- * The session.
- *
- * The refresh token lives in an httpOnly cookie the browser sends on its own;
- * the access token lives in memory and in sessionStorage, because it has to go
- * out as a bearer header on every call and a reload should not log the office
- * out. When a call comes back 401 the client refreshes once and replays it, so
- * an expired access token is invisible to the screen.
- */
 export let accessToken: string | null = null
 
 try {
@@ -137,33 +111,9 @@ export interface Me {
 
 export type Role = 'admin' | 'storekeeper' | 'viewer'
 
-/**
- * A refresh that is running right now, and how many are inside it.
- *
- * The server rotates the refresh token and revokes the family of a token that is
- * presented twice, so two refreshes in flight at once log the person out. A
- * screen that fires six requests at the moment its access token expires used to
- * produce six refreshes; now the first one is shared and the other five wait for
- * it and then replay their own request.
- */
 const sharedRefresh = createSharedRun<Me | null>()
-/**
- * True only while the `me()` inside a refresh is asking.
- *
- * It is not "a refresh is running": every other request that expired at the same
- * moment must still join the shared refresh and replay itself. It is the one call
- * the refresh makes for itself that must not ask for a refresh, which would be a
- * refresh waiting on its own answer.
- */
 let insideRefreshProbe = false
 
-/**
- * One refresh, shared by every caller that is waiting for one.
- *
- * A caller that arrives while a refresh is in flight gets the same promise: it
- * does not send a second refresh, and it does not replay its request before the
- * new token is in hand.
- */
 export function refreshOnce(): Promise<Me | null> {
   return sharedRefresh(() => refreshSession())
 }
@@ -171,10 +121,6 @@ export function refreshOnce(): Promise<Me | null> {
 export async function refreshSession(): Promise<Me | null> {
   const response = await fetch(`${API}/auth/refresh`, { method: 'POST', credentials: 'include' })
   if (!response.ok) {
-    // The token this tab holds is not touched here. A failed refresh means the
-    // refresh cookie was not sent, which happens on an install served over plain
-    // http; the access token can still be perfectly good, and wiping it logged
-    // the office out at every reload (owner, 2026-12-14).
     return null
   }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
@@ -187,15 +133,6 @@ export async function refreshSession(): Promise<Me | null> {
   }
 }
 
-/**
- * The capability set the mock answers with, per role.
- *
- * `?mock=1` alone is the admin the screenshot pages have always shown. Adding
- * `&role=storekeeper` or `&role=viewer` narrows it to that role's row of the
- * server's matrix (src/lib/capabilities.ts), so a screenshot suite can open
- * every screen each role is offered without a database. The real app never
- * reads this: `me()` asks the server.
- */
 const MOCK_CAPABILITIES: Record<Role, string[]> = {
   admin: [
     'masterdata.read',
@@ -227,7 +164,6 @@ const MOCK_CAPABILITIES: Record<Role, string[]> = {
   viewer: ['masterdata.read', 'export.all'],
 }
 
-/** Which role the mock plays; anything else is the admin it always was. */
 function mockRole(): Role {
   const asked = new URLSearchParams(window.location.search).get('role')
   return asked === 'storekeeper' || asked === 'viewer' ? asked : 'admin'
@@ -245,26 +181,15 @@ export const me = () => {
   })
 }
 
-/**
- * A request whose answer never came back.
- *
- * The browser's own words for this are English ("Failed to fetch"), and they used
- * to land on the screen unchanged. This shop's connection drops where the work
- * happens, so this is the message a storekeeper meets most often, and it must not
- * claim more than it knows: the connection can die before the request leaves the
- * browser (nothing written) or after the server committed the write and before the
- * reply arrived (written). So the message says the result is unknown and asks him
- * to check the record before pressing again, because pressing again on a movement
- * would record it twice in an append-only ledger (owner, 2026-12-12).
- *
- * The dispatch screen is different and keeps its own words: the outbox holds that
- * one locally and says "في الانتظار", which is something the app does know.
- */
 export function networkFailure(cause: unknown): ApiError {
   return new ApiError(0, 'NETWORK_FAILED', cause instanceof Error ? cause.message : String(cause))
 }
 
-export async function call<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+/**
+ * Authenticated fetch with unified network error wrapping and single 401
+ * refresh-and-retry, shared by JSON calls, Excel exports, and PDF printouts.
+ */
+export async function fetchAuthed(path: string, init: RequestInit = {}, retried = false): Promise<Response> {
   let response: Response
   try {
     response = await fetch(`${API}${path}`, {
@@ -275,21 +200,20 @@ export async function call<T>(path: string, init: RequestInit = {}, retried = fa
   } catch (cause) {
     throw networkFailure(cause)
   }
-  // One shared refresh for every request that expired at the same moment. The
-  // guard on `refreshing` is what keeps the `me()` inside the refresh from
-  // asking for a refresh of its own, which would be a refresh waiting on itself.
   if (response.status === 401 && !retried && !isMock() && !insideRefreshProbe) {
     const refreshed = await refreshOnce().catch(() => null)
-    if (refreshed) return call<T>(path, init, true)
+    if (refreshed) return fetchAuthed(path, init, true)
   }
+  return response
+}
+
+export async function call<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+  const response = await fetchAuthed(path, init, retried)
   if (response.status === 403) {
     const body = (await response.json().catch(() => ({}))) as {
       error?: { code?: string; message?: string; details?: Record<string, unknown> }
     }
     if (body.error?.code === 'PASSWORD_CHANGE_REQUIRED') throw new PasswordChangeRequired()
-    // A 403 that names a code carries a reason a screen can say in Arabic ("this
-    // chamber is not assigned to you"). Only a bare 403 is the generic "this is
-    // not for your role", which stays a Forbidden for the screens that show it.
     if (body.error?.code !== undefined) {
       throw new ApiError(
         403,
@@ -324,7 +248,7 @@ export async function call<T>(path: string, init: RequestInit = {}, retried = fa
  */
 export async function downloadExport(path: string, fallbackName: string): Promise<void> {
   if (isMock()) throw new Error('EXPORT_NEEDS_SERVER')
-  const response = await fetch(`${API}${path}`, { credentials: 'include', headers: authHeaders() })
+  const response = await fetchAuthed(path)
   if (!response.ok) {
     if (response.status === 403) throw new Forbidden('forbidden')
     const raw = await response.text()

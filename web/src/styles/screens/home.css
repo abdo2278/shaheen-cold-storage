@@ -279,10 +279,10 @@
   white-space: nowrap;
 }
 
-/* The chambers you can work in: names and codes, tappable. */
+/* The chambers you can work in: heading above, tappable cards in a grid. */
 .home-chambers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: var(--gap-2);
 }
 
@@ -290,12 +290,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--gap-1);
+  width: 100%;
   border: 1px solid var(--divider);
   border-radius: var(--radius);
   background: var(--surface);
   padding: var(--gap-3);
   color: var(--text);
   text-align: start;
+  transition: background var(--t) ease, border-color var(--t) ease;
 }
 
 .home-chamber:hover {
@@ -350,9 +352,34 @@
 }
 
 .home-chamber-list {
-  display: flex;
-  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--gap-2);
+}
+
+.attention-bad {
+  border-inline-start: 3px solid var(--bad);
+}
+
+.attention-warn {
+  border-inline-start: 3px solid var(--warn);
+}
+
+.home-aging-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin-block-start: var(--gap-1);
+}
+
+.home-aging-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--warn);
 }
 
 .attention-arrow {

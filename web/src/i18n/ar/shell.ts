@@ -107,7 +107,10 @@ export const arShell: Record<string, unknown> = {
     "optional": "اختياري",
     "showPassword": "إظهار كلمة المرور",
     "hidePassword": "إخفاء كلمة المرور",
-    "details": "التفاصيل"
+    "details": "التفاصيل",
+    "densityLabel": "كثافة الجدول",
+    "densityComfortable": "مريح",
+    "densityCompact": "مضغوط"
   },
   "idleLock": {
     "title": "الشاشة مقفولة",

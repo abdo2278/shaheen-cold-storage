@@ -5,8 +5,8 @@
  * `web/src/outbox.ts` is the queue logic and is not touched here; this is the
  * React wrapper that gives it an IndexedDB store, keeps a copy of the items for
  * the screens, and records the last successful sync so the offline banner can say
- * how old it is. An item that failed is still in the queue, so "empty" is the only
- * honest signal that the server has everything.
+ * how old it is. An item that failed is still in the queue, so "empty" after a
+ * live flush is the only honest signal that the server has everything.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { openIdbStore, createOutbox, type OutboxItem } from '../outbox'
@@ -45,28 +45,32 @@ export function useOutbox() {
     }
   }, [])
 
-  const refresh = useCallback(async () => {
+  const markSynced = useCallback(() => {
+    const now = new Date().toISOString()
+    setLastSync(now)
+    try {
+      window.localStorage.setItem(LAST_SYNC_KEY, now)
+    } catch {
+      // No storage: the banner says it does not know, which is the truth.
+    }
+  }, [])
+
+  const refresh = useCallback(async (syncedOnline = false) => {
     if (!outboxRef.current) return
     const list = await outboxRef.current.list()
     setItems(list)
-    // The queue emptying is the only honest signal that the server has everything:
-    // an item that failed is still in it.
-    if (list.length === 0) {
-      const now = new Date().toISOString()
-      setLastSync(now)
-      try {
-        window.localStorage.setItem(LAST_SYNC_KEY, now)
-      } catch {
-        // No storage: the banner says it does not know, which is the truth.
-      }
+    // Only record lastSync when an online flush actually completed with an empty
+    // queue — never when deleting an item or opening the app while offline.
+    if (syncedOnline && navigator.onLine && list.length === 0) {
+      markSynced()
     }
-  }, [])
+  }, [markSynced])
 
   const enqueue = useCallback(
     async (payload: Record<string, unknown>) => {
       if (!outboxRef.current) return null
       const item = await outboxRef.current.enqueue(payload)
-      await refresh()
+      await refresh(false)
       return item
     },
     [refresh],
@@ -74,15 +78,26 @@ export function useOutbox() {
 
   const flush = useCallback(async () => {
     if (!outboxRef.current) return
-    await outboxRef.current.flush(sendSubmission)
-    await refresh()
+    const result = await outboxRef.current.flush(sendSubmission)
+    await refresh(!result.stopped)
   }, [refresh])
+
+  /** Explicitly requeue one failed item (or all failed items) and flush now. */
+  const retryFailed = useCallback(
+    async (clientUuid?: string) => {
+      if (!outboxRef.current) return
+      await outboxRef.current.requeue(clientUuid)
+      const result = await outboxRef.current.flush(sendSubmission)
+      await refresh(!result.stopped)
+    },
+    [refresh],
+  )
 
   const drop = useCallback(
     async (clientUuid: string) => {
       if (!outboxRef.current) return
       await outboxRef.current.store.delete(clientUuid)
-      await refresh()
+      await refresh(false)
     },
     [refresh],
   )
@@ -100,12 +115,12 @@ export function useOutbox() {
       if (!outboxRef.current) return { status: 'queued', item: null }
       const item = await outboxRef.current.enqueue(payload)
       if (!navigator.onLine) {
-        await refresh()
+        await refresh(false)
         return { status: 'queued', item }
       }
-      await outboxRef.current.flush(sendSubmission)
+      const result = await outboxRef.current.flush(sendSubmission)
       const after = (await outboxRef.current.list()).find((candidate) => candidate.clientUuid === item.clientUuid)
-      await refresh()
+      await refresh(!result.stopped)
       if (after === undefined) return { status: 'sent', item }
       if (after.status === 'conflict') return { status: 'conflict', item: after }
       if (after.status === 'failed') return { status: 'failed', item: after }
@@ -114,5 +129,5 @@ export function useOutbox() {
     [refresh],
   )
 
-  return { items, ready, enqueue, flush, drop, refresh, submit, lastSync }
+  return { items, ready, enqueue, flush, retryFailed, drop, refresh, submit, lastSync }
 }
