@@ -20,7 +20,8 @@ import {
   type BackupStatus,
 } from './api'
 import { ApiError, errorText } from './api'
-import { ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useAsync, useToast } from './ui'
+import { Copy, RotateCcw } from 'lucide-react'
+import { Dialog, ErrorState, PageHeader, Pill, Skeleton, formatDateTime, useToast } from './ui'
 import { Button, DataTable } from './ui'
 import { errorTextFor } from './error-messages'
 import { useQuery, afterWrite } from './query'
@@ -43,7 +44,12 @@ function size(bytes: number | null): string {
   if (bytes === null) return '—'
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
+}
+
+function formatHour(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`
 }
 
 export function Backups() {
@@ -51,6 +57,8 @@ export function Backups() {
   const { show } = useToast()
   const [busy, setBusy] = useState(false)
   const [drilling, setDrilling] = useState(false)
+  const [drillingId, setDrillingId] = useState<string | null>(null)
+  const [restoreRow, setRestoreRow] = useState<BackupRow | null>(null)
   const [drillResult, setDrillResult] = useState<{
     passed: boolean
     code: string | null
@@ -98,12 +106,13 @@ export function Backups() {
    * here can touch the live database, and the button is refused while a copy is
    * being written.
    */
-  async function drillNow() {
+  async function drillNow(backupId?: string) {
     setProblem(null)
     setDrilling(true)
+    setDrillingId(backupId ?? null)
     setDrillResult(null)
     try {
-      const outcome = await runBackupCheck()
+      const outcome = await runBackupCheck(backupId)
       setDrillResult({
         passed: outcome.passed,
         code: outcome.code ?? null,
@@ -125,6 +134,16 @@ export function Backups() {
       else setProblem(errorTextFor(error))
     } finally {
       setDrilling(false)
+      setDrillingId(null)
+    }
+  }
+
+  async function copyCommand(command: string) {
+    try {
+      await navigator.clipboard.writeText(command)
+      show(t('common.copied'))
+    } catch {
+      setProblem(t('backups.copyFailed'))
     }
   }
 
@@ -152,13 +171,15 @@ export function Backups() {
 
       {problem !== null && <p className="form-problem">{problem}</p>}
 
-      {missingTool !== null && (
+      {(missingTool !== null || status.data?.config?.toolFound === false) && (
         <section className="panel" role="alert">
           <div className="panel-head">
             <span className="panel-title">{t('backups.toolMissing.title')}</span>
           </div>
           <div className="panel-body">
-            <p className="prose">{t('backups.toolMissing.body', { tool: missingTool.tool })}</p>
+            <p className="prose">
+              {t('backups.toolMissing.body', { tool: missingTool?.tool ?? 'pg_dump' })}
+            </p>
             <ol className="prose-list">
               <li>{t('backups.toolMissing.stepOpen')}</li>
               <li>{t('backups.toolMissing.stepAdd')}</li>
@@ -168,9 +189,10 @@ export function Backups() {
               PG_DUMP_PATH=C:\Program Files\PostgreSQL\17\bin\pg_dump.exe
             </p>
             <p className="inline-note flush">{t('backups.toolMissing.example')}</p>
-            {missingTool.tried !== '' && (
+            {(missingTool?.tried ?? status.data?.config?.toolPath ?? '') !== '' && (
               <p className="inline-note note-tight">
-                {t('backups.toolMissing.tried')}: <span dir="ltr">{missingTool.tried}</span>
+                {t('backups.toolMissing.tried')}:{' '}
+                <span dir="ltr">{missingTool?.tried ?? status.data?.config?.toolPath}</span>
               </p>
             )}
           </div>
@@ -213,7 +235,16 @@ export function Backups() {
           <span className="panel-title">{t('backups.nightly')}</span>
         </div>
         <div className="panel-body">
-          <p className="hint">{t('backups.nightlyHint')}</p>
+          <p className="hint">
+            {status.data?.config !== undefined
+              ? t('backups.nightlyAt', { hour: formatHour(status.data.config.nightlyHour) })
+              : t('backups.nightlyHint')}
+          </p>
+          {status.data?.config !== undefined && (
+            <p className="inline-note note-tight">
+              {t('backups.folder')}: <span dir="ltr">{status.data.config.backupDir}</span>
+            </p>
+          )}
         </div>
       </section>
 
@@ -275,9 +306,23 @@ export function Backups() {
                 ]}
                 rowActions={(row) =>
                   row.status === 'done' ? (
-                    <Button variant="ghost" size="sm" onClick={() => void download(row)}>
-                      {t('backups.download')}
-                    </Button>
+                    <div className="row-actions">
+                      <Button variant="ghost" size="sm" onClick={() => void download(row)}>
+                        {t('backups.download')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy || drilling}
+                        onClick={() => void drillNow(row.id)}
+                      >
+                        {drillingId === row.id ? t('backups.drilling') : t('backups.testOne')}
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setRestoreRow(row)}>
+                        <RotateCcw size={14} aria-hidden="true" />
+                        {t('backups.restoreBtn')}
+                      </Button>
+                    </div>
                   ) : null
                 }
               />
@@ -285,6 +330,53 @@ export function Backups() {
           )}
         </div>
       </section>
+
+      <Dialog
+        open={restoreRow !== null}
+        title={t('backups.restore.title')}
+        onClose={() => setRestoreRow(null)}
+        actions={
+          <Button variant="primary" type="button" onClick={() => setRestoreRow(null)}>
+            {t('common.close')}
+          </Button>
+        }
+      >
+        {restoreRow !== null && (() => {
+          const testCmd = `npm run backup:restore -- --db shaheen_restored --id ${restoreRow.id}`
+          const liveCmd = `npm run backup:restore -- --db shaheen --replace --live --id ${restoreRow.id}`
+          return (
+            <div className="backup-restore-guide">
+              <p className="prose">{t('backups.restore.lead')}</p>
+              {restoreRow.fileName !== null && (
+                <p className="inline-note">
+                  {t('backups.restore.file')}: <span dir="ltr">{restoreRow.fileName}</span>
+                </p>
+              )}
+              <div className="backup-cmd-box">
+                <div className="row-between">
+                  <strong>{t('backups.restore.safeStep')}</strong>
+                  <Button variant="ghost" size="sm" type="button" onClick={() => void copyCommand(testCmd)}>
+                    <Copy size={14} aria-hidden="true" />
+                    {t('common.copy')}
+                  </Button>
+                </div>
+                <p className="prose code-block" dir="ltr">{testCmd}</p>
+              </div>
+              <div className="backup-cmd-box">
+                <div className="row-between">
+                  <strong>{t('backups.restore.liveStep')}</strong>
+                  <Button variant="ghost" size="sm" type="button" onClick={() => void copyCommand(liveCmd)}>
+                    <Copy size={14} aria-hidden="true" />
+                    {t('common.copy')}
+                  </Button>
+                </div>
+                <p className="inline-note">{t('backups.restore.liveWarn')}</p>
+                <p className="prose code-block" dir="ltr">{liveCmd}</p>
+              </div>
+            </div>
+          )
+        })()}
+      </Dialog>
     </div>
   )
 }
@@ -359,6 +451,31 @@ export function BackupHealth({ status }: { status: BackupStatus }) {
           </div>
         )}
       </li>
+
+      {status.config !== undefined && (
+        <li>
+          <div className="ci-main">
+            <span>{t('backups.toolStatus')}</span>
+            <Pill tone={status.config.toolFound ? 'ok' : 'bad'}>
+              {status.config.toolFound ? t('backups.toolReady') : t('backups.toolNotFound')}
+            </Pill>
+          </div>
+          <div className="ci-sub">
+            <span dir="ltr">{status.config.toolPath}</span>
+          </div>
+        </li>
+      )}
+
+      {status.diskFreeBytes !== null && (
+        <li>
+          <div className="ci-main">
+            <span>{t('backups.diskFree')}</span>
+            <Pill tone={status.warnings.includes('disk_low') ? 'bad' : 'ok'}>
+              <span dir="ltr">{size(status.diskFreeBytes)}</span>
+            </Pill>
+          </div>
+        </li>
+      )}
 
       <li>
         <div className="ci-main">

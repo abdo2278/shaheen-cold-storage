@@ -640,6 +640,14 @@ export type BackupState = {
   check: CheckRow | null
   diskFreeBytes: number | null
   warnings: string[]
+  config: {
+    backupDir: string
+    copyDir: string | null
+    nightlyHour: number
+    minFreeMb: number
+    toolPath: string
+    toolFound: boolean
+  }
 }
 
 export async function state(): Promise<BackupState> {
@@ -707,8 +715,15 @@ export async function state(): Promise<BackupState> {
     warnings.push('check_stale')
   }
 
-  const free = freeBytes(resolve(process.cwd(), env.BACKUP_DIR))
+  const resolvedDir = resolve(process.cwd(), env.BACKUP_DIR)
+  const free = freeBytes(resolvedDir)
   if (free !== null && free < env.BACKUP_MIN_FREE_MB * 1024 * 1024) warnings.push('disk_low')
+
+  const toolPath = dumpTool()
+  const toolFound = await run(toolPath, ['--version'])
+    .then((result) => result.code === 0)
+    .catch(() => false)
+  if (!toolFound) warnings.push('tool_missing')
 
   return {
     state: backupState,
@@ -722,6 +737,14 @@ export async function state(): Promise<BackupState> {
     check,
     diskFreeBytes: free,
     warnings,
+    config: {
+      backupDir: resolvedDir,
+      copyDir: env.BACKUP_COPY_DIR === undefined ? null : resolve(process.cwd(), env.BACKUP_COPY_DIR),
+      nightlyHour: env.BACKUP_HOUR,
+      minFreeMb: env.BACKUP_MIN_FREE_MB,
+      toolPath,
+      toolFound,
+    },
   }
 }
 
