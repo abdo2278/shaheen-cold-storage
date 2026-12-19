@@ -188,6 +188,7 @@ export const enImport: Record<string, unknown> = {
     },
     "size": "Size",
     "state": "State",
+    "reason": "Reason",
     "statusOf": {
       "running": "Writing",
       "done": "Done",

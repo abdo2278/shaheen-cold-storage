@@ -383,11 +383,13 @@ export function Home({
                   <div className="ci-sub">
                     {t('home.agingCount', { count: bucket.count })}
                   </div>
-                  <div className="home-aging-track" aria-hidden="true">
-                    <div
-                      className="home-aging-fill"
-                      style={{ width: `${Math.max(8, Math.round((bucket.oldestHours / Math.max(oldest, 1)) * 100))}%` }} // ui-allow-inline dynamic aging bar width
-                    />
+                  <div className="home-aging-bar">
+                    <span className="home-aging-track" aria-hidden="true">
+                      <span
+                        className="home-aging-fill"
+                        style={{ width: `${Math.max(8, Math.round((bucket.oldestHours / Math.max(oldest, 1)) * 100))}%` }} // ui-allow-inline dynamic aging bar width
+                      />
+                    </span>
                   </div>
                 </li>
               ))}

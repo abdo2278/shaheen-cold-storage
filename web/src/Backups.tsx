@@ -296,7 +296,7 @@ export function Backups() {
                   },
                   {
                     key: 'why',
-                    label: t('backups.state'),
+                    label: t('backups.reason'),
                     priority: 'extra',
                     render: (row) =>
                       row.status === 'done' ? null : (
