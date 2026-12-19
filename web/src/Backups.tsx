@@ -288,6 +288,7 @@ export function Backups() {
                     key: 'state',
                     label: t('backups.state'),
                     priority: 'secondary',
+                    cellClassName: 'cell-status',
                     render: (row) => (
                       <Pill tone={row.status === 'done' ? 'ok' : row.status === 'failed' ? 'bad' : 'warn'}>
                         {t(`backups.statusOf.${row.status}`)}

@@ -93,6 +93,7 @@ export function ItemsListPanel({
                 key: 'state',
                 label: t('items.col.state'),
                 priority: 'extra',
+                cellClassName: 'cell-status',
                 render: (row) =>
                   row.isActive ? (
                     <Pill tone="ok">{t('items.state.active')}</Pill>
