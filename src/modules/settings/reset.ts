@@ -106,10 +106,14 @@ export async function runReset(actor: AuthContext, password: string, requestId: 
   // 2. The copy, before anything is deleted. runBackup writes the row and the
   //    file and reads the file back; assertDumpComplete is the gate.
   const copy = await backups.runBackup(actor, 'manual')
-  if (copy.status !== 'done' || copy.copyPath === null) {
+  if (copy.status !== 'done' || copy.fileName === null) {
     throw errors.badRequest('The copy did not finish, so nothing was deleted')
   }
-  const bytes = await backups.assertDumpComplete(copy.copyPath)
+  // The copy beside the database is the one this depends on. The second location
+  // is optional - copyOffsite records its own failure rather than throwing - so a
+  // server that keeps one copy must still be able to wipe.
+  const { path: copyPath } = await backups.filePathOf(copy.id)
+  const bytes = await backups.assertDumpComplete(copyPath)
 
   // 3. The wipe, on the owner connection, in one transaction: either the whole
   //    warehouse is empty or none of it is.
@@ -136,11 +140,11 @@ export async function runReset(actor: AuthContext, password: string, requestId: 
   await appendOne(
     actor,
     'settings.reset',
-    { dumpPath: copy.copyPath, dumpBytes: bytes, tables: RESET_TABLES, kept: SURVIVORS },
+    { dumpPath: copyPath, dumpBytes: bytes, tables: RESET_TABLES, kept: SURVIVORS },
     requestId,
   )
 
-  return { dumpPath: copy.copyPath, dumpBytes: bytes, tables: [...RESET_TABLES], kept: [...SURVIVORS] }
+  return { dumpPath: copyPath, dumpBytes: bytes, tables: [...RESET_TABLES], kept: [...SURVIVORS] }
 }
 
 /** One audit row, hash-chained like every other, in its own transaction. */

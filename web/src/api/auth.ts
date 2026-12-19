@@ -143,6 +143,7 @@ export async function fetchResetScope(): Promise<ResetScope> {
 export async function resetEverything(password: string): Promise<{ dumpPath: string; dumpBytes: number }> {
   return call<{ dumpPath: string; dumpBytes: number }>('/settings/reset', {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ password }),
   })
 }
