@@ -334,17 +334,22 @@ export function Shell({
                 <Search onPick={pickHit} />
               </div>
             )}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm topbar-palette"
-              onClick={() => setPaletteOpen(true)}
-              aria-keyshortcuts="Control+K Meta+K"
-              title={t('palette.open')}
-            >
-              <SearchIcon size={18} aria-hidden="true" />
-              <span className="topbar-palette-label">{t('palette.open')}</span>
-              <kbd className="kbd">Ctrl K</kbd>
-            </button>
+            {/* The palette is a keyboard shortcut, so it belongs on the desk. On a
+                phone it was a second magnifier beside the search button, with its
+                label hidden, and the phone has its own search sheet. */}
+            {desk && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm topbar-palette"
+                onClick={() => setPaletteOpen(true)}
+                aria-keyshortcuts="Control+K Meta+K"
+                title={t('palette.open')}
+              >
+                <SearchIcon size={18} aria-hidden="true" />
+                <span className="topbar-palette-label">{t('palette.open')}</span>
+                <kbd className="kbd">Ctrl K</kbd>
+              </button>
+            )}
             <div className="topbar-actions">
               {!desk && (
                 <button

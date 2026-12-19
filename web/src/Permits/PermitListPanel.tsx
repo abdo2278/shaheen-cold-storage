@@ -67,6 +67,9 @@ export function PermitListPanel({
                   key: 'date',
                   label: t('permits.col.date'),
                   priority: 'secondary',
+                  // A date is one token: it does not break into three lines when
+                  // the record panel squeezes the list.
+                  cellClassName: 'cell-date',
                   render: (row) => <span dir="ltr">{permitDateLabel(row)}</span>,
                 },
                 {
