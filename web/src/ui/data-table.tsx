@@ -33,6 +33,11 @@ export interface DataTableColumn<Row> {
   /** Numbers sit at the end of the line in both directions. */
   numeric?: boolean
   /**
+   * A class for this column's head and body cells, for a column that must keep
+   * a minimum size whatever the width beside it, such as a status pill.
+   */
+  cellClassName?: string
+  /**
    * On a card the value takes a line of its own, under the labelled lines and
    * without a label: for a control that needs the whole width, such as a
    * settings row's input.
@@ -123,6 +128,14 @@ export function ScrollBox({
       {children}
     </div>
   )
+}
+
+/** The classes a column puts on its head and body cells. */
+function cellClass<Row>(column: DataTableColumn<Row>): string | undefined {
+  const classes = [column.numeric === true ? 'num' : '', column.cellClassName ?? ''].filter(
+    (value) => value !== '',
+  )
+  return classes.length === 0 ? undefined : classes.join(' ')
 }
 
 export function DataTable<Row>({
@@ -328,7 +341,7 @@ export function DataTable<Row>({
               )}
               {!hideHeader &&
                 columns.map((column) => (
-                  <th key={column.key} className={column.numeric === true ? 'num' : undefined}>
+                  <th key={column.key} className={cellClass(column)}>
                     {column.label}
                   </th>
                 ))}
@@ -357,7 +370,7 @@ export function DataTable<Row>({
                   </td>
                 )}
                 {columns.map((column) => (
-                  <td key={column.key} className={column.numeric === true ? 'num' : undefined}>
+                  <td key={column.key} className={cellClass(column)}>
                     {column.render(row)}
                   </td>
                 ))}
