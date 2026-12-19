@@ -119,6 +119,14 @@ export type BackupStatus = {
   diskFreeBytes: number | null
   warnings: string[]
   checks: BackupCheck[]
+  config?: {
+    backupDir: string
+    copyDir: string | null
+    nightlyHour: number
+    minFreeMb: number
+    toolPath: string
+    toolFound: boolean
+  }
 }
 
 /** How the copies are doing, for the screen that shows them. */

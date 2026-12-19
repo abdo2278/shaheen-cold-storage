@@ -2277,3 +2277,20 @@ main {
     grid-column: 1 / -1;
   }
 }
+
+/* Backup restore guide dialog */
+.backup-restore-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-3);
+}
+
+.backup-cmd-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-1);
+  padding: var(--gap-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}

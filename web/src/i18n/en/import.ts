@@ -170,6 +170,15 @@ export const enImport: Record<string, unknown> = {
     "taking": "Taking the copy…",
     "nightly": "The nightly copy",
     "nightlyHint": "A copy is taken automatically once a night, after 02:00. If the machine is off at that hour it is taken when it starts. The last 30 nights are kept.",
+    "nightlyAt": "A copy is taken automatically once a night after {{hour}}. If the machine is off at that hour it runs on startup. The last 30 nights are kept.",
+    "folder": "Backup folder",
+    "toolStatus": "Backup tool (pg_dump)",
+    "toolReady": "Ready",
+    "toolNotFound": "Not found",
+    "diskFree": "Free disk space",
+    "testOne": "Test",
+    "restoreBtn": "Restore",
+    "copyFailed": "Could not copy automatically — copy the command from the box.",
     "list": "Copies",
     "when": "When",
     "kind": "Kind",
@@ -221,6 +230,14 @@ export const enImport: Record<string, unknown> = {
       "stepRestart": "Restart the service, then press Take a copy again.",
       "example": "That example is for version 17. If yours is 16 or 18 change only that number.",
       "tried": "The place it looked"
+    },
+    "restore": {
+      "title": "How to restore this copy",
+      "lead": "Restoring runs from the terminal inside the project folder so live data is never overwritten by accident.",
+      "file": "Backup file",
+      "safeStep": "1. Restore into a separate test database (safe)",
+      "liveStep": "2. Replace the live database",
+      "liveWarn": "Stop the server first, and replace shaheen with your database name from .env."
     }
   },
   "gallery": {
