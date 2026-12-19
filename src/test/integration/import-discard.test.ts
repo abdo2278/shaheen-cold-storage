@@ -132,14 +132,18 @@ describe('discarding an import attempt', () => {
     assert.equal(run.length, 1, 'the record of a real import stays')
   })
 
-  test('an undone run stays as history', async () => {
+  test('an undone run can be removed from the list', async () => {
+    // The owner asked to clear old attempts out of the history so he could start
+    // over (2026-12-19): an undone run wrote nothing that is still there, and the
+    // undo itself stays in the audit log.
     const runId = await previewOnce()
     await appSql(`UPDATE import_runs SET status = 'undone', undone_at = now() WHERE id = $1`, [runId])
 
-    await assert.rejects(() => discardRun(runId, actor()), (error: unknown) => {
-      assert.match(String(error), /IMPORT_KEPT_AS_HISTORY|history/)
-      return true
-    })
+    const result = await discardRun(runId, actor())
+    assert.equal(result.runId, runId)
+
+    const run = await appSql(`SELECT id FROM import_runs WHERE id = $1`, [runId])
+    assert.equal(run.length, 0, 'the undone run is gone from the list')
   })
 
   test('a run that owns a ledger row is refused even when it says preview', async () => {
