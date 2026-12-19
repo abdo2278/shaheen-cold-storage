@@ -70,7 +70,6 @@ import {
   formatQty,
   hoursSince,
   roleName,
-  useAsync,
   useToast,
 } from '../ui'
 import { DeskTable } from '../DeskTable'
@@ -190,7 +189,7 @@ export function AdminAudit() {
     page,
   })
   const load = useCallback(() => fetchAudit({ from, to, page, limit: AUDIT_PAGE }), [from, to, page])
-  const audit = useAsync(load)
+  const audit = useQuery(`audit:${from}:${to}:${page}`, load)
   const rows = (audit.data?.data as AuditRow[] | undefined) ?? []
   const total = audit.data?.page.total ?? rows.length
   const pageCount = Math.max(1, Math.ceil(total / AUDIT_PAGE))

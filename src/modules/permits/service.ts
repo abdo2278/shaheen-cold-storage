@@ -30,6 +30,8 @@ import { chamberScope, mayUseChamber, assertChamberAllowed } from '../../lib/sco
 import * as repo from './repository.js'
 import { renderPermitSheetPdf } from '../../lib/permit-sheet-pdf.js'
 import { printContext, type PrintContextOptions } from '../../lib/paper-context.js'
+import { absolutePath } from '../../lib/uploads.js'
+import { unlink } from 'node:fs/promises'
 
 export type Direction = repo.Direction
 
@@ -755,7 +757,7 @@ export type RemovedPermit = { permitNo: string; permitYear: number; lines: numbe
 export async function remove(actor: AuthContext, permitId: string): Promise<RemovedPermit> {
   await getForActor(actor, permitId)
 
-  return withTransaction(async (tx) => {
+  const removed = await withTransaction(async (tx) => {
     const permit = await repo.lockById(tx, permitId)
     if (permit === undefined) throw errors.notFound('Permit')
 
@@ -770,6 +772,10 @@ export async function remove(actor: AuthContext, permitId: string): Promise<Remo
     }
 
     const lines = await repo.listLinesIn(tx, permitId)
+    // The paper scans go with the permit: a row pointing at a deleted permit
+    // would fail the foreign key, and its file would be left with no owner.
+    const scanPaths = await repo.listScanPaths(tx, permitId)
+    const scans = await repo.deleteScans(tx, permitId)
     await repo.deletePermit(tx, permitId)
 
     await appendAudit(tx, {
@@ -788,6 +794,7 @@ export async function remove(actor: AuthContext, permitId: string): Promise<Remo
         receiverName: permit.receiverName,
         notes: permit.notes,
         qtyTotal: permit.qtyTotal,
+        scans,
         lines: lines.map((line) => ({
           lineId: line.id,
           position: line.position,
@@ -801,8 +808,15 @@ export async function remove(actor: AuthContext, permitId: string): Promise<Remo
       deviceId: actor.deviceId,
     })
 
-    return { permitNo: permit.permitNo, permitYear: permit.permitYear, lines: lines.length }
+    return { permitNo: permit.permitNo, permitYear: permit.permitYear, lines: lines.length, scanPaths }
   })
+
+  // The bytes go after the commit: a transaction that rolls back must not take
+  // the photos with it, and a file already removed is not an error.
+  for (const relativePath of removed.scanPaths) {
+    await unlink(absolutePath(relativePath)).catch(() => undefined)
+  }
+  return { permitNo: removed.permitNo, permitYear: removed.permitYear, lines: removed.lines }
 }
 
 export type PermitReversal = {

@@ -94,6 +94,15 @@ const DELETABLE = [
    * kept whole in the audit log.
    */
   'permits',
+  /*
+   * A paper scan attached to a permit (103, 2026-12-19).
+   *
+   * A draft permit that is deleted takes its scans with it, in the same
+   * transaction: the row names the permit it belongs to, so leaving it behind
+   * would fail the foreign key. Nothing else deletes an attachment, and the
+   * bytes are removed with the row.
+   */
+  'attachments',
   // A count that is cancelled before it closed: its lines go with it through the
   // cascade. A closed count is never removed.
   'stock_count_lines',

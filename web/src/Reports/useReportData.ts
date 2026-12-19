@@ -21,7 +21,9 @@ import {
   type SettingRow,
   type SlowMovingReport,
 } from '../api'
-import { cairoDaysAgo, cairoToday, formatDate, useAsync } from '../ui'
+import { useQuery } from '../query'
+import { KEYS } from '../query-keys'
+import { cairoDaysAgo, cairoToday, formatDate } from '../ui'
 import { useCompanyLogo } from '../use-logo'
 import { useTable } from '../table-tools'
 
@@ -36,32 +38,43 @@ export function useReportData({ can }: { can: (capability: string) => boolean })
   // The reports that are always read: the picture of the stock right now, the
   // expiry list and the slow list. They need no period, so the page has numbers
   // on it the moment it opens.
-  const kpis = useAsync(useCallback(() => fetchKpis(monthAgo, today), [monthAgo, today]))
+  const kpis = useQuery(
+    `overview:kpis:${monthAgo}:${today}`,
+    useCallback(() => fetchKpis(monthAgo, today), [monthAgo, today]),
+  )
   const canAudit = can('audit.read')
   const canApprove = can('approval.decide')
-  const aging = useAsync(
+  const canSettings = can('settings.read')
+  const canUsers = can('users.read')
+  const aging = useQuery(
+    'overview:aging:24',
     useCallback(() => (canApprove ? fetchAging(24) : Promise.resolve([] as AgingBucket[])), [canApprove]),
   )
-  const reconciliation = useAsync(
+  const reconciliation = useQuery(
+    `overview:reconciliation:${today}`,
     useCallback(() => (canAudit ? fetchReconciliation(today) : Promise.resolve(null)), [canAudit, today]),
   )
-  const expiry = useAsync(useCallback(() => fetchExpiry(today), [today]))
-  const slow = useAsync(useCallback(() => fetchSlowMoving(today), [today]))
+  const expiry = useQuery(
+    `stock:expiry:${today}`,
+    useCallback(() => fetchExpiry(today), [today]),
+  )
+  const slow = useQuery(
+    `stock:slow:${today}`,
+    useCallback(() => fetchSlowMoving(today), [today]),
+  )
   // The settings list is admin-only. The document header still wears the company
   // name where the session carries it, so nothing is lost by not asking.
-  const settings = useAsync(
-    useCallback(
-      () => (can('settings.read') ? fetchSettings() : Promise.resolve([] as SettingRow[])),
-      [can('settings.read')],
-    ),
+  const settings = useQuery(
+    KEYS.settings,
+    useCallback(() => (canSettings ? fetchSettings() : Promise.resolve([] as SettingRow[])), [canSettings]),
   )
   // The report is about storekeepers, so the picker offers storekeepers. An
   // admin's own activity belongs to the admin report, not to this one.
-  const people = useAsync(
+  const people = useQuery(
+    'users:storekeepers',
     useCallback(
-      () =>
-        can('users.read') ? fetchUsers({ role: 'storekeeper' }) : Promise.resolve({ data: [], page: { total: 0 } }),
-      [can('users.read')],
+      () => (canUsers ? fetchUsers({ role: 'storekeeper' }) : Promise.resolve({ data: [], page: { total: 0 } })),
+      [canUsers],
     ),
   )
 

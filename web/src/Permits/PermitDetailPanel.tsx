@@ -7,6 +7,7 @@
  * names the storekeeper most of the lines came from with the others beside it.
  */
 import { useTranslation } from 'react-i18next'
+import { PermitAttachments } from './PermitAttachments'
 import type { DestinationRecord } from '../api'
 import { Button, DateField, Pill, ScrollBox, formatDate, formatQty, roleName } from '../ui'
 import { isReversed, permitDateLabel, statusTone } from './helpers'
@@ -399,6 +400,8 @@ export function PermitDetailPanel({
             moment it is added. What the screen was missing, at any window width,
             is the two actions that finish the document: send it on, and print it. */}
         <div className="permit-bar no-print">
+          <PermitAttachments permitId={detail.permit.id} canUpload={canWrite} />
+
           <div className="permit-bar-state">
             <Pill tone={statusTone(detail.permit.status)}>{t(`permits.status.${detail.permit.status}`)}</Pill>
             <span className="inline-note">

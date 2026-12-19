@@ -1,7 +1,7 @@
 /**
  * The permit register: one permit, its lines, and the list of them.
  */
-import { MOCKS_ENABLED, call, isMock } from './core'
+import { MOCKS_ENABLED, call, fetchAuthed, isMock } from './core'
 
 /**
  * الأذون: the permit as a document, a header and the lines under it.
@@ -248,4 +248,52 @@ export type PermitDetailBody = { permit: Record<string, unknown>; lines?: Array<
 
 export function toPermitDetail(body: PermitDetailBody): { permit: PermitRecord; lines: PermitLine[] } {
   return { permit: toPermit(body.permit), lines: (body.lines ?? []).map(toPermitLine) }
+}
+
+export interface PermitAttachment {
+  id: string
+  kind: string
+  mimeType: string
+  byteSize: number
+  sha256: string
+  uploadedAt: string
+}
+
+export async function fetchPermitAttachments(permitId: string): Promise<PermitAttachment[]> {
+  if (MOCKS_ENABLED && isMock()) return []
+  const body = await call<{ data: PermitAttachment[] }>(`/permits/${encodeURIComponent(permitId)}/attachments`)
+  return body.data ?? []
+}
+
+export async function uploadPermitAttachment(permitId: string, file: File): Promise<PermitAttachment> {
+  if (MOCKS_ENABLED && isMock()) {
+    return {
+      id: 'mock-scan',
+      kind: 'permit_scan',
+      mimeType: file.type || 'image/jpeg',
+      byteSize: file.size,
+      sha256: 'mock',
+      uploadedAt: new Date().toISOString(),
+    }
+  }
+  const form = new FormData()
+  form.append('file', file, file.name)
+  const response = await fetchAuthed(`/permits/${encodeURIComponent(permitId)}/attachments`, {
+    method: 'POST',
+    body: form,
+  })
+  if (!response.ok) {
+    throw new Error(`Permit attachment upload failed (${response.status})`)
+  }
+  return (await response.json()) as PermitAttachment
+}
+
+export async function fetchPermitAttachmentBlob(permitId: string, attachmentId: string): Promise<Blob> {
+  const response = await fetchAuthed(
+    `/permits/${encodeURIComponent(permitId)}/attachments/${encodeURIComponent(attachmentId)}`,
+  )
+  if (!response.ok) {
+    throw new Error(`Attachment fetch failed (${response.status})`)
+  }
+  return await response.blob()
 }

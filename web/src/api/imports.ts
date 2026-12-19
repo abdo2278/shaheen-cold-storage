@@ -1,7 +1,7 @@
 /**
  * Importing a spreadsheet: the preview, the commit, and undoing a run.
  */
-import { MOCKS_ENABLED, API, Forbidden, authHeaders, call, isMock } from './core'
+import { MOCKS_ENABLED, Forbidden, call, fetchAuthed, isMock } from './core'
 
 /**
  * الاستيراد: the workbook comes in as a preview first.
@@ -126,10 +126,8 @@ export const previewImport = (file: File): Promise<ImportPreview> => {
   }
   const form = new FormData()
   form.append('file', file)
-  return fetch(`${API}/import/excel/preview`, {
+  return fetchAuthed('/import/excel/preview', {
     method: 'POST',
-    credentials: 'include',
-    headers: authHeaders(),
     body: form,
   }).then(async (response) => {
     if (response.status === 403) throw new Forbidden('forbidden')

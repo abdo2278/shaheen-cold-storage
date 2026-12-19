@@ -4,6 +4,7 @@
  * capability as sending a dispatch (submission.create: admin and storekeeper).
  */
 import type { FastifyInstance } from 'fastify'
+import * as attachments from './attachments.js'
 import * as controller from './controller.js'
 
 export async function permitRoutes(app: FastifyInstance): Promise<void> {
@@ -11,6 +12,10 @@ export async function permitRoutes(app: FastifyInstance): Promise<void> {
   app.get('/permits/:id', { config: { capability: 'masterdata.read' } }, controller.get)
   // The printed permit: the whole إذن as a PDF the server renders, not the page.
   app.get('/permits/:id/pdf', { config: { capability: 'masterdata.read' } }, controller.pdf)
+  // Paper-permit scans attached directly to a permit.
+  app.get('/permits/:id/attachments', { config: { capability: 'masterdata.read' } }, attachments.listAttachments)
+  app.get('/permits/:id/attachments/:attachmentId', { config: { capability: 'masterdata.read' } }, attachments.getAttachment)
+  app.post('/permits/:id/attachments', { config: { capability: 'submission.create' } }, attachments.uploadAttachment)
   app.post('/permits', { config: { capability: 'submission.create' } }, controller.create)
   app.post('/permits/:id/submit', { config: { capability: 'submission.create' } }, controller.submit)
   app.post('/permits/:id/approve', { config: { capability: 'approval.decide' } }, controller.approve)

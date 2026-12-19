@@ -67,7 +67,9 @@ export const arShell: Record<string, unknown> = {
       "switch": "تبديل المظهر"
     },
     "more": "المزيد",
-    "userHead": "حسابي"
+    "userHead": "حسابي",
+    "updateReady": "يوجد تحديث جديد للتطبيق.",
+    "updateNow": "تحديث الآن"
   },
   "status": {
     "online": "متصل",
