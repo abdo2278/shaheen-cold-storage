@@ -66,8 +66,11 @@ export function usePermitList() {
     setPage(1)
   }, [applied, statusFilter, directionFilter, dateFrom, dateTo])
 
+  // The key names the question: a bare 'permits' key answered the first search
+  // for ever, so the filters on this screen never changed the list.
+  const listKey = `${KEYS.permits}:${page}:${applied}:${statusFilter}:${directionFilter}:${dateFrom}:${dateTo}`
   const list = useQuery(
-    KEYS.permits,
+    listKey,
     useCallback(
       () =>
         fetchPermits({

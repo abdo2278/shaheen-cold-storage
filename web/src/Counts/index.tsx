@@ -39,7 +39,8 @@ export function Counts({ canCount }: { canCount: boolean }) {
     () => fetchCounts(page, status === '' ? undefined : status),
     [page, status],
   )
-  const list = useQuery(KEYS.counts, loadList)
+  // Page and status are part of the key, or the list never changes under them.
+  const list = useQuery(`${KEYS.counts}:${page}:${status}`, loadList)
   const chambers = useQuery(LOOKUP.chambers, useCallback(() => fetchChambers(), []))
 
   const [newFor, setNewFor] = useState('')

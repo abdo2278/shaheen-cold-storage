@@ -161,6 +161,8 @@ export const enReports: Record<string, unknown> = {
     "allItems": "All items",
     "filterExpiry": "Expiry date",
     "ledgerEmpty": "No movements yet.",
+    "ledgerEmptyFiltered": "No movements match this filter.",
+    "ledgerEmptyFilteredBody": "Change the type, the item or the date, or clear the filter to see them all.",
     "error": "Movements could not be loaded",
     "col": {
       "date": "Date",
