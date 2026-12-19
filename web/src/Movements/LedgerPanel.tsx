@@ -42,6 +42,10 @@ export function LedgerPanel({ s }: { s: MovementsState }) {
     reset,
   } = s
 
+  /** True when any of the three filters is set: an empty list then means "no
+   *  match", not "nothing has happened yet". */
+  const filtered = ledgerItem !== '' || ledgerExpiry !== '' || ledgerTypes.length > 0
+
   return (
         <section className="panel">
           <div className="panel-head">
@@ -113,7 +117,12 @@ export function LedgerPanel({ s }: { s: MovementsState }) {
             </div>
           ) : rows.length === 0 ? (
             <div className="panel-body">
-              <EmptyState title={t('manual.ledgerEmpty')} />
+              {/* An empty list under a filter says so; only an unfiltered list is
+                  a ledger that has nothing in it yet. */}
+              <EmptyState
+                title={t(filtered ? 'manual.ledgerEmptyFiltered' : 'manual.ledgerEmpty')}
+                body={filtered ? t('manual.ledgerEmptyFilteredBody') : undefined}
+              />
             </div>
           ) : (
             <>
@@ -151,6 +160,7 @@ export function LedgerPanel({ s }: { s: MovementsState }) {
                   key: 'type',
                   label: t('manual.col.type'),
                   priority: 'secondary',
+                  cellClassName: 'cell-status',
                   render: (row) => <Pill tone={TYPE_TONE[row.type] ?? 'neutral'}>{typeLabel(row)}</Pill>,
                 },
                 {

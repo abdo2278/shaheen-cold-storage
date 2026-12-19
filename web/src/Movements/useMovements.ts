@@ -79,8 +79,15 @@ export function useMovements({
     sort: null,
     page: ledgerPage,
   })
+  /*
+   * The key carries every filter. A cache entry is named by its key, so a list
+   * fetched under a bare 'movements' answered the same question whatever the
+   * filters said: the controls looked dead because nothing ever asked again
+   * (owner, 2026-12-19).
+   */
+  const ledgerKey = `${KEYS.movements}:${ledgerPage}:${ledgerItem}:${ledgerExpiry}:${[...ledgerTypes].sort().join('+')}`
   const ledger = useQuery(
-    KEYS.movements,
+    ledgerKey,
     useCallback(
       () =>
         fetchMovementPage({

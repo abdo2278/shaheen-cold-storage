@@ -161,6 +161,8 @@ export const arReports: Record<string, unknown> = {
     "allItems": "كل الأصناف",
     "filterExpiry": "تاريخ الصلاحية",
     "ledgerEmpty": "لا توجد حركات بعد.",
+    "ledgerEmptyFiltered": "لا توجد حركات تطابق هذا الفلتر.",
+    "ledgerEmptyFilteredBody": "غيّر النوع أو الصنف أو التاريخ، أو امسح الفلتر لعرض كل الحركات.",
     "error": "تعذر تحميل الحركات",
     "col": {
       "date": "التاريخ",
