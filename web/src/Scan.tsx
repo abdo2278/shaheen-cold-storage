@@ -6,9 +6,7 @@
  * No third-party library: the browser's own BarcodeDetector where it exists
  * (Chrome on Android, Chrome or Edge with a desk camera), and typing the code by
  * hand everywhere else. The camera is only switched on when he taps the button,
- * so no permission prompt appears just because the sheet opened. It is also the
- * only path when the page is not secure (a phone on the shop's plain-http
- * address), when the camera is refused, or when the label is torn.
+ * so no permission prompt appears just because the sheet opened.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -41,6 +39,8 @@ export function Scan({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const timerRef = useRef<number | null>(null)
+  const startingRef = useRef(false)
+  const busyRef = useRef(false)
   const [camera, setCamera] = useState<'idle' | 'starting' | 'live'>('idle')
   const [problem, setProblem] = useState<Problem>(null)
   const [typed, setTyped] = useState('')
@@ -48,6 +48,7 @@ export function Scan({
   const [found, setFound] = useState<ItemRecord | null>(null)
 
   const stopCamera = useCallback(() => {
+    startingRef.current = false
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current)
       timerRef.current = null
@@ -60,7 +61,8 @@ export function Scan({
   const resolve = useCallback(
     async (raw: string) => {
       const code = normaliseCode(raw)
-      if (code === '' || busy) return
+      if (code === '' || busyRef.current) return
+      busyRef.current = true
       setBusy(true)
       setProblem(null)
       try {
@@ -75,13 +77,15 @@ export function Scan({
       } catch {
         setProblem('offline')
       } finally {
+        busyRef.current = false
         setBusy(false)
       }
     },
-    [busy, stopCamera],
+    [stopCamera],
   )
 
   const startCamera = useCallback(async () => {
+    if (startingRef.current || streamRef.current !== null) return
     setProblem(null)
     setFound(null)
     const Ctor = detectorCtor()
@@ -93,18 +97,22 @@ export function Scan({
       setProblem('noCamera')
       return
     }
+    startingRef.current = true
     setCamera('starting')
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
         audio: false,
       })
+      // If the dialog was closed while getUserMedia was pending, release tracks immediately.
+      if (!startingRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
       streamRef.current = stream
       const video = videoRef.current
       if (video !== null) {
         video.srcObject = stream
-        // Playback is started but not waited on: a stream that never paints
-        // would otherwise leave the sheet saying it is still opening.
         void video.play().catch(() => undefined)
       }
       setCamera('live')
@@ -112,13 +120,11 @@ export function Scan({
       let seen = ''
       timerRef.current = window.setInterval(() => {
         const node = videoRef.current
-        if (node === null || node.readyState < 2) return
+        if (node === null || node.readyState < 2 || busyRef.current) return
         void detector
           .detect(node)
           .then((hits) => {
             const value = hits[0]?.rawValue ?? ''
-            // The same label in front of the camera for half a second is one
-            // reading, not twenty.
             if (value === '' || value === seen) return
             seen = value
             void resolve(value)
@@ -126,6 +132,7 @@ export function Scan({
           .catch(() => undefined)
       }, 400)
     } catch {
+      startingRef.current = false
       setProblem('noCamera')
       setCamera('idle')
     }
@@ -133,6 +140,7 @@ export function Scan({
 
   useEffect(
     () => () => {
+      startingRef.current = false
       if (timerRef.current !== null) window.clearInterval(timerRef.current)
       streamRef.current?.getTracks().forEach((track) => track.stop())
     },
@@ -166,7 +174,12 @@ export function Scan({
             <div className={`scan-camera scan-camera-${camera}`}>
               <video ref={videoRef} className="scan-video" muted playsInline />
               {camera !== 'live' && (
-                <button type="button" className="btn btn-primary scan-start" onClick={() => void startCamera()}>
+                <button
+                  type="button"
+                  className="btn btn-primary scan-start"
+                  disabled={camera === 'starting'}
+                  onClick={() => void startCamera()}
+                >
                   {camera === 'starting' ? t('scan.starting') : t('scan.startCamera')}
                 </button>
               )}

@@ -424,13 +424,24 @@ export function Shell({
                           type="button"
                           role="menuitem"
                           className="usermenu-item"
-                          onClick={() => void printCountSheet(chamber.id)}
+                          onClick={() => {
+                            setUserMenuOpen(false)
+                            void printCountSheet(chamber.id)
+                          }}
                         >
                           <Printer size={18} aria-hidden="true" />
                           {t('shell.printCountSheet', { chamber: chamber.nameAr })}
                         </button>
                       ))}
-                    <button type="button" role="menuitem" className="usermenu-item" onClick={onToggleSkin}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="usermenu-item"
+                      onClick={() => {
+                        setUserMenuOpen(false)
+                        onToggleSkin()
+                      }}
+                    >
                       {skin === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
                       {t('shell.skin.switch')}
                     </button>
@@ -438,12 +449,23 @@ export function Shell({
                       type="button"
                       role="menuitem"
                       className="usermenu-item"
-                      onClick={() => void switchLanguage(i18n)}
+                      onClick={() => {
+                        setUserMenuOpen(false)
+                        void switchLanguage(i18n)
+                      }}
                     >
                       <Languages size={18} aria-hidden="true" />
                       {document.documentElement.dir === 'rtl' ? 'English' : 'عربي'}
                     </button>
-                    <button type="button" role="menuitem" className="usermenu-item" onClick={() => go('account')}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="usermenu-item"
+                      onClick={() => {
+                        setUserMenuOpen(false)
+                        go('account')
+                      }}
+                    >
                       <KeyRound size={18} aria-hidden="true" />
                       {t('account.link')}
                     </button>
@@ -452,7 +474,10 @@ export function Shell({
                       type="button"
                       role="menuitem"
                       className="usermenu-item usermenu-item-danger"
-                      onClick={onSignOut}
+                      onClick={() => {
+                        setUserMenuOpen(false)
+                        onSignOut()
+                      }}
                     >
                       <LogOut size={18} aria-hidden="true" />
                       {t('shell.logout')}
@@ -481,10 +506,12 @@ export function Shell({
             under the top bar, at every width: inside the actions row they pushed
             the bell and the user menu off a 360px phone. */}
         <div className={fetching ? 'updating-bar is-on' : 'updating-bar'} aria-hidden="true" />
-        <div className="statusbar-strip">
-          <StatusBar online={online} queued={queued} failed={failed} onOpenOutbox={() => go('outbox')} />
-          {MOCKS_ENABLED && isMock() && <span className="demo-pill">{t('shell.demo')}</span>}
-        </div>
+        {(!online || queued > 0 || failed > 0 || (MOCKS_ENABLED && isMock())) && (
+          <div className="statusbar-strip">
+            <StatusBar online={online} queued={queued} failed={failed} onOpenOutbox={() => go('outbox')} />
+            {MOCKS_ENABLED && isMock() && <span className="demo-pill">{t('shell.demo')}</span>}
+          </div>
+        )}
 
         {/* Offline, the queue is the whole story: how many dispatches are waiting
             and how old the last sync is. */}

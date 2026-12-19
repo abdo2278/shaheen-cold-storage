@@ -37,6 +37,7 @@ export function PermitDetailPanel({
     problem,
     printing,
     print,
+    share,
     noteDraft,
     setNoteDraft,
     saveNote,
@@ -413,6 +414,9 @@ export function PermitDetailPanel({
                 Arabic: one more click, not another screen. */}
             <Button variant="ghost" type="button" disabled={printing} onClick={() => print('en')}>
               {t('permits.printEn')}
+            </Button>
+            <Button variant="ghost" type="button" disabled={printing} onClick={() => share()}>
+              {t('permits.share')}
             </Button>
             {canWrite && detail.permit.status === 'draft' && (
               <Button

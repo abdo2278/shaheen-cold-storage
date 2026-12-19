@@ -104,7 +104,10 @@ export const enShell: Record<string, unknown> = {
     "optional": "optional",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
-    "details": "Details"
+    "details": "Details",
+    "densityLabel": "Table density",
+    "densityComfortable": "Comfortable",
+    "densityCompact": "Compact"
   },
   "idleLock": {
     "title": "Screen locked",

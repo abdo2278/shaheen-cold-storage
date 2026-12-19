@@ -112,11 +112,13 @@ export function OutboxScreen({
   items,
   online,
   onFlush,
+  onRetry,
   onDrop,
 }: {
   items: OutboxItem[]
   online: boolean
   onFlush: () => Promise<void>
+  onRetry?: (id?: string) => Promise<void>
   onDrop: (id: string) => Promise<void>
 }) {
   const { t } = useTranslation()
@@ -172,7 +174,7 @@ export function OutboxScreen({
                     type="button"
                     className="tap tap-primary"
                     disabled={!online}
-                    onClick={() => void onFlush()}
+                    onClick={() => void (item.status === 'failed' && onRetry ? onRetry(item.clientUuid) : onFlush())}
                   >
                     {t('outbox.retry')}
                   </button>

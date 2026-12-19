@@ -74,6 +74,23 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
   }
 
   /**
+   * Put a permanently-failed item back into `queued` when the storekeeper
+   * explicitly asks to retry it (for example after an admin fixes permissions
+   * or activates a chamber).
+   */
+  async function requeue(clientUuid?: string): Promise<number> {
+    const items = await list()
+    let moved = 0
+    for (const item of items) {
+      if (item.status !== 'failed') continue
+      if (clientUuid !== undefined && item.clientUuid !== clientUuid) continue
+      await store.put({ ...item, status: 'queued' })
+      moved += 1
+    }
+    return moved
+  }
+
+  /**
    * One flush at a time, shared by every caller.
    *
    * The shell flushes on open, the outbox screen flushes on its button and the
@@ -92,20 +109,17 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
   /**
    * Send everything that is waiting, oldest first.
    *
-   * A network failure stops the run: the rest would fail too. A conflict does
-   * not. It stays in the outbox in the `conflict` state until the storekeeper
-   * decides what to do with it (dropping it would lose a dispatch he believes he
-   * recorded), but it must not hold up the items behind it: with one conflict at
-   * the head of the queue, إعادة الإرسال did nothing at all for everything else
-   * and every button looked dead (owner, 2026-12-12). Each item carries its own
-   * clientUuid, so sending a later one first cannot double-post anything.
+   * A network failure stops the run: the rest would fail too. A conflict or a
+   * permanently failed 4xx item does not: it stays in the outbox until the
+   * storekeeper resolves, deletes, or explicitly retries it, without blocking
+   * newer queued dispatches or hammering the server on every flush.
    */
   async function flushRun(
     send: (item: OutboxItem) => Promise<{ status: number; body: Record<string, unknown> }>,
   ): Promise<{ sent: number; stopped: boolean }> {
     let sent = 0
     for (const item of await pending()) {
-      if (item.status === 'conflict') continue
+      if (item.status === 'conflict' || item.status === 'failed') continue
       const syncing: OutboxItem = { ...item, status: 'syncing', attempts: item.attempts + 1 }
       await store.put(syncing)
       let response: { status: number; body: Record<string, unknown> }
@@ -160,7 +174,7 @@ export function createOutbox(store: OutboxStore, now: () => string = () => new D
     return { sent, stopped: false }
   }
 
-  return { enqueue, list, pending, count, flush, store }
+  return { enqueue, list, pending, count, requeue, flush, store }
 }
 
 /** IndexedDB adapter: one object store keyed by the client uuid. */

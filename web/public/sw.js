@@ -7,7 +7,7 @@
  * no signal. The dispatch data itself never comes from the cache; it comes from
  * the outbox in IndexedDB (web/src/outbox.ts).
  */
-const CACHE = 'shaheen-shell-v2'
+const CACHE = 'shaheen-shell-v3'
 /*
  * The shell is the page, the manifest, the font stylesheet and the three font
  * files beside it. The fonts are here because a cold room has no internet: the
@@ -40,22 +40,24 @@ self.addEventListener('fetch', (event) => {
   const request = event.request
   if (request.method !== 'GET') return
 
-  // The API is never cached: a stale quantity is worse than no answer.
-  if (new URL(request.url).pathname.startsWith('/api/')) return
+  const url = new URL(request.url)
+  // Only handle same-origin requests, and never cache the API: a stale quantity
+  // is worse than no answer.
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
 
   /*
    * A navigation is the app asking for itself, so it goes to the network first.
-   * An installed phone must open the shell this deploy shipped, not the one it
-   * cached the first time it ever ran; serving that from the cache first left
-   * every installed phone on the old stylesheet until its storage was cleared.
-   * With no network the cached shell answers, which is the whole point.
+   * Only healthy (2xx) responses replace the cached shell so a transient 502/503
+   * during a restart never poisons offline launch.
    */
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone()
-          caches.open(CACHE).then((cache) => cache.put('/index.html', copy))
+          if (response.ok) {
+            const copy = response.clone()
+            caches.open(CACHE).then((cache) => cache.put('/index.html', copy))
+          }
           return response
         })
         .catch(() =>
@@ -68,16 +70,21 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  // Static assets (JS, CSS, fonts, images): cache-first, only caching valid 2xx
+  // same-origin responses, and failing cleanly (never returning index.html for a
+  // script or stylesheet request).
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached
       return fetch(request)
         .then((response) => {
-          const copy = response.clone()
-          caches.open(CACHE).then((cache) => cache.put(request, copy))
+          if (response.ok && response.type === 'basic') {
+            const copy = response.clone()
+            caches.open(CACHE).then((cache) => cache.put(request, copy))
+          }
           return response
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => Response.error())
     }),
   )
 })

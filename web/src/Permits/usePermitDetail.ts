@@ -13,6 +13,7 @@ import {
   ApiError,
   deletePermit,
   downloadPermitPdf,
+  sharePermitPdf,
   fetchItemBatches,
   fetchItems,
   fetchPermit,
@@ -469,6 +470,18 @@ export function usePermitDetail({
       .finally(() => setPrinting(false))
   }
 
+  /** Share the permit PDF via Web Share API on mobile (falls back to download). */
+  function share(language?: 'en') {
+    if (detail === null) return
+    setPrinting(true)
+    setProblem(null)
+    void sharePermitPdf(detail.permit.id, detail.permit.permitNo, language)
+      .catch((error: unknown) => {
+        setProblem(errorTextFor(error))
+      })
+      .finally(() => setPrinting(false))
+  }
+
   const { stockBatches, itemChoices, itemBatches, pickedBatch, committedOnBatch, remainingOnBatch } =
     usePermitPicker({
       lines: detail?.lines,
@@ -506,6 +519,7 @@ export function usePermitDetail({
     setProblem,
     printing,
     print,
+    share,
     noteDraft,
     setNoteDraft,
     saveNote,

@@ -200,9 +200,36 @@
     height: 56px;
   }
 
-  .topbar-search,
-  .topbar-search-phone {
+  .topbar-search:not(.topbar-search-phone) {
     display: none;
+  }
+
+  .topbar-search-phone {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+    width: 100%;
+    padding: var(--gap-2) var(--gap-3);
+    background: var(--surface);
+    border-block-start: 1px solid var(--divider);
+  }
+
+  .topbar-search-phone > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topbar:has(.topbar-search-phone) {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .topbar:has(.topbar-search-phone) > .topbar-main {
+    height: 56px;
+    padding-inline: var(--gap-3);
   }
 
   .topbar-brand .brand-name {
