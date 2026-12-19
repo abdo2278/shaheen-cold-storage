@@ -191,6 +191,7 @@ export const arImport: Record<string, unknown> = {
     },
     "size": "الحجم",
     "state": "الحالة",
+    "reason": "السبب",
     "statusOf": {
       "running": "جاري الكتابة",
       "done": "تمت",

@@ -478,6 +478,12 @@
   mask: var(--pill-icon) center / contain no-repeat;
 }
 
+/* A pill with no icon in its tone (neutral, failed) draws the word only: a mask
+   with nothing in it would paint a solid square instead of an icon. */
+.pill:not(.pill-ok):not(.pill-queued):not(.pill-off)::before {
+  display: none;
+}
+
 .pill-ok {
   background: var(--ok-soft);
   color: var(--ok-ink);

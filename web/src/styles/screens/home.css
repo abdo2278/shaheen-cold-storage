@@ -368,15 +368,25 @@
   border-inline-start: 3px solid var(--warn);
 }
 
+/* The backlog bar: a track you can see, filled in proportion to the age, sitting
+   under the row's own numbers rather than running the full width of the page. */
+.home-aging-bar {
+  display: flex;
+  margin-block-start: var(--gap-2);
+}
+
 .home-aging-track {
-  height: 6px;
+  display: block;
+  inline-size: min(100%, 22rem);
+  height: 8px;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--divider);
+  box-shadow: inset 0 0 0 1px var(--border);
   overflow: hidden;
-  margin-block-start: var(--gap-1);
 }
 
 .home-aging-fill {
+  display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--warn);
