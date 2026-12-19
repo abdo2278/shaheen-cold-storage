@@ -373,6 +373,7 @@ export function AdminQueue() {
                   key: 'state',
                   label: t('queue.col.state'),
                   priority: 'extra',
+                  cellClassName: 'cell-status',
                   render: (row) =>
                     row.conflictDetail?.code ? (
                       <Pill tone={row.conflictDetail.code === 'INSUFFICIENT_STOCK' ? 'warn' : 'bad'}>

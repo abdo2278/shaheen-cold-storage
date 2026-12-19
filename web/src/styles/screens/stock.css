@@ -616,10 +616,14 @@
   background: var(--surface-2);
 }
 
-/* A chamber code chip in a user's assignment list. */
+/* A chamber code chip in a user's assignment list. One token, never wrapped: a
+   squeezed cell turned "كل العنابر" into a circle with two lines in it. */
 .chip {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
+  flex: none;
+  min-width: max-content;
   padding: 2px 10px;
   border-radius: 999px;
   border: 1px solid var(--divider);
@@ -1155,6 +1159,11 @@
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex: none;
+  min-width: max-content;
   min-height: 44px;
   padding: var(--gap-1) var(--gap-3);
   border: 1px solid var(--border);

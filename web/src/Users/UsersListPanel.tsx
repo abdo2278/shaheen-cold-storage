@@ -112,6 +112,9 @@ export function UsersListPanel({
                   key: 'status',
                   label: t('users.col.status'),
                   priority: 'secondary',
+                  // The badge column keeps the width of its longest word instead
+                  // of squeezing the pill into a circle.
+                  cellClassName: 'cell-status',
                   render: ({ row }) => (
                     <>
                       <Pill tone={row.isActive ? 'ok' : 'bad'}>{row.isActive ? t('users.active') : t('users.inactive')}</Pill>

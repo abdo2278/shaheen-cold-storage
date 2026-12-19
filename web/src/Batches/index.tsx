@@ -392,6 +392,7 @@ export function Batches({
                   key: 'band',
                   label: t('batches.col.band'),
                   priority: 'extra',
+                  cellClassName: 'cell-status',
                   render: (row) => (
                     <Pill tone={bandTone(row.band)}>{t(`bandValue.${row.band}`, { defaultValue: row.band })}</Pill>
                   ),
