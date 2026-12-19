@@ -451,6 +451,11 @@
   min-width: 8.5rem;
 }
 
+/* A date and a permit number are single tokens: they stay on one line. */
+.data-table .cell-date {
+  white-space: nowrap;
+}
+
 @media (min-width: 900px) {
   .data-table th,
   .data-table td {
