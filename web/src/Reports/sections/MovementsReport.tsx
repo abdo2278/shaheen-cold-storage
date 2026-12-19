@@ -11,6 +11,22 @@ import type { SectionProps } from '../types'
 export function MovementsReport({ run, print }: SectionProps) {
   const { t } = useTranslation()
   const { movementReport, movementsTable } = run
+  const chartRows = movementReport === null
+    ? []
+    : [...movementsTable.found]
+        .map((row) => ({
+          key: row.key,
+          label:
+            movementReport.groupBy === 'type'
+              ? t(`admin.reports.movementType.${row.key}`, { defaultValue: row.keyLabel })
+              : row.keyLabel,
+          inTotal: row.inflow + row.returned + row.adjustmentIn,
+          outTotal: row.outflow + row.adjustmentOut,
+        }))
+        .filter((row) => row.inTotal > 0 || row.outTotal > 0)
+        .sort((a, b) => b.inTotal + b.outTotal - (a.inTotal + a.outTotal))
+        .slice(0, 8)
+  const chartMax = chartRows.reduce((max, row) => Math.max(max, row.inTotal, row.outTotal), 1)
 
   return (
     <Block id="movements" title={t('admin.reports.movementsTitle')} {...print.blockPrint}>
@@ -20,6 +36,41 @@ export function MovementsReport({ run, print }: SectionProps) {
         <p className="rdoc-empty">{t('repdoc.empty')}</p>
       ) : (
         <>
+          {chartRows.length > 0 && (
+            <div className="rdoc-chart" aria-label={t('repdoc.chartMovements')}>
+              <div className="rdoc-chart-head">
+                <span className="rdoc-chart-title">{t('repdoc.chartMovements')}</span>
+                <span className="rdoc-legend rdoc-legend-inline">
+                  <span className="rdoc-legend-item">
+                    <span className="rdoc-dot rdoc-dot-ok" aria-hidden="true" />
+                    {t('admin.reports.inflow')}
+                  </span>
+                  <span className="rdoc-legend-item">
+                    <span className="rdoc-dot rdoc-dot-bad" aria-hidden="true" />
+                    {t('admin.reports.outflow')}
+                  </span>
+                </span>
+              </div>
+              <ul className="rdoc-bars">
+                {chartRows.map((row) => (
+                  <li key={row.key} className="rdoc-bar-row">
+                    <span className="rdoc-bar-label" title={row.label}>{row.label}</span>
+                    <div className="rdoc-bar-pair">
+                      <svg className="rdoc-bar-svg" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">
+                        <rect x={0} y={0} width={(row.inTotal / chartMax) * 100} height={6} rx={1.5} className="rdoc-bar-ok" />
+                        <rect x={0} y={8} width={(row.outTotal / chartMax) * 100} height={6} rx={1.5} className="rdoc-bar-bad" />
+                      </svg>
+                    </div>
+                    <span className="rdoc-bar-nums" dir="ltr">
+                      <span className="rdoc-num-ok">+{formatQty(row.inTotal)}</span>
+                      {' / '}
+                      <span className="rdoc-num-bad">-{formatQty(row.outTotal)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {movementsTable.tools}
           <ScrollBox>
             <table className="rdoc-table rdoc-table-desk">

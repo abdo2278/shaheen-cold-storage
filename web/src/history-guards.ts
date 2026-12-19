@@ -69,11 +69,7 @@ export function hasUnsavedChanges(): boolean {
   return dirtyScreens > 0
 }
 
-/**
- * The question itself. `window.confirm` is the browser's own dialog, which is
- * what a Back press can be answered with today; the shared ConfirmDialog from
- * the component library replaces it when the screens are migrated to it.
- */
-export function confirmLeave(message: string): boolean {
-  return window.confirm(message)
+/** Resets the dirty counter after the user explicitly confirms leaving via ConfirmDialog. */
+export function clearUnsavedGuards(): void {
+  dirtyScreens = 0
 }

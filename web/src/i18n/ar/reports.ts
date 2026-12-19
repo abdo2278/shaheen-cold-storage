@@ -46,6 +46,9 @@ export const arReports: Record<string, unknown> = {
     "excelMovements": "إكسل الحركات",
     "excelLedger": "إكسل سجل الحركات",
     "excelExpiry": "إكسل الصلاحية",
+    "chartExpiry": "توزيع الكراتين حسب حالة الصلاحية",
+    "chartMovements": "مقارنة الوارد والمنصرف (أعلى 8)",
+    "chartBatches": "{{count}} دفعة",
     "name": {
       "stock": "المخزون الآن",
       "daily": "الحركة اليومية",

@@ -40,6 +40,8 @@ export const arShell: Record<string, unknown> = {
     "forbiddenBody": "دور حسابك مش بيفتح الشاشة دي. ارجع للرئيسية، أو كلّم المدير لو محتاجها.",
     "unsaved": "فيه تغييرات لسه ما اتحفظتش. تسيب الشاشة؟",
     "leaveApp": "تخرج من النظام؟",
+    "confirmLeaveTitle": "تأكيد المغادرة",
+    "leaveAction": "مغادرة",
     "gallery": "معرض المكوّنات"
   },
   "navGroup": {
@@ -110,7 +112,8 @@ export const arShell: Record<string, unknown> = {
     "details": "التفاصيل",
     "densityLabel": "كثافة الجدول",
     "densityComfortable": "مريح",
-    "densityCompact": "مضغوط"
+    "densityCompact": "مضغوط",
+    "exportCsv": "تصدير CSV"
   },
   "idleLock": {
     "title": "الشاشة مقفولة",

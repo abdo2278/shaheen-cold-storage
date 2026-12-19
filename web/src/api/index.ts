@@ -18,7 +18,7 @@ export { MOCKS_ENABLED, isMock, Forbidden, errorText, ApiError, PasswordChangeRe
 export type { Me, Role } from './core'
 export { login, changePassword, confirmPassword, logout, fetchSessions, revokeSession, fetchResetScope, resetEverything } from './auth'
 export type { SessionRow, ResetScope } from './auth'
-export { sendSubmission, fetchPendingApprovals, decide } from './approvals'
+export { sendSubmission, fetchPendingApprovals, decide, uploadSubmissionAttachment, type UploadedScan } from './approvals'
 export type { SendResult, PendingApproval } from './approvals'
 export { fetchQueue, bulkApprove, bulkReject, bulkApprovePermits, bulkRejectPermits } from './queue'
 export type { QueuePermitLine, QueueRow, BulkFailure, BulkApproveResult, PermitQueueRow } from './queue'
