@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, test } from 'node:test'
 import type { FastifyInstance } from 'fastify'
 import { buildTestApp, authHeader, loginAs } from '../helpers/app.js'
-import { closeTestPools, ensureSchema, resetDatabase } from '../helpers/db.js'
+import { closeTestPools, ensureSchema, ownerPool, resetDatabase } from '../helpers/db.js'
 import { createCategory, createItem, createUser, createWarehouse } from '../helpers/factories.js'
 import { closePool } from '../../db/pool.js'
 import { assertChamberAllowed } from '../../lib/scope.js'
@@ -160,8 +160,11 @@ describe('storekeeper chamber scope', () => {
     const after = (await get('/permits', oneToken)).json() as { data: Array<{ permitNo: string }> }
     assert.deepEqual(after.data.map((row) => row.permitNo), ['4001'])
 
+    // The admin is not narrowed: he sees every permit there is, including the
+    // ones a manual movement issued (every movement carries a permit now).
+    const total = (await ownerPool.query(`SELECT count(*)::int AS n FROM permits`)).rows
     const adminSees = (await get('/permits', adminToken)).json() as { data: Array<{ permitNo: string }> }
-    assert.equal(adminSees.data.length, 2, 'the admin is not narrowed')
+    assert.equal(adminSees.data.length, Number((total as Array<{ n: number }>)[0]!.n), 'the admin is not narrowed')
   })
 
   test('a uuid from another chamber answers 404, not the record', async () => {

@@ -31,6 +31,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { query, queryOne, withTransaction, type Tx } from '../../db/pool.js'
 import { todayInCairo } from '../../lib/dates.js'
+import * as permitsRepo from '../permits/repository.js'
 import { errors } from '../../lib/errors.js'
 import { appendAudit } from '../../plugins/audit.js'
 import type { Role } from '../../lib/capabilities.js'
@@ -821,10 +822,34 @@ async function importChamber(
     imported += inserted.rowCount ?? 0
   }
 
+  /*
+   * Every movement carries a permit (owner, 2026-12-19). A workbook row that
+   * names no number gets the run's own document, one per import rather than one
+   * per row: the rows are one operation, and the series should not be spent on
+   * them.
+   */
+  const importDate = todayInCairo()
+  const importYear = Number(importDate.slice(0, 4))
+  const runPermitId = args.movements.some((movement) => movement.permitNo === null)
+    ? await permitsRepo.insertIssued(tx, {
+        permitYear: importYear,
+        permitNo: await permitsRepo.nextPermitNumber(tx, importYear),
+        permitDate: importDate,
+        direction: 'inflow',
+        origin: 'import',
+        storekeeperUserId: args.actor.userId,
+        notes: 'استيراد ملف',
+        warehouseId: args.warehouseId,
+      })
+    : null
+
   // ---- the movement log itself.
   for (const movement of args.movements) {
     const batchId = await ensureBatch(movement.itemName, movement.productionDate, null)
-    const permitId = movement.permitNo === null ? null : permitIds.get(`${Number(movement.movementDate.slice(0, 4))}|${movement.permitNo}`) ?? null
+    const permitId =
+      movement.permitNo === null
+        ? runPermitId
+        : permitIds.get(`${Number(movement.movementDate.slice(0, 4))}|${movement.permitNo}`) ?? null
     const destinationId = movement.destinationName === null ? null : destinationIds.get(movement.destinationName) ?? null
     const storekeeperId = movement.storekeeperName === null ? args.actor.userId : args.storekeeperMap[movement.storekeeperName] ?? null
 

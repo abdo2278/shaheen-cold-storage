@@ -13,6 +13,7 @@ import { assertChamberAllowed, assertReadInChamber, chamberScope } from '../../l
 import { todayInCairo } from '../../lib/dates.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as movementsRepo from '../movements/repository.js'
+import * as permitsRepo from '../permits/repository.js'
 import * as repo from './repository.js'
 
 /**
@@ -127,6 +128,21 @@ export async function create(actor: AuthContext, input: CreateBatchInput): Promi
     await repo.insertBalance(tx, batch.id)
 
     if (input.openingQty > 0) {
+      // An opening balance is a document too (owner, 2026-12-19): it takes a
+      // number from the same series, issued here, in the transaction that writes
+      // the movement.
+      const openingDate = today()
+      const openingYear = Number(openingDate.slice(0, 4))
+      const openingPermitId = await permitsRepo.insertIssued(tx, {
+        permitYear: openingYear,
+        permitNo: await permitsRepo.nextPermitNumber(tx, openingYear),
+        permitDate: openingDate,
+        direction: 'inflow',
+        origin: 'opening',
+        storekeeperUserId: actor.userId,
+        notes: 'رصيد افتتاحي',
+        warehouseId: input.warehouseId,
+      })
       const opening = await movementsRepo.insertMovement(tx, {
         batchId: batch.id,
         type: 'inflow',
@@ -134,8 +150,8 @@ export async function create(actor: AuthContext, input: CreateBatchInput): Promi
         qtyDelta: input.openingQty,
         // The opening quantity is recorded on the day it was entered, not on
         // the production date: it is when the stock was counted into the system.
-        movementDate: today(),
-        permitId: null,
+        movementDate: openingDate,
+        permitId: openingPermitId,
         destinationId: null,
         receiverName: null,
         storekeeperUserId: actor.userId,
