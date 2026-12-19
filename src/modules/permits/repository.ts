@@ -8,6 +8,8 @@
 import { query, queryOne, type Tx } from '../../db/pool.js'
 
 export type Direction = 'inflow' | 'outflow' | 'return' | 'adjustment' | 'reversal'
+/** Where a permit came from: a dispatch, or a document the system issues itself. */
+export type PermitOrigin = 'dispatch' | 'manual' | 'opening' | 'import' | 'return' | 'reversal'
 export type PermitStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'conflict'
 
 export type PermitRow = {
@@ -488,6 +490,66 @@ export async function batchFacts(batchId: string): Promise<
       WHERE b.id = $1`,
     [batchId],
   )
+}
+
+/**
+ * The next number in a year's series.
+ *
+ * One place hands out numbers, so two paths can never hand out the same one.
+ * It reads the highest number already in that year inside the caller's
+ * transaction, and the unique index on (permit_year, permit_no) is the guard
+ * behind it: a number typed from paper still goes through insert() and its
+ * conflict, this is for the documents nobody types.
+ */
+export async function nextPermitNumber(tx: Tx, year: number): Promise<string> {
+  const result = await tx.query<{ next: string }>(
+    `SELECT COALESCE(MAX(NULLIF(regexp_replace(permit_no, '[^0-9]', '', 'g'), '')::bigint), 0) + 1 AS next
+       FROM permits
+      WHERE permit_year = $1`,
+    [year],
+  )
+  return String(result.rows[0]?.next ?? '1')
+}
+
+/**
+ * A permit that is issued rather than drafted: a manual movement, an opening
+ * balance, a return, a reversal or an imported operation.
+ *
+ * It is `approved` on creation because nobody else decides it: the person who
+ * recorded the movement is the one who issued the document, and the ledger row
+ * it belongs to is written in the same transaction.
+ */
+export async function insertIssued(
+  tx: Tx,
+  input: {
+    permitYear: number
+    permitNo: string
+    permitDate: string
+    direction: Direction
+    origin: PermitOrigin
+    storekeeperUserId: string
+    notes: string | null
+    warehouseId: string | null
+  },
+): Promise<string> {
+  const result = await tx.query<{ id: string }>(
+    `INSERT INTO permits
+       (permit_year, permit_no, permit_date, direction, storekeeper_user_id, notes,
+        status, warehouse_id, origin, decided_by, decided_at)
+     VALUES ($1, $2, $3::date, $4, $5, $6, 'approved', $7, $8, $5, now())
+     RETURNING id`,
+    [
+      input.permitYear,
+      input.permitNo,
+      input.permitDate,
+      input.direction,
+      input.storekeeperUserId,
+      input.notes,
+      input.warehouseId,
+      input.origin,
+    ],
+  )
+  return result.rows[0]!.id
 }
 
 export async function insert(

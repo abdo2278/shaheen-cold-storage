@@ -21,6 +21,7 @@ import { assertReadInChamber, chamberScope } from '../../lib/scope.js'
 import type { AuthContext } from '../../types/fastify.js'
 import * as batchesRepo from '../batches/repository.js'
 import * as repo from './repository.js'
+import * as permitsRepo from '../permits/repository.js'
 
 /**
  * The movement date rules (422, plan section 7.11), in one place.
@@ -53,6 +54,39 @@ async function lockOrFail(tx: Parameters<Parameters<typeof withTransaction>[0]>[
   return { balance, batch }
 }
 
+/**
+ * The permit a movement carries.
+ *
+ * There is no movement without a permit (owner, 2026-12-19). Nobody types a
+ * number for a manual act, so the series hands one out here, in the same
+ * transaction as the movement: a rollback takes the permit with it, and a number
+ * is never handed out for something that did not happen.
+ */
+async function issuePermit(
+  tx: Parameters<Parameters<typeof withTransaction>[0]>[0],
+  actor: AuthContext,
+  input: {
+    movementDate: string
+    direction: permitsRepo.Direction
+    origin: permitsRepo.PermitOrigin
+    notes: string | null
+    warehouseId: string | null
+  },
+): Promise<string> {
+  const year = Number(input.movementDate.slice(0, 4))
+  const permitNo = await permitsRepo.nextPermitNumber(tx, year)
+  return permitsRepo.insertIssued(tx, {
+    permitYear: year,
+    permitNo,
+    permitDate: input.movementDate,
+    direction: input.direction,
+    origin: input.origin,
+    storekeeperUserId: actor.userId,
+    notes: input.notes,
+    warehouseId: input.warehouseId,
+  })
+}
+
 export type MovementInput = {
   batchId: string
   qty: number
@@ -70,13 +104,20 @@ export async function inflow(actor: AuthContext, input: MovementInput): Promise<
     const { balance, batch } = await lockOrFail(tx, input.batchId)
     checkMovementDate(input.movementDate, batch)
 
+    const permitId = await issuePermit(tx, actor, {
+      movementDate: input.movementDate,
+      direction: 'inflow',
+      origin: 'manual',
+      notes: input.note ?? null,
+      warehouseId: batch.warehouseId,
+    })
     const inserted = await repo.insertMovement(tx, {
       batchId: input.batchId,
       type: 'inflow',
       qty: input.qty,
       qtyDelta: input.qty,
       movementDate: input.movementDate,
-      permitId: null,
+      permitId,
       destinationId: null,
       receiverName: null,
       storekeeperUserId: actor.userId,
@@ -198,13 +239,20 @@ export async function returned(actor: AuthContext, input: MovementInput): Promis
     const { balance, batch } = await lockOrFail(tx, input.batchId)
     checkMovementDate(input.movementDate, batch)
 
+    const permitId = await issuePermit(tx, actor, {
+      movementDate: input.movementDate,
+      direction: 'return',
+      origin: 'return',
+      notes: input.note ?? null,
+      warehouseId: batch.warehouseId,
+    })
     const inserted = await repo.insertMovement(tx, {
       batchId: input.batchId,
       type: 'return',
       qty: input.qty,
       qtyDelta: input.qty,
       movementDate: input.movementDate,
-      permitId: null,
+      permitId,
       destinationId: null,
       receiverName: null,
       storekeeperUserId: actor.userId,
@@ -255,13 +303,20 @@ export async function postAdjustmentIn(
   // it is the last place that should refuse to write what it was told.
   const next = balance.qtyOnHand + input.qtyDelta
 
+  const permitId = await issuePermit(tx, actor, {
+    movementDate: input.movementDate,
+    direction: 'adjustment',
+    origin: 'manual',
+    notes: input.reason,
+    warehouseId: batch.warehouseId,
+  })
   const inserted = await repo.insertMovement(tx, {
     batchId: input.batchId,
     type: 'adjustment',
     qty: Math.abs(input.qtyDelta),
     qtyDelta: input.qtyDelta,
     movementDate: input.movementDate,
-    permitId: null,
+    permitId,
     destinationId: null,
     receiverName: null,
     storekeeperUserId: actor.userId,
@@ -325,13 +380,20 @@ export async function reverse(
     // below zero, and that is a fact about the stock, not a reason to refuse.
     const next = balance.qtyOnHand + delta
 
+    const permitId = await issuePermit(tx, actor, {
+      movementDate: todayInCairo(),
+      direction: 'reversal',
+      origin: 'reversal',
+      notes: reason,
+      warehouseId: batch.warehouseId,
+    })
     const inserted = await repo.insertMovement(tx, {
       batchId: original.batchId,
       type: 'reversal',
       qty: Math.abs(delta),
       qtyDelta: delta,
       movementDate: todayInCairo(),
-      permitId: null,
+      permitId,
       destinationId: null,
       receiverName: null,
       storekeeperUserId: actor.userId,
