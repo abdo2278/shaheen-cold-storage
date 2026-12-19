@@ -38,7 +38,31 @@ void startI18n(startLang).then(() => {
   else window.setTimeout(preload, 1500)
 })
 
-if ('serviceWorker' in navigator && !new URLSearchParams(window.location.search).has('mock')) {
+/*
+ * The service worker belongs to the built app, never to the dev server.
+ *
+ * On 127.0.0.1:5173 it cached the modules Vite serves (/src/*.ts) and answered
+ * them cache-first, so after the code moved - src/api.ts becoming src/api/ - a
+ * returning browser was handed the old module graph: session.ts asked for
+ * /src/api.ts, which no longer exists, and the app died with "does not provide
+ * an export named 'MOCKS_ENABLED'" on a blank page (owner, 2026-12-19).
+ *
+ * A dev session therefore never registers it, and if an earlier one did, this
+ * removes it and its cache once, then reloads so the next load is honest.
+ */
+if ('serviceWorker' in navigator && __SHAHEEN_DEV__) {
+  void (async () => {
+    const registrations = await navigator.serviceWorker.getRegistrations()
+    const names = (await caches.keys()).filter((name) => name.startsWith('shaheen-shell-'))
+    if (registrations.length === 0 && names.length === 0) return
+    await Promise.all(registrations.map((registration) => registration.unregister()))
+    await Promise.all(names.map((name) => caches.delete(name)))
+    if (window.sessionStorage.getItem('shaheen.dev-sw-cleared') === null) {
+      window.sessionStorage.setItem('shaheen.dev-sw-cleared', '1')
+      window.location.reload()
+    }
+  })()
+} else if ('serviceWorker' in navigator && !new URLSearchParams(window.location.search).has('mock')) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('/sw.js').then((registration) => {
       const notifyUpdate = () => window.dispatchEvent(new CustomEvent('shaheen:sw-update'))
