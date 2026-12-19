@@ -2,7 +2,7 @@
  * Submissions on their way in, and the approvals waiting on a decision.
  */
 import type { OutboxItem } from '../outbox'
-import { MOCKS_ENABLED, API, authHeaders, call, isMock, refreshSession } from './core'
+import { MOCKS_ENABLED, API, authHeaders, call, fetchAuthed, isMock, refreshOnce } from './core'
 import { MOCK_PERMITS } from './permits'
 import type { PermitQueueRow } from './queue'
 
@@ -72,7 +72,7 @@ export async function sendSubmission(item: OutboxItem): Promise<SendResult> {
     // longer than that, and a password reset ends every session. Refresh once
     // and send the same uuid again: the server dedupes on it, so a retry can
     // never post the same movement twice.
-    const refreshed = await refreshSession().catch(() => null)
+    const refreshed = await refreshOnce().catch(() => null)
     if (refreshed !== null) response = await post()
   }
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>
@@ -109,11 +109,13 @@ export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
   // before that still wait in the old table, so both are read and both are shown.
   const [permits, legacy] = await Promise.all([
     call<{ data: PermitQueueRow[] }>('/permits/queue'),
-    fetch(`${API}/submissions?status=pending`, { credentials: 'include' }).then(async (response) => {
-      if (!response.ok) return [] as Array<Record<string, unknown>>
-      const body = (await response.json()) as { submissions?: Array<Record<string, unknown>> }
-      return body.submissions ?? []
-    }),
+    fetchAuthed('/submissions?status=pending')
+      .then(async (response) => {
+        if (!response.ok) return [] as Array<Record<string, unknown>>
+        const body = (await response.json()) as { submissions?: Array<Record<string, unknown>> }
+        return body.submissions ?? []
+      })
+      .catch(() => [] as Array<Record<string, unknown>>),
   ])
   return [
     ...permits.data.map((row) => ({
@@ -163,4 +165,29 @@ export async function decide(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+export interface UploadedScan {
+  id: string
+  kind: string
+  byteSize: number
+  relativePath: string
+  sha256: string
+}
+
+/** Upload a compressed paper-permit photo to a submission (field name: 'file'). */
+export async function uploadSubmissionAttachment(submissionId: string, file: File): Promise<UploadedScan> {
+  if (MOCKS_ENABLED && isMock()) {
+    return { id: 'mock-scan', kind: 'permit_scan', byteSize: file.size, relativePath: 'mock.jpg', sha256: 'mock' }
+  }
+  const form = new FormData()
+  form.append('file', file, file.name)
+  const response = await fetchAuthed(`/submissions/${encodeURIComponent(submissionId)}/attachments`, {
+    method: 'POST',
+    body: form,
+  })
+  if (!response.ok) {
+    throw new Error(`Attachment upload failed (${response.status})`)
+  }
+  return (await response.json()) as UploadedScan
 }

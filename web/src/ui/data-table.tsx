@@ -15,6 +15,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Download } from 'lucide-react'
 
 export type ColumnPriority = 'primary' | 'secondary' | 'extra'
 
@@ -140,6 +141,7 @@ export function DataTable<Row>({
   // The desk table starts at the same 900px the shell switches layouts at.
   const desk = useMinWidth('(min-width: 900px)')
   const { t } = useTranslation()
+  const tableRef = useRef<HTMLTableElement | null>(null)
   const [compact, setCompact] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('shaheen.tableDensity') === 'compact'
@@ -157,6 +159,37 @@ export function DataTable<Row>({
       }
       return next
     })
+  }
+
+  const exportCsv = () => {
+    const table = tableRef.current
+    if (table === null) return
+    const escapeCell = (raw: string) => {
+      const clean = raw.replace(/\s+/g, ' ').trim()
+      return /[",\n\r]/.test(clean) ? `"${clean.replace(/"/g, '""')}"` : clean
+    }
+    const extractRow = (tr: HTMLTableRowElement) =>
+      Array.from(tr.cells)
+        .filter((cell) => !cell.classList.contains('col-tick') && !cell.classList.contains('cell-end'))
+        .map((cell) => escapeCell(cell.textContent ?? ''))
+        .join(',')
+    const lines: string[] = []
+    const headRow = table.tHead?.rows[0]
+    if (headRow !== undefined) lines.push(extractRow(headRow))
+    for (const body of Array.from(table.tBodies)) {
+      for (const tr of Array.from(body.rows)) lines.push(extractRow(tr))
+    }
+    // UTF-8 BOM keeps Arabic readable when opened directly in Microsoft Excel.
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const slug = (caption ?? 'export').replace(/[^\w\u0600-\u06FF-]+/g, '-').slice(0, 40) || 'export'
+    link.href = url
+    link.download = `${slug}-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   if (rows.length === 0 && empty !== undefined) return <>{empty}</>
@@ -259,20 +292,26 @@ export function DataTable<Row>({
 
   return (
     <div className="data-table-wrap">
-      {!hideHeader && rows.length > 5 && (
+      {!hideHeader && rows.length > 0 && (
         <div className="data-table-density">
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            aria-pressed={compact}
-            onClick={toggleDensity}
-          >
-            {compact ? t('common.densityComfortable') : t('common.densityCompact')}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv}>
+            <Download size={14} aria-hidden="true" />
+            {t('common.exportCsv')}
           </button>
+          {rows.length > 5 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-pressed={compact}
+              onClick={toggleDensity}
+            >
+              {compact ? t('common.densityComfortable') : t('common.densityCompact')}
+            </button>
+          )}
         </div>
       )}
       <ScrollBox>
-        <table className={compact ? 'data-table data-table-sticky data-table-compact' : 'data-table data-table-sticky'}>
+        <table ref={tableRef} className={compact ? 'data-table data-table-sticky data-table-compact' : 'data-table data-table-sticky'}>
         {caption !== undefined && <caption className="sr-only">{caption}</caption>}
         {(selection !== undefined || !hideHeader) && (
           <thead>

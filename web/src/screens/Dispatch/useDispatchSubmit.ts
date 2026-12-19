@@ -13,6 +13,7 @@ import { createBusyGuard } from '../../once'
 import { createFormUuid } from './form-uuid'
 import { newClientUuid } from '../../outbox'
 import { refusalText } from '../shared'
+import { compressPermitPhoto, type CompressedPhoto } from '../../lib/compress-image'
 import { DESTINATION_KEY, localToday, RECEIVER_KEY, type OutboxOutcome } from './helpers'
 import type { DispatchEntry } from './useDispatchEntry'
 import type { DispatchStock } from './useDispatchStock'
@@ -52,6 +53,41 @@ export function useDispatchSubmit({
   const formUuid = useRef(createFormUuid(newClientUuid))
   /** Why the server refused, in Arabic, when it did. */
   const [failure, setFailure] = useState('')
+  /** Optional compressed photo of the paper permit. */
+  const [photo, setPhoto] = useState<CompressedPhoto | null>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState('')
+
+  useEffect(() => {
+    return () => {
+      if (photo !== null) URL.revokeObjectURL(photo.previewUrl)
+    }
+  }, [photo])
+
+  async function pickPhoto(file: File | null): Promise<void> {
+    if (file === null) return
+    setPhotoBusy(true)
+    setPhotoError('')
+    try {
+      const compressed = await compressPermitPhoto(file)
+      setPhoto((previous) => {
+        if (previous !== null) URL.revokeObjectURL(previous.previewUrl)
+        return compressed
+      })
+    } catch {
+      setPhotoError(t('dispatch.photoError'))
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  function clearPhoto(): void {
+    setPhoto((previous) => {
+      if (previous !== null) URL.revokeObjectURL(previous.previewUrl)
+      return null
+    })
+    setPhotoError('')
+  }
 
   // ?sent=1 holds the confirmation on the button long enough to photograph it.
   const holdSent = new URLSearchParams(window.location.search).has('sent')
@@ -131,6 +167,7 @@ export function useDispatchSubmit({
       setLines([])
       setQtyText('')
       setPermit('')
+      clearPhoto()
       // The form is empty, so the next dispatch is a new document: a new uuid.
       formUuid.current.reset()
     }
@@ -167,6 +204,11 @@ export function useDispatchSubmit({
     setFailure,
     canSubmit,
     submit,
+    photo,
+    photoBusy,
+    photoError,
+    pickPhoto,
+    clearPhoto,
   }
 }
 

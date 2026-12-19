@@ -37,6 +37,7 @@ import { Screen } from './app/Screen'
 import { Login } from './Login'
 import { ChangePassword } from './ChangePassword'
 import { IdleLock } from './IdleLock'
+import { ConfirmDialog } from './ui'
 import type { Tab } from './nav'
 
 export default function App() {
@@ -56,7 +57,10 @@ export default function App() {
   sessionRef.current = session
 
   // Where the app is, kept in step with the address bar: app/navigation.ts.
-  const { route, go, openRecord, closeRecord } = useNavigation(desk, () => sessionRef.current !== null)
+  const { route, go, openRecord, closeRecord, pendingConfirm, acceptConfirm, cancelConfirm } = useNavigation(
+    desk,
+    () => sessionRef.current !== null,
+  )
 
   // The company's own mark in the header. It waits for the session: the first
   // fetch at mount happens before anyone is signed in, and a 401 there used to
@@ -259,6 +263,15 @@ export default function App() {
       </Shell>
 
       <IdleLock minutes={session.idleLockMinutes ?? 30} onSignOut={signOut} />
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        title={t('nav.confirmLeaveTitle')}
+        body={pendingConfirm?.message}
+        confirmLabel={t('nav.leaveAction')}
+        danger
+        onConfirm={acceptConfirm}
+        onCancel={cancelConfirm}
+      />
     </>
   )
 }

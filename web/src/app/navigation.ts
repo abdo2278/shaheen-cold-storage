@@ -10,19 +10,27 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { confirmLeave, hasUnsavedChanges } from '../history-guards'
+import { clearUnsavedGuards, hasUnsavedChanges } from '../history-guards'
 import { listTabFor, parseRoute, routeUrl, sameRoute, withRoute, type Route } from '../route'
 import type { Tab } from '../nav'
+
+export interface LeaveConfirmState {
+  message: string
+  onConfirm: () => void
+}
 
 export interface Navigation {
   route: Route
   go: (tab: Tab) => void
   /**
-   * Open one record. False when the move was refused, which is what an edited
-   * form does: the screen that asked must then leave its own panel alone.
+   * Open one record. False when the move was held for confirmation, which is
+   * what an edited form does: the screen leaves its panel alone until confirmed.
    */
   openRecord: (tab: Tab, id: string) => boolean
   closeRecord: (tab: Tab) => void
+  pendingConfirm: LeaveConfirmState | null
+  acceptConfirm: () => void
+  cancelConfirm: () => void
 }
 
 interface ScrollPosition {
@@ -45,6 +53,8 @@ function writeScroll(position: ScrollPosition): void {
 export function useNavigation(desk: boolean, hasSession: () => boolean): Navigation {
   const { t } = useTranslation()
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.search))
+  const [pendingConfirm, setPendingConfirm] = useState<LeaveConfirmState | null>(null)
+  const leavingAppRef = useRef(false)
   const routeRef = useRef<Route>(route)
   routeRef.current = route
 
@@ -62,10 +72,21 @@ export function useNavigation(desk: boolean, hasSession: () => boolean): Navigat
       const state = event.state as
         | { app?: boolean; sentinel?: boolean; scroll?: ScrollPosition }
         | null
-      // The entry under Home: the gesture would leave the app, so ask first.
+      // The entry under Home: the gesture would leave the app, so ask with ConfirmDialog.
       if (state?.sentinel === true) {
-        if (hasSession() && !confirmLeave(t('nav.leaveApp'))) {
+        if (leavingAppRef.current) {
+          window.history.back()
+          return
+        }
+        if (hasSession()) {
           window.history.pushState({ app: true }, '')
+          setPendingConfirm({
+            message: t('nav.leaveApp'),
+            onConfirm: () => {
+              leavingAppRef.current = true
+              window.history.go(-2)
+            },
+          })
           return
         }
         window.history.back()
@@ -73,8 +94,21 @@ export function useNavigation(desk: boolean, hasSession: () => boolean): Navigat
       }
       const next = parseRoute(window.location.search)
       const previous = routeRef.current
-      if (!sameRoute(previous, next) && hasUnsavedChanges() && !confirmLeave(t('nav.unsaved'))) {
+      if (!sameRoute(previous, next) && hasUnsavedChanges()) {
         window.history.pushState({ app: true }, '', routeUrl(window.location.search, previous))
+        setPendingConfirm({
+          message: t('nav.unsaved'),
+          onConfirm: () => {
+            clearUnsavedGuards()
+            window.history.replaceState({ app: true }, '', routeUrl(window.location.search, next))
+            setRoute((current) => (sameRoute(current, next) ? current : next))
+            const scroll = state?.scroll
+            if (scroll !== undefined) {
+              window.setTimeout(() => writeScroll(scroll), 0)
+              window.setTimeout(() => writeScroll(scroll), 150)
+            }
+          },
+        })
         return
       }
       setRoute((current) => (sameRoute(current, next) ? current : next))
@@ -100,6 +134,21 @@ export function useNavigation(desk: boolean, hasSession: () => boolean): Navigat
     window.history.pushState({ app: true }, '')
   }, [])
 
+  function commitGo(target: Tab): void {
+    keepScroll()
+    const search = withRoute(window.location.search, { tab: target, id: null })
+    window.history.pushState({ app: true, scroll: { y: 0, main: 0 } }, '', `?${search}`)
+    setRoute({ tab: target, id: null })
+    writeScroll({ y: 0, main: 0 })
+  }
+
+  function commitOpenRecord(next: Route): void {
+    keepScroll()
+    const search = withRoute(window.location.search, next)
+    window.history.pushState({ app: true, scroll: { y: 0, main: 0 } }, '', `?${search}`)
+    setRoute(next)
+  }
+
   /** Leave for another screen: a new history entry, at the top of the page. */
   function go(next: Tab): void {
     const target = navTargetFor(next, desk)
@@ -108,25 +157,34 @@ export function useNavigation(desk: boolean, hasSession: () => boolean): Navigat
       writeScroll({ y: 0, main: 0 })
       return
     }
-    if (hasUnsavedChanges() && !confirmLeave(t('nav.unsaved'))) return
-    keepScroll()
-    const search = withRoute(window.location.search, { tab: target, id: null })
-    window.history.pushState({ app: true, scroll: { y: 0, main: 0 } }, '', `?${search}`)
-    setRoute({ tab: target, id: null })
-    writeScroll({ y: 0, main: 0 })
+    if (hasUnsavedChanges()) {
+      setPendingConfirm({
+        message: t('nav.unsaved'),
+        onConfirm: () => {
+          clearUnsavedGuards()
+          commitGo(target)
+        },
+      })
+      return
+    }
+    commitGo(target)
   }
 
   /** Open one record: its id goes into the address as well as the screen. */
   function openRecord(tab: Tab, id: string): boolean {
     const next: Route = { tab, id }
     if (sameRoute(routeRef.current, next)) return true
-    // The question belongs here, with the move, and its answer belongs to the
-    // caller: a refused move used to leave the screen opening the record anyway.
-    if (hasUnsavedChanges() && !confirmLeave(t('nav.unsaved'))) return false
-    keepScroll()
-    const search = withRoute(window.location.search, next)
-    window.history.pushState({ app: true, scroll: { y: 0, main: 0 } }, '', `?${search}`)
-    setRoute(next)
+    if (hasUnsavedChanges()) {
+      setPendingConfirm({
+        message: t('nav.unsaved'),
+        onConfirm: () => {
+          clearUnsavedGuards()
+          commitOpenRecord(next)
+        },
+      })
+      return false
+    }
+    commitOpenRecord(next)
     return true
   }
 
@@ -135,7 +193,17 @@ export function useNavigation(desk: boolean, hasSession: () => boolean): Navigat
     go(listTabFor(tab))
   }
 
-  return { route, go, openRecord, closeRecord }
+  function acceptConfirm(): void {
+    const action = pendingConfirm?.onConfirm
+    setPendingConfirm(null)
+    action?.()
+  }
+
+  function cancelConfirm(): void {
+    setPendingConfirm(null)
+  }
+
+  return { route, go, openRecord, closeRecord, pendingConfirm, acceptConfirm, cancelConfirm }
 }
 
 /** Imported here rather than at the top to keep the module's own list short. */

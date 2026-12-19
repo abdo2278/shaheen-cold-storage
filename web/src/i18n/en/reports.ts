@@ -46,6 +46,9 @@ export const enReports: Record<string, unknown> = {
     "excelMovements": "Excel, movements",
     "excelLedger": "Excel, ledger",
     "excelExpiry": "Excel, expiry",
+    "chartExpiry": "Cartons by expiry band",
+    "chartMovements": "Inflow vs outflow (top 8)",
+    "chartBatches": "{{count}} batches",
     "name": {
       "stock": "Stock now",
       "daily": "Daily movement",

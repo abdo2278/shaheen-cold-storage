@@ -40,6 +40,8 @@ export const enShell: Record<string, unknown> = {
     "forbiddenBody": "Your role does not open this screen. Go back to Home, or ask the admin if you need it.",
     "unsaved": "There are unsaved changes. Leave this screen?",
     "leaveApp": "Leave the app?",
+    "confirmLeaveTitle": "Leave screen?",
+    "leaveAction": "Leave",
     "gallery": "Component gallery"
   },
   "navGroup": {
@@ -107,7 +109,8 @@ export const enShell: Record<string, unknown> = {
     "details": "Details",
     "densityLabel": "Table density",
     "densityComfortable": "Comfortable",
-    "densityCompact": "Compact"
+    "densityCompact": "Compact",
+    "exportCsv": "Export CSV"
   },
   "idleLock": {
     "title": "Screen locked",

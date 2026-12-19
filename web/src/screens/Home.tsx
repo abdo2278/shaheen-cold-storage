@@ -28,7 +28,9 @@ import {
   Truck,
 } from 'lucide-react'
 import { fetchAging, fetchKpis, fetchNotifications, fetchQueue, type AgingBucket, type Me } from '../api'
-import { Button, formatQty, cairoDaysAgo, cairoToday, useAsync } from '../ui'
+import { useQuery } from '../query'
+import { KEYS } from '../query-keys'
+import { Button, formatQty, cairoDaysAgo, cairoToday } from '../ui'
 import type { Tab } from '../nav'
 
 function Greeting({ role, name }: { role: string; name: string }) {
@@ -172,7 +174,7 @@ export function Home({
   const canReceive = session.capabilities.includes('batch.create')
 
   const range = useMemo(() => ({ from: cairoDaysAgo(30), to: cairoToday() }), [])
-  const loadKpis = useCallback(() => fetchKpis(range.from, range.to), [range])
+  const loadKpis = useCallback(() => (canRead ? fetchKpis(range.from, range.to) : Promise.resolve(null)), [canRead, range])
   /* The queue and the backlog are the office's reads (approval.decide). Asking
      for them as a storekeeper answered 403, which reads as a broken app; they
      are not asked for. */
@@ -180,10 +182,10 @@ export function Home({
   const loadNotifications = useCallback(() => fetchNotifications(), [])
   const loadAging = useCallback(() => (canApprove ? fetchAging(24) : Promise.resolve([] as AgingBucket[])), [canApprove])
 
-  const kpis = useAsync(loadKpis)
-  const queue = useAsync(loadQueue)
-  const notifications = useAsync(loadNotifications)
-  const aging = useAsync(loadAging)
+  const kpis = useQuery(`overview:kpis:${range.from}:${range.to}`, loadKpis)
+  const queue = useQuery(KEYS.approvals, loadQueue)
+  const notifications = useQuery(KEYS.notifications, loadNotifications)
+  const aging = useQuery('overview:aging:24', loadAging)
 
   const negative = (notifications.data?.items ?? []).filter((item) => item.source === 'negative_balance')
   const expiring = (notifications.data?.items ?? []).filter((item) => item.source === 'expiring')

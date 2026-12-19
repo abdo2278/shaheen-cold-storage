@@ -9,9 +9,22 @@ import { rowClass, sumOf } from '../../table-tools'
 import { Block, Stack } from '../sheet'
 import type { SectionProps } from '../types'
 
+const BAND_ORDER = ['expired', 'red', 'amber', 'green'] as const
+
+function bandTone(band: string): 'bad' | 'warn' | 'ok' {
+  if (band === 'green') return 'ok'
+  if (band === 'red' || band === 'expired') return 'bad'
+  return 'warn'
+}
+
 export function ExpiryReport({ data, print, onOpenBatch }: SectionProps) {
   const { t } = useTranslation()
   const { expiryRows, expiryTable } = data
+  const bandTotals = BAND_ORDER.map((band) => {
+    const matched = expiryTable.found.filter((row) => row.band === band)
+    return { band, batches: matched.length, qty: sumOf(matched, (row) => row.qty) }
+  }).filter((entry) => entry.batches > 0)
+  const totalCartons = bandTotals.reduce((sum, entry) => sum + entry.qty, 0)
 
   return (
     <Block
@@ -24,6 +37,44 @@ export function ExpiryReport({ data, print, onOpenBatch }: SectionProps) {
         <p className="rdoc-empty">{t('repdoc.emptyExpiry')}</p>
       ) : (
         <>
+          {bandTotals.length > 0 && totalCartons > 0 && (
+            <div className="rdoc-chart" aria-label={t('repdoc.chartExpiry')}>
+              <div className="rdoc-chart-head">
+                <span className="rdoc-chart-title">{t('repdoc.chartExpiry')}</span>
+                <span className="rdoc-chart-total" dir="ltr">{formatQty(totalCartons)}</span>
+              </div>
+              <svg className="rdoc-stack-svg" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label={t('repdoc.chartExpiry')}>
+                {(() => {
+                  let offset = 0
+                  return bandTotals.map((entry) => {
+                    const width = (entry.qty / totalCartons) * 100
+                    const x = offset
+                    offset += width
+                    return (
+                      <rect
+                        key={entry.band}
+                        x={x}
+                        y={0}
+                        width={Math.max(width, 0.5)}
+                        height={10}
+                        className={`rdoc-bar-${bandTone(entry.band)}`}
+                      />
+                    )
+                  })
+                })()}
+              </svg>
+              <ul className="rdoc-legend">
+                {bandTotals.map((entry) => (
+                  <li key={entry.band} className="rdoc-legend-item">
+                    <span className={`rdoc-dot rdoc-dot-${bandTone(entry.band)}`} aria-hidden="true" />
+                    <span>{t('bandValue.' + entry.band, { defaultValue: entry.band })}</span>
+                    <strong dir="ltr">{formatQty(entry.qty)}</strong>
+                    <span className="muted">({t('repdoc.chartBatches', { count: entry.batches })})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {expiryTable.tools}
           <ScrollBox>
             <table className="rdoc-table rdoc-table-desk">
