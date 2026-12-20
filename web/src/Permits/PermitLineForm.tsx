@@ -30,6 +30,8 @@ export function PermitLineForm({
     inbound,
     stockBatches,
     stockTotal,
+    itemTotal,
+    itemsComplete,
     stockComplete,
     itemChoices,
     itemId,
@@ -58,6 +60,13 @@ export function PermitLineForm({
       {!stockComplete && (
         <p className="inline-note" role="status">
           {t('permits.showingOf', { shown: stockBatches.length, total: stockTotal })}
+        </p>
+      )}
+      {/* The item picker sweeps the catalogue now; when even the sweep could not
+          reach the end, say how many it is showing rather than let an item vanish. */}
+      {inbound && !itemsComplete && (
+        <p className="inline-note" role="status">
+          {t('permits.showingItems', { shown: itemChoices.length, total: itemTotal })}
         </p>
       )}
       {inbound || stockBatches.length > 0 ? (

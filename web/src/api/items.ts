@@ -188,6 +188,48 @@ export const fetchItemPage = (
   }))
 }
 
+/** The server's own maximum page for items. */
+export const ITEM_PAGE_LIMIT = 200
+
+/** Twenty-five pages is five thousand items; past that a picker needs a search. */
+export const ITEM_MAX_PAGES = 25
+
+/**
+ * Every item the filters match, a page at a time.
+ *
+ * A picker used to ask for `?items?limit=200` and take what came back, so past
+ * two hundred catalogue items the two-hundred-and-first was simply not offered
+ * in dispatch or on an inbound line, with nothing on screen saying so. The count
+ * the same request carries is what makes the sweep terminate and what lets the
+ * screen say "showing X of Y" instead of lying.
+ */
+export interface ItemSweep {
+  rows: ItemRecord[]
+  /** How many items the same filters match, as the server counts them. */
+  total: number
+  complete: boolean
+}
+
+export async function fetchItemSweep(
+  query: { search?: string; categoryId?: string; active?: boolean } = {},
+  options: { pageLimit?: number; maxPages?: number } = {},
+): Promise<ItemSweep> {
+  const pageLimit = options.pageLimit ?? ITEM_PAGE_LIMIT
+  const maxPages = options.maxPages ?? ITEM_MAX_PAGES
+  const rows: ItemRecord[] = []
+  let total = 0
+  for (let page = 1; page <= maxPages; page += 1) {
+    const answer = await fetchItemPage({ ...query, limit: pageLimit, page })
+    total = Math.max(total, answer.total)
+    rows.push(...answer.rows)
+    // A short page is the last page, whatever the count says: the rows are the
+    // truth, and a wrong count must not send this into another request.
+    if (answer.rows.length < pageLimit) return { rows, total, complete: true }
+    if (rows.length >= total) return { rows, total, complete: true }
+  }
+  return { rows, total, complete: rows.length >= total }
+}
+
 export const fetchItemDetail = (id: string) =>
   MOCKS_ENABLED && isMock()
     ? Promise.resolve({

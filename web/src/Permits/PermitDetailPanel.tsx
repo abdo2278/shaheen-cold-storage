@@ -9,7 +9,8 @@
 import { useTranslation } from 'react-i18next'
 import { PermitAttachments } from './PermitAttachments'
 import type { DestinationRecord } from '../api'
-import { Button, DateField, Pill, ScrollBox, formatDate, formatQty, roleName } from '../ui'
+import { Button, ConfirmDialog, DateField, Pill, ScrollBox, formatDate, formatQty, roleName } from '../ui'
+import { clearUnsavedGuards } from '../history-guards'
 import { isReversed, permitDateLabel, statusTone } from './helpers'
 import { PermitLineForm } from './PermitLineForm'
 import { PermitLinesTable } from './PermitLinesTable'
@@ -34,6 +35,9 @@ export function PermitDetailPanel({
   const {
     detail,
     close,
+    closeNow,
+    confirmingClose,
+    cancelClose,
     busy,
     problem,
     printing,
@@ -73,6 +77,20 @@ export function PermitDetailPanel({
 
   return (
     <>
+      {/* Closing is a way out, so it asks the same question the shell asks when the
+          address moves: the note or the corrected header on screen is his typing. */}
+      <ConfirmDialog
+        open={confirmingClose}
+        title={t('permits.unsaved.title')}
+        body={t('permits.unsaved.body')}
+        confirmLabel={t('permits.unsaved.leave')}
+        danger
+        onConfirm={() => {
+          clearUnsavedGuards()
+          closeNow()
+        }}
+        onCancel={cancelClose}
+      />
       <div className="panel-head">
         <span className="panel-title" dir="ltr">
           {detail.permit.permitNo}

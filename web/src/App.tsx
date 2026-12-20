@@ -88,7 +88,11 @@ export default function App() {
   const conflict = useMemo(
     // ?screen=conflict renders the fixture for screenshots only; the real
     // conflict comes from a 409 the server answered.
-    () => outbox.items.find((item) => item.status === 'conflict') ?? (query.has('screen') ? demoConflict : null),
+    () =>
+      outbox.items.find((item) => item.status === 'conflict') ??
+      // The fixture is a screenshot aid. MOCKS_ENABLED is a build-time constant,
+      // so in a production build this branch folds away and the fixtures with it.
+      (MOCKS_ENABLED && query.has('screen') ? demoConflict : null),
     [outbox.items],
   )
   const queued = useMemo(() => outbox.items.filter((item) => item.status !== 'done').length, [outbox.items])

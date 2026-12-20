@@ -8,7 +8,7 @@
  */
 import { Suspense, lazy, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Me } from '../api'
+import { MOCKS_ENABLED, type Me } from '../api'
 import type { OutboxItem } from '../outbox'
 import type { Route } from '../route'
 import type { Tab } from '../nav'
@@ -167,7 +167,11 @@ export function Screen({
           />
         ) : activeTab === 'outbox' ? (
           <OutboxScreen
-            items={outbox.items.length > 0 || !query.has('demo') ? outbox.items : demoOutbox}
+            // ?demo=1 is a screenshot aid, gated on the build-time dev flag so the
+            // fixtures are not in a production bundle at all.
+            items={
+              outbox.items.length > 0 || !(MOCKS_ENABLED && query.has('demo')) ? outbox.items : demoOutbox
+            }
             online={online}
             onFlush={outbox.flush}
             onRetry={outbox.retryFailed}

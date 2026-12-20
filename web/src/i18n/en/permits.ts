@@ -43,8 +43,15 @@ export const enPermits: Record<string, unknown> = {
     },
     "pick": "Pick a permit from the list to see its lines.",
     "showingOf": "Showing {{shown}} of {{total}} batches. Narrow the search to reach the rest.",
+    "showingItems": "Showing {{shown}} of {{total}} items. Use the search to reach the rest.",
     "detail": {
       "close": "Close permit"
+    },
+    "unsaved": {
+      "title": "There is typing that was not saved",
+      "body": "The note or the corrected permit you typed has not been saved. Closing now throws it away.",
+      "keep": "Keep writing",
+      "leave": "Close and discard"
     },
     "col": {
       "number": "Permit no",

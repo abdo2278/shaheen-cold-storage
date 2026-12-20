@@ -2,6 +2,7 @@
  * One day of dispatch, and one item's own movements.
  */
 import { MOCKS_ENABLED, call, isMock } from './core'
+import { fetchItemSweep } from './items'
 import { MOCK_ITEMS } from './movements'
 
 export type DispatchDailyRow = {
@@ -168,14 +169,20 @@ export const fetchItemMovements = (itemId: string, limit = 20) =>
           })),
       )
 
+/**
+ * The items a picker offers: all of them, not the first two hundred.
+ *
+ * It swept nothing before, so a catalogue past 200 items lost its tail in
+ * dispatch, in the chamber add form and in the movements filter, silently.
+ */
 export const fetchItemOptions = () =>
   MOCKS_ENABLED && isMock()
     ? Promise.resolve(MOCK_ITEMS)
-    : call<{ data?: Array<Record<string, unknown>> }>('/items?limit=200').then((body) =>
-        (body.data ?? []).map((row) => ({
-          id: String(row.id ?? ''),
-          code: String(row.code ?? ''),
-          nameAr: String(row.nameAr ?? ''),
-          categoryNameAr: String(row.categoryNameAr ?? ''),
+    : fetchItemSweep().then((sweep) =>
+        sweep.rows.map((row) => ({
+          id: row.id,
+          code: row.code,
+          nameAr: row.nameAr,
+          categoryNameAr: row.categoryNameAr ?? '',
         })),
       )
