@@ -260,6 +260,114 @@ describe('dispatching from the floor', () => {
   })
 })
 
+describe('the header, the note and the delete belong to the keeper who opened it', () => {
+  // The case the read rule lets through: a keeper who works in two chambers can
+  // open another keeper's draft because one of its lines comes from a chamber he
+  // works in. That reach used to be enough to renumber it, re-date it, note it or
+  // delete it. Writing is narrower: the draft is one man's paper until it is decided.
+  let reachToken: string
+
+  async function foreignDraftInHisChamber(): Promise<string> {
+    await createUser({ username: 'keeperboth', role: 'storekeeper', warehouseIds: [chamberOne, chamberTwo] })
+    reachToken = (await loginAs(app, 'keeperboth')).accessToken
+
+    const permitId = await createPermit(keeperTwoToken, '6301')
+    const line = await addLine(keeperTwoToken, permitId, batchTwo)
+    assert.equal(line.statusCode, 201, line.body)
+
+    // He can read it, which is the whole point: the write rule has to be narrower
+    // than the read rule, not the same as it.
+    const read = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(reachToken),
+    })
+    assert.equal(read.statusCode, 200, read.body)
+    return permitId
+  }
+
+  test("another keeper's draft cannot be renumbered or re-dated", async () => {
+    const permitId = await foreignDraftInHisChamber()
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(reachToken),
+      payload: { permitNo: '6399', permitDate: '2026-12-11' },
+    })
+    assert.equal(response.statusCode, 404, response.body)
+
+    const still = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(keeperTwoToken),
+    })
+    const permit = (still.json() as { permit: { permitNo: string; permitDate: string } }).permit
+    assert.equal(permit.permitNo, '6301', 'the number did not move')
+    assert.equal(permit.permitDate, '2026-12-10', 'the date did not move')
+  })
+
+  test("another keeper's draft cannot be noted", async () => {
+    const permitId = await foreignDraftInHisChamber()
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/v1/permits/${permitId}/note`,
+      headers: authHeader(reachToken),
+      payload: { note: 'not his to write' },
+    })
+    assert.equal(response.statusCode, 404, response.body)
+
+    const still = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(keeperTwoToken),
+    })
+    assert.equal((still.json() as { permit: { notes: string | null } }).permit.notes, null, 'the note was not written')
+  })
+
+  test("another keeper's draft cannot be deleted", async () => {
+    const permitId = await foreignDraftInHisChamber()
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(reachToken),
+    })
+    assert.equal(response.statusCode, 404, response.body)
+
+    const still = await app.inject({
+      method: 'GET',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(keeperTwoToken),
+    })
+    assert.equal(still.statusCode, 200, 'the permit is still there')
+  })
+
+  test('the keeper who opened it and the admin still may', async () => {
+    const permitId = await foreignDraftInHisChamber()
+    const note = await app.inject({
+      method: 'PUT',
+      url: `/api/v1/permits/${permitId}/note`,
+      headers: authHeader(keeperTwoToken),
+      payload: { note: 'mine to write' },
+    })
+    assert.equal(note.statusCode, 200, note.body)
+
+    const header = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(keeperTwoToken),
+      payload: { permitNo: '6302' },
+    })
+    assert.equal(header.statusCode, 200, header.body)
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/permits/${permitId}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(removed.statusCode, 200, removed.body)
+  })
+})
+
 describe('the permit row is locked before its status is read', () => {
   test('a line added while the permit is being submitted never lands on a decided permit', async () => {
     for (let round = 0; round < 6; round += 1) {
