@@ -502,6 +502,13 @@ export async function batchFacts(batchId: string): Promise<
  * conflict, this is for the documents nobody types.
  */
 export async function nextPermitNumber(tx: Tx, year: number): Promise<string> {
+  // The read and the insert have to be one act. Two posts that both compute
+  // MAX+1 hand out the same number, and the unique index then kills one of them
+  // as a 500 instead of giving it the next number. This takes a lock on the year
+  // for the rest of the transaction, so the second caller reads after the first
+  // one's number is written. Typed numbers still go through insert() and its
+  // conflict; this is only the documents nobody types.
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext('permit-number'), $1::int)`, [year])
   const result = await tx.query<{ next: string }>(
     `SELECT COALESCE(MAX(NULLIF(regexp_replace(permit_no, '[^0-9]', '', 'g'), '')::bigint), 0) + 1 AS next
        FROM permits
