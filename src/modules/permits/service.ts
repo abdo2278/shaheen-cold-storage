@@ -308,7 +308,8 @@ export async function setNote(
   permitId: string,
   note: string,
 ): Promise<{ permit: repo.PermitRow }> {
-  await getForActor(actor, permitId)
+  const { permit: visible } = await getForActor(actor, permitId)
+  assertDraftOwner(actor, visible)
   const next = note.trim() === '' ? null : note.trim()
   await withTransaction(async (tx) => {
     const permit = await repo.lockById(tx, permitId)
@@ -652,7 +653,8 @@ export async function updateHeader(
   permitId: string,
   input: HeaderChange,
 ): Promise<{ permit: repo.PermitRow; lines: repo.PermitLineRow[] }> {
-  await getForActor(actor, permitId)
+  const { permit: visible } = await getForActor(actor, permitId)
+  assertDraftOwner(actor, visible)
 
   await withTransaction(async (tx) => {
     const permit = await repo.lockById(tx, permitId)
@@ -755,7 +757,8 @@ export type RemovedPermit = { permitNo: string; permitYear: number; lines: numbe
  * line as it stood, so the log still answers what was there and who removed it.
  */
 export async function remove(actor: AuthContext, permitId: string): Promise<RemovedPermit> {
-  await getForActor(actor, permitId)
+  const { permit: visible } = await getForActor(actor, permitId)
+  assertDraftOwner(actor, visible)
 
   const removed = await withTransaction(async (tx) => {
     const permit = await repo.lockById(tx, permitId)

@@ -49,7 +49,7 @@ export function isPrintKind(value: string): value is PrintKind {
  * plan.
  */
 export function printToken(kind: PrintKind, reference: string): string {
-  return createHmac('sha256', env.JWT_SECRET).update(`${kind}|${reference}`).digest('base64url').slice(0, 22)
+  return createHmac('sha256', env.printTokenSecret).update(`${kind}|${reference}`).digest('base64url').slice(0, 22)
 }
 
 /** Whether a token is the one this document prints. */
