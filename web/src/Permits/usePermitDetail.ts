@@ -15,7 +15,7 @@ import {
   downloadPermitPdf,
   sharePermitPdf,
   fetchItemBatches,
-  fetchItems,
+  fetchItemSweep,
   fetchPermit,
   rejectPermit,
   removePermitLine,
@@ -103,6 +103,8 @@ export function usePermitDetail({
   const [editDestinationId, setEditDestinationId] = useState('')
   const [editReceiver, setEditReceiver] = useState('')
   const [deleting, setDeleting] = useState(false)
+  /* Set when Close was pressed with unsaved typing: the screen draws the question. */
+  const [confirmingClose, setConfirmingClose] = useState(false)
   const [reversing, setReversing] = useState(false)
   const [reverseReason, setReverseReason] = useState('')
 
@@ -116,9 +118,15 @@ export function usePermitDetail({
      because a chamber that has run out is where the next cartons go. صادر keeps
      the old rule: only what there is to take. */
   const inbound = lineDirection === 'inflow'
+  /* The picker offers every item, not the first two hundred, and says so when the
+     catalogue is bigger than the sweep: a missing item with nothing on screen is
+     how a line got built from the wrong one. */
   const catalogue = useQuery(
     `${LOOKUP.items}:permit-picker:${inbound ? 'in' : 'out'}`,
-    useCallback(() => (inbound ? fetchItems({ limit: 200 }) : Promise.resolve([])), [inbound]),
+    useCallback(
+      () => (inbound ? fetchItemSweep().then((sweep) => sweep) : Promise.resolve({ rows: [], total: 0, complete: true })),
+      [inbound],
+    ),
   )
   const itemChambers = useQuery(
     `${LOOKUP.batches}:permit-line:${itemId}`,
@@ -165,11 +173,30 @@ export function usePermitDetail({
     [],
   )
 
+  /**
+   * Closing is a way out of the panel, and an unsaved note or a corrected header
+   * is work he typed. The shell asks before it navigates away (useUnsavedGuard),
+   * but this button went straight out: it threw the typing away and the question
+   * arrived after the panel was already gone. Ask first, and stay open on "no".
+   */
+  function close(): void {
+    if (unsaved) {
+      setConfirmingClose(true)
+      return
+    }
+    closeNow()
+  }
+
+  function cancelClose(): void {
+    setConfirmingClose(false)
+  }
+
   /** Back to the list, with nothing of the permit left on screen. */
-  function close() {
+  function closeNow(): void {
     // Anything still on its way for the permit being closed is stale now.
     openSeq.current += 1
     setDetailLoading(false)
+    setConfirmingClose(false)
     setOpenId(null)
     setDetail(null)
     setDetailProblem(null)
@@ -486,7 +513,7 @@ export function usePermitDetail({
     usePermitPicker({
       lines: detail?.lines,
       batches: batches.data?.rows ?? [],
-      catalogue: catalogue.data ?? [],
+      catalogue: catalogue.data?.rows ?? [],
       itemChambers: itemChambers.data ?? [],
       inbound,
       itemId,
@@ -513,6 +540,9 @@ export function usePermitDetail({
     detailLoading,
     open,
     close,
+    closeNow,
+    confirmingClose,
+    cancelClose,
     busy,
     setBusy,
     problem,
@@ -569,6 +599,8 @@ export function usePermitDetail({
     remainingOnBatch,
     stockBatches,
     stockTotal: batches.data?.total ?? 0,
+    itemTotal: catalogue.data?.total ?? 0,
+    itemsComplete: catalogue.data?.complete ?? true,
     stockComplete: batches.data?.complete ?? true,
     unsaved,
   }
