@@ -806,6 +806,28 @@ async function importChamber(
 
   let imported = 0
 
+  /*
+   * Every movement written from now on carries a number, opening balances
+   * included: the manual opening balance issues one, so an imported one must
+   * too. One document per import, the same way the run permit below works,
+   * because the sheets are one operation and the series should not be spent on
+   * them. It is `opening`, not `import`, so the register still says what it is.
+   */
+  const importDate = todayInCairo()
+  const importYear = Number(importDate.slice(0, 4))
+  const openingPermitId = args.batches.some((batch) => batch.originalCartons !== 0)
+    ? await permitsRepo.insertIssued(tx, {
+        permitYear: importYear,
+        permitNo: await permitsRepo.nextPermitNumber(tx, importYear),
+        permitDate: importDate,
+        direction: 'inflow',
+        origin: 'opening',
+        storekeeperUserId: args.actor.userId,
+        notes: 'رصيد افتتاحي — استيراد ملف',
+        warehouseId: args.warehouseId,
+      })
+    : null
+
   // ---- the opening inventory, as movements, so the ledger explains the balance.
   for (const batch of args.batches) {
     const batchId = await ensureBatch(batch.itemName, batch.productionDate, batch.pallets)
@@ -813,11 +835,11 @@ async function importChamber(
     if (batch.originalCartons === 0) continue
     const movementDate = args.openingDate ?? batch.productionDate
     const inserted = await tx.query(
-      `INSERT INTO movements (batch_id, type, qty, qty_delta, movement_date, storekeeper_user_id, reason, source, excel_row_ref, import_run_id)
-       VALUES ($1, 'inflow', $2, $2, $3::date, $4, $5, 'excel_import', $6, $7)
+      `INSERT INTO movements (batch_id, type, qty, qty_delta, movement_date, permit_id, storekeeper_user_id, reason, source, excel_row_ref, import_run_id)
+       VALUES ($1, 'inflow', $2, $2, $3::date, $4, $5, $6, 'excel_import', $7, $8)
        ON CONFLICT (excel_row_ref) WHERE source = 'excel_import' DO NOTHING
        RETURNING id`,
-      [batchId, batch.originalCartons, movementDate, args.actor.userId, 'رصيد افتتاحي — جرد Excel', `${batch.sheet}!${batch.rowNo}`, args.runId],
+      [batchId, batch.originalCartons, movementDate, openingPermitId, args.actor.userId, 'رصيد افتتاحي — جرد Excel', `${batch.sheet}!${batch.rowNo}`, args.runId],
     )
     imported += inserted.rowCount ?? 0
   }
@@ -828,8 +850,6 @@ async function importChamber(
    * per row: the rows are one operation, and the series should not be spent on
    * them.
    */
-  const importDate = todayInCairo()
-  const importYear = Number(importDate.slice(0, 4))
   const runPermitId = args.movements.some((movement) => movement.permitNo === null)
     ? await permitsRepo.insertIssued(tx, {
         permitYear: importYear,

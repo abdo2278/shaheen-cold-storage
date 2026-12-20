@@ -226,6 +226,27 @@ describe('commit and undo', () => {
     return { runId: previewed.runId, imported: committed.imported }
   }
 
+  test('an imported opening balance carries a permit number', async () => {
+    await commitOnce()
+    // The manual opening balance issues a permit, so an imported one must too:
+    // every movement written from now on carries a number.
+    const unnumbered = await appSql<{ n: string }>(
+      `SELECT count(*)::text AS n
+         FROM movements
+        WHERE source = 'excel_import' AND reason LIKE 'رصيد افتتاحي%' AND permit_id IS NULL`,
+    )
+    assert.equal(unnumbered[0]!.n, '0', 'no opening balance is left without a permit')
+
+    const opening = await appSql<{ permitNo: string; origin: string }>(
+      `SELECT DISTINCT p.id, p.permit_no AS "permitNo", p.origin
+         FROM movements m
+         JOIN permits p ON p.id = m.permit_id
+        WHERE m.source = 'excel_import' AND p.origin = 'opening'`,
+    )
+    assert.equal(opening.length, 1, 'one opening document per import, however many balance rows it covers')
+    assert.match(opening[0]!.permitNo, /^[0-9]+$/, 'it sits in the year series')
+  })
+
   test('undo removes exactly what the run created', async () => {
     const { runId, imported } = await commitOnce()
     const before = await appSql<{ movements: string; batches: string; items: string }>(
