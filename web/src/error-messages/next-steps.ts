@@ -146,24 +146,24 @@ export const NEXT_STEPS: Record<string, { ar: string; en: string }> = {
     en: 'Wait for the administrator to approve it first.',
   },
   PERMIT_NOT_DRAFT: {
-    ar: 'الإذن ده مقفول، اعمله إذن جديد.',
-    en: 'This permit is closed; start a new one.',
+    ar: 'اعمل إذن جديد بدل ده.',
+    en: 'Start a new permit instead.',
   },
   PERMIT_NOT_OPEN: {
-    ar: 'الإذن ده مقفول، اعمله إذن جديد.',
-    en: 'This permit is closed; start a new one.',
+    ar: 'اعمل إذن جديد بدل ده.',
+    en: 'Start a new permit instead.',
   },
   PERMIT_NEEDS_DIRECTION: {
-    ar: 'حدّد الإذن وارد ولا صادر.',
-    en: 'Say whether the permit brings stock in or takes it out.',
+    ar: 'حدّد وارد أو صادر قبل الحفظ.',
+    en: 'Choose incoming or outgoing before saving.',
   },
   QTY_MISSING: {
     ar: 'اكتب الكمية.',
     en: 'Type the quantity.',
   },
   QTY_ZERO: {
-    ar: 'الكمية لازم تكون أكبر من صفر.',
-    en: 'The quantity has to be more than zero.',
+    ar: 'اكتب كمية أكبر من صفر.',
+    en: 'Enter a quantity above zero.',
   },
   QTY_NEGATIVE: {
     ar: 'الكمية لازم تكون بالموجب.',
@@ -298,8 +298,8 @@ export const NEXT_STEPS: Record<string, { ar: string; en: string }> = {
     en: 'Close the open count first.',
   },
   COUNT_CLOSED: {
-    ar: 'الجرد ده مقفول، ابدأ جرد جديد.',
-    en: 'This count is closed; start a new one.',
+    ar: 'ابدأ جرد جديد.',
+    en: 'Start a new count.',
   },
   COUNT_STALE: {
     ar: 'اضغط تحديث الجرد وبعدين احفظ.',

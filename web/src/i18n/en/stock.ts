@@ -352,7 +352,9 @@ export const enStock: Record<string, unknown> = {
       "none": "No items in the warehouse yet. The admin adds them, then you receive them here."
     },
     "addItem": {
-      "consequence": "This adds {{cartons}} cartons to the chamber's balance and records a batch with its production and expiry dates.",
+      "consequence": "This adds {{cartons}} cartons to the chamber's balance and records a batch produced on {{production}} with an expiry of {{months}} months from production.",
+      "consequenceNoShelf": "This adds {{cartons}} cartons to the chamber's balance and records a batch produced on {{production}}, whose expiry comes from the item's shelf life.",
+      "alreadyThere": "That batch was already recorded, so nothing was added again. The chamber is open in front of you with the real balance.",
       "open": "Add item",
       "note": "The item is created and its quantity is recorded as a real inbound movement in this chamber, so no stock exists without a movement.",
       "production": "Production date",

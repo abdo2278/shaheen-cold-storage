@@ -184,5 +184,6 @@ export const fetchItemOptions = () =>
           code: row.code,
           nameAr: row.nameAr,
           categoryNameAr: row.categoryNameAr ?? '',
+          shelfLifeMonths: row.shelfLifeMonths,
         })),
       )

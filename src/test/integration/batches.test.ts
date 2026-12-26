@@ -124,7 +124,29 @@ describe('POST /batches', () => {
     assert.equal(second.statusCode, 409)
     const error = second.json() as { error: { code: string; details: { batchId: string } } }
     assert.equal(error.error.code, 'BATCH_EXISTS')
-    assert.equal(error.error.details.batchId, (first.json() as { id: string }).id)
+    const batchId = (first.json() as { id: string }).id
+    assert.equal(error.error.details.batchId, batchId)
+
+    // The whole point (2026-12-26): a person who presses the button again after
+    // an error must not end up with the cartons twice. The batch is the same one,
+    // it holds the quantity that was asked for once, and the ledger has one
+    // movement on it - not two.
+    const after = await app.inject({
+      method: 'GET',
+      url: `/api/v1/batches/${batchId}`,
+      headers: authHeader(adminToken),
+    })
+    assert.equal(after.statusCode, 200)
+    assert.equal((after.json() as { qtyOnHand: number }).qtyOnHand, 5)
+
+    const movements = await app.inject({
+      method: 'GET',
+      url: `/api/v1/batches/${batchId}/movements`,
+      headers: authHeader(adminToken),
+    })
+    const ledger = movements.json() as { data: Array<{ type: string; qty: number }> }
+    assert.equal(ledger.data.length, 1)
+    assert.equal(ledger.data[0]!.qty, 5)
   })
 
   test('a production date in the future is a 422', async () => {

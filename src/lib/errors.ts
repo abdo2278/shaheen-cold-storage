@@ -26,30 +26,60 @@ export class AppError extends Error {
 }
 
 /**
- * The two database conditions that are not a bug in the request but a machine
- * that has to be prepared, named so they are never anonymous.
+ * The database conditions that are not a bug in the request but a machine that
+ * has to be prepared, named so they are never anonymous.
  *
  * A missing grant or a table the build expects but the database does not have
  * used to reach the client as "Something went wrong on the server": the operator
  * saw a dead end and the log held the only sentence that said what to run. The
  * mapper and the restore drill both ask this, so a permission problem reads the
  * same wherever it happens (owner, 2026-12-14).
+ *
+ * 42703 belongs here for the same reason, and it is the one that bit him on
+ * 2026-12-26: migration 104 added `permits.origin`, the build started writing it,
+ * and a database that had not run the migration refused every write with
+ * "column origin does not exist" - a code nothing mapped, so adding a batch and
+ * the Excel import both answered «حصل خطأ في السيرفر» and the reason stayed in a
+ * log he does not read. A column, a table or a function the database is missing
+ * is the same message to him: run npm run migrate.
  */
-export function errorForPgCode(code: string | undefined): AppError | null {
+export type PgFailureInfo = {
+  table?: string | undefined
+  column?: string | undefined
+  routine?: string | undefined
+}
+
+/** "permits.origin", "permits", "some_function()" - whatever the error named. */
+function missingObject(info: PgFailureInfo | undefined): string | null {
+  if (info === undefined) return null
+  if (info.column !== undefined && info.table !== undefined) return `${info.table}.${info.column}`
+  if (info.column !== undefined) return info.column
+  if (info.table !== undefined) return info.table
+  if (info.routine !== undefined) return `${info.routine}()`
+  return null
+}
+
+export function errorForPgCode(code: string | undefined, info?: PgFailureInfo): AppError | null {
   if (code === '42501') {
+    const where = missingObject(info)
     return new AppError(
       'DB_PERMISSION_DENIED',
       500,
-      'The role the server connects as may not do this on that table; run npm run db:grants',
-      { pgCode: code },
+      `The role the server connects as may not do this${where === null ? ' on that table' : ` on ${where}`}; run npm run db:grants`,
+      { pgCode: code, ...(where === null ? {} : { object: where }) },
     )
   }
-  if (code === '42P01') {
+
+  // 42P01 is a missing table, 42703 a missing column, 42883 a missing function.
+  // All three mean the database has not had the migrations this build ships.
+  if (code === '42P01' || code === '42703' || code === '42883') {
+    const where = missingObject(info)
+    const what = code === '42P01' ? 'a table' : code === '42703' ? 'a column' : 'a function'
     return new AppError(
       'DB_SCHEMA_OUT_OF_DATE',
       500,
-      'The database is missing a table this build uses; run npm run migrate',
-      { pgCode: code },
+      `The database is missing ${what} this build uses${where === null ? '' : ` (${where})`}; run npm run migrate`,
+      { pgCode: code, ...(where === null ? {} : { object: where }) },
     )
   }
   return null

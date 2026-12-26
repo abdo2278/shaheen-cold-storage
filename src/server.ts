@@ -9,6 +9,7 @@ import { buildApp } from './app.js'
 import { env, printKeyWarning } from './config/env.js'
 import { logger } from './config/logger.js'
 import { checkDatabase, closePool } from './db/pool.js'
+import { schemaState, schemaWarning } from './db/schema.js'
 import { startNightly, stopNightly } from './modules/backups/service.js'
 
 async function main(): Promise<void> {
@@ -23,6 +24,13 @@ async function main(): Promise<void> {
   const db = await checkDatabase()
   if (db.ok) {
     logger.info({ version: db.version?.split(' ').slice(0, 2).join(' ') }, 'database reachable')
+
+    // The database and the build have to be the same generation: a build that
+    // writes a column its database does not have fails every write while every
+    // read works, and the person at the screen only sees "a server error".
+    // Said once, at startup, in the words that fix it.
+    const warning = schemaWarning(await schemaState())
+    if (warning !== null) logger.error(warning)
   } else {
     logger.warn('database is not reachable; /health will report it until it is')
   }

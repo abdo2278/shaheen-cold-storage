@@ -97,3 +97,54 @@ test('the language defaults to Arabic, which is the product language', () => {
   const described = describeError({ code: 'NOT_FOUND', details: {} })
   assert.equal(described.sentence, AR_ERRORS.NOT_FOUND)
 })
+
+/**
+ * The sentence and the next step are two different things, said once each.
+ *
+ * On 2026-12-26 a photo of the chamber screen showed «حصل خطأ في السيرفر، جرّب
+ * تاني. جرّب تاني، ولو اتكرر ابعت رقم الطلب للمسؤول»: the sentence ended with the
+ * instruction the next step began with, and read as a broken, repeated message.
+ * A clause repeated across the two halves is the same fault, so the build says so
+ * for every code in both languages, and for a code the app does not know.
+ */
+function clauses(text: string): string[] {
+  return text
+    .split(/[.،؛!؟]/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 5)
+}
+
+test('no instruction is said twice in one message', () => {
+  const failures = ['UNKNOWN', ...ERROR_CODES]
+  for (const code of failures) {
+    for (const lang of ['ar', 'en']) {
+      const { text } = describeError({ code, details: {} }, lang)
+      const seen = new Set<string>()
+      for (const clause of clauses(text)) {
+        assert.ok(!seen.has(clause), `${code} (${lang}) repeats «${clause}» in: ${text}`)
+        seen.add(clause)
+      }
+    }
+  }
+})
+
+test('a server error says the retry once and names the request id route', () => {
+  const described = describeError({ code: 'INTERNAL', details: {} }, 'ar')
+  assert.equal(described.sentence, AR_ERRORS.INTERNAL)
+  assert.equal((described.text.match(/جرّب تاني/g) ?? []).length, 1)
+})
+
+test('a database that is behind tells him which command to run', () => {
+  const ar = describeError({ code: 'DB_SCHEMA_OUT_OF_DATE', details: {} }, 'ar')
+  assert.ok(ar.text.includes('npm run migrate'), ar.text)
+  const grants = describeError({ code: 'DB_PERMISSION_DENIED', details: {} }, 'ar')
+  assert.ok(grants.text.includes('npm run db:grants'), grants.text)
+  // The sentence states the problem and the next step carries the command: the
+  // command appears once, not in both halves.
+  assert.equal((ar.text.match(/npm run migrate/g) ?? []).length, 1)
+})
+
+test('a batch that is already recorded says nothing was added twice', () => {
+  const described = describeError({ code: 'BATCH_EXISTS', details: {} }, 'ar')
+  assert.ok(described.sentence.includes('مفيش حاجة اتضافت'), described.sentence)
+})

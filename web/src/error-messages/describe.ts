@@ -51,9 +51,25 @@ export function describeError(failure: unknown, lang?: string): ErrorDescription
     known,
     sentence,
     next,
-    text: `${sentence} ${next}`,
+    text: oneParagraph(sentence, next),
     requestId,
   }
+}
+
+/**
+ * The two lines, never the same instruction twice.
+ *
+ * Every sentence says what went wrong and every next step says what to do, and
+ * for years a few of them said both: the screen read «حصل خطأ في السيرفر، جرّب
+ * تاني. جرّب تاني، ولو اتكرر ابعت رقم الطلب للمسؤول» (owner, 2026-12-26, with a
+ * photo of it). The sentences are trimmed so this cannot happen, and this guard
+ * keeps it that way if one is written carelessly again: a next step already in
+ * the sentence is not repeated.
+ */
+function oneParagraph(sentence: string, next: string): string {
+  const trimmed = next.trim()
+  if (trimmed === '') return sentence
+  return sentence.includes(trimmed) ? sentence : `${sentence} ${trimmed}`
 }
 
 const GENERIC_NEXT = {

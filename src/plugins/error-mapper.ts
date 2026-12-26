@@ -100,12 +100,18 @@ export function registerErrorMapper(app: FastifyInstance): void {
       return
     }
 
-    // A permission the database refused, or a table this build expects and the
-    // database does not have. Both are the operator's to fix, and both used to
-    // arrive as "Something went wrong on the server" with the reason only in the
-    // log. The sentence stays in English (it goes to the log and to whoever runs
-    // the database); the screen speaks the code.
-    const named = errorForPgCode(pgCode)
+    // A permission the database refused, or a table, column or function this
+    // build expects and the database does not have. All are the operator's to
+    // fix, and all used to arrive as "Something went wrong on the server" with
+    // the reason only in the log. The sentence stays in English (it goes to the
+    // log and to whoever runs the database); the screen speaks the code. The
+    // column and table names travel into the log line, so a missing
+    // `permits.origin` is named instead of guessed at.
+    const named = errorForPgCode(pgCode, {
+      table: (error as { table?: string }).table,
+      column: (error as { column?: string }).column,
+      routine: (error as { routine?: string }).routine,
+    })
     if (named !== null) {
       request.log.error({ err: error, code: named.code }, 'database refused the statement')
       send(named.statusCode, named.code, named.message, named.details ?? null)

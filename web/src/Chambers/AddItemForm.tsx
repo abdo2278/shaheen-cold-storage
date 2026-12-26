@@ -8,7 +8,7 @@
 import { useTranslation } from 'react-i18next'
 import { fetchCategories } from '../api'
 import { CategoryAdd } from '../CategoryAdd'
-import { Button, DateField, NumberInput } from '../ui'
+import { Button, DateField, NumberInput, formatDate } from '../ui'
 import type { ChambersState } from './types'
 
 export function AddItemForm({ s }: { s: ChambersState }) {
@@ -38,6 +38,16 @@ export function AddItemForm({ s }: { s: ChambersState }) {
     canManage,
     submitAddItem,
   } = addItem
+
+  /* The shelf life the batch's expiry is computed from: the item's own when he
+     picked one, the field's value when he is creating the item here. Null when
+     the picked item has no shelf life in the register, and then the line says so
+     instead of promising a date it cannot know. */
+  const chosen = itemChoices.find((option) => option.id === addExisting)
+  const shelfMonths =
+    addExisting === ''
+      ? (Number.isFinite(Number(addMonths)) && Number(addMonths) > 0 ? Number(addMonths) : null)
+      : (chosen?.shelfLifeMonths ?? null)
 
   return (
     <>
@@ -137,14 +147,29 @@ export function AddItemForm({ s }: { s: ChambersState }) {
           onChange={(event) => setAddCartons(event.target.value)}
         />
       </label>
-      {addProblem !== null && <p className="form-error">{addProblem}</p>}
-      {/* What the button writes, in one line, because this one adds stock. */}
-      <p className="inline-note">
-        {t('chambers.addItem.consequence', {
-          cartons: addCartons === '' ? '0' : addCartons,
-          chamber: addExisting === '' ? t('chambers.addItem.newItem') : '',
-        })}
-      </p>
+      {/* What the button writes, in one line, because this one adds stock — and
+          the reason it is not shown next to a failure: on 2026-12-26 the error
+          and this line sat one under the other, so «حصل خطأ في السيرفر» ran
+          straight into «هيتضاف 5000 كرتونة» and read as one mangled sentence
+          saying the batch had been added. A problem replaces the promise. */}
+      {addProblem !== null ? (
+        <p className="form-error" role="alert">
+          {addProblem}
+        </p>
+      ) : (
+        <p className="inline-note">
+          {shelfMonths === null
+            ? t('chambers.addItem.consequenceNoShelf', {
+                cartons: addCartons === '' ? '0' : addCartons,
+                production: formatDate(addProduction),
+              })
+            : t('chambers.addItem.consequence', {
+                cartons: addCartons === '' ? '0' : addCartons,
+                production: formatDate(addProduction),
+                months: shelfMonths,
+              })}
+        </p>
+      )}
       <div className="row-actions">
         <Button
           variant="primary"

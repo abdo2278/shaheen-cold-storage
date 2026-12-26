@@ -45,6 +45,12 @@ export interface ItemOption {
   code: string
   nameAr: string
   categoryNameAr: string
+  /**
+   * The item's shelf life in months, so a screen that is about to record a batch
+   * can say what its expiry will be before it is written. Null when the register
+   * holds no shelf life for the item, which the server refuses anyway.
+   */
+  shelfLifeMonths: number | null
 }
 
 const MOCK_MOVEMENTS: MovementRow[] = [
@@ -156,8 +162,8 @@ const MOCK_MOVEMENTS: MovementRow[] = [
 ]
 
 export const MOCK_ITEMS: ItemOption[] = [
-  { id: 'it-1', code: 'CHK-01', nameAr: 'دجاج مجمد', categoryNameAr: 'دواجن' },
-  { id: 'it-2', code: 'BEEF-02', nameAr: 'لحم بقري', categoryNameAr: 'لحوم' },
+  { id: 'it-1', code: 'CHK-01', nameAr: 'دجاج مجمد', categoryNameAr: 'دواجن', shelfLifeMonths: 12 },
+  { id: 'it-2', code: 'BEEF-02', nameAr: 'لحم بقري', categoryNameAr: 'لحوم', shelfLifeMonths: 9 },
 ]
 
 export type MovementFilters = {

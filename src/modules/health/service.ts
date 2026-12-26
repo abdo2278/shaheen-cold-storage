@@ -18,6 +18,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { checkDatabase } from '../../db/pool.js'
+import { schemaState, type SchemaState } from '../../db/schema.js'
 import { integrity as ledgerIntegrity } from '../movements/service.js'
 import { state as backupState } from '../backups/service.js'
 
@@ -55,9 +56,18 @@ export type HealthReport = {
   }
   /** Short tokens: backup_missing, backup_stale, backup_failed, copy_missing,
    *  copy_stale, copy_failed, copy_same_disk, check_missing, check_failed,
-   *  check_stale, disk_low. Empty when everything the machine can promise is in
-   *  place. */
+   *  check_stale, disk_low, schema_behind. Empty when everything the machine can
+   *  promise is in place. */
   warnings: string[]
+  /**
+   * Whether the database has the migrations this build ships.
+   *
+   * `behind` means writes fail with a dead end while reads work - exactly the
+   * shape of the 2026-12-26 report - so the page says which migration is missing
+   * instead of leaving the operator to find it in the log. `unknown` means the
+   * register could not be read (a machine that has not run npm run db:grants).
+   */
+  schema: { state: SchemaState['state']; latest: string; appliedLatest: string | null }
   pdfWorker: string
   fontCheck: string
   versions: { node: string; postgres: string | null }
@@ -101,8 +111,14 @@ export async function buildHealthReport(): Promise<HealthReport> {
       ? null
       : Math.floor((Date.now() - new Date(copies.check.startedAt).getTime()) / 86_400_000)
 
+  // The migration register. A read that fails reports `unknown`, never `current`.
+  const schema = db.ok ? await schemaState() : { state: 'unknown' as const, latest: '', appliedLatest: null }
+
+  const warnings = [...(copies?.warnings ?? [])]
+  if (schema.state === 'behind') warnings.push('schema_behind')
+
   return {
-    status: db.ok && ledgerMismatchBatches === 0 ? 'ok' : 'error',
+    status: db.ok && ledgerMismatchBatches === 0 && schema.state !== 'behind' ? 'ok' : 'error',
     version: readVersion(),
     db: db.ok ? 'up' : 'down',
     dbLatencyMs: db.latencyMs,
@@ -119,7 +135,8 @@ export async function buildHealthReport(): Promise<HealthReport> {
           ? null
           : { status: copies.check.status, at: copies.check.startedAt, ageDays: checkAgeDays ?? 0 },
     },
-    warnings: copies?.warnings ?? [],
+    warnings,
+    schema: { state: schema.state, latest: schema.latest, appliedLatest: schema.appliedLatest },
     // Phase 3 starts the PDF worker; Phase 5 adds the Arabic font self-check.
     pdfWorker: 'not_configured',
     fontCheck: 'not_configured',

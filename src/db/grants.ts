@@ -131,6 +131,25 @@ const READ_ONLY_VIEWS = ['item_shelf_life_current']
  */
 const READ_ONLY_TABLES = ['batch_balance_reconcile_backup']
 
+/**
+ * The migration register, readable so the app can say when the database is behind
+ * the build (owner, 2026-12-26).
+ *
+ * It is written by `npm run migrate` and never by the app, so this is SELECT only.
+ * The grant is guarded because a database that has never been migrated has no such
+ * table yet, and `npm run db:grants` must not fail on the one machine that most
+ * needs it to run.
+ */
+function schemaRegisterGrant(role: string): string {
+  return `DO $$
+BEGIN
+  IF to_regclass('public.schema_migrations') IS NOT NULL THEN
+    GRANT SELECT ON schema_migrations TO ${role};
+    REVOKE INSERT, UPDATE, DELETE ON schema_migrations FROM ${role};
+  END IF;
+END $$`
+}
+
 export function grantStatements(role = APP_ROLE): string[] {
   const statements = [`GRANT USAGE ON SCHEMA public TO ${role}`]
 
@@ -157,6 +176,8 @@ export function grantStatements(role = APP_ROLE): string[] {
     statements.push(`GRANT SELECT ON ${table} TO ${role}`)
     statements.push(`REVOKE INSERT, UPDATE, DELETE ON ${table} FROM ${role}`)
   }
+
+  statements.push(schemaRegisterGrant(role))
 
   // bigserial on audit_log: without this the app cannot insert.
   statements.push(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role}`)

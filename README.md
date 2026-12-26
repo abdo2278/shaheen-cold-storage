@@ -452,21 +452,30 @@ screen from a fixture. Without those parameters the app talks to the real API.
 
 ## Updating a machine that is already running
 
-After any pull that adds migrations, two commands, in this order, and the service
-restarted afterwards:
+After any pull that adds migrations, these commands, in this order, and the
+service restarted afterwards:
 
 ```powershell
 npm run migrate
 npm run db:grants
+npm run build        # the server, when the service runs dist/ (npm start)
+npm run build:web    # the screens
 ```
 
 `npm run db:grants` is the one that gets forgotten, and forgetting it is not a
 harmless omission: the migration creates a table and the app role is left with no
 privilege on it, so the feature that uses the table answers "Something went wrong
-on the server" while the reason sits in the log. The app now names that case
-(`DB_PERMISSION_DENIED`) and says to run `npm run db:grants`, and a missing table
-is named `DB_SCHEMA_OUT_OF_DATE` and says to run `npm run migrate` — but running
-both is what keeps either from happening.
+on the server" while the reason sits in the log. The app names that case
+(`DB_PERMISSION_DENIED`) and says to run `npm run db:grants`.
+
+`npm run migrate` is the one that is skipped when the build looks like it needs
+nothing: a pull that adds a column writes it from the moment the new code runs,
+and a database that has not had the migration refuses **every write** while every
+read still works — adding a batch, the Excel import, a movement, all of them.
+That is `DB_SCHEMA_OUT_OF_DATE`, it says to run `npm run migrate`, and the server
+log names the missing column. The health page carries the same answer without a
+login, under `schema`: `current`, `behind`, or `unknown` when it could not read
+the register (which itself means `npm run db:grants` has not been run).
 
 ### Before 102 runs: see what it would change
 
